@@ -200,11 +200,6 @@ export function ItemLibrary({
                                 onToggleExpand={() => setExpandedId(expandedId === item.id ? null : item.id)}
                                 onGenerate={() => handleGenerateImage(item.id)}
                                 onConfirm={() => handleConfirm(item.id)}
-                                onEdit={() => {
-                                    // 触发选择并展开 Inspector
-                                    onSelect?.(item);
-                                    setExpandedId(item.id);
-                                }}
                                 onImageClick={onImageClick ? () => onImageClick(item) : undefined}
                                 episodeId={episodeId}
                             />

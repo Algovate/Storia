@@ -64,7 +64,7 @@ const serializeStringArray = (value: string): string => {
 function useLocationInfo(panel: Panel): LocationInfo {
     return useMemo(() => {
         const scene = panel.scene;
-        let name = scene?.setting || "未指定地点";
+        let name = scene?.episodeLocation?.name || "未指定地点";
         let imageUrl: string | undefined;
         let source = "Scene Setting";
 

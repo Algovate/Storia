@@ -30,13 +30,14 @@ export async function POST(
             where: { id: sceneId },
             include: {
                 referenceImage: true,
+                episodeLocation: true,
                 story: {
                     select: {
-                        episode: { 
-                            select: { 
+                        episode: {
+                            select: {
                                 seriesId: true,
                                 id: true,
-                            } 
+                            }
                         }
                     }
                 }

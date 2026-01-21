@@ -78,12 +78,8 @@ export function LocationCard(props: LocationCardProps) {
                         <h4 className="font-bold text-sm truncate text-foreground/90">{resource.name}</h4>
                     </div>
                     <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-                        {resource.setting && (
-                            <span className="line-clamp-1 opacity-70 text-[11px]">
-                                {resource.setting}
-                            </span>
-                        )}
-                        {resource.description && (
+                        {/* Only show description if not generic and different from name */}
+                        {resource.description && !resource.description.startsWith("From scene setting") && resource.description !== resource.name && (
                             <span className="line-clamp-2 opacity-70 text-[11px] leading-snug">
                                 {resource.description}
                             </span>
@@ -93,7 +89,8 @@ export function LocationCard(props: LocationCardProps) {
             )}
             renderDetails={(resource) => (
                 <>
-                    {resource.description && (
+                    {/* Only show detailed description if not generic and different from name */}
+                    {resource.description && !resource.description.startsWith("From scene setting") && resource.description !== resource.name && (
                         <div>
                             <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">描述</div>
                             <p className="text-sm text-foreground/90 leading-relaxed">{resource.description}</p>
@@ -103,11 +100,6 @@ export function LocationCard(props: LocationCardProps) {
             )}
             renderBadges={(resource) => (
                 <>
-                    {resource.setting && (
-                        <Badge variant="secondary" className="text-xs bg-blue-500/10 text-blue-600 border-blue-500/30">
-                            场景: {resource.setting}
-                        </Badge>
-                    )}
                     {resource.mood && (
                         <Badge variant="secondary" className="text-xs bg-indigo-500/10 text-indigo-600 border-indigo-500/30">
                             氛围: {resource.mood}

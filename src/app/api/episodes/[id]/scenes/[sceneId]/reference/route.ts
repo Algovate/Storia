@@ -27,6 +27,7 @@ export async function POST(
             where: { id: sceneId },
             include: {
                 referenceImage: true,
+                episodeLocation: true,
                 story: {
                     include: {
                         episode: true

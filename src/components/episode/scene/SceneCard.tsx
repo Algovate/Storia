@@ -73,6 +73,7 @@ export function SceneCard({
         imageUrl: scene.referenceImage?.imageUrl || undefined,
         thumbnailUrl: scene.referenceImage?.thumbnailUrl || undefined,
         isConfirmed: refConfirmed,
+        setting: scene.episodeLocation?.setting || scene.episodeLocation?.name, // Backwards compatibility for UI components
     };
 
     return (
@@ -136,16 +137,9 @@ export function SceneCard({
                             )}
                         </div>
 
-                        {/* Meta Row - Only show if has content */}
-                        {(resource.setting || resource.mood || resource.sceneReason) && (
+                        {/* Meta Row - Only show if has content and distinct from title */}
+                        {resource.mood && (
                             <div className="flex flex-wrap items-center gap-2 text-[10px]">
-                                {resource.setting && (
-                                    <div className="flex items-center text-muted-foreground">
-                                        <MapPin className="h-3 w-3 mr-1 opacity-70" />
-                                        <span>{resource.setting}</span>
-                                    </div>
-                                )}
-                                {(resource.setting && resource.mood) && <span className="text-border">|</span>}
                                 {resource.mood && (
                                     <div className="flex items-center text-muted-foreground">
                                         <span className="opacity-70 mr-1">氛围:</span>
@@ -156,7 +150,7 @@ export function SceneCard({
                         )}
 
                         {/* Description Preview (Collapsed only) */}
-                        {!isExpanded && (
+                        {!isExpanded && resource.description && !resource.description.startsWith("From scene setting") && resource.description !== resource.name && (
                             <p className="text-xs text-muted-foreground/80 line-clamp-1 mt-0.5 font-light">
                                 {resource.description}
                             </p>

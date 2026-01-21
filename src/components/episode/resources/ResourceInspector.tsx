@@ -2,18 +2,9 @@
 import { Button } from "@/components/ui/Button";
 import { ScrollArea, Separator, Badge } from "@/components/ui";
 // import type { SeriesCharacter } from "@prisma/client";
-import type { Character, SeriesItem, EpisodeItem, EpisodeLocation, SeriesLocation, SeriesCharacter } from "@/types/episode";
+import type { Character, SeriesItem, EpisodeItem, EpisodeLocation, SeriesLocation, SeriesCharacter, InspectableItem } from "@/types/episode";
 import { MapPin, Users, Package, Edit2, Trash2, ArrowDownToLine, ArrowUpToLine, Upload, Image as ImageIcon, Library, Loader2 } from "lucide-react";
 import Image from "next/image";
-
-// Union type for all possible selectable items
-export type InspectableItem =
-    | (EpisodeLocation & { type: "episode-location" })
-    | (SeriesLocation & { type: "series-location" })
-    | (Character & { type: "episode-character" })
-    | (SeriesCharacter & { type: "series-character" })
-    | (EpisodeItem & { type: "episode-item" })
-    | (SeriesItem & { type: "series-item" });
 
 interface ResourceInspectorProps {
     item: InspectableItem | null;
@@ -115,7 +106,7 @@ export function ResourceInspector({
                                     {isSeries ? "系列库" : "本集"}
                                 </Badge>
                                 <span className="text-xs opacity-80 truncate">
-                                    {isCharacter ? "角色" : isItem ? "物品" : (item as any).setting || "场景"}
+                                    {isCharacter ? "角色" : isItem ? "物品" : "地点"}
                                 </span>
                             </div>
                         </div>

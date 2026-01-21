@@ -1,4 +1,4 @@
-import { ActionTooltip } from "@/components/ui/ActionTooltip";
+
 import { Badge, Button, Input } from "@/components/ui";
 import { CompactSelect } from "@/components/ui/CompactSelect";
 import { cn } from "@/lib/infra/utils";
@@ -92,11 +92,7 @@ export function SceneLocationCard({
                 )}
 
                 {/* Mood/Setting Grid (Edit) */}
-                <div className="grid grid-cols-2 gap-3 px-1 pt-1">
-                    <div>
-                        <label className="text-[9px] text-muted-foreground mb-1 block">场景细节</label>
-                        <Input value={setting || ""} onChange={(e) => onSettingChange(e.target.value)} placeholder="例: 雨夜" className="h-7 text-xs bg-muted/20" />
-                    </div>
+                <div className="px-1 pt-1">
                     <div>
                         <label className="text-[9px] text-muted-foreground mb-1 block">氛围</label>
                         <Input value={mood || ""} onChange={(e) => onMoodChange(e.target.value)} placeholder="例: 压抑" className="h-7 text-xs bg-muted/20" />
@@ -134,11 +130,10 @@ export function SceneLocationCard({
                             <span className="text-xs font-medium text-foreground group-hover:text-primary transition-colors">{selectedLocation.name}</span>
                             <ArrowUpRight className="h-3 w-3 text-muted-foreground/50 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </div>
+                        {/* View Mode: Only show setting if distinct from location name */}
                         <div className="flex items-center gap-2 mt-0.5">
-                            {setting && <span className="text-[10px] text-muted-foreground">{setting}</span>}
                             {mood && (
                                 <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                                    {setting && <span className="opacity-30">|</span>}
                                     <Sparkles className="h-2.5 w-2.5 opacity-60" />
                                     <span>{mood}</span>
                                 </div>

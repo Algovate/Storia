@@ -24,7 +24,6 @@ function scenesEqual(a: Scene[], b: Scene[]): boolean {
         return (
             sceneA.description === sceneB.description &&
             sceneA.mood === sceneB.mood &&
-            sceneA.setting === sceneB.setting &&
             sceneA.episodeLocationId === sceneB.episodeLocationId &&
             sceneA.referenceImage?.imageUrl === sceneB.referenceImage?.imageUrl
         );

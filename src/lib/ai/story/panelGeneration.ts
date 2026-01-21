@@ -115,7 +115,7 @@ export async function generatePanelsForScene(
         sceneName: scene.name,
         sceneDescription: scene.description,
         sceneMood: scene.mood,
-        sceneSetting: scene.episodeLocation?.setting || scene.episodeLocation?.name || null,
+        sceneSetting: scene.setting || '',
         sceneReason: scene.sceneReason || '未知',
         representationLabel: representationLabel,
         characterContext: characterContext,
@@ -231,7 +231,7 @@ export async function generatePanelsForScene(
                     sceneName: scene.name,
                     sceneDescription: sanitizedDesc,
                     sceneMood: scene.mood,
-                    sceneSetting: scene.episodeLocation?.setting || scene.episodeLocation?.name || null,
+                    sceneSetting: scene.setting || '',
                     sceneReason: scene.sceneReason || '未知',
                     representationLabel: representationLabel,
                     characterContext: characterContext,
@@ -324,7 +324,7 @@ export async function generatePanelsForAllScenes(
   - 名称：${scene.name || `场景 ${sceneNum}`}
   - 描述：${scene.description}
   - 氛围：${scene.mood || "未知"}
-  - 地点：${scene.episodeLocation?.setting || scene.episodeLocation?.name || "未知"}
+  - 地点：${scene.setting || "未知"}
   - 作用：${scene.sceneReason || "未知"}`;
     }).join('\n\n');
 
@@ -370,7 +370,7 @@ export async function generatePanelsForAllScenes(
         for (let i = 0; i < scenes.length; i++) {
             const sceneKey = `scene_${i + 1}`;
             const sceneData = parsed[sceneKey];
-            
+
             if (sceneData && Array.isArray(sceneData.panels)) {
                 // Post-process panels: enforce duration limits
                 const validatedPanels = sceneData.panels.map(p => {

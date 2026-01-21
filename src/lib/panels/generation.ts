@@ -37,6 +37,7 @@ interface SimpleEpisodeLocation {
     id: string;
     name: string;
     setting: string | null;
+    mood: string | null;
     imageUrl: string | null;
 }
 

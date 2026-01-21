@@ -21,7 +21,11 @@ export async function POST(
             include: {
                 story: {
                     include: {
-                        scenes: true
+                        scenes: {
+                            include: {
+                                episodeLocation: true
+                            }
+                        }
                     }
                 }
             }

@@ -33,7 +33,7 @@ export async function loadPanelDataForAnalysis(
             scenes?: {
                 id: string;
                 mood: string | null;
-                setting: string | null;
+                episodeLocation?: { setting?: string | null } | null;
             }[];
         } | null;
     },
@@ -121,7 +121,7 @@ export async function loadPanelDataForAnalysis(
             rhythmTag: p.rhythmTag,
             sceneId: p.sceneId,
             sceneMood: scene?.mood || null,
-            sceneSetting: scene?.setting || null,
+            sceneSetting: scene?.episodeLocation?.setting || null,
             imageUrl: p.imageUrl,
             imageData,
             imageMimeType,

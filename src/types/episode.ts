@@ -284,6 +284,14 @@ export interface Character {
     lastSyncDirection?: string | null;
 }
 
+export type InspectableItem =
+    | (EpisodeLocation & { type: "episode-location" })
+    | (SeriesLocation & { type: "series-location" })
+    | (Character & { type: "episode-character" })
+    | (SeriesCharacter & { type: "series-character" })
+    | (EpisodeItem & { type: "episode-item" })
+    | (SeriesItem & { type: "series-item" });
+
 export interface ReferenceImage {
     id: string;
     characterId: string;
@@ -504,7 +512,7 @@ export interface Panel {
 
     // Generation history
     generations?: GenerationHistory[];
-    
+
     // Selected generation references
     selectedImageGenerationId?: string | null;
     selectedVideoGenerationId?: string | null;

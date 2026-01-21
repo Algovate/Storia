@@ -167,7 +167,15 @@ export async function runGenerateRefsCommand(
                         story: {
                             select: {
                                 scenes: {
-                                    include: { referenceImage: true },
+                                    include: {
+                                        referenceImage: true,
+                                        episodeLocation: {
+                                            select: {
+                                                name: true,
+                                                setting: true
+                                            }
+                                        }
+                                    },
                                     orderBy: { order: 'asc' }
                                 }
                             }

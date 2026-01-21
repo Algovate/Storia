@@ -30,6 +30,7 @@ interface LocationLibraryProps {
     selectedId?: string;
     episodeId?: string;
     onImageClick?: (location: EpisodeLocation) => void;
+    onEditLocation?: (location: EpisodeLocation) => void;
 }
 
 export function LocationLibrary({
@@ -41,7 +42,8 @@ export function LocationLibrary({
     onSelect,
     selectedId,
     episodeId,
-    onImageClick
+    onImageClick,
+    onEditLocation
 }: LocationLibraryProps) {
     const toast = useToast();
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -224,11 +226,6 @@ export function LocationLibrary({
                                 onToggleExpand={() => setExpandedId(expandedId === location.id ? null : location.id)}
                                 onGenerate={() => handleGenerateImage(location.id)}
                                 onConfirm={() => handleConfirm(location.id)}
-                                onEdit={() => {
-                                    // 触发选择并展开 Inspector
-                                    onSelect?.(location);
-                                    setExpandedId(location.id);
-                                }}
                                 onImageClick={onImageClick ? () => onImageClick(location) : undefined}
                                 episodeId={episodeId}
                             />
