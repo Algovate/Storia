@@ -440,8 +440,8 @@ model Scene {
   order        Int
   name         String? // AI-generated meaningful scene name (e.g., "初遇", "决战时刻")
   description  String
-  mood         String?
-  setting      String?
+  mood         String? // Scene-specific mood (location mood is in EpisodeLocation)
+  // setting removed - location information is now in EpisodeLocation
   evidenceRefs String? // JSON: evidence references for traceability
   evidenceNote String? // Human-readable source note
   sceneReason  String? // Why this scene exists in the narrative

@@ -115,7 +115,7 @@ export async function generatePanelsForScene(
         sceneName: scene.name,
         sceneDescription: scene.description,
         sceneMood: scene.mood,
-        sceneSetting: scene.setting,
+        sceneSetting: scene.episodeLocation?.setting || scene.episodeLocation?.name || null,
         sceneReason: scene.sceneReason || '未知',
         representationLabel: representationLabel,
         characterContext: characterContext,
@@ -231,7 +231,7 @@ export async function generatePanelsForScene(
                     sceneName: scene.name,
                     sceneDescription: sanitizedDesc,
                     sceneMood: scene.mood,
-                    sceneSetting: scene.setting,
+                    sceneSetting: scene.episodeLocation?.setting || scene.episodeLocation?.name || null,
                     sceneReason: scene.sceneReason || '未知',
                     representationLabel: representationLabel,
                     characterContext: characterContext,
@@ -324,7 +324,7 @@ export async function generatePanelsForAllScenes(
   - 名称：${scene.name || `场景 ${sceneNum}`}
   - 描述：${scene.description}
   - 氛围：${scene.mood || "未知"}
-  - 地点：${scene.setting || "未知"}
+  - 地点：${scene.episodeLocation?.setting || scene.episodeLocation?.name || "未知"}
   - 作用：${scene.sceneReason || "未知"}`;
     }).join('\n\n');
 

@@ -4,8 +4,8 @@
  * Handles creation of scenes and episode locations during story parsing.
  */
 
-import { Prisma, SeriesLocation, EpisodeItem } from "@prisma/client";
-import { ParsedScene, ParsedPanel } from "@/lib/types/story";
+import type { Prisma, SeriesLocation, EpisodeItem } from "@prisma/client";
+import type { ParsedScene, ParsedPanel } from "@/lib/types/story";
 import { findBestMatch } from "../utils/seriesMatcher";
 import { serializeList } from "../utils/serialization";
 import type { SaveProgress } from "../storyService";
@@ -74,6 +74,7 @@ export async function createScenes(
         }
 
         // Create scene
+        // Note: setting is now stored in EpisodeLocation, not Scene
         const scene = await tx.scene.create({
             data: {
                 storyId: storyId,
@@ -81,7 +82,7 @@ export async function createScenes(
                 name: sceneData.name || `场景 ${i + 1}`,
                 description: sceneData.description,
                 mood: sceneData.mood,
-                setting: sceneData.setting || seriesLocation?.setting,
+                // setting removed - location information is now in EpisodeLocation
                 episodeLocationId: episodeLocationId,
                 evidenceRefs: serializeList(sceneData.evidenceRefs),
                 evidenceNote: sceneData.evidenceNote || null,
@@ -131,7 +132,7 @@ export async function createScenes(
  */
 function findSeriesLocationForScene(
     sceneData: ParsedScene,
-    index: number,
+    _index: number,
     seriesLocationMap: Map<string, SeriesLocation>
 ): { seriesLocation: SeriesLocation | undefined; matchMethod: string } {
     let seriesLocation: SeriesLocation | undefined;
@@ -195,8 +196,9 @@ async function getOrCreateEpisodeLocation(
     if (!settingKey) return null;
 
     // Check if we already created an EpisodeLocation for this setting string in this batch
-    if (createdLocations.has(settingKey)) {
-        return createdLocations.get(settingKey)!;
+    const existingLocationId = createdLocations.get(settingKey);
+    if (existingLocationId) {
+        return existingLocationId;
     }
 
     // Create new EpisodeLocation

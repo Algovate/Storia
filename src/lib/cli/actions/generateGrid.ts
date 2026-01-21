@@ -28,7 +28,7 @@ function determineImageLabel(
     // Check if it's a scene/location reference
     // Priority: referenceImage > episodeLocation
     if (panel.scene?.referenceImage?.imageUrl === url) {
-        return `scene:${panel.scene.name || panel.scene.setting || 'scene'}`;
+        return `scene:${panel.scene.name || panel.scene.episodeLocation?.name || 'scene'}`;
     }
     if (panel.scene?.episodeLocation?.imageUrl === url) {
         return `scene:${panel.scene.episodeLocation.name || 'location'}`;

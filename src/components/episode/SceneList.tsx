@@ -23,6 +23,7 @@ interface SceneListProps {
     onGenerateRef?: (sceneId: string) => void;
     onConfirmRef?: (sceneId: string) => void;
     onImageClick?: (sceneId: string) => void;
+    onInspectLocation?: (locationId: string) => void;
     locations?: EpisodeLocation[];
     episodeId?: string;
 }
@@ -44,6 +45,7 @@ export function SceneList({
     onGenerateRef,
     onConfirmRef,
     onImageClick,
+    onInspectLocation,
     locations = [],
     episodeId,
 }: SceneListProps) {
@@ -103,6 +105,7 @@ export function SceneList({
                         onImageClick={onImageClick ? () => onImageClick(scene.id) : undefined}
                         locations={locations}
                         episodeId={episodeId}
+                        onInspectLocation={onInspectLocation}
                     />
                 ))}
             </div>

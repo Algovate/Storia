@@ -357,8 +357,11 @@ async function syncLocations(
             if (scene.name) {
                 sceneByName.set(normalizeKey(scene.name), scene);
             }
-            if (scene.setting) {
-                sceneBySetting.set(normalizeKey(scene.setting), scene);
+            // Use episodeLocation.setting instead of scene.setting
+            if (scene.episodeLocation?.setting) {
+                sceneBySetting.set(normalizeKey(scene.episodeLocation.setting), scene);
+            } else if (scene.episodeLocation?.name) {
+                sceneBySetting.set(normalizeKey(scene.episodeLocation.name), scene);
             }
         }
 
@@ -389,7 +392,7 @@ async function syncLocations(
                         episodeId,
                         name: loc.name,
                         description: loc.description,
-                        setting: scene.setting || loc.setting,
+                        setting: loc.setting, // setting comes from SeriesLocation, not Scene
                         mood: scene.mood || loc.mood,
                         imageUrl: loc.imageUrl,
                         thumbnailUrl: loc.thumbnailUrl,
@@ -429,9 +432,7 @@ async function syncLocations(
             if (isBlank(scene.description) && loc.description) {
                 updateData.description = loc.description;
             }
-            if (isBlank(scene.setting) && loc.setting) {
-                updateData.setting = loc.setting;
-            }
+            // setting removed from Scene - location information is now in EpisodeLocation
             if (isBlank(scene.mood) && loc.mood) {
                 updateData.mood = loc.mood;
             }

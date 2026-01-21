@@ -67,6 +67,12 @@ export default function StoryPage({ params }: StoryPageProps) {
     });
 
     const [isResourceLibraryOpen, setIsResourceLibraryOpen] = useState(false);
+    const [inspectLocationId, setInspectLocationId] = useState<string | null>(null);
+
+    const handleInspectLocation = (locationId: string) => {
+        setInspectLocationId(locationId);
+        setIsResourceLibraryOpen(true);
+    };
 
     const { setParseResult, hasParsed } = useParseResultSync({
         characters,
@@ -209,12 +215,16 @@ export default function StoryPage({ params }: StoryPageProps) {
                     sceneCount={scenes.scenes.length}
                     scenes={scenes}
                     locations={locations.locations}
+                    onInspectLocation={handleInspectLocation}
                 />
             </main>
 
             <ResourceLibraryDialog
                 isOpen={isResourceLibraryOpen}
-                onOpenChange={setIsResourceLibraryOpen}
+                onOpenChange={(open) => {
+                    setIsResourceLibraryOpen(open);
+                    if (!open) setInspectLocationId(null);
+                }}
                 episodeId={episodeId}
                 seriesId={episode?.seriesId || null}
                 locations={locations.locations}
@@ -228,6 +238,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                 onUpdateItem={items.handleUpdateItem}
                 onDeleteItem={items.handleDeleteItem}
                 onRefreshItems={items.fetchItems}
+                highlightId={inspectLocationId}
             />
 
             <CharacterImageModal

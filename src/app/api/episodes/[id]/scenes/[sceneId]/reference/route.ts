@@ -54,7 +54,7 @@ export async function POST(
                 metadata: JSON.stringify({
                     sceneId,
                     description: scene.description,
-                    setting: scene.setting,
+                    setting: scene.episodeLocation?.setting || scene.episodeLocation?.name || null,
                     mood: scene.mood,
                     imageGenModel: episode.imageGenModel,
                     aspectRatio: episode.aspectRatio,

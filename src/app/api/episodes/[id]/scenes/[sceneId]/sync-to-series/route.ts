@@ -33,12 +33,13 @@ export async function POST(
         }
 
         // Update the series location with scene data
+        // Note: setting now comes from EpisodeLocation, not Scene
         const updated = await prisma.seriesLocation.update({
             where: { id: scene.episodeLocation.seriesLocationId },
             data: {
                 name: scene.name || undefined,
                 description: scene.description,
-                setting: scene.setting,
+                setting: scene.episodeLocation.setting || undefined,
                 mood: scene.mood,
                 // Sync image from referenceImage
                 imageUrl: scene.referenceImage?.imageUrl || undefined,

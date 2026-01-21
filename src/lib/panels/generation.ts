@@ -465,10 +465,11 @@ export async function processSinglePanel(
     }
 
     // Build Scene Context
+    // Location information now comes from EpisodeLocation only
     const sceneContext: SceneContext | null = panel.scene ? {
         description: panel.scene.description,
-        mood: panel.scene.mood,
-        location: (panel.scene.episodeLocation?.setting || panel.scene.episodeLocation?.name) || panel.scene.setting // Prefer linked location setting, then name, then scene setting
+        mood: panel.scene.mood || panel.scene.episodeLocation?.mood || null,
+        location: (panel.scene.episodeLocation?.setting || panel.scene.episodeLocation?.name) || null
     } : null;
 
     // Build Item Contexts

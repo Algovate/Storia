@@ -85,8 +85,9 @@ export async function runScenesCommand(episodeId: string, options: ScenesCommand
             name: scene.name || `Scene ${scene.order + 1}`,
             description: scene.description,
             mood: scene.mood || null,
-            setting: scene.setting || null,
+            // setting removed - location information is now in EpisodeLocation
             locationName: scene.episodeLocation?.name || null,
+            locationSetting: scene.episodeLocation?.setting || null,
             fromSeriesLocation: !!scene.episodeLocation?.seriesLocationId,
             panelCount: scene.panels.length,
             hasReferenceImage: !!scene.referenceImage?.imageUrl && scene.referenceImage.isConfirmed
@@ -107,7 +108,7 @@ export async function runScenesCommand(episodeId: string, options: ScenesCommand
 
                 for (const scene of scenes) {
                     const hasRef = scene.referenceImage?.imageUrl && scene.referenceImage.isConfirmed ? '🖼️ ' : '';
-                    const locationName = scene.episodeLocation?.name || scene.setting || 'No Location';
+                    const locationName = scene.episodeLocation?.name || scene.episodeLocation?.setting || 'No Location';
                     const locSrc = scene.episodeLocation?.seriesLocationId ? '(S)' : '';
 
                     console.log(`\x1b[1m#${scene.order + 1}\x1b[0m ${hasRef} \x1b[36m${scene.name || 'Untitled'}\x1b[0m | @${locationName}${locSrc} | \x1b[33m${scene.panels.length} panels\x1b[0m`);
@@ -195,7 +196,7 @@ export async function runGenerateRefsCommand(
             createTaskMetadata: (scene, episode) => ({
                 sceneId: scene.id,
                 description: scene.description,
-                setting: scene.setting,
+                setting: scene.episodeLocation?.setting || scene.episodeLocation?.name || null,
                 mood: scene.mood,
                 imageGenModel: episode.imageGenModel,
                 aspectRatio: episode.aspectRatio,

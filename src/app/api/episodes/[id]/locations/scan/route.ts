@@ -45,13 +45,15 @@ export async function POST(
         const settingToScenes = new Map<string, string[]>(); // setting -> sceneIds[]
 
         for (const scene of episode.story.scenes) {
-            if (scene.setting) {
-                const setting = scene.setting.trim();
-                if (setting) {
-                    uniqueSettings.add(setting);
-                    const list = settingToScenes.get(setting) || [];
+            // Use episodeLocation.setting instead of scene.setting
+            const setting = scene.episodeLocation?.setting || scene.episodeLocation?.name;
+            if (setting) {
+                const trimmed = setting.trim();
+                if (trimmed) {
+                    uniqueSettings.add(trimmed);
+                    const list = settingToScenes.get(trimmed) || [];
                     list.push(scene.id);
-                    settingToScenes.set(setting, list);
+                    settingToScenes.set(trimmed, list);
                 }
             }
         }

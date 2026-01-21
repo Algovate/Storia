@@ -792,7 +792,7 @@ export async function processStoryParsingSync(
                             action: panel.action || "",
                             characters: characters,
                             dialogue: panel.dialogue || null,
-                            setting: scene.setting || null,
+                            setting: scene.episodeLocation?.setting || scene.episodeLocation?.name || null,
                         };
                     });
 
@@ -855,7 +855,7 @@ export async function processStoryParsingSync(
                             const expanded = await expandPanelActionIfNeeded(panel.action, {
                                 characters: characters,
                                 dialogue: panel.dialogue || undefined,
-                                setting: scene.setting || undefined,
+                                setting: scene.episodeLocation?.setting || scene.episodeLocation?.name || undefined,
                                 sanitizationConfig: {
                                     episode: episodeSanitizationConfig,
                                     series: seriesSanitizationConfig,

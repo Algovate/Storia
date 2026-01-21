@@ -1,6 +1,7 @@
 import { generatePanelImage } from '@/lib/ai/imageGenerator';
 import { getStyleContext } from '@/lib/style/composer';
 import { loadPublicImageAsBase64 } from '@/lib/image/operations';
+import { getSceneLocationSetting, getSceneMood } from '@/lib/scene/utils';
 import type { StepOutput } from './types';
 import { savePanelImage, saveImageWithInfo, formatElapsedTime, extractErrorMessage, logImageGenerationApiCall, formatSuccessMessage, logFilePath } from './utils';
 
@@ -181,7 +182,7 @@ async function loadItemContexts(
 /**
  * Build scene context from panel scene data
  * Matches the logic from processSinglePanel in panels/generation.ts
- * Priority for location: episodeLocation.setting > episodeLocation.name > scene.setting
+ * Location information now comes from EpisodeLocation only
  */
 function buildSceneContext(panel: any): {
     description: string;
@@ -194,9 +195,9 @@ function buildSceneContext(panel: any): {
 
     return {
         description: panel.scene.description,
-        mood: panel.scene.mood,
-        // Prefer linked location setting, then name, then scene setting
-        location: (panel.scene.episodeLocation?.setting || panel.scene.episodeLocation?.name) || panel.scene.setting || null,
+        mood: getSceneMood(panel.scene),
+        // Location setting comes from EpisodeLocation only
+        location: getSceneLocationSetting(panel.scene),
     };
 }
 

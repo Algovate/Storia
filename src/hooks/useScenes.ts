@@ -92,7 +92,7 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
                 {
                     description: scene.description,
                     mood: scene.mood,
-                    setting: scene.setting,
+                    // setting removed - location information is now in EpisodeLocation
                     evidenceRefs: scene.evidenceRefs ?? null,
                     evidenceNote: scene.evidenceNote ?? null,
                     sceneReason: scene.sceneReason ?? null,
@@ -121,7 +121,7 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
         return (
             scene.description !== original.description ||
             scene.mood !== original.mood ||
-            scene.setting !== original.setting ||
+            // setting removed - location information is now in EpisodeLocation
             scene.evidenceRefs !== original.evidenceRefs ||
             scene.evidenceNote !== original.evidenceNote ||
             scene.sceneReason !== original.sceneReason ||

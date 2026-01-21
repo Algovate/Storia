@@ -20,6 +20,7 @@ interface StoryEditorProps {
     sceneCount: number;
     scenes: ReturnType<typeof useScenes>;
     locations?: EpisodeLocation[];
+    onInspectLocation?: (locationId: string) => void;
 }
 
 export type StoryViewMode = "text" | "enhanced";
@@ -32,6 +33,7 @@ export function StoryEditor({
     sceneCount,
     scenes,
     locations = [],
+    onInspectLocation,
 }: StoryEditorProps) {
     // Simplified: Always use workbench mode, no toggle needed
     const [viewMode, setViewMode] = useState<StoryViewMode>("enhanced");
@@ -169,6 +171,7 @@ export function StoryEditor({
                                     onImageClick={handleSceneClick}
                                     locations={locations}
                                     episodeId={episodeId}
+                                    onInspectLocation={onInspectLocation}
                                 />
                             )}
                         </div>

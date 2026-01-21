@@ -238,7 +238,7 @@ export interface Scene {
     name?: string | null;
     description: string;
     mood: string | null;
-    setting: string | null;
+    // setting removed - location information is now in EpisodeLocation
     episodeLocationId?: string | null;
     episodeLocation?: (EpisodeLocation & { seriesLocation?: SeriesLocation | null }) | null;
     referenceImage?: SceneReferenceImage | null;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { Upload, Image as ImageIcon, Loader2, X } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
@@ -40,6 +40,7 @@ interface ResourceLibraryDialogProps {
     onRefreshItems?: () => void;
     onDeleteLocation: (locationId: string) => Promise<void>;
     onDeleteItem: (itemId: string) => Promise<void>;
+    highlightId?: string | null;
 }
 
 export function ResourceLibraryDialog({
@@ -57,7 +58,8 @@ export function ResourceLibraryDialog({
     onRefreshLocations,
     onRefreshItems,
     onDeleteLocation,
-    onDeleteItem
+    onDeleteItem,
+    highlightId
 }: ResourceLibraryDialogProps) {
     const { seriesLocations, isLoading: isSeriesLoading, refresh: refreshSeries } = useSeriesLocations({ seriesId: seriesId || "" });
     const { seriesItems, isLoading: isSeriesItemsLoading, refresh: refreshSeriesItems } = useSeriesItems({ seriesId: seriesId || "" });
@@ -67,6 +69,17 @@ export function ResourceLibraryDialog({
     // State
     const [selectedCategory, setSelectedCategory] = useState<ResourceCategory>(seriesId ? "series-locations" : "episode-locations");
     const [selectedItem, setSelectedItem] = useState<InspectableItem | null>(null);
+
+    // Auto-select item when highlightId changes
+    useEffect(() => {
+        if (highlightId) {
+            const loc = locations.find(l => l.id === highlightId);
+            if (loc) {
+                setSelectedCategory("episode-locations");
+                setSelectedItem({ ...loc, type: "episode-location" });
+            }
+        }
+    }, [highlightId, locations]);
     const [editingResource, setEditingResource] = useState<InspectableItem | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isGenerating, setIsGenerating] = useState(false);

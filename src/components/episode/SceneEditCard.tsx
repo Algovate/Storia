@@ -63,7 +63,7 @@ export function SceneEditCard({
                         </div>
                         <div className="min-w-0 flex-1">
                             <div className="font-semibold text-sm">
-                                {isEditing ? "编辑场景" : scene.setting || "未知地点"}
+                                {isEditing ? "编辑场景" : scene.episodeLocation?.name || scene.episodeLocation?.setting || "未知地点"}
                             </div>
                             {!isEditing && (
                                 <div className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
@@ -115,18 +115,18 @@ export function SceneEditCard({
                 {isEditing ? (
                     /* Editing mode: show all fields */
                     <div className="space-y-3">
-                        {/* Setting */}
+                        {/* Location - Note: setting is now managed through EpisodeLocation, not Scene */}
                         <div>
                             <label className="text-xs font-medium text-muted-foreground mb-1.5 block flex items-center gap-1">
                                 <MapPin className="h-3 w-3" />
                                 地点
                             </label>
-                            <Input
-                                value={scene.setting || ""}
-                                onChange={(e) => onChange("setting", e.target.value || null)}
-                                className="text-sm"
-                                placeholder="场景发生的地点..."
-                            />
+                            <div className="text-sm text-muted-foreground p-2 bg-muted rounded">
+                                {scene.episodeLocation?.name || scene.episodeLocation?.setting || "未关联地点"}
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1">
+                                地点信息现在通过地点资源管理，请在地点库中编辑
+                            </p>
                         </div>
 
                         {/* Description */}
@@ -204,10 +204,10 @@ export function SceneEditCard({
                 ) : (
                     /* View mode: show summary */
                     <div className="space-y-2">
-                        {scene.setting && (
+                        {(scene.episodeLocation?.name || scene.episodeLocation?.setting) && (
                             <div className="flex items-center gap-2 text-xs">
                                 <MapPin className="h-3 w-3 text-muted-foreground" />
-                                <span className="text-muted-foreground">{scene.setting}</span>
+                                <span className="text-muted-foreground">{scene.episodeLocation?.name || scene.episodeLocation?.setting}</span>
                             </div>
                         )}
                         {scene.mood && (

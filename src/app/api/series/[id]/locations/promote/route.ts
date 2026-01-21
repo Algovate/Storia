@@ -53,7 +53,7 @@ export async function POST(
         }
 
         // Check if a series location with this name already exists
-        const locationName = scene.name || scene.setting || `场景 ${sceneId.slice(-4)}`;
+        const locationName = scene.name || scene.episodeLocation?.name || scene.episodeLocation?.setting || `场景 ${sceneId.slice(-4)}`;
         const existing = await prisma.seriesLocation.findFirst({
             where: { seriesId, name: locationName },
         });
@@ -67,7 +67,7 @@ export async function POST(
                 seriesId,
                 name: locationName,
                 description: scene.description,
-                setting: scene.setting,
+                setting: scene.episodeLocation?.setting || undefined,
                 mood: scene.mood,
                 imageUrl: scene.referenceImage?.imageUrl,
                 thumbnailUrl: scene.referenceImage?.thumbnailUrl,
@@ -92,7 +92,7 @@ export async function POST(
                     episodeId,
                     name: locationName,
                     description: scene.description,
-                    setting: scene.setting,
+                    setting: scene.episodeLocation?.setting || undefined,
                     mood: scene.mood,
                     imageUrl: scene.referenceImage?.imageUrl,
                     thumbnailUrl: scene.referenceImage?.thumbnailUrl,
@@ -109,7 +109,7 @@ export async function POST(
                     seriesLocationId: seriesLocation.id,
                     // Update other fields if they're missing
                     description: episodeLocation.description || scene.description,
-                    setting: episodeLocation.setting || scene.setting,
+                    setting: episodeLocation.setting || seriesLocation.setting,
                     mood: episodeLocation.mood || scene.mood,
                     imageUrl: episodeLocation.imageUrl || scene.referenceImage?.imageUrl,
                     thumbnailUrl: episodeLocation.thumbnailUrl || scene.referenceImage?.thumbnailUrl,

@@ -67,9 +67,9 @@ export function ScenePanelPreview({
                                             <div className="text-sm font-medium text-foreground mb-1 leading-tight">
                                                 {scene.name || `场景 ${scene.order + 1}`}
                                             </div>
-                                            {scene.setting && (
+                                            {(scene.episodeLocation?.name || scene.episodeLocation?.setting) && (
                                                 <div className="text-xs text-muted-foreground line-clamp-2">
-                                                    {scene.setting}
+                                                    {scene.episodeLocation?.name || scene.episodeLocation?.setting}
                                                 </div>
                                             )}
                                         </div>

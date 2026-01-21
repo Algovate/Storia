@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { MapPin, Film, Package, ShieldCheck, Edit2, Save } from "lucide-react";
+import { Film, MapPin, Image as ImageIcon } from "lucide-react";
+import { cn } from "@/lib/infra/utils";
 import { ResourceCard } from "../resources/ResourceCard";
 import type { Scene, EpisodeLocation } from "@/types/episode";
-import { Button, Badge, Textarea, Input } from "@/components/ui";
-import { CompactSelect } from "@/components/ui/CompactSelect";
+import { Badge, Button } from "@/components/ui";
+import { SceneLocationCard } from "./SceneLocationCard";
+import { SceneScriptSection } from "./SceneScriptSection";
 
 export interface SceneCardProps {
     scene: Scene;
@@ -21,6 +23,7 @@ export interface SceneCardProps {
     onGenerateRef?: () => void;
     onConfirmRef?: () => void;
     onImageClick?: () => void;
+    onInspectLocation?: (locationId: string) => void;
     locations?: EpisodeLocation[];
     episodeId?: string;
 }
@@ -54,6 +57,7 @@ export function SceneCard({
     onGenerateRef,
     onConfirmRef,
     onImageClick,
+    onInspectLocation,
     locations = [],
     episodeId,
 }: SceneCardProps) {
@@ -112,201 +116,93 @@ export function SceneCard({
                 }
             }}
             editButtonLabel="编辑场景"
-            renderHeader={(resource) => (
-                <>
-                    <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-sm truncate text-foreground/90">
-                            {resource.name}
-                        </h4>
-                        {panelCount > 0 && (
-                            <Badge variant="secondary" className="h-4 px-1.5 text-[9px] bg-cyan-500/10 text-cyan-600 border-cyan-500/30">
-                                <Film className="h-2.5 w-2.5 mr-0.5" />
-                                {generatedPanels}/{panelCount}
-                            </Badge>
-                        )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
-                        {resource.setting && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/70 px-1.5 py-0.5">
-                                <MapPin className="h-3 w-3" />
-                                {resource.setting}
+            renderHeader={(res) => {
+                const resource = res as any;
+                return (
+                    <div className="flex flex-col gap-1.5 min-w-0">
+                        {/* Title Row */}
+                        <div className="flex items-center gap-2.5">
+                            <span className="font-mono text-[10px] text-muted-foreground/60 w-5">
+                                #{resource.order + 1}
                             </span>
-                        )}
-                        {resource.mood && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/70 px-1.5 py-0.5">
-                                {resource.mood}
-                            </span>
-                        )}
-                        {resource.sceneReason && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/70 px-1.5 py-0.5">
-                                <ShieldCheck className="h-3 w-3" />
-                                已记录理由
-                            </span>
-                        )}
-                        {resource.items && resource.items.length > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/70 px-1.5 py-0.5">
-                                <Package className="h-3 w-3" />
-                                {resource.items.length} 物品
-                            </span>
-                        )}
-                    </div>
-                    <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
-                        {resource.description}
-                    </p>
-                </>
-            )}
-            renderDetails={(resource) => (
-                <>
-                    {isEditing ? (
-                        <div className="space-y-3">
-                            {/* Name */}
-                            <div>
-                                <label className="text-xs font-medium text-muted-foreground mb-1 block">场景名称</label>
-                                <Input
-                                    value={resource.name || ""}
-                                    onChange={(e) => onChange("name", e.target.value)}
-                                    placeholder="例如：咖啡厅对话"
-                                    className="text-sm"
-                                />
-                            </div>
-
-                            {/* Description */}
-                            <div>
-                                <label className="text-xs font-medium text-muted-foreground mb-1 block">场景描述</label>
-                                <Textarea
-                                    value={resource.description || ""}
-                                    onChange={(e) => onChange("description", e.target.value)}
-                                    placeholder="场景的详细描述..."
-                                    rows={3}
-                                    className="text-sm"
-                                />
-                            </div>
-
-                            {/* Location Select */}
-                            {locations.length > 0 && (
-                                <div>
-                                    <CompactSelect
-                                        label="地点"
-                                        value={resource.episodeLocationId || ""}
-                                        onChange={(value) => onChange("episodeLocationId", value || null)}
-                                        options={[
-                                            { value: "", label: "未指定" },
-                                            ...locations.map(loc => ({
-                                                value: loc.id,
-                                                label: loc.name
-                                            }))
-                                        ]}
-                                    />
-                                </div>
+                            <h4 className="font-semibold text-sm text-foreground truncate">
+                                {resource.name}
+                            </h4>
+                            {panelCount > 0 && (
+                                <Badge variant="secondary" className="h-4 px-1.5 rounded-sm text-[9px] font-normal bg-primary/5 text-primary border-primary/20">
+                                    <Film className="h-2.5 w-2.5 mr-1 opacity-70" />
+                                    {generatedPanels}/{panelCount}
+                                </Badge>
                             )}
+                        </div>
 
-                            {/* Setting & Mood */}
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="text-xs font-medium text-muted-foreground mb-1 block">场景</label>
-                                    <Input
-                                        value={resource.setting || ""}
-                                        onChange={(e) => onChange("setting", e.target.value)}
-                                        placeholder="例如：室内/室外"
-                                        className="text-sm"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="text-xs font-medium text-muted-foreground mb-1 block">氛围</label>
-                                    <Input
-                                        value={resource.mood || ""}
-                                        onChange={(e) => onChange("mood", e.target.value)}
-                                        placeholder="例如：紧张、轻松"
-                                        className="text-sm"
-                                    />
-                                </div>
+                        {/* Meta Row - Only show if has content */}
+                        {(resource.setting || resource.mood || resource.sceneReason) && (
+                            <div className="flex flex-wrap items-center gap-2 text-[10px]">
+                                {resource.setting && (
+                                    <div className="flex items-center text-muted-foreground">
+                                        <MapPin className="h-3 w-3 mr-1 opacity-70" />
+                                        <span>{resource.setting}</span>
+                                    </div>
+                                )}
+                                {(resource.setting && resource.mood) && <span className="text-border">|</span>}
+                                {resource.mood && (
+                                    <div className="flex items-center text-muted-foreground">
+                                        <span className="opacity-70 mr-1">氛围:</span>
+                                        <span>{resource.mood}</span>
+                                    </div>
+                                )}
                             </div>
+                        )}
 
-                            {/* Action Buttons */}
-                            <div className="flex gap-2 pt-2">
-                                <Button
-                                    size="sm"
-                                    onClick={onSave}
-                                    disabled={isSaving || !hasUnsaved}
-                                    className="flex-1"
-                                >
-                                    <Save className="h-3.5 w-3.5 mr-2" />
+                        {/* Description Preview (Collapsed only) */}
+                        {!isExpanded && (
+                            <p className="text-xs text-muted-foreground/80 line-clamp-1 mt-0.5 font-light">
+                                {resource.description}
+                            </p>
+                        )}
+                    </div>
+                )
+            }}
+            renderDetails={(res) => {
+                const resource = res as any;
+                return (
+                    <div className="pt-2 flex flex-col gap-5">
+                        {/* SECTION 1: SCRIPT (Name & Description) */}
+                        <SceneScriptSection
+                            isEditing={isEditing}
+                            name={resource.name}
+                            description={resource.description}
+                            onNameChange={(val) => onChange("name", val)}
+                            onDescriptionChange={(val) => onChange("description", val)}
+                        />
+
+                        {/* SECTION 2: STAGE (Location & Atmosphere) */}
+                        <SceneLocationCard
+                            isEditing={isEditing}
+                            locationId={resource.episodeLocationId}
+                            setting={resource.setting}
+                            mood={resource.mood}
+                            locations={locations}
+                            onLocationChange={(val) => onChange("episodeLocationId", val)}
+                            onSettingChange={(val) => onChange("setting", val)}
+                            onMoodChange={(val) => onChange("mood", val)}
+                            onInspectLocation={onInspectLocation}
+                        />
+
+                        {/* Actions Row (Edit Mode Only) */}
+                        {isEditing && (
+                            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/40">
+                                <Button size="sm" variant="ghost" onClick={onCancel} disabled={isSaving} className="h-8 text-xs">取消</Button>
+                                <Button size="sm" onClick={onSave} disabled={isSaving || !hasUnsaved} className="h-8 text-xs bg-primary text-primary-foreground shadow-sm hover:shadow transition-all">
                                     {isSaving ? "保存中..." : "保存修改"}
                                 </Button>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={onCancel}
-                                    disabled={isSaving}
-                                    className="flex-1"
-                                >
-                                    取消
-                                </Button>
                             </div>
-                        </div>
-                    ) : (
-                        <div className="space-y-3">
-                            {/* Display Details */}
-                            {resource.description && (
-                                <div>
-                                    <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">描述</div>
-                                    <p className="text-sm text-foreground/90 leading-relaxed">{resource.description}</p>
-                                </div>
-                            )}
-
-                            {/* Scene Metadata */}
-                            <div className="grid grid-cols-2 gap-3 text-xs">
-                                {resource.setting && (
-                                    <div>
-                                        <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">场景</div>
-                                        <p className="text-foreground/90">{resource.setting}</p>
-                                    </div>
-                                )}
-                                {resource.mood && (
-                                    <div>
-                                        <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">氛围</div>
-                                        <p className="text-foreground/90">{resource.mood}</p>
-                                    </div>
-                                )}
-                                {panelCount > 0 && (
-                                    <div>
-                                        <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">分镜</div>
-                                        <p className="text-foreground/90">{generatedPanels}/{panelCount} 已生成</p>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Scene Reason */}
-                            {resource.sceneReason && (
-                                <div>
-                                    <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">场景理由</div>
-                                    <p className="text-sm text-foreground/90 leading-relaxed bg-muted/30 p-2 rounded">{resource.sceneReason}</p>
-                                </div>
-                            )}
-                        </div>
-                    )}
-                </>
-            )}
-            renderBadges={(resource) => (
-                <>
-                    {resource.setting && (
-                        <Badge variant="secondary" className="text-xs bg-blue-500/10 text-blue-600 border-blue-500/30">
-                            场景: {resource.setting}
-                        </Badge>
-                    )}
-                    {resource.mood && (
-                        <Badge variant="secondary" className="text-xs bg-indigo-500/10 text-indigo-600 border-indigo-500/30">
-                            氛围: {resource.mood}
-                        </Badge>
-                    )}
-                    {panelCount > 0 && (
-                        <Badge variant="secondary" className="text-xs bg-cyan-500/10 text-cyan-600 border-cyan-500/30">
-                            <Film className="h-3 w-3 mr-1" />
-                            {generatedPanels}/{panelCount} 分镜
-                        </Badge>
-                    )}
-                </>
-            )}
+                        )}
+                    </div>
+                );
+            }}
+            renderBadges={() => null} // No badges in footer, moved to header or inline
         />
     );
 }

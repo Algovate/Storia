@@ -428,7 +428,7 @@ export async function prepareVideoGenerationContext(
     if (panel.scene?.referenceImage?.imageUrl) {
         relatedReferenceImages.push({
             data: panel.scene.referenceImage.imageUrl,
-            label: `Scene: ${panel.scene.name || panel.scene.setting || 'Scene'}`,
+            label: `Scene: ${panel.scene.name || panel.scene.episodeLocation?.name || 'Scene'}`,
             mimeType: "image/png"
         });
     } else if (panel.scene?.episodeLocation?.imageUrl) {
