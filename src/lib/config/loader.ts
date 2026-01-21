@@ -659,6 +659,7 @@ export function getStoryParseTemplatesConfig(): StoryParseTemplatesConfig {
                 'analyze-characters.yaml': 'analyzeCharacters',
                 'analyze-items.yaml': 'analyzeItems',
                 'analyze-characters-and-items.yaml': 'analyzeCharactersAndItems',
+                'analyze-resources.yaml': 'analyzeResources',
                 'split-scenes.yaml': 'splitScenes',
                 'generate-panels-for-scene.yaml': 'generatePanelsForScene',
                 'generate-panels-for-all-scenes.yaml': 'generatePanelsForAllScenes',
@@ -666,6 +667,7 @@ export function getStoryParseTemplatesConfig(): StoryParseTemplatesConfig {
                 'expand-panel-action.yaml': 'expandPanelAction',
                 'expand-panel-actions-batch.yaml': 'expandPanelActionsBatch',
             };
+
 
             for (const filename of templateFiles) {
                 const templateName = filenameToTemplateName[filename];

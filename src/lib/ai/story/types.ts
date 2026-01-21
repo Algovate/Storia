@@ -125,6 +125,22 @@ export interface AnalyzedCharacter {
 }
 
 /**
+ * Location information extracted from story by AI
+ */
+export interface AnalyzedLocation {
+    /** Location name */
+    name: string;
+    /** Location description */
+    description: string;
+    /** Physical setting details */
+    setting: string;
+    /** Atmosphere/mood of the location */
+    mood?: string;
+    /** Reference to series location if applicable */
+    seriesLocationRef?: string;
+}
+
+/**
  * Item (Prop/Object) information extracted from story by AI
  */
 export interface AnalyzedItem {

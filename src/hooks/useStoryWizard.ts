@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import type { AnalyzedCharacter, AnalyzedScene } from "@/lib/ai/story/types";
+import type { AnalyzedCharacter, AnalyzedScene, AnalyzedLocation, AnalyzedItem } from "@/lib/ai/story/types";
 import * as wizardApi from "@/lib/wizard/wizardApiClient";
 import { apiGet } from "@/lib/utils/apiClient";
 
@@ -13,10 +13,13 @@ export type WizardStep = 1 | 2 | 3;
 export interface WizardState {
     currentStep: WizardStep;
     storyText: string;
+    // Resource states
     characters: AnalyzedCharacter[];
+    locations: AnalyzedLocation[];
+    items: AnalyzedItem[];
     scenes: AnalyzedScene[];
     // Loading states per step
-    isAnalyzingCharacters: boolean;
+    isAnalyzingResources: boolean;
     isSplittingScenes: boolean;
     isGeneratingPanels: boolean;
     // Error states
@@ -27,8 +30,10 @@ const initialState: WizardState = {
     currentStep: 1,
     storyText: "",
     characters: [],
+    locations: [],
+    items: [],
     scenes: [],
-    isAnalyzingCharacters: false,
+    isAnalyzingResources: false,
     isSplittingScenes: false,
     isGeneratingPanels: false,
     error: null,
@@ -38,22 +43,11 @@ const initialState: WizardState = {
  * Custom hook for managing story wizard state and operations
  * 
  * This hook orchestrates the multi-step wizard flow for importing and analyzing
- * story content, including character analysis, scene splitting, and panel generation.
+ * story content, including resource analysis (characters, locations, items),
+ * scene splitting, and panel generation.
  * 
  * @param episodeId - The episode ID for which the wizard is running
  * @returns Wizard state and action methods
- * 
- * @example
- * ```tsx
- * const wizard = useStoryWizard(episodeId);
- * 
- * // Analyze characters from story text
- * await wizard.analyzeCharacters();
- * 
- * // Navigate between steps
- * wizard.nextStep();
- * wizard.prevStep();
- * ```
  */
 export function useStoryWizard(episodeId: string) {
     const [state, setState] = useState<WizardState>(initialState);
@@ -107,6 +101,14 @@ export function useStoryWizard(episodeId: string) {
         setState((prev) => ({ ...prev, characters }));
     }, []);
 
+    const setLocations = useCallback((locations: AnalyzedLocation[]) => {
+        setState((prev) => ({ ...prev, locations }));
+    }, []);
+
+    const setItems = useCallback((items: AnalyzedItem[]) => {
+        setState((prev) => ({ ...prev, items }));
+    }, []);
+
     const setScenes = useCallback((scenes: AnalyzedScene[]) => {
         setState((prev) => ({ ...prev, scenes }));
     }, []);
@@ -138,27 +140,29 @@ export function useStoryWizard(episodeId: string) {
     }, []);
 
     /**
-     * Analyzes characters from the current story text
-     * Updates the characters state on success
+     * Analyzes resources (characters, locations, items) from the current story text
+     * Updates all resource states on success
      */
-    const analyzeCharacters = useCallback(async () => {
+    const analyzeResources = useCallback(async () => {
         if (!state.storyText.trim()) {
             setError("请先输入故事内容");
             return;
         }
-        setState((prev) => ({ ...prev, isAnalyzingCharacters: true, error: null }));
+        setState((prev) => ({ ...prev, isAnalyzingResources: true, error: null }));
         try {
-            const characters = await wizardApi.analyzeCharacters(episodeId, state.storyText);
+            const result = await wizardApi.analyzeResources(episodeId, state.storyText);
             setState((prev) => ({
                 ...prev,
-                characters,
-                isAnalyzingCharacters: false,
+                characters: result.characters,
+                locations: result.locations,
+                items: result.items,
+                isAnalyzingResources: false,
             }));
         } catch (error) {
             setState((prev) => ({
                 ...prev,
-                isAnalyzingCharacters: false,
-                error: error instanceof wizardApi.WizardApiError ? error.message : "角色分析失败",
+                isAnalyzingResources: false,
+                error: error instanceof wizardApi.WizardApiError ? error.message : "资源分析失败",
             }));
         }
     }, [episodeId, state.storyText, setError]);
@@ -225,12 +229,14 @@ export function useStoryWizard(episodeId: string) {
         ...state,
         setStoryText,
         setCharacters,
+        setLocations,
+        setItems,
         setScenes,
         setError,
         goToStep,
         nextStep,
         prevStep,
-        analyzeCharacters,
+        analyzeResources,
         splitScenes,
         generatePanels,
     };

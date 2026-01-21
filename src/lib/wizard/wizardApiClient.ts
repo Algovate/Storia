@@ -1,4 +1,20 @@
-import type { AnalyzedCharacter, AnalyzedScene } from "@/lib/ai/story/types";
+import type { AnalyzedCharacter, AnalyzedScene, AnalyzedLocation, AnalyzedItem } from "@/lib/ai/story/types";
+
+/**
+ * Request payload for analyzing resources (characters, locations, items) from story text
+ */
+export interface AnalyzeResourcesRequest {
+    storyText: string;
+}
+
+/**
+ * Response from resource analysis API
+ */
+export interface AnalyzeResourcesResponse {
+    characters: AnalyzedCharacter[];
+    locations: AnalyzedLocation[];
+    items: AnalyzedItem[];
+}
 
 /**
  * Request payload for analyzing characters from story text
@@ -61,6 +77,51 @@ export class WizardApiError extends Error {
     ) {
         super(message);
         this.name = "WizardApiError";
+    }
+}
+
+/**
+ * Analyzes resources (characters, locations, items) from story text
+ * 
+ * @param episodeId - The episode ID
+ * @param storyText - The story text to analyze
+ * @returns Promise resolving to analyzed resources
+ * @throws {WizardApiError} If the API request fails
+ */
+export async function analyzeResources(
+    episodeId: string,
+    storyText: string
+): Promise<AnalyzeResourcesResponse> {
+    try {
+        const response = await fetch(`/api/episodes/${episodeId}/wizard/analyze-resources`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ storyText } satisfies AnalyzeResourcesRequest),
+        });
+
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({ error: "资源分析失败" }));
+            throw new WizardApiError(
+                error.error || "资源分析失败",
+                "analyze-resources",
+                response.status
+            );
+        }
+
+        const data: AnalyzeResourcesResponse = await response.json();
+        return {
+            characters: data.characters || [],
+            locations: data.locations || [],
+            items: data.items || [],
+        };
+    } catch (error) {
+        if (error instanceof WizardApiError) {
+            throw error;
+        }
+        throw new WizardApiError(
+            (error as Error).message || "资源分析失败",
+            "analyze-resources"
+        );
     }
 }
 

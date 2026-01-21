@@ -4,7 +4,7 @@ import { use } from "react";
 import { useRouter } from "next/navigation";
 import { useStoryWizard } from "@/hooks/useStoryWizard";
 import { WizardLayout } from "@/components/wizard/WizardLayout";
-import { CharacterStep } from "@/components/wizard/CharacterStep";
+import { ResourceStep } from "@/components/wizard/ResourceStep";
 import { SceneStep } from "@/components/wizard/SceneStep";
 import { PanelStep } from "@/components/wizard/PanelStep";
 
@@ -16,7 +16,8 @@ interface PageProps {
  * Story wizard page component
  * 
  * Orchestrates the multi-step wizard flow for importing story content,
- * including character analysis, scene splitting, and panel generation.
+ * including resource analysis (characters, locations, items), scene splitting,
+ * and panel generation.
  */
 
 export default function StoryWizardPage({ params }: PageProps) {
@@ -24,10 +25,6 @@ export default function StoryWizardPage({ params }: PageProps) {
     const router = useRouter();
     const wizard = useStoryWizard(episodeId);
 
-    /**
-     * Handles wizard completion and redirects to story editor
-     * Generates panels as an async task and redirects with task ID for tracking
-     */
     /**
      * Handles wizard completion and redirects to story editor
      * Generates panels and redirects to editor on success
@@ -47,13 +44,17 @@ export default function StoryWizardPage({ params }: PageProps) {
         switch (wizard.currentStep) {
             case 1:
                 return (
-                    <CharacterStep
+                    <ResourceStep
                         storyText={wizard.storyText}
                         onStoryTextChange={wizard.setStoryText}
                         characters={wizard.characters}
                         onCharactersChange={wizard.setCharacters}
-                        isAnalyzing={wizard.isAnalyzingCharacters}
-                        onAnalyze={wizard.analyzeCharacters}
+                        locations={wizard.locations}
+                        onLocationsChange={wizard.setLocations}
+                        items={wizard.items}
+                        onItemsChange={wizard.setItems}
+                        isAnalyzing={wizard.isAnalyzingResources}
+                        onAnalyze={wizard.analyzeResources}
                         onNext={wizard.nextStep}
                     />
                 );

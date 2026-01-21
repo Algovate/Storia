@@ -20,11 +20,11 @@ interface WizardLayoutProps {
 }
 
 const STEPS = [
-    { id: 1, label: "角色", description: "识别与确认" },
-    { id: 2, label: "节拍", description: "剧情节奏" },
-    { id: 3, label: "场景", description: "时空结构" },
-    { id: 4, label: "分镜", description: "视觉生成" },
+    { id: 1, label: "资源", description: "识别与确认" },
+    { id: 2, label: "场景", description: "时空结构" },
+    { id: 3, label: "分镜", description: "视觉生成" },
 ] as const;
+
 
 /**
  * Layout component for the story import wizard
