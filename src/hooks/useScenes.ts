@@ -26,7 +26,7 @@ function scenesEqual(a: Scene[], b: Scene[]): boolean {
             sceneA.mood === sceneB.mood &&
             sceneA.setting === sceneB.setting &&
             sceneA.episodeLocationId === sceneB.episodeLocationId &&
-            sceneA.episodeLocation?.imageUrl === sceneB.episodeLocation?.imageUrl
+            sceneA.referenceImage?.imageUrl === sceneB.referenceImage?.imageUrl
         );
     });
 }
@@ -184,7 +184,7 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
     }, [episodeId, toast, onUpdate]);
 
     const handleBatchGenerateSceneRef = useCallback(async () => {
-        const scenesToGenerate = scenes.filter(s => !s.episodeLocation?.imageUrl);
+        const scenesToGenerate = scenes.filter(s => !s.referenceImage?.imageUrl);
         if (scenesToGenerate.length === 0) {
             toast.info("所有场景都已有母图");
             return;
@@ -226,7 +226,7 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
     }, [scenes, episodeId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
 
     const handleBatchConfirmSceneRef = useCallback(async () => {
-        const scenesToConfirm = scenes.filter(s => s.episodeLocation?.imageUrl);
+        const scenesToConfirm = scenes.filter(s => s.referenceImage?.imageUrl);
         if (scenesToConfirm.length === 0) {
             toast.info("所有场景母图都已确认");
             return;

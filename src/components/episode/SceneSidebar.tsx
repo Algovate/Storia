@@ -17,10 +17,10 @@ interface SceneSidebarProps {
 }
 
 export function SceneSidebar({ scenes, hasParsed, onCollapse, onImageClick, episodeId }: SceneSidebarProps) {
-    const confirmedCount = scenes.scenes.filter((s) => s.episodeLocation?.imageUrl).length;
-    const allConfirmed = scenes.scenes.length > 0 && scenes.scenes.every((s) => s.episodeLocation?.imageUrl);
-    const hasAnyImage = scenes.scenes.some((s) => s.episodeLocation?.imageUrl);
-    const allHaveImages = scenes.scenes.every((s) => s.episodeLocation?.imageUrl);
+    const confirmedCount = scenes.scenes.filter((s) => s.referenceImage?.imageUrl).length;
+    const allConfirmed = scenes.scenes.length > 0 && scenes.scenes.every((s) => s.referenceImage?.imageUrl);
+    const hasAnyImage = scenes.scenes.some((s) => s.referenceImage?.imageUrl);
+    const allHaveImages = scenes.scenes.every((s) => s.referenceImage?.imageUrl);
 
     const isBatchGenerating = !allHaveImages && scenes.isBatchSceneGenerating;
     const actionLabel = !allHaveImages

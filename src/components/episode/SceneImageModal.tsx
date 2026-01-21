@@ -24,7 +24,9 @@ export function SceneImageModal({
     const hasPrev = currentIndex > 0;
     const hasNext = currentIndex < scenes.length - 1;
 
-    if (!currentScene?.episodeLocation?.imageUrl) return null;
+    // Priority: referenceImage > episodeLocation
+    const imageUrl = currentScene?.referenceImage?.imageUrl || currentScene?.episodeLocation?.imageUrl;
+    if (!imageUrl) return null;
 
     return (
         <div
@@ -43,7 +45,7 @@ export function SceneImageModal({
                 onClick={(e) => e.stopPropagation()}
             >
                 <Image
-                    src={currentScene.episodeLocation?.imageUrl || ""}
+                    src={imageUrl}
                     alt={`Scene ${currentIndex + 1}`}
                     fill
                     className="object-contain rounded-lg shadow-2xl"

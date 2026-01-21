@@ -65,17 +65,20 @@ function useLocationInfo(panel: Panel): LocationInfo {
     return useMemo(() => {
         const scene = panel.scene;
         let name = scene?.setting || "未指定地点";
-        let imageUrl = scene?.episodeLocation?.imageUrl || undefined;
+        let imageUrl: string | undefined;
         let source = "Scene Setting";
 
-        // Priority: episodeLocation.seriesLocation > episodeLocation
-        if (!imageUrl && scene?.episodeLocation?.seriesLocation) {
+        // Priority: referenceImage > episodeLocation.seriesLocation > episodeLocation
+        if (scene?.referenceImage?.imageUrl) {
+            imageUrl = scene.referenceImage.imageUrl;
+            source = "Scene Reference Image";
+        } else if (scene?.episodeLocation?.seriesLocation?.imageUrl) {
             name = scene.episodeLocation.seriesLocation.name;
-            imageUrl = scene.episodeLocation.seriesLocation.imageUrl || undefined;
+            imageUrl = scene.episodeLocation.seriesLocation.imageUrl;
             source = "Series Location";
-        } else if (!imageUrl && scene?.episodeLocation) {
+        } else if (scene?.episodeLocation?.imageUrl) {
             name = scene.episodeLocation.name;
-            imageUrl = scene.episodeLocation.imageUrl || undefined;
+            imageUrl = scene.episodeLocation.imageUrl;
             source = "Episode Location";
         }
 

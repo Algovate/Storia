@@ -36,9 +36,12 @@ export function referenceImagesQuery(take?: number) {
  */
 export const sceneReferenceImageSelect = {
     id: true,
+    sceneId: true,
     imageUrl: true,
     thumbnailUrl: true,
-    // Exclude imageData (binary data)
+    isConfirmed: true,
+    createdAt: true,
+    // Exclude imageData (binary data) for performance
 } as const;
 
 /**

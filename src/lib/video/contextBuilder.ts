@@ -423,7 +423,14 @@ export async function prepareVideoGenerationContext(
     }
 
     // Add Scene/Location reference
-    if (panel.scene?.episodeLocation?.imageUrl) {
+    // Priority: referenceImage > episodeLocation
+    if (panel.scene?.referenceImage?.imageUrl) {
+        relatedReferenceImages.push({
+            data: panel.scene.referenceImage.imageUrl,
+            label: `Scene: ${panel.scene.name || panel.scene.setting || 'Scene'}`,
+            mimeType: "image/png"
+        });
+    } else if (panel.scene?.episodeLocation?.imageUrl) {
         relatedReferenceImages.push({
             data: panel.scene.episodeLocation.imageUrl,
             label: `Scene: ${panel.scene.episodeLocation.name}`,

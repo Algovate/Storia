@@ -1,4 +1,4 @@
-import type { Panel, Episode, Character, EpisodeLocation, EpisodeItem, Scene, SeriesCharacter, ReferenceImage, Series } from "@prisma/client";
+import type { Panel, Episode, Character, EpisodeLocation, EpisodeItem, Scene, SeriesCharacter, ReferenceImage, Series, SceneReferenceImage } from "@prisma/client";
 
 // Helper type for the deep episode include we need
 export type EpisodeWithRelations = Episode & {
@@ -11,6 +11,7 @@ export type EpisodeWithRelations = Episode & {
 
 export type PanelWithRelations = Panel & {
     scene: (Scene & {
+        referenceImage: SceneReferenceImage | null;
         episodeLocation: EpisodeLocation | null;
         items: EpisodeItem[];
     }) | null;
@@ -72,7 +73,12 @@ export function collectPanelReferenceImages(
     }
 
     // 3. Scene/Location
-    addImage(panel.scene?.episodeLocation?.imageUrl);
+    // Priority: referenceImage > episodeLocation
+    if (panel.scene?.referenceImage?.imageUrl) {
+        addImage(panel.scene.referenceImage.imageUrl);
+    } else {
+        addImage(panel.scene?.episodeLocation?.imageUrl);
+    }
 
     // 4. Items (Scene)
     if (panel.scene?.items) {

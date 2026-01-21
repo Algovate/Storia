@@ -98,10 +98,11 @@ export async function generatePanelsForScene(
     }
 
     let scriptContext = "";
-    if (options.scriptText) {
+    const referenceText = options.scriptText || options.storyText;
+    if (referenceText) {
         scriptContext = `
         **【参考原剧本】**：
-        ${options.scriptText.slice(0, 1000)}...
+        ${referenceText.slice(0, 1000)}...
         `;
     }
 
@@ -309,10 +310,11 @@ export async function generatePanelsForAllScenes(
 
     // Build script context
     let scriptContext = "";
-    if (options.scriptText) {
+    const referenceText = options.scriptText || options.storyText;
+    if (referenceText) {
         scriptContext = `
     **【参考原剧本】**：
-    ${options.scriptText.slice(0, 1000)}...`;
+    ${referenceText.slice(0, 1000)}...`;
     }
 
     // Build scenes list

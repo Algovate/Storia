@@ -222,6 +222,15 @@ export interface Story {
     scriptText?: string | null;
 }
 
+export interface SceneReferenceImage {
+    id: string;
+    sceneId: string;
+    imageUrl: string;
+    thumbnailUrl?: string | null;
+    isConfirmed: boolean;
+    createdAt: Date;
+}
+
 export interface Scene {
     id: string;
     storyId: string;
@@ -232,6 +241,7 @@ export interface Scene {
     setting: string | null;
     episodeLocationId?: string | null;
     episodeLocation?: (EpisodeLocation & { seriesLocation?: SeriesLocation | null }) | null;
+    referenceImage?: SceneReferenceImage | null;
     items?: EpisodeItem[];
     evidenceRefs?: string | null;
     evidenceNote?: string | null;

@@ -57,8 +57,8 @@ export function SceneCard({
     locations = [],
     episodeId,
 }: SceneCardProps) {
-    const hasRef = !!scene.episodeLocation?.imageUrl;
-    const refConfirmed = true;
+    const hasRef = !!scene.referenceImage?.imageUrl;
+    const refConfirmed = scene.referenceImage?.isConfirmed ?? false;
     const panelCount = scene.panels?.length || 0;
     const generatedPanels = scene.panels?.filter(p => p.imageUrl).length || 0;
 
@@ -66,8 +66,8 @@ export function SceneCard({
     const resourceData = {
         ...scene,
         name: scene.name || `场景 ${index + 1}`,
-        imageUrl: scene.episodeLocation?.imageUrl || undefined,
-        thumbnailUrl: scene.episodeLocation?.thumbnailUrl || undefined,
+        imageUrl: scene.referenceImage?.imageUrl || undefined,
+        thumbnailUrl: scene.referenceImage?.thumbnailUrl || undefined,
         isConfirmed: refConfirmed,
     };
 

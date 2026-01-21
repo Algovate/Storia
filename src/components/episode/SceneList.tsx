@@ -70,7 +70,7 @@ export function SceneList({
         return <EmptyState />;
     }
 
-    const confirmedRefs = scenes.filter(s => s.episodeLocation?.imageUrl).length;
+    const confirmedRefs = scenes.filter(s => s.referenceImage?.imageUrl).length;
     const hasAllRefs = confirmedRefs === scenes.length && scenes.length > 0;
 
     return (
