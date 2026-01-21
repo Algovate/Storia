@@ -33,11 +33,32 @@ interface UseStoryEditorOptions {
 }
 
 export function useStoryEditor({ episodeId, initialText = "", initialScript = null, onParseSuccess }: UseStoryEditorOptions) {
+    // All custom hooks first
     const toast = useToast();
+    const { detailLevel, setDetailLevel } = useScriptDetailLevel(episodeId);
+    const { waitForTask } = useAsyncTaskWaiter<TaskUpdatePayload>({
+        episodeId,
+        resolveResult: (payload) => payload,
+    });
+    
+    // All state declarations grouped together
     const [storyText, setStoryText] = useState(initialText);
-
-    // Track if user has reached recommended length milestone
     const [hasReachedRecommendedLength, setHasReachedRecommendedLength] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
+    const [lastSavedText, setLastSavedText] = useState(initialText);
+    const [isParsing, setIsParsing] = useState(false);
+    const [isPreviewMode, setIsPreviewMode] = useState(false);
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    const [isSmartAssistantOpen, setIsSmartAssistantOpen] = useState(false);
+    const [smartPrompt, setSmartPrompt] = useState("");
+    const [isGeneratingStory, setIsGeneratingStory] = useState(false);
+    const [scriptPreview, setScriptPreview] = useState<ScriptResult | null>(initialScript);
+    const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
+    const [selectedLength, setSelectedLength] = useState("standard");
+
+    // Derived state
+    const isDirty = storyText !== lastSavedText;
+    const debouncedStoryText = useDebounce(storyText, 2000);
 
     // Update story text when initialText changes
     useEffect(() => {
@@ -47,13 +68,10 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
         }
     }, [initialText]);
 
-    // Save functionality
-    const [isSaving, setIsSaving] = useState(false);
-    const [lastSavedText, setLastSavedText] = useState(initialText);
-    const isDirty = storyText !== lastSavedText;
-
-    // Debounced text for auto-save
-    const debouncedStoryText = useDebounce(storyText, 2000);
+    // Update script preview when initialScript changes
+    useEffect(() => {
+        setScriptPreview(initialScript);
+    }, [initialScript]);
 
     const handleSave = useCallback(async (manual = false) => {
         if (!isDirty && manual) {
@@ -103,31 +121,6 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
             performAutoSave();
         }
     }, [debouncedStoryText, lastSavedText, episodeId]);
-
-    useEffect(() => {
-        setScriptPreview(initialScript);
-    }, [initialScript]);
-
-    // ... states ...
-    const [isParsing, setIsParsing] = useState(false);
-    const [isPreviewMode, setIsPreviewMode] = useState(false);
-    const [isFullscreen, setIsFullscreen] = useState(false);
-    const [isSmartAssistantOpen, setIsSmartAssistantOpen] = useState(false);
-    const [smartPrompt, setSmartPrompt] = useState("");
-    const [isGeneratingStory, setIsGeneratingStory] = useState(false);
-    const { detailLevel, setDetailLevel } = useScriptDetailLevel(episodeId);
-    const [scriptPreview, setScriptPreview] = useState<ScriptResult | null>(initialScript);
-
-    // Genre and length state
-    const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
-    const [selectedLength, setSelectedLength] = useState("standard");
-
-    // Initialize async task waiter
-    const { waitForTask } = useAsyncTaskWaiter<TaskUpdatePayload>({
-        episodeId,
-        resolveResult: (payload) => payload,
-    });
-
 
     const handleParse = useCallback(async () => {
         if (!storyText.trim() || storyText.length < 10) {

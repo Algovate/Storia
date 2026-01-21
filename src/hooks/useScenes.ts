@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useToast } from "@/components/ui";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 import type { Scene } from "@/types/episode";
@@ -9,6 +9,26 @@ interface UseScenesOptions {
     initialScenes?: Scene[];
     onUpdate?: () => void;
     setTaskLastUpdate?: React.Dispatch<React.SetStateAction<number>>;
+}
+
+/**
+ * Deep equality check for scenes array
+ * Compares scenes by their IDs and key properties to avoid unnecessary updates
+ */
+function scenesEqual(a: Scene[], b: Scene[]): boolean {
+    if (a.length !== b.length) return false;
+    return a.every((sceneA, index) => {
+        const sceneB = b[index];
+        if (!sceneB || sceneA.id !== sceneB.id) return false;
+        // Compare key properties that would indicate a meaningful change
+        return (
+            sceneA.description === sceneB.description &&
+            sceneA.mood === sceneB.mood &&
+            sceneA.setting === sceneB.setting &&
+            sceneA.episodeLocationId === sceneB.episodeLocationId &&
+            sceneA.episodeLocation?.imageUrl === sceneB.episodeLocation?.imageUrl
+        );
+    });
 }
 
 export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLastUpdate }: UseScenesOptions) {
@@ -23,12 +43,17 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
     // Use shared async task waiter hook with 3 minute timeout for scenes
     const { waitForTask } = useAsyncTaskWaiter({ episodeId, timeoutMs: 180000 });
 
+    // Track previous initialScenes to avoid unnecessary updates
+    const prevInitialScenesRef = useRef<Scene[]>(initialScenes);
+
     // Sync initialScenes changes to state (e.g., after image generation completes)
     useEffect(() => {
         // Only sync when not editing to avoid overwriting user's changes
-        if (!editingScene && initialScenes) {
+        // Also check if scenes actually changed to prevent infinite loops
+        if (!editingScene && initialScenes && !scenesEqual(prevInitialScenesRef.current, initialScenes)) {
             setScenes(initialScenes);
             setOriginalScenes(initialScenes);
+            prevInitialScenesRef.current = initialScenes;
         }
     }, [initialScenes, editingScene]);
 
