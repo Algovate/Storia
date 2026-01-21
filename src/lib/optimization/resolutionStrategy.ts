@@ -1,4 +1,5 @@
 import { ASPECT_RATIOS } from "@/lib/config/constants";
+import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 export type ProductionStrategy = "cost-saving" | "balanced" | "quality";
 export type TargetResolution = "720p" | "1080p" | "4k";
@@ -30,7 +31,7 @@ export function calculateOptimizedSpecs(
         imageResolution: "1K",
         aspectRatio: currentSettings.aspectRatio || "16:9",
         videoModel: currentSettings.videoModel || "seedance-1-5-pro", // reasonable default
-        targetDuration: currentSettings.targetDuration || 90,
+        targetDuration: currentSettings.targetDuration || EPISODE_DEFAULTS.targetDuration,
         description: "Standard configuration"
     };
 

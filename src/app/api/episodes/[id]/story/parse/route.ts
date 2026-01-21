@@ -8,6 +8,7 @@ import {
     notFoundResponse,
 } from "@/lib/api/utils";
 import { AsyncTaskType } from "@prisma/client";
+import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 const parseStorySchema = z.object({
     rawText: z.string().min(10, "故事内容至少需要10个字符"),
@@ -40,7 +41,7 @@ export async function POST(
             ? episode.narrationPreference as "auto" | "low" | "none"
             : "auto";
 
-        const targetDuration = episode.targetDuration || 180;
+        const targetDuration = episode.targetDuration || EPISODE_DEFAULTS.targetDuration;
         const panelCountRange = episode.sandiaoMode && episode.representationType === "comic"
             ? { min: 9, max: 12 }
             : undefined;

@@ -150,7 +150,7 @@ export async function POST(request: NextRequest) {
                 imageResolution: seriesDefaults.imageResolution as string | undefined ?? undefined,
                 imageGenModel: data.imageGenModel ?? seriesDefaults.imageGenModel as string | undefined ?? EPISODE_DEFAULTS.imageGenModel,
                 highFidelityMode: seriesDefaults.highFidelityMode as boolean | undefined ?? false,
-                targetDuration: data.targetDuration ?? seriesDefaults.targetDuration as number | undefined ?? 180,
+                targetDuration: data.targetDuration ?? seriesDefaults.targetDuration as number | undefined ?? EPISODE_DEFAULTS.targetDuration,
                 editingBuffer: data.editingBuffer ?? 1.0,
                 aspectRatio: seriesDefaults.aspectRatio as string | undefined ?? EPISODE_DEFAULTS.aspectRatio ?? "16:9",
                 videoModel: seriesDefaults.videoModel as string | undefined ?? EPISODE_DEFAULTS.videoModel,

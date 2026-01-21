@@ -8,6 +8,7 @@ import type { SeriesFormState } from "@/types/series";
 import { DEFAULT_SINGLE_CLIP_MODE } from "@/lib/video/utils/videoConfigUtils";
 import { parseProductionLocks } from "@/lib/utils/productionLocks";
 import { apiGet, apiPatch, apiDelete } from "@/lib/utils/apiClient";
+import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 interface UseSeriesDataOptions {
     seriesId: string;
@@ -212,7 +213,7 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 lockVideoModel: isLockEnabled(locks.videoModel),
                 lockImageResolution: isLockEnabled(locks.imageResolution),
                 lockHighFidelityMode: isLockEnabled(locks.highFidelityMode),
-                targetDuration: data.targetDuration ?? 90,
+                targetDuration: data.targetDuration ?? EPISODE_DEFAULTS.targetDuration,
                 lockTargetDuration: isLockEnabled(locks.targetDuration),
                 aspectRatio: data.aspectRatio ?? "16:9",
                 lockAspectRatio: isLockEnabled(locks.aspectRatio),

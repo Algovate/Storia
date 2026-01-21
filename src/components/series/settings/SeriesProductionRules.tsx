@@ -13,6 +13,7 @@ import { DURATION_OPTIONS } from "@/lib/episode/formConfig";
 import { useActiveModels } from "@/hooks/useActiveModels";
 import { ProductionStrategySelector } from "@/components/common/ProductionStrategySelector";
 import { SanitizationConfigPanel } from "@/components/common/SanitizationConfigPanel";
+import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 import type { Series } from "@/types/episode";
 
 interface SeriesProductionRulesProps {
@@ -57,7 +58,7 @@ export function SeriesProductionRules({ formState, updateField, series, seriesId
             },
             {
                 label: "目标时长",
-                value: `${formState.targetDuration ?? 90}s`,
+                value: `${formState.targetDuration ?? EPISODE_DEFAULTS.targetDuration}s`,
                 icon: Gauge,
             },
             {
@@ -261,7 +262,7 @@ export function SeriesProductionRules({ formState, updateField, series, seriesId
                         <div className="rounded-xl border border-slate-200/70 bg-white px-4 py-4">
                             <CompactSelect
                                 label="默认目标时长"
-                                value={String(formState.targetDuration ?? 90)}
+                                value={String(formState.targetDuration ?? EPISODE_DEFAULTS.targetDuration)}
                                 options={DURATION_OPTIONS.map(opt => ({
                                     value: opt.value,
                                     label: `${opt.label} (${opt.sublabel})`,
@@ -270,7 +271,7 @@ export function SeriesProductionRules({ formState, updateField, series, seriesId
                                 onChange={(v) => updateField("targetDuration", parseInt(v, 10))}
                             />
                             <div className="mt-1.5 text-xs text-slate-500">
-                                当前设置: {formState.targetDuration ?? 90} 秒 ({((formState.targetDuration ?? 90) / 60).toFixed(1)} 分钟)
+                                当前设置: {formState.targetDuration ?? EPISODE_DEFAULTS.targetDuration} 秒 ({((formState.targetDuration ?? EPISODE_DEFAULTS.targetDuration) / 60).toFixed(1)} 分钟)
                             </div>
                             <SwitchRow
                                 icon={Lock}

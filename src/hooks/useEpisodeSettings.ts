@@ -7,6 +7,7 @@ import type { RepresentationType } from "@/lib/style/profiles";
 import { getSingleClipMode, DEFAULT_SINGLE_CLIP_MODE } from "@/lib/video/utils/videoConfigUtils";
 import { parseProductionLocks } from "@/lib/utils/productionLocks";
 import { apiGet, apiPatch, apiPost } from "@/lib/utils/apiClient";
+import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 export interface SettingsFormState {
     aspectRatio: string;
@@ -74,7 +75,7 @@ function buildFormStateFromEpisode(data: Episode): SettingsFormState {
         enableModelAudio: data.videoGenerationConfig?.enableModelAudio ?? true,
         transitionDuration: data.videoGenerationConfig?.transitionDuration ?? 0.35,
         singleClipMode: getSingleClipMode(data.videoGenerationConfig),
-        targetDuration: data.targetDuration || 90,
+        targetDuration: data.targetDuration || EPISODE_DEFAULTS.targetDuration,
         narrationPreference: (data.narrationPreference && ["auto", "low", "none"].includes(data.narrationPreference)
             ? data.narrationPreference : "auto") as "auto" | "low" | "none",
         imageGenModel: data.imageGenModel || "doubao",

@@ -19,6 +19,7 @@ import type { Panel, Character } from "@/types/episode";
 import { estimateDuration } from "@/lib/audio/speechTimeline";
 import { LogTimer } from "@/lib/infra/performance-logger";
 import { logger } from "@/lib/infra/logger"; // Import logger
+import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 interface AnalysisTaskMetadata {
     target: string;
@@ -249,7 +250,7 @@ function calculateDurationBudget(
     metadata: AnalysisTaskMetadata,
     analysisConfig: ReturnType<typeof getAnalysisConfig>['ai_analysis']
 ) {
-    const targetDuration = episode.targetDuration || analysisConfig.duration_budget?.default_target_seconds || 180;
+    const targetDuration = episode.targetDuration || analysisConfig.duration_budget?.default_target_seconds || EPISODE_DEFAULTS.targetDuration;
 
     // If we already have a budget, return it
     if (metadata.durationBudgetByPanelId) {

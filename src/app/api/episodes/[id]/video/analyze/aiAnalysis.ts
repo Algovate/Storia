@@ -13,6 +13,7 @@ import type { PanelAnalysisInput, VideoDirectorConfig } from "./types";
 import { buildVideoDirectorConfig } from "@/lib/ai/configBuilder";
 import { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
 import { getAnalysisConfig, getEffectiveModel } from "@/lib/config/server";
+import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 // Import from split modules
 import { analyzePanelBatch } from "./panelAnalyzer";
@@ -70,7 +71,7 @@ export async function performBatchAnalysis(
     panelsData: PanelAnalysisInput[],
     scope: "audio" | "video" | "all",
     episodeId: string,
-    targetDuration: number = 180,
+    targetDuration: number = EPISODE_DEFAULTS.targetDuration,
     durationBudgetByPanelId?: Record<string, number>,
     videoModel?: string | null,
     enableEnrichment: boolean = true

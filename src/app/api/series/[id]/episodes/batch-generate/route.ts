@@ -4,6 +4,7 @@ import { handleApiError, successResponse, errorResponse } from "@/lib/api/utils"
 import { z } from "zod";
 import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
 import { generateBatchId } from "@/lib/tasks/handlers/batchUtils";
+import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 // Production steps that can be executed
 type ProductionStep = "parse" | "panels" | "audio" | "video";
@@ -96,7 +97,7 @@ export async function POST(
                         metadata = {
                             rawText: episode.story || "",
                             narrationPreference: episode.narrationPreference || "auto",
-                            targetDuration: episode.targetDuration || 180,
+                            targetDuration: episode.targetDuration || EPISODE_DEFAULTS.targetDuration,
                             batchId,
                             seriesId,
                         };

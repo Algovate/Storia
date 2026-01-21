@@ -4,6 +4,7 @@
 
 import type { PanelAnalysisResult } from "./types";
 import { getVideoModelCapabilities, type VideoModelCapabilities } from "@/lib/modelCapabilities";
+import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 /**
  * Build a panel prompt section for AI
@@ -173,7 +174,7 @@ ${modelContext}
  */
 export function buildAnalysisPrompt(
     analysisResults: PanelAnalysisResult[],
-    targetDuration: number = 180,
+    targetDuration: number = EPISODE_DEFAULTS.targetDuration,
     durationBudgetByPanelId?: Record<string, number>,
     bufferSeconds: number = 2,
     videoModel?: string | null

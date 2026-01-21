@@ -14,6 +14,7 @@ import { createCharacters } from "./resourceCreators/characterCreator";
 import { createItems } from "./resourceCreators/itemCreator";
 import { createScenes } from "./resourceCreators/sceneCreator";
 import { createPanels } from "./resourceCreators/panelCreator";
+import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 /**
  * Save progress callback type
@@ -199,7 +200,7 @@ export class StoryService {
 
             // Transaction 6: Update episode status
             await prisma.$transaction(async (tx) => {
-                const targetDuration = episode?.targetDuration || 180;
+                const targetDuration = episode?.targetDuration || EPISODE_DEFAULTS.targetDuration;
                 await tx.episode.update({
                     where: { id: episodeId },
                     data: {

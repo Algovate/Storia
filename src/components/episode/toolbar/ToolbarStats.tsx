@@ -7,6 +7,7 @@ import { Clock, Image as ImageIcon, Mic, Volume2, Video, BarChart2 } from "lucid
 import type { Episode, Panel } from "@/types/episode";
 import { getStylePreset } from "@/lib/style/profiles";
 import { calculateEpisodeTimeline, formatTime, getTotalDuration } from "@/lib/config/timeline";
+import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 export interface ToolbarStatsProps {
     episode: Episode | null;
@@ -37,7 +38,7 @@ export function ToolbarStats({
             }))
         )
     );
-    const targetDuration = episode?.targetDuration ?? 180;
+    const targetDuration = episode?.targetDuration ?? EPISODE_DEFAULTS.targetDuration;
     const deltaSeconds = totalDuration - targetDuration;
     const deltaAbs = Math.abs(deltaSeconds);
     const isAligned = deltaAbs < 1;

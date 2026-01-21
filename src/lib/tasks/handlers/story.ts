@@ -10,6 +10,7 @@ import { getAnalysisConfig } from "@/lib/config/server";
 import { logger } from "@/lib/infra/logger"; // Import logger
 import type { ScriptResult, ScriptDetailLevel } from "@/types/script";
 import type { RepresentationType } from "@/lib/style/profiles";
+import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 interface StoryGenerationMetadata {
     type: "create" | "improve";
@@ -1224,7 +1225,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
 			{
 				detailLevel: metadata.detailLevel || "medium",
 				narrationPreference: narrationPreference || "auto",
-				targetDuration: targetDuration || 180,
+				targetDuration: targetDuration || EPISODE_DEFAULTS.targetDuration,
 				panelCountRange,
 				editingBuffer: editingBuffer || 1.0,
 				representationType: episode.representationType,

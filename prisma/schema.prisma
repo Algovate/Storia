@@ -195,7 +195,7 @@ model Series {
   productionLocks      String? // JSON: locked models/resolution/thresholds
   qaChecks             String? // JSON: must-check items and thresholds
   imageResolution      String? // Preferred resolution for the series (e.g. "1K" | "2K" | "4K")
-  targetDuration       Int?                @default(180) // Default target duration for episodes in seconds
+  targetDuration       Int?                @default(90) // Default target duration for episodes in seconds
   aspectRatio          String              @default("16:9") // Default aspect ratio for episodes
   videoResolution      String? // Default video resolution (e.g., "1280x720")
   imageGenModel        String? // Preferred image generation model (e.g. "gemini" | "doubao")

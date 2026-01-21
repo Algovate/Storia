@@ -1,5 +1,6 @@
 import prisma from "@/lib/infra/db";
 import { setVerboseMode, setDebugMode, verbose, isVerbose, isDebug } from "@/lib/cli/utils/logger";
+import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 export interface ParseCommandOptions {
 	detailLevel?: "low" | "medium" | "high";
@@ -835,7 +836,7 @@ export async function runParseCommand(
 				? (episode.narrationPreference as "auto" | "low" | "none")
 				: "auto";
 
-		const targetDuration = episode.targetDuration || 180;
+		const targetDuration = episode.targetDuration || EPISODE_DEFAULTS.targetDuration;
 		const panelCountRange =
 			episode.sandiaoMode && episode.representationType === "comic"
 				? { min: 9, max: 12 }
