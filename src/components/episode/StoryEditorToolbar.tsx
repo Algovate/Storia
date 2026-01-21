@@ -10,11 +10,10 @@ import {
 import { cn } from "@/lib/infra/utils";
 
 import type { ScriptDetailLevel } from "@/types/script";
-import { QuickSeriesModelSelector } from "@/components/series/planning/QuickSeriesModelSelector";
+
 
 interface StoryEditorToolbarProps {
     episodeId: string;
-    seriesId?: string | null;
     storyEditor: {
         isPreviewMode: boolean;
         setIsPreviewMode: (mode: boolean) => void;
@@ -51,7 +50,6 @@ const DETAIL_LEVEL_OPTIONS = [
 
 export function StoryEditorToolbar({
     episodeId,
-    seriesId,
     storyEditor,
     hasParsed,
     characterCount,
@@ -102,12 +100,7 @@ export function StoryEditorToolbar({
                     剧本正文
                 </span>
 
-                {seriesId && (
-                    <>
-                        <div className="h-4 w-[1px] bg-border/50 hidden md:block" />
-                        <QuickSeriesModelSelector seriesId={seriesId} />
-                    </>
-                )}
+
 
                 <div className="h-4 w-[1px] bg-border/50" />
 

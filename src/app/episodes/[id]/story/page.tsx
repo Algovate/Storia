@@ -206,7 +206,6 @@ export default function StoryPage({ params }: StoryPageProps) {
                     storyEditor={storyEditor}
                     hasParsed={hasParsed}
                     episodeId={episodeId}
-                    seriesId={episode?.seriesId || null}
                     characterCount={characters.characters.length}
                     sceneCount={scenes.scenes.length}
                     scenes={scenes}

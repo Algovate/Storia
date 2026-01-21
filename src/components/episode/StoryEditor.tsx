@@ -24,7 +24,6 @@ interface StoryEditorProps {
     storyEditor: ReturnType<typeof useStoryEditor>;
     hasParsed: boolean;
     episodeId: string;
-    seriesId?: string | null;
     characterCount: number;
     sceneCount: number;
     scenes: ReturnType<typeof useScenes>;
@@ -37,7 +36,6 @@ export function StoryEditor({
     storyEditor,
     hasParsed,
     episodeId,
-    seriesId,
     characterCount,
     sceneCount,
     scenes,
@@ -121,7 +119,6 @@ export function StoryEditor({
                 episodeId={episodeId}
                 storyEditor={storyEditor}
                 hasParsed={hasParsed}
-                seriesId={seriesId}
                 characterCount={characterCount}
                 sceneCount={sceneCount}
                 viewMode={viewMode}
