@@ -1,32 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, FileText, Plus, CheckCircle, Clock, Sparkles, Trash2 } from "lucide-react";
+import { Loader2, FileText, Plus, CheckCircle, Clock, Sparkles, Trash2, Save } from "lucide-react";
 import { Button, useToast } from "@/components/ui";
 import { useSeriesOutline } from "@/hooks/useSeriesOutline";
 import { useEpisodeBriefs } from "@/hooks/useEpisodeBriefs";
 import { SeriesOutlineForm } from "@/components/series/planning/SeriesOutlineForm";
 
-
-
 interface SeriesOutlinePanelProps {
     seriesId: string;
 }
-
-import { Save } from "lucide-react";
-
-// const GENRES... removed as it is now in internal component or we can pass it if component allows
-// Actually SeriesOutlineForm has its own inputs but currently doesn't expose GENRES customization easily 
-// unless we check its code. 
-// Checking SeriesOutlineForm code (previously SeriesOutlinePanel): it has hardcoded inputs but not a Select for Genre?
-// Wait, looking at previous view_file of SeriesOutlinePanel.tsx:
-// It has: 
-// <input type="text" placeholder="例如：科幻, 悬疑" value={outline.genre} ... />
-// The settings page had a SELECT. 
-// Unification Moment: The settings page had a Select with predefined genres. The planning page had a Text Input.
-// I should probably update SeriesOutlineForm to use a Select if I want to keep that functionality, OR allow free text.
-// Given the Planning page's "Text Input" is more flexible, reverting to Text Input is acceptable for now.
-// Or better, I can keep the GENRES list here and maybe eventually pass it down, but for now I'll just remove the unused list.
 
 const STATUS_BADGES: Record<string, { label: string; class: string; icon: typeof CheckCircle }> = {
     draft: { label: "草稿", class: "bg-muted text-muted-foreground", icon: Clock },
@@ -91,25 +74,6 @@ export function SeriesOutlinePanel({ seriesId }: SeriesOutlinePanelProps) {
                 }
             }
 
-            // Manually creating brief via hook logic isn't directly exposed as "create with data", 
-            // but the hook exposes addBrief which creates a basic one. 
-            // However, the hook's addBrief is simple. Let's adapt or use the API directly for this specific form if needed
-            // OR reuse the hook's addBrief and then update it.  
-            // BUT, looking at hook source, `addBrief` takes no args and creates a default one.
-            // The existing code here has a custom form. 
-            // To properly refactor, we should probably stick to the hook's generated style OR accept that this component
-            // does things slightly differently. 
-            // For now, let's keep the local create logic but simpler, OR ideally, use the hook.
-            // The hook `addBrief` creates a blank one. 
-            // Let's look at `useEpisodeBriefs.ts`: it calls POST /api/series/.../briefs with minimal data.
-
-            // For this refactor to be "clean", I should probably use `addBrief` from the hook but it doesn't support custom data yet.
-            // I'll stick to a direct fetch here for creation to match current behavior, 
-            // BUT I should use `refreshBriefs` from the hook instead of local state.
-
-            // actually, wait, I can use updateBrief after addBrief if I wanted, but that's 2 calls.
-            // Let's just use direct fetch for creation for now to minimize risk, but use the hook variables for the list.
-
             const res = await fetch(`/api/series/${seriesId}/outline/briefs`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -148,8 +112,6 @@ export function SeriesOutlinePanel({ seriesId }: SeriesOutlinePanelProps) {
         );
     }
 
-
-
     return (
         <div className="space-y-6">
             {/* Header */}
@@ -183,7 +145,7 @@ export function SeriesOutlinePanel({ seriesId }: SeriesOutlinePanelProps) {
             </div>
 
             {/* Episode Briefs */}
-            {outline.logline && (
+            {(outline.logline || outline.rawOutline) && (
                 <div className="space-y-4">
                     <div className="flex items-center justify-between">
                         <h4 className="font-medium">剧集规划 ({briefs.length}/{outline.targetLength || 12})</h4>
