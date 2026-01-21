@@ -8,6 +8,7 @@ import { generateGridAction } from '@/lib/cli/actions/generateGrid';
 import { generateVideoAction } from '@/lib/cli/actions/generateVideo';
 import type { ShotTimelinePlan } from '@/types/keyframes';
 import type { GridLayoutOption } from '@/lib/image/keyframeGrid';
+import { getSceneLocationName } from '@/lib/scene/utils';
 import {
     printHeader,
     printEpisodeInfo,
@@ -350,7 +351,7 @@ export async function runPanelInfoCommand(episodeId: string, options: PanelInfoC
                     targetVideoDuration: panel.targetVideoDuration,
                     scene: panel.scene ? {
                         name: panel.scene.name,
-                        location: panel.scene.episodeLocation?.name
+                        location: getSceneLocationName(panel.scene)
                     } : null,
                     // ... include other fields as needed for JSON ...
                     shotTimelinePlanJson: panel.shotTimelinePlanJson,
@@ -423,7 +424,7 @@ export async function runPanelInfoCommand(episodeId: string, options: PanelInfoC
                         console.log(`Status: ${panel.status} | Duration: ${panel.targetVideoDuration || '?'}s`);
 
                         if (panel.scene) {
-                            const loc = panel.scene.episodeLocation?.name || 'Unknown Location';
+                            const loc = getSceneLocationName(panel.scene) || 'Unknown Location';
                             console.log(`Scene: #${panel.scene.order + 1} ${panel.scene.name || ''} @ ${loc}`);
                         }
 

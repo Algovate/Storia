@@ -12,6 +12,7 @@ import { getStylePreset } from '@/lib/video/stylePresets';
 import { getCinematicStylePrompt, type CinematicStyle } from '@/types/style';
 import type { Episode } from '@/types/episode';
 import { resolveStyleField, resolveStyleFieldSimple, normalizeStringValue } from '@/lib/style/fieldResolver';
+import { parseStyleLocks } from '@/lib/style/styleLocks';
 
 export interface VideoStyleContext {
     colorContext: string | null;
@@ -26,6 +27,7 @@ export interface VideoStyleContext {
 
 /**
  * Resolve the effective video style configuration from an episode and its series.
+ * Respects style locks: locked fields are forced to use series values.
  */
 export function resolveVideoStyleContext(episode: Episode): VideoStyleContext {
     // Expand presets to default configs
@@ -33,41 +35,57 @@ export function resolveVideoStyleContext(episode: Episode): VideoStyleContext {
     const episodePreset = getStylePreset(episode?.stylePreset);
     const seriesPreset = getStylePreset(episode?.series?.stylePreset);
     const seriesData = episode?.series;
+    const styleLocks = parseStyleLocks(seriesData?.styleLocks);
 
-    // Helper to resolve a field with preset fallbacks
-    // Note: Type assertions are needed because Episode.colorPalette is `unknown` (JSON stored as string),
-    // while other fields are `string | null`. The resolver handles normalization internally.
-    const resolveWithPreset = (
+    // Helper to resolve a field with preset fallbacks and lock check
+    // If field is locked, force use series value; otherwise Episode > Series > Presets
+    const resolveWithPresetAndLock = (
         fieldName: keyof Pick<Episode, 'colorPalette' | 'lightingStyle' | 'textureStyle' | 'toneGuideline' | 'cinematicStyle'>
-    ) => resolveStyleField(
-        (episode?.[fieldName] as string | null | undefined),
-        (seriesData?.[fieldName] as string | null | undefined),
-        (episodePreset?.[fieldName] as string | null | undefined),
-        (seriesPreset?.[fieldName] as string | null | undefined)
-    );
+    ) => {
+        // If field is locked, force use series value (with preset fallback)
+        if (styleLocks?.lockedFields?.includes(fieldName)) {
+            return resolveStyleField(
+                null, // Episode value ignored when locked
+                (seriesData?.[fieldName] as string | null | undefined),
+                null, // Episode preset ignored when locked
+                (seriesPreset?.[fieldName] as string | null | undefined)
+            );
+        }
+        // Otherwise, normal priority: Episode > Series > Episode Preset > Series Preset
+        return resolveStyleField(
+            (episode?.[fieldName] as string | null | undefined),
+            (seriesData?.[fieldName] as string | null | undefined),
+            (episodePreset?.[fieldName] as string | null | undefined),
+            (seriesPreset?.[fieldName] as string | null | undefined)
+        );
+    };
 
-    // Resolve style fields with preset fallbacks (Episode > Series > Episode Preset > Series Preset)
-    const colorContext = resolveWithPreset('colorPalette');
-    const lightingContext = resolveWithPreset('lightingStyle');
-    const textureContext = resolveWithPreset('textureStyle');
-    const globalTone = resolveWithPreset('toneGuideline');
+    // Resolve style fields with preset fallbacks and lock check
+    const colorContext = resolveWithPresetAndLock('colorPalette');
+    const lightingContext = resolveWithPresetAndLock('lightingStyle');
+    const textureContext = resolveWithPresetAndLock('textureStyle');
+    const globalTone = resolveWithPresetAndLock('toneGuideline');
 
     // Cinematic Style (Camera Language) - convert enum/key to prompt string
-    const rawCinematicStyle = resolveWithPreset('cinematicStyle');
+    const rawCinematicStyle = resolveWithPresetAndLock('cinematicStyle');
     const cameraContext = rawCinematicStyle
         ? getCinematicStylePrompt(rawCinematicStyle as CinematicStyle)
         : null;
 
-    // Fields without preset fallbacks (Episode > Series)
-    const globalNegativePrompt = resolveStyleFieldSimple(
-        episode?.globalNegativePrompt,
-        seriesData?.globalNegativePrompt
-    );
+    // Fields without preset fallbacks (Episode > Series, but respect locks)
+    const globalNegativePrompt = styleLocks?.lockedFields?.includes('globalNegativePrompt')
+        ? (seriesData?.globalNegativePrompt ?? null)
+        : resolveStyleFieldSimple(
+            episode?.globalNegativePrompt,
+            seriesData?.globalNegativePrompt
+        );
 
-    const styleDetail = resolveStyleFieldSimple(
-        episode?.styleDetail,
-        seriesData?.styleDetail
-    );
+    const allowOverride = styleLocks?.allowEpisodeOverride !== false; // Default true
+    const styleDetail = styleLocks?.lockedFields?.includes('styleDetail')
+        ? (seriesData?.styleDetail ?? null)
+        : (allowOverride
+            ? resolveStyleFieldSimple(episode?.styleDetail, seriesData?.styleDetail)
+            : (seriesData?.styleDetail ?? null));
 
     // Aspect Ratio - only from episode (normalize to string | null)
     const aspectRatio = normalizeStringValue(episode?.aspectRatio);

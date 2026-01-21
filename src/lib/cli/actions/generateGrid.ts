@@ -6,6 +6,7 @@ import type { PanelWithRelations, EpisodeWithRelations } from '@/lib/video/refer
 import type { ShotTimelinePlan } from '@/types/keyframes';
 import type { StepOutput } from './types';
 import { saveImageWithInfo, formatElapsedTime, extractErrorMessage, logImageGenerationApiCall, formatSuccessMessage, logFilePath } from './utils';
+import { getSceneLocationName } from '@/lib/scene/utils';
 
 /**
  * Determines the label for a reference image based on its source
@@ -28,7 +29,7 @@ function determineImageLabel(
     // Check if it's a scene/location reference
     // Priority: referenceImage > episodeLocation
     if (panel.scene?.referenceImage?.imageUrl === url) {
-        return `scene:${panel.scene.name || panel.scene.episodeLocation?.name || 'scene'}`;
+        return `scene:${panel.scene.name || getSceneLocationName(panel.scene) || 'scene'}`;
     }
     if (panel.scene?.episodeLocation?.imageUrl === url) {
         return `scene:${panel.scene.episodeLocation.name || 'location'}`;

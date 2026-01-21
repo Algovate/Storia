@@ -128,6 +128,7 @@ export interface Series {
     productionStrategy?: string | null; // Production strategy (e.g., "cost-saving")
     sanitizationConfig?: SeriesSanitizationConfig | null; // Series-level sanitization settings
     styleReferenceImages?: Array<{ imageUrl: string; thumbnailUrl?: string | null }> | null; // Series-level style reference images
+    styleLocks?: string | null; // JSON: StyleLocks configuration for enforcing unified style
     characters?: SeriesCharacter[];
     locations?: SeriesLocation[];
     items?: SeriesItem[];

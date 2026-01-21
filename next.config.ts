@@ -30,6 +30,9 @@ const nextConfig: NextConfig = {
             },
         ],
     },
+    // Note: Body size limits for App Router API routes are controlled by the hosting environment
+    // For self-hosted deployments, configure your HTTP server (e.g., Express, NGINX) to accept larger payloads
+    // For Vercel/serverless, consider using direct uploads to object storage instead
     // Expose socket URL from config to client (if configured)
     // This is derived from config/app.yaml, not a raw environment variable
     // Also expose git revision information for version tracking

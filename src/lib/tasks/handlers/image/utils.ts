@@ -188,6 +188,11 @@ export const EPISODE_SERIES_SELECT = {
     textureStyle: true,
     globalNegativePrompt: true,
     styleReferenceImages: true,
+    styleLocks: true, // Added: support for style locks
+    stylePreset: true, // Added: needed for style context resolution
+    styleDetail: true, // Added: needed for style context resolution
+    cinematicStyle: true, // Added: needed for style context resolution
+    toneGuideline: true, // Added: needed for style context resolution
 } as const;
 
 /**
@@ -243,18 +248,65 @@ export async function loadEpisodeWithSeries(
 }
 
 /**
- * Get style context from episode
- * @param episode - Episode with representationType, stylePreset, and styleDetail
+ * Get style context from episode with series data
+ * Supports style locks: locked fields are forced to use series values
+ * @param episode - Episode with representationType, stylePreset, styleDetail, and series data
  * @returns Style context object
  */
 export function getEpisodeStyleContext(episode: {
     representationType: string | null;
     stylePreset: string | null;
     styleDetail: string | null;
+    globalNegativePrompt?: string | null;
+    colorPalette?: unknown;
+    lightingStyle?: string | null;
+    textureStyle?: string | null;
+    cinematicStyle?: string | null;
+    toneGuideline?: string | null;
+    series?: {
+        styleLocks?: string | null;
+        stylePreset?: string | null;
+        styleDetail?: string | null;
+        globalNegativePrompt?: string | null;
+        colorPalette?: unknown;
+        lightingStyle?: string | null;
+        textureStyle?: string | null;
+        cinematicStyle?: string | null;
+        toneGuideline?: string | null;
+    } | null;
 }) {
+    // Helper to convert colorPalette (unknown) to string | null
+    const normalizeColorPalette = (value: unknown): string | null => {
+        if (value === null || value === undefined) return null;
+        if (typeof value === "string") return value;
+        // If it's a JSON object, stringify it
+        try {
+            return JSON.stringify(value);
+        } catch {
+            return null;
+        }
+    };
+
     return getStyleContext({
         representationType: (episode.representationType ?? "illustration") as RepresentationType,
-        stylePreset: episode.stylePreset,
-        styleDetail: episode.styleDetail,
+        stylePreset: episode.stylePreset ?? null,
+        styleDetail: episode.styleDetail ?? null,
+        globalNegativePrompt: episode.globalNegativePrompt ?? null,
+        colorPalette: normalizeColorPalette(episode.colorPalette),
+        lightingStyle: episode.lightingStyle ?? null,
+        textureStyle: episode.textureStyle ?? null,
+        cinematicStyle: episode.cinematicStyle ?? null,
+        toneGuideline: episode.toneGuideline ?? null,
+        series: episode.series ? {
+            styleLocks: episode.series.styleLocks ?? null,
+            stylePreset: episode.series.stylePreset ?? null,
+            styleDetail: episode.series.styleDetail ?? null,
+            globalNegativePrompt: episode.series.globalNegativePrompt ?? null,
+            colorPalette: normalizeColorPalette(episode.series.colorPalette),
+            lightingStyle: episode.series.lightingStyle ?? null,
+            textureStyle: episode.series.textureStyle ?? null,
+            cinematicStyle: episode.series.cinematicStyle ?? null,
+            toneGuideline: episode.series.toneGuideline ?? null,
+        } : null,
     });
 }

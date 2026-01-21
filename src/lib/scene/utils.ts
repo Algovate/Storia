@@ -9,14 +9,26 @@ import type { Scene } from "@/types/episode";
  */
 
 /**
+ * Type for scene with optional episodeLocation (compatible with Prisma query results)
+ */
+type SceneWithLocation = {
+    episodeLocation?: {
+        setting?: string | null;
+        name?: string | null;
+        description?: string | null;
+        mood?: string | null;
+    } | null;
+} | null | undefined;
+
+/**
  * Get the location setting for a scene
  * Priority: episodeLocation.setting > episodeLocation.name
  * 
- * @param scene - Scene object with optional episodeLocation
+ * @param scene - Scene object with optional episodeLocation (compatible with Prisma query results)
  * @returns Location setting string or null
  */
 export function getSceneLocationSetting(
-    scene: Scene | null | undefined
+    scene: SceneWithLocation | Scene | null | undefined
 ): string | null {
     if (!scene) return null;
     
@@ -35,11 +47,11 @@ export function getSceneLocationSetting(
  * Get the location name for a scene
  * Priority: episodeLocation.name > episodeLocation.setting
  * 
- * @param scene - Scene object with optional episodeLocation
+ * @param scene - Scene object with optional episodeLocation (compatible with Prisma query results)
  * @returns Location name string or null
  */
 export function getSceneLocationName(
-    scene: Scene | null | undefined
+    scene: SceneWithLocation | Scene | null | undefined
 ): string | null {
     if (!scene) return null;
     
@@ -57,11 +69,11 @@ export function getSceneLocationName(
 /**
  * Get the location description for a scene
  * 
- * @param scene - Scene object with optional episodeLocation
+ * @param scene - Scene object with optional episodeLocation (compatible with Prisma query results)
  * @returns Location description string or null
  */
 export function getSceneLocationDescription(
-    scene: Scene | null | undefined
+    scene: SceneWithLocation | Scene | null | undefined
 ): string | null {
     if (!scene) return null;
     return scene.episodeLocation?.description || null;
@@ -71,11 +83,11 @@ export function getSceneLocationDescription(
  * Get the location mood for a scene
  * Priority: scene.mood (scene-specific) > episodeLocation.mood (location-specific)
  * 
- * @param scene - Scene object with optional episodeLocation
+ * @param scene - Scene object with optional episodeLocation (compatible with Prisma query results)
  * @returns Mood string or null
  */
 export function getSceneMood(
-    scene: Scene | null | undefined
+    scene: (SceneWithLocation & { mood?: string | null }) | Scene | null | undefined
 ): string | null {
     if (!scene) return null;
     
@@ -92,11 +104,11 @@ export function getSceneMood(
  * Get a formatted location string for display
  * Format: "LocationName: Setting" or just "LocationName"
  * 
- * @param scene - Scene object with optional episodeLocation
+ * @param scene - Scene object with optional episodeLocation (compatible with Prisma query results)
  * @returns Formatted location string or null
  */
 export function getSceneLocationDisplay(
-    scene: Scene | null | undefined
+    scene: SceneWithLocation | Scene | null | undefined
 ): string | null {
     if (!scene?.episodeLocation) return null;
     
@@ -113,11 +125,11 @@ export function getSceneLocationDisplay(
 /**
  * Check if a scene has location information
  * 
- * @param scene - Scene object with optional episodeLocation
+ * @param scene - Scene object with optional episodeLocation (compatible with Prisma query results)
  * @returns True if scene has location information
  */
 export function hasSceneLocation(
-    scene: Scene | null | undefined
+    scene: SceneWithLocation | Scene | null | undefined
 ): boolean {
     return !!(scene?.episodeLocation);
 }

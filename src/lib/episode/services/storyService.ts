@@ -13,6 +13,7 @@ import { cleanupCreatedResources, type CreatedResources } from "./utils/resource
 import { createCharacters } from "./resourceCreators/characterCreator";
 import { createItems } from "./resourceCreators/itemCreator";
 import { createScenes } from "./resourceCreators/sceneCreator";
+import { getSceneLocationSetting } from "@/lib/scene/utils";
 import { createPanels } from "./resourceCreators/panelCreator";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
@@ -269,7 +270,7 @@ export class StoryService {
             ? completeStory.scenes.filter(s => !s.episodeLocation?.seriesLocationId).map(s => ({
                 id: s.id,
                 name: s.name,
-                setting: s.setting,
+                setting: getSceneLocationSetting(s),
                 description: s.description,
             }))
             : [];

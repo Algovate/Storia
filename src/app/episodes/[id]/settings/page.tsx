@@ -33,7 +33,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     const router = useRouter();
     const toast = useToast();
 
-    const { episode, seriesList, linkedSeries, seriesLocks, isLoading, isSaving, isSyncing, hasChanges, formState, updateField, save, discard, syncSeries, updateSeriesLink, refreshEpisode } = useEpisodeSettings(episodeId);
+    const { episode, seriesList, linkedSeries, seriesLocks, styleLocks, isLoading, isSaving, isSyncing, hasChanges, formState, updateField, save, discard, syncSeries, updateSeriesLink, refreshEpisode } = useEpisodeSettings(episodeId);
 
     const [activeTab, setActiveTab] = useState<SettingsTab>("general");
     const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -141,6 +141,9 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                     <VisualTab
                                         formState={formState}
                                         seriesLocks={seriesLocks}
+                                        styleLocks={styleLocks}
+                                        linkedSeries={linkedSeries ? { ...linkedSeries, id: linkedSeries.id } as { id: string; [key: string]: unknown } : null}
+                                        episodeId={episodeId}
                                         updateField={updateField}
                                     />
                                 )}

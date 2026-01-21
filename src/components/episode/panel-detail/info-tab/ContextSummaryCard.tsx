@@ -4,6 +4,7 @@ import type { Panel, Character, EpisodeItem, SeriesItem } from "@/types/episode"
 import Image from "next/image";
 import { cn } from "@/lib/infra/utils";
 import { useState, useMemo } from "react";
+import { getSceneLocationDisplay, getSceneLocationName } from "@/lib/scene/utils";
 
 // =============================================================================
 // Types
@@ -64,7 +65,7 @@ const serializeStringArray = (value: string): string => {
 function useLocationInfo(panel: Panel): LocationInfo {
     return useMemo(() => {
         const scene = panel.scene;
-        let name = scene?.episodeLocation?.name || "未指定地点";
+        let name = getSceneLocationDisplay(scene) || "未指定地点";
         let imageUrl: string | undefined;
         let source = "Scene Setting";
 

@@ -232,7 +232,7 @@ export function panelQuery(options: {
                 order: true,
                 description: true,
                 mood: true,
-                setting: true,
+                // setting removed - location information is now in EpisodeLocation
                 evidenceRefs: true,
                 evidenceNote: true,
                 sceneReason: true,

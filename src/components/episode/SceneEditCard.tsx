@@ -3,6 +3,7 @@
 import { Button, Card, CardHeader, CardContent, Textarea, Input, Badge } from "@/components/ui";
 import { MapPin, Loader2, Save, Edit2, X, BookOpen } from "lucide-react";
 import type { Scene } from "@/types/episode";
+import { getSceneLocationDisplay, getSceneLocationName } from "@/lib/scene/utils";
 
 const parseStringArray = (raw?: string | null): string[] => {
     if (!raw) return [];
@@ -63,7 +64,7 @@ export function SceneEditCard({
                         </div>
                         <div className="min-w-0 flex-1">
                             <div className="font-semibold text-sm">
-                                {isEditing ? "编辑场景" : scene.episodeLocation?.name || scene.episodeLocation?.setting || "未知地点"}
+                                {isEditing ? "编辑场景" : getSceneLocationDisplay(scene) || "未知地点"}
                             </div>
                             {!isEditing && (
                                 <div className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
@@ -122,7 +123,7 @@ export function SceneEditCard({
                                 地点
                             </label>
                             <div className="text-sm text-muted-foreground p-2 bg-muted rounded">
-                                {scene.episodeLocation?.name || scene.episodeLocation?.setting || "未关联地点"}
+                                {getSceneLocationDisplay(scene) || "未关联地点"}
                             </div>
                             <p className="text-xs text-muted-foreground mt-1">
                                 地点信息现在通过地点资源管理，请在地点库中编辑
@@ -204,10 +205,10 @@ export function SceneEditCard({
                 ) : (
                     /* View mode: show summary */
                     <div className="space-y-2">
-                        {(scene.episodeLocation?.name || scene.episodeLocation?.setting) && (
+                        {getSceneLocationDisplay(scene) && (
                             <div className="flex items-center gap-2 text-xs">
                                 <MapPin className="h-3 w-3 text-muted-foreground" />
-                                <span className="text-muted-foreground">{scene.episodeLocation?.name || scene.episodeLocation?.setting}</span>
+                                <span className="text-muted-foreground">{getSceneLocationDisplay(scene)}</span>
                             </div>
                         )}
                         {scene.mood && (

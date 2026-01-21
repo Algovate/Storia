@@ -8,6 +8,10 @@ import {
     badRequestResponse,
 } from "@/lib/api/utils";
 
+// Configure route to handle larger file uploads (up to 50MB)
+export const maxDuration = 60; // 60 seconds timeout for large file processing
+export const runtime = 'nodejs';
+
 interface StyleReferenceImage {
     imageUrl: string;
     thumbnailUrl?: string | null;
@@ -77,11 +81,38 @@ export async function POST(
             return notFoundResponse("Series");
         }
 
-        const formData = await request.formData();
+        // Parse FormData with error handling for large files
+        let formData: FormData;
+        try {
+            formData = await request.formData();
+        } catch (error) {
+            // Check if error is due to body size limit or FormData parsing failure
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            if (
+                error instanceof TypeError ||
+                errorMessage.includes("body") ||
+                errorMessage.includes("boundary") ||
+                errorMessage.includes("FormData")
+            ) {
+                return badRequestResponse(
+                    "文件太大或上传失败。请确保文件小于 50MB，或先压缩图片后再上传。如果问题持续，请联系管理员检查服务器配置。"
+                );
+            }
+            throw error;
+        }
+
         const file = formData.get("file") as File | null;
 
         if (!file) {
             return badRequestResponse("No file provided");
+        }
+
+        // Check file size (50MB limit)
+        const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+        if (file.size > MAX_FILE_SIZE) {
+            return badRequestResponse(
+                `文件大小超过限制。最大允许 50MB，当前文件大小: ${(file.size / 1024 / 1024).toFixed(2)}MB`
+            );
         }
 
         if (!file.type.startsWith("image/")) {

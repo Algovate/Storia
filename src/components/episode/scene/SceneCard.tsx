@@ -6,6 +6,7 @@ import type { Scene, EpisodeLocation } from "@/types/episode";
 import { Badge, Button } from "@/components/ui";
 import { SceneLocationCard } from "./SceneLocationCard";
 import { SceneScriptSection } from "./SceneScriptSection";
+import { getSceneLocationSetting, getSceneLocationName } from "@/lib/scene/utils";
 
 export interface SceneCardProps {
     scene: Scene;
@@ -73,7 +74,7 @@ export function SceneCard({
         imageUrl: scene.referenceImage?.imageUrl || undefined,
         thumbnailUrl: scene.referenceImage?.thumbnailUrl || undefined,
         isConfirmed: refConfirmed,
-        setting: scene.episodeLocation?.setting || scene.episodeLocation?.name, // Backwards compatibility for UI components
+        setting: getSceneLocationSetting(scene) || getSceneLocationName(scene), // Backwards compatibility for UI components
     };
 
     return (

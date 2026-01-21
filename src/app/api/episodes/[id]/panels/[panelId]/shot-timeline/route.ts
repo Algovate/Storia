@@ -8,6 +8,7 @@ import type { ShotTimelinePlan } from "@/types/keyframes";
 import { collectPanelReferenceImages } from "@/lib/video/referenceCollector";
 import { getStyleContext } from "@/lib/style/composer";
 import { saveImageToFile } from "@/lib/image/operations";
+import { getSceneLocationSetting } from "@/lib/scene/utils";
 
 /**
  * POST /api/episodes/[id]/panels/[panelId]/shot-timeline
@@ -89,7 +90,7 @@ export async function POST(
         const isDryRun = body.dryRun === true || body.dryRun === "true";
         const input = {
             action: panel.action || "",
-            sceneDescription: panel.scene?.episodeLocation?.setting || null,
+            sceneDescription: getSceneLocationSetting(panel.scene) || null,
             emotion: panel.emotion || null,
             mood: null, // Can be extracted from enrichment if available
             cameraMotion: panel.cameraMotion || null,

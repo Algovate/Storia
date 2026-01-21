@@ -207,6 +207,7 @@ model Series {
   sanitizationConfig   String? // JSON: SeriesSanitizationConfig - series-level sanitize settings
   productionStrategy   String? // Default optimization strategy for the series
   styleReferenceImages String? // JSON: Array of style reference images [{ imageUrl: string, thumbnailUrl?: string }, ...]
+  styleLocks           String? // JSON: StyleLocks { lockedFields: string[], allowEpisodeOverride: boolean, forceSyncToEpisodes: boolean }
   createdAt            DateTime            @default(now())
   updatedAt            DateTime            @updatedAt
 

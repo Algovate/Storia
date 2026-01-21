@@ -16,6 +16,7 @@ import { type StyleContext, shouldAnalyzeAction } from "@/lib/style/composer";
 import type { Character, ReferenceImage, Panel, Scene, EpisodeItem, SeriesItem } from "@prisma/client";
 import { updateEpisodeStatusFromPanels } from "@/lib/panels/utils";
 import { GenerationService } from "@/lib/episode/services/generationService";
+import { getSceneLocationSetting, getSceneMood } from "@/lib/scene/utils";
 
 // Types
 export type CharacterWithRef = Character & { referenceImages: ReferenceImage[] };
@@ -469,8 +470,8 @@ export async function processSinglePanel(
     // Location information now comes from EpisodeLocation only
     const sceneContext: SceneContext | null = panel.scene ? {
         description: panel.scene.description,
-        mood: panel.scene.mood || panel.scene.episodeLocation?.mood || null,
-        location: (panel.scene.episodeLocation?.setting || panel.scene.episodeLocation?.name) || null
+        mood: getSceneMood(panel.scene),
+        location: getSceneLocationSetting(panel.scene)
     } : null;
 
     // Build Item Contexts

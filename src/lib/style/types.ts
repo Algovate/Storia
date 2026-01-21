@@ -23,5 +23,5 @@ export interface StyleFields {
  */
 export interface EpisodeStyleInput extends StyleFields {
     representationType: RepresentationType;
-    series?: StyleFields | null;
+    series?: (StyleFields & { styleLocks?: string | null }) | null;
 }

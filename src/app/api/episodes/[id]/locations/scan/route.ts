@@ -6,6 +6,7 @@ import {
     successResponse,
     notFoundResponse,
 } from "@/lib/api/utils";
+import { getSceneLocationSetting, getSceneLocationName } from "@/lib/scene/utils";
 
 // POST /api/episodes/[id]/locations/scan
 // Scan existing scenes and generate EpisodeLocation records for unique settings
@@ -50,7 +51,7 @@ export async function POST(
 
         for (const scene of episode.story.scenes) {
             // Use episodeLocation.setting instead of scene.setting
-            const setting = scene.episodeLocation?.setting || scene.episodeLocation?.name;
+            const setting = getSceneLocationSetting(scene);
             if (setting) {
                 const trimmed = setting.trim();
                 if (trimmed) {

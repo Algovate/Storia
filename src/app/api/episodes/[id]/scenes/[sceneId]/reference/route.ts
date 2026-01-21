@@ -8,6 +8,7 @@ import {
     successResponse,
     notFoundResponse,
 } from "@/lib/api/utils";
+import { getSceneLocationSetting } from "@/lib/scene/utils";
 import { AsyncTaskType } from "@prisma/client";
 
 const confirmReferenceSchema = z.object({
@@ -55,7 +56,7 @@ export async function POST(
                 metadata: JSON.stringify({
                     sceneId,
                     description: scene.description,
-                    setting: scene.episodeLocation?.setting || scene.episodeLocation?.name || null,
+                    setting: getSceneLocationSetting(scene),
                     mood: scene.mood,
                     imageGenModel: episode.imageGenModel,
                     aspectRatio: episode.aspectRatio,

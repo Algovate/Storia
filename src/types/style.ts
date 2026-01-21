@@ -30,3 +30,17 @@ export function getCinematicStylePrompt(style: CinematicStyle): string | null {
     if (!style) return null;
     return CINEMATIC_STYLE_PROMPTS[style] || null;
 }
+
+/**
+ * Style locks configuration for series-level style enforcement
+ */
+export interface StyleLocks {
+    /** Locked field names that cannot be overridden by episodes */
+    lockedFields?: string[]; // e.g., ["colorPalette", "lightingStyle", "textureStyle", "cinematicStyle"]
+    
+    /** Whether episodes can override unlocked fields */
+    allowEpisodeOverride?: boolean; // Default: true
+    
+    /** Whether to force sync style to all episodes when series style is updated */
+    forceSyncToEpisodes?: boolean; // Default: false
+}

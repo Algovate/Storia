@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import prisma from '@/lib/infra/db';
 import { generateEpisodeShotTimelines } from '@/lib/ai/episodeShotTimelinePlanner';
+import { getSceneLocationSetting } from '@/lib/scene/utils';
 
 export interface TimelineCommandOptions {
     dryRun?: boolean;
@@ -53,7 +54,7 @@ export async function runTimelineCommand(episodeId: string, options: TimelineCom
             id: panel.id,
             order: panel.order,
             action: panel.action || "",
-            sceneDescription: panel.scene?.episodeLocation?.setting || null,
+            sceneDescription: getSceneLocationSetting(panel.scene) || null,
             emotion: panel.emotion || null,
             dialogue: panel.dialogue || null,
             narration: panel.narration || null,

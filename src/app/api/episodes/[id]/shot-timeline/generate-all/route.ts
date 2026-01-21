@@ -3,6 +3,7 @@ import prisma from "@/lib/infra/db";
 import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
 import { generateEpisodeShotTimelines, type PanelTimelineInput, type CharacterInfo } from "@/lib/ai/episodeShotTimelinePlanner";
 import { z } from "zod";
+import { getSceneLocationSetting } from "@/lib/scene/utils";
 
 // =============================================================================
 // Schema
@@ -106,7 +107,7 @@ export async function POST(
             id: panel.id,
             order: panel.order,
             action: panel.action || "",
-            sceneDescription: panel.scene?.episodeLocation?.setting || null,
+            sceneDescription: getSceneLocationSetting(panel.scene) || null,
             emotion: panel.emotion || null,
             dialogue: panel.dialogue || null,
             narration: panel.narration || null,

@@ -8,6 +8,7 @@ import { loadImageAsBase64, loadImageAsBase64ForPerception } from "@/lib/panels/
 import { buildDefaultVideoConfig } from "@/lib/ai/videoConfigBuilder";
 import { getAnalysisConfig } from "@/lib/config/server";
 import { parsePanelKeyframes } from "@/lib/panels/keyframes";
+import { getSceneLocationSetting } from "@/lib/scene/utils";
 
 /**
  * Infer MIME type from image URL extension
@@ -121,7 +122,7 @@ export async function loadPanelDataForAnalysis(
             rhythmTag: p.rhythmTag,
             sceneId: p.sceneId,
             sceneMood: scene?.mood || null,
-            sceneSetting: scene?.episodeLocation?.setting || null,
+            sceneSetting: getSceneLocationSetting(scene),
             imageUrl: p.imageUrl,
             imageData,
             imageMimeType,

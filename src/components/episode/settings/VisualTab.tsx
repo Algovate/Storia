@@ -1,23 +1,72 @@
 "use client";
 
-import { CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge } from "@/components/ui";
-import { Laugh, Wand2, ShieldCheck, ShieldOff } from "lucide-react";
+import { CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge, Button } from "@/components/ui";
+import { Laugh, Wand2, ShieldCheck, ShieldOff, Lock, RefreshCw } from "lucide-react";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 import { IMAGE_GEN_MODELS, IMAGE_EDIT_MODELS } from "@/lib/config/constants";
 import { useActiveModels } from "@/hooks/useActiveModels";
 import { SORA_STYLES } from "@/lib/video/soraStyles";
+import type { StyleLocks } from "@/types/style";
+import { useToast } from "@/components/ui";
+import { useState } from "react";
 
 import { SettingsFormState } from "@/hooks/useEpisodeSettings";
 
 interface VisualTabProps {
     formState: SettingsFormState;
     seriesLocks: any;
+    styleLocks?: StyleLocks | null;
+    linkedSeries?: { id: string; [key: string]: unknown } | null;
+    episodeId?: string;
     updateField: <K extends keyof SettingsFormState>(field: K, value: SettingsFormState[K]) => void;
+    onFieldChange?: (field: string, value: unknown) => void; // Optional callback for locked fields
 }
 
-export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProps) {
+export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, episodeId, updateField }: VisualTabProps) {
     const { models: activeImageGenModels } = useActiveModels("image");
     const { models: activeImageEditModels } = useActiveModels("image_edit");
+    const toast = useToast();
+    const [isSyncing, setIsSyncing] = useState(false);
+
+    // Helper to check if a style field is locked
+    const isStyleFieldLocked = (field: string): boolean => {
+        return styleLocks?.lockedFields?.includes(field) ?? false;
+    };
+
+    // Helper to get series value for a locked field (for display)
+    const getSeriesValue = (field: string): string | null => {
+        if (!linkedSeries) return null;
+        const value = (linkedSeries as Record<string, unknown>)[field];
+        if (typeof value === "string") return value;
+        if (value === null || value === undefined) return null;
+        return String(value);
+    };
+
+    const handleSyncStyle = async () => {
+        if (!episodeId) return;
+        setIsSyncing(true);
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/sync-style`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ forceSync: false }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "同步失败");
+            }
+
+            const result = await res.json();
+            toast.success(result.message || "风格已同步");
+            // Refresh page to show updated values
+            window.location.reload();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "同步失败");
+        } finally {
+            setIsSyncing(false);
+        }
+    };
 
     const imageGenOptions = activeImageGenModels.length > 0
         ? activeImageGenModels.map(m => ({ value: m.id, label: m.name, badge: m.badge, description: m.description }))
@@ -35,6 +84,37 @@ export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProp
             </div>
 
             <div className="p-6 rounded-xl border bg-card text-card-foreground shadow-sm space-y-6">
+                {/* Sync Button */}
+                {linkedSeries && (
+                    <div className="flex items-center justify-between p-3 rounded-lg border border-primary/20 bg-primary/5">
+                        <div>
+                            <p className="text-sm font-medium">系列风格同步</p>
+                            <p className="text-xs text-muted-foreground">
+                                从系列同步风格设置到当前剧集
+                            </p>
+                        </div>
+                        <Button
+                            onClick={handleSyncStyle}
+                            disabled={isSyncing}
+                            variant="outline"
+                            size="sm"
+                            className="flex items-center gap-2"
+                        >
+                            {isSyncing ? (
+                                <>
+                                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                                    同步中...
+                                </>
+                            ) : (
+                                <>
+                                    <RefreshCw className="h-3.5 w-3.5" />
+                                    同步风格
+                                </>
+                            )}
+                        </Button>
+                    </div>
+                )}
+
                 <ChipSelector
                     label="表现形式 (Representation)"
                     options={REPRESENTATION_TYPES.map(t => ({ value: t.value, label: t.label }))}
@@ -44,29 +124,59 @@ export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProp
                 />
 
                 <div className="space-y-3">
-                    <ChipSelector
-                        label="风格预设 (Style Preset)"
+                    <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium">风格预设 (Style Preset)</span>
+                        {isStyleFieldLocked("stylePreset") && <LockedBadge />}
+                    </div>
+                        <ChipSelector
+                        label=""
                         options={STYLE_PRESET_CATALOG[formState.representationType as RepresentationType]?.map(p => ({ value: p.id, label: p.label })) || []}
                         value={formState.stylePreset}
-                        onChange={(v) => updateField("stylePreset", v)}
+                        onChange={(v) => {
+                            if (!isStyleFieldLocked("stylePreset")) {
+                                updateField("stylePreset", v);
+                            }
+                        }}
                         allowNull
-                        note="在该表现形式下的具体艺术流派"
+                        note={isStyleFieldLocked("stylePreset") 
+                            ? `已锁定：使用系列值 "${getSeriesValue("stylePreset") || "未设置"}"`
+                            : "在该表现形式下的具体艺术流派"}
                     />
+                    {isStyleFieldLocked("stylePreset") && (
+                        <p className="text-[11px] text-muted-foreground">
+                            此字段已被系列锁定，无法修改
+                        </p>
+                    )}
                 </div>
 
                 <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                        <Wand2 className="h-3.5 w-3.5 text-primary" />
-                        <label className="text-sm font-medium">风格微调 (Prompt Detail)</label>
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <Wand2 className="h-3.5 w-3.5 text-primary" />
+                            <label className="text-sm font-medium">风格微调 (Prompt Detail)</label>
+                        </div>
+                        {isStyleFieldLocked("styleDetail") && <LockedBadge />}
                     </div>
                     <input
                         type="text"
                         placeholder="输入额外的风格描述词，如: noir lighting, cinematic composition, gritty texture..."
                         value={formState.styleDetail}
-                        onChange={(e) => updateField("styleDetail", e.target.value)}
-                        className="w-full h-10 px-3 rounded-lg border border-input bg-background/50 focus:bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                        onChange={(e) => {
+                            if (!isStyleFieldLocked("styleDetail")) {
+                                updateField("styleDetail", e.target.value);
+                            }
+                        }}
+                        disabled={isStyleFieldLocked("styleDetail")}
+                        className="w-full h-10 px-3 rounded-lg border border-input bg-background/50 focus:bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     />
-                    <p className="text-[11px] text-muted-foreground">这些提示词将叠加在预设风格之上。</p>
+                    {isStyleFieldLocked("styleDetail") && getSeriesValue("styleDetail") && (
+                        <p className="text-[11px] text-muted-foreground">
+                            已锁定：系列值 "{getSeriesValue("styleDetail")}"
+                        </p>
+                    )}
+                    {!isStyleFieldLocked("styleDetail") && (
+                        <p className="text-[11px] text-muted-foreground">这些提示词将叠加在预设风格之上。</p>
+                    )}
                 </div>
 
                 <Separator />
@@ -116,18 +226,33 @@ export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProp
 
                 <div className="space-y-3 pt-2">
                     <div className="flex items-center justify-between">
-                        <label className="text-sm font-medium text-muted-foreground">全局负向提示词 (Negative Prompt)</label>
-                        <button
-                            onClick={() => updateField("globalNegativePrompt", "text, speech bubbles, watermark, blurry, low quality, distorted, ugly, extra limbs, bad anatomy")}
-                            className="text-xs text-primary hover:underline font-medium"
-                        >填入通用推荐</button>
+                        <div className="flex items-center gap-2">
+                            <label className="text-sm font-medium text-muted-foreground">全局负向提示词 (Negative Prompt)</label>
+                            {isStyleFieldLocked("globalNegativePrompt") && <LockedBadge />}
+                        </div>
+                        {!isStyleFieldLocked("globalNegativePrompt") && (
+                            <button
+                                onClick={() => updateField("globalNegativePrompt", "text, speech bubbles, watermark, blurry, low quality, distorted, ugly, extra limbs, bad anatomy")}
+                                className="text-xs text-primary hover:underline font-medium"
+                            >填入通用推荐</button>
+                        )}
                     </div>
                     <textarea
                         placeholder="输入不需要出现在画面中的元素..."
                         value={formState.globalNegativePrompt}
-                        onChange={(e) => updateField("globalNegativePrompt", e.target.value)}
-                        className="w-full min-h-[80px] p-3 rounded-lg border border-input bg-background/50 focus:bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y"
+                        onChange={(e) => {
+                            if (!isStyleFieldLocked("globalNegativePrompt")) {
+                                updateField("globalNegativePrompt", e.target.value);
+                            }
+                        }}
+                        disabled={isStyleFieldLocked("globalNegativePrompt")}
+                        className="w-full min-h-[80px] p-3 rounded-lg border border-input bg-background/50 focus:bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y disabled:opacity-50 disabled:cursor-not-allowed"
                     />
+                    {isStyleFieldLocked("globalNegativePrompt") && getSeriesValue("globalNegativePrompt") && (
+                        <p className="text-[11px] text-muted-foreground">
+                            已锁定：使用系列值
+                        </p>
+                    )}
                 </div>
 
                 <SwitchRow

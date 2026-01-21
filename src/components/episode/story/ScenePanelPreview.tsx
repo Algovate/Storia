@@ -5,6 +5,7 @@ import { ScrollArea } from "@/components/ui";
 import { Eye } from "lucide-react";
 import type { Scene } from "@/types/episode";
 import { cn } from "@/lib/infra/utils";
+import { getSceneLocationDisplay } from "@/lib/scene/utils";
 
 interface ScenePanelPreviewProps {
     scenes: Scene[];
@@ -67,9 +68,9 @@ export function ScenePanelPreview({
                                             <div className="text-sm font-medium text-foreground mb-1 leading-tight">
                                                 {scene.name || `场景 ${scene.order + 1}`}
                                             </div>
-                                            {(scene.episodeLocation?.name || scene.episodeLocation?.setting) && (
+                                            {getSceneLocationDisplay(scene) && (
                                                 <div className="text-xs text-muted-foreground line-clamp-2">
-                                                    {scene.episodeLocation?.name || scene.episodeLocation?.setting}
+                                                    {getSceneLocationDisplay(scene)}
                                                 </div>
                                             )}
                                         </div>

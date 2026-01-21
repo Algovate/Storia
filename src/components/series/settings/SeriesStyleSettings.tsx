@@ -1,9 +1,11 @@
 import { useState, useRef, useEffect } from "react";
-import { Laugh, Wand2, Image as ImageIcon, Upload, X, Loader2 } from "lucide-react";
+import { Laugh, Wand2, Image as ImageIcon, Upload, X, Loader2, Lock, Unlock } from "lucide-react";
 import Image from "next/image";
 import { ChipSelector, Separator, SwitchRow, Button, useToast } from "@/components/ui";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 import { SORA_STYLES } from "@/lib/video/soraStyles";
+import type { StyleLocks } from "@/types/style";
+import { parseStyleLocks } from "@/lib/style/styleLocks";
 
 import type { SeriesFormState } from "@/types/series";
 
@@ -26,6 +28,13 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, onRefres
     const [isLoadingImages, setIsLoadingImages] = useState(true);
     const [isUploading, setIsUploading] = useState(false);
     const [deletingIndex, setDeletingIndex] = useState<number | null>(null);
+    const [styleLocks, setStyleLocks] = useState<StyleLocks>({
+        lockedFields: [],
+        allowEpisodeOverride: true,
+        forceSyncToEpisodes: false,
+    });
+    const [isLoadingLocks, setIsLoadingLocks] = useState(true);
+    const [isSavingLocks, setIsSavingLocks] = useState(false);
 
     // Load style reference images
     useEffect(() => {
@@ -44,12 +53,45 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, onRefres
         loadImages();
     }, [seriesId]);
 
+    // Load style locks
+    useEffect(() => {
+        const loadStyleLocks = async () => {
+            try {
+                const res = await fetch(`/api/series/${seriesId}/style-locks`);
+                if (!res.ok) throw new Error("Failed to load style locks");
+                const data = await res.json();
+                setStyleLocks(data.styleLocks || {
+                    lockedFields: [],
+                    allowEpisodeOverride: true,
+                    forceSyncToEpisodes: false,
+                });
+            } catch (err) {
+                console.error("Failed to load style locks:", err);
+            } finally {
+                setIsLoadingLocks(false);
+            }
+        };
+        loadStyleLocks();
+    }, [seriesId]);
+
     const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
         if (!file) return;
 
         if (!file.type.startsWith("image/")) {
             toast.error("请选择图片文件");
+            return;
+        }
+
+        // Check file size (50MB limit)
+        const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+        if (file.size > MAX_FILE_SIZE) {
+            toast.error(
+                `文件大小超过限制。最大允许 50MB，当前文件大小: ${(file.size / 1024 / 1024).toFixed(2)}MB。请先压缩图片后再上传。`
+            );
+            if (fileInputRef.current) {
+                fileInputRef.current.value = "";
+            }
             return;
         }
 
@@ -107,6 +149,69 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, onRefres
             setDeletingIndex(null);
         }
     };
+
+    const handleStyleLocksUpdate = async (updatedLocks: StyleLocks) => {
+        setIsSavingLocks(true);
+        try {
+            const res = await fetch(`/api/series/${seriesId}/style-locks`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(updatedLocks),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "保存失败");
+            }
+
+            const result = await res.json();
+            setStyleLocks(result.styleLocks);
+            toast.success("风格锁定配置已保存");
+            onRefreshSeries?.();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "保存失败");
+        } finally {
+            setIsSavingLocks(false);
+        }
+    };
+
+    const handleSyncToAllEpisodes = async () => {
+        if (!confirm("确定要将系列风格同步到所有剧集吗？这将更新所有剧集的风格设置。")) {
+            return;
+        }
+
+        setIsSavingLocks(true);
+        try {
+            const res = await fetch(`/api/series/${seriesId}/style-locks/sync-all`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ forceSync: false }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "同步失败");
+            }
+
+            const result = await res.json();
+            toast.success(`已同步 ${result.synced} 个剧集，共更新 ${result.totalSyncedFields} 个字段`);
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "同步失败");
+        } finally {
+            setIsSavingLocks(false);
+        }
+    };
+
+    const styleFields = [
+        { key: "colorPalette", label: "调色板 (Color Palette)" },
+        { key: "lightingStyle", label: "光照风格 (Lighting Style)" },
+        { key: "textureStyle", label: "纹理质感 (Texture Style)" },
+        { key: "cinematicStyle", label: "拍摄风格 (Cinematic Style)" },
+        { key: "toneGuideline", label: "色调指南 (Tone Guideline)" },
+        { key: "globalNegativePrompt", label: "全局负向提示词 (Negative Prompt)" },
+        { key: "styleDetail", label: "风格细节 (Style Detail)" },
+        { key: "stylePreset", label: "风格预设 (Style Preset)" },
+    ] as const;
 
     return (
         <div className="space-y-6">
@@ -312,6 +417,119 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, onRefres
                             <p className="text-sm text-muted-foreground mb-2">暂无风格参考图</p>
                             <p className="text-xs text-muted-foreground">上传参考图以统一生成风格</p>
                         </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Style Locks Configuration Section */}
+            <div>
+                <div className="mb-4">
+                    <h3 className="text-lg font-semibold">风格锁定配置</h3>
+                    <p className="text-sm text-muted-foreground">锁定特定风格字段，强制所有剧集使用统一的系列风格</p>
+                </div>
+
+                <div className="p-6 rounded-xl border bg-card shadow-sm space-y-6">
+                    {isLoadingLocks ? (
+                        <div className="flex items-center justify-center py-8">
+                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                        </div>
+                    ) : (
+                        <>
+                            <div className="space-y-4">
+                                <div className="flex items-center gap-2 mb-3">
+                                    <Lock className="h-4 w-4 text-primary" />
+                                    <label className="text-sm font-medium">锁定字段</label>
+                                </div>
+                                <p className="text-xs text-muted-foreground mb-3">
+                                    选择要锁定的风格字段。锁定的字段将强制所有剧集使用系列级别的值，剧集无法覆盖。
+                                </p>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    {styleFields.map((field) => {
+                                        const isLocked = styleLocks.lockedFields?.includes(field.key) ?? false;
+                                        return (
+                                            <label
+                                                key={field.key}
+                                                className="flex items-center gap-2 p-3 rounded-lg border border-input bg-background/50 hover:bg-background cursor-pointer transition-colors"
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isLocked}
+                                                    onChange={(e) => {
+                                                        const newLockedFields = e.target.checked
+                                                            ? [...(styleLocks.lockedFields || []), field.key]
+                                                            : (styleLocks.lockedFields || []).filter(f => f !== field.key);
+                                                        handleStyleLocksUpdate({
+                                                            ...styleLocks,
+                                                            lockedFields: newLockedFields,
+                                                        });
+                                                    }}
+                                                    className="rounded border-input"
+                                                />
+                                                <span className="text-sm">{field.label}</span>
+                                                {isLocked && <Lock className="h-3.5 w-3.5 text-primary ml-auto" />}
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            <Separator />
+
+                            <SwitchRow
+                                icon={styleLocks.allowEpisodeOverride ? Unlock : Lock}
+                                label="允许剧集覆盖未锁定字段"
+                                description="关闭后，所有风格字段都将使用系列值，剧集无法覆盖任何字段"
+                                checked={styleLocks.allowEpisodeOverride !== false}
+                                onCheckedChange={(checked) => {
+                                    handleStyleLocksUpdate({
+                                        ...styleLocks,
+                                        allowEpisodeOverride: checked,
+                                    });
+                                }}
+                            />
+
+                            <SwitchRow
+                                icon={styleLocks.forceSyncToEpisodes ? Lock : Unlock}
+                                label="强制同步到所有剧集"
+                                description="开启后，当系列风格更新时，会自动同步到所有剧集（仅同步锁定的字段）"
+                                checked={styleLocks.forceSyncToEpisodes ?? false}
+                                onCheckedChange={(checked) => {
+                                    handleStyleLocksUpdate({
+                                        ...styleLocks,
+                                        forceSyncToEpisodes: checked,
+                                    });
+                                }}
+                            />
+
+                            <Separator />
+
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-sm font-medium">批量同步</p>
+                                    <p className="text-xs text-muted-foreground">
+                                        立即将系列风格同步到所有剧集
+                                    </p>
+                                </div>
+                                <Button
+                                    onClick={handleSyncToAllEpisodes}
+                                    disabled={isSavingLocks}
+                                    variant="outline"
+                                    className="flex items-center gap-2"
+                                >
+                                    {isSavingLocks ? (
+                                        <>
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                            同步中...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Lock className="h-4 w-4" />
+                                            同步到所有剧集
+                                        </>
+                                    )}
+                                </Button>
+                            </div>
+                        </>
                     )}
                 </div>
             </div>

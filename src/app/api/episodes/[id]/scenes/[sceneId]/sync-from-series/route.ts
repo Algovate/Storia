@@ -36,18 +36,28 @@ export async function POST(
         const sl = scene.episodeLocation.seriesLocation;
 
         // Update the scene with series location data
+        // Note: setting is now in EpisodeLocation, not Scene
         await prisma.scene.update({
             where: { id: sceneId },
             data: {
                 name: sl.name,
                 description: sl.description || "",
-                setting: sl.setting,
                 mood: sl.mood,
                 // Sync tracking
                 lastSyncedAt: new Date(),
                 lastSyncDirection: "from-series",
             },
         });
+
+        // Update EpisodeLocation setting if series location has one
+        if (sl.setting && scene.episodeLocation) {
+            await prisma.episodeLocation.update({
+                where: { id: scene.episodeLocation.id },
+                data: {
+                    setting: sl.setting,
+                },
+            });
+        }
 
         // Sync image: update or create sceneReferenceImage
         let imageSynced = false;

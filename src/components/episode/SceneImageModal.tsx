@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Scene } from "@/types/episode";
+import { getSceneLocationDisplay } from "@/lib/scene/utils";
 
 interface SceneImageModalProps {
     scenes: Scene[];
@@ -55,7 +56,7 @@ export function SceneImageModal({
 
                 <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-sm text-white px-4 py-2 rounded-lg text-sm whitespace-nowrap z-10">
                     场景 {currentIndex + 1} / {scenes.length}
-                    {(currentScene.episodeLocation?.name || currentScene.episodeLocation?.setting) && ` • ${currentScene.episodeLocation?.name}`}
+                    {getSceneLocationDisplay(currentScene) && ` • ${getSceneLocationDisplay(currentScene)}`}
                 </div>
             </div>
 

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, notFoundResponse, successResponse, errorResponse } from "@/lib/api/utils";
 import { z } from "zod";
+import { getSceneLocationSetting, getSceneLocationName, getSceneLocationDisplay } from "@/lib/scene/utils";
 
 const promoteLocationSchema = z.object({
     sceneId: z.string().min(1, "Scene ID is required"),
@@ -54,7 +55,7 @@ export async function POST(
         }
 
         // Check if a series location with this name already exists
-        const locationName = scene.name || scene.episodeLocation?.name || scene.episodeLocation?.setting || `场景 ${sceneId.slice(-4)}`;
+        const locationName = scene.name || getSceneLocationDisplay(scene) || `场景 ${sceneId.slice(-4)}`;
         const existing = await prisma.seriesLocation.findFirst({
             where: { seriesId, name: locationName },
         });
@@ -68,7 +69,7 @@ export async function POST(
                 seriesId,
                 name: locationName,
                 description: scene.description,
-                setting: scene.episodeLocation?.setting || undefined,
+                setting: getSceneLocationSetting(scene) || undefined,
                 mood: scene.mood,
                 imageUrl: scene.referenceImage?.imageUrl,
                 thumbnailUrl: scene.referenceImage?.thumbnailUrl,
@@ -93,7 +94,7 @@ export async function POST(
                     episodeId,
                     name: locationName,
                     description: scene.description,
-                    setting: scene.episodeLocation?.setting || undefined,
+                    setting: getSceneLocationSetting(scene) || undefined,
                     mood: scene.mood,
                     imageUrl: scene.referenceImage?.imageUrl,
                     thumbnailUrl: scene.referenceImage?.thumbnailUrl,

@@ -7,6 +7,7 @@ import prisma from "@/lib/infra/db";
 import { AsyncTaskStatus } from "@prisma/client";
 import { expandPanelAction } from "@/lib/ai/storyEngine";
 import { emitTaskComplete } from "@/lib/ws";
+import { getSceneLocationSetting } from "@/lib/scene/utils";
 
 export async function processExpandActionTask(taskId: string): Promise<string> {
     try {
@@ -16,7 +17,11 @@ export async function processExpandActionTask(taskId: string): Promise<string> {
             include: {
                 panel: {
                     include: {
-                        scene: true,
+                        scene: {
+                            include: {
+                                episodeLocation: true, // Include episodeLocation to access setting
+                            }
+                        }
                     }
                 }
             }
@@ -48,7 +53,7 @@ export async function processExpandActionTask(taskId: string): Promise<string> {
         const context = {
             characters,
             dialogue: task.panel.dialogue || undefined,
-            setting: task.panel.scene?.setting || task.panel.scene?.description || undefined,
+            setting: getSceneLocationSetting(task.panel.scene) || task.panel.scene?.description || undefined,
         };
 
         // 4. Call AI to expand action

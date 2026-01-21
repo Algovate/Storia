@@ -2,6 +2,7 @@ import prisma from "@/lib/infra/db";
 import { AsyncTask, Prisma, Episode, Series, SeriesCharacter, SeriesLocation, SeriesItem, Character, EpisodeItem } from "@prisma/client";
 import { emitTaskComplete, emitTaskUpdate } from "@/lib/ws";
 import { claimAsyncTask } from "@/lib/tasks/handlers/taskClaim";
+import { getSceneLocationSetting } from "@/lib/scene/utils";
 
 // ============================================================================
 // Types & Helpers
@@ -324,7 +325,7 @@ async function syncLocations(
                         name: loc.name,
                         description: loc.description ?? "",
                         mood: loc.mood,
-                        setting: loc.setting,
+                        // setting removed - location information is now in EpisodeLocation (already set above)
                         episodeLocationId: episodeLocation.id,
                         lastSyncedAt: new Date(),
                         lastSyncDirection: "from-series",
@@ -358,10 +359,9 @@ async function syncLocations(
                 sceneByName.set(normalizeKey(scene.name), scene);
             }
             // Use episodeLocation.setting instead of scene.setting
-            if (scene.episodeLocation?.setting) {
-                sceneBySetting.set(normalizeKey(scene.episodeLocation.setting), scene);
-            } else if (scene.episodeLocation?.name) {
-                sceneBySetting.set(normalizeKey(scene.episodeLocation.name), scene);
+            const locationSetting = getSceneLocationSetting(scene);
+            if (locationSetting) {
+                sceneBySetting.set(normalizeKey(locationSetting), scene);
             }
         }
 
@@ -583,6 +583,17 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
 
         // 2. Sync Baselines
         const syncedBaselines = await syncBaselines(task.episodeId, episode, series);
+        await updateTaskProgress(task.id, task.episodeId, 45);
+
+        // 2.5. Sync Series Style (respecting style locks)
+        const { BaselineService } = await import("@/lib/episode/services/baselineService");
+        const { parseStyleLocks } = await import("@/lib/style/styleLocks");
+        const styleLocks = parseStyleLocks(series.styleLocks);
+        const forceSync = styleLocks?.forceSyncToEpisodes ?? false;
+        const syncedStyleFields = await BaselineService.syncSeriesStyle(task.episodeId, forceSync);
+        if (syncedStyleFields.length > 0) {
+            syncedBaselines.push(...syncedStyleFields.map(f => `style:${f}`));
+        }
         await updateTaskProgress(task.id, task.episodeId, 50);
 
         // 3. Sync Characters

@@ -1,4 +1,6 @@
 import prisma from "@/lib/infra/db";
+import { parseStyleLocks } from "@/lib/style/styleLocks";
+import type { StyleLocks } from "@/types/style";
 
 // Production locks structure
 export interface ProductionLocks {
@@ -188,5 +190,97 @@ export class BaselineService {
     static isQACheckRequired(qaChecks: QAChecks | null, checkType: string): boolean {
         if (!qaChecks?.mustCheck) return true; // If not specified, all checks are optional
         return qaChecks.mustCheck.includes(checkType);
+    }
+
+    /**
+     * Sync series style to episode, respecting style locks.
+     * @param episodeId - Episode ID to sync
+     * @param forceLockedFields - If true, only sync locked fields. If false, sync locked fields and empty episode fields.
+     * @returns Array of field names that were synced
+     */
+    static async syncSeriesStyle(episodeId: string, forceLockedFields: boolean = false): Promise<string[]> {
+        const episode = await prisma.episode.findUnique({
+            where: { id: episodeId },
+            include: { 
+                series: {
+                    select: {
+                        styleLocks: true,
+                        stylePreset: true,
+                        styleDetail: true,
+                        globalNegativePrompt: true,
+                        colorPalette: true,
+                        lightingStyle: true,
+                        textureStyle: true,
+                        cinematicStyle: true,
+                        toneGuideline: true,
+                    }
+                }
+            },
+        });
+
+        if (!episode?.series) return [];
+
+        const styleLocks = parseStyleLocks(episode.series.styleLocks);
+        const syncedFields: string[] = [];
+        const updates: Record<string, unknown> = {};
+
+        // Define all style fields that can be synced
+        const styleFields = [
+            'stylePreset',
+            'styleDetail',
+            'globalNegativePrompt',
+            'colorPalette',
+            'lightingStyle',
+            'textureStyle',
+            'cinematicStyle',
+            'toneGuideline',
+        ] as const;
+
+        for (const field of styleFields) {
+            const isLocked = styleLocks?.lockedFields?.includes(field) ?? false;
+            const episodeValue = episode[field];
+            const seriesValue = episode.series[field];
+
+            // Determine if we should sync this field
+            let shouldSync = false;
+            if (forceLockedFields) {
+                // Only sync locked fields
+                shouldSync = isLocked === true && seriesValue !== null && seriesValue !== undefined;
+            } else {
+                // Sync locked fields OR empty episode fields
+                shouldSync = (isLocked === true || !episodeValue) && seriesValue !== null && seriesValue !== undefined;
+            }
+
+            if (shouldSync) {
+                updates[field] = seriesValue;
+                syncedFields.push(field);
+            }
+        }
+
+        // Apply updates if any
+        if (Object.keys(updates).length > 0) {
+            await prisma.episode.update({
+                where: { id: episodeId },
+                data: updates,
+            });
+        }
+
+        return syncedFields;
+    }
+
+    /**
+     * Check if a style field is locked by series style locks.
+     */
+    static isStyleFieldLocked(styleLocks: StyleLocks | null | undefined, field: string): boolean {
+        if (!styleLocks?.lockedFields) return false;
+        return styleLocks.lockedFields.includes(field);
+    }
+
+    /**
+     * Get locked style fields list from style locks.
+     */
+    static getLockedStyleFields(styleLocks: StyleLocks | null | undefined): string[] {
+        if (!styleLocks?.lockedFields) return [];
+        return [...styleLocks.lockedFields];
     }
 }

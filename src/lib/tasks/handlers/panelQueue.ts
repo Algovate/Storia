@@ -42,6 +42,11 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
                         textureStyle: true,
                         globalNegativePrompt: true,
                         sanitizationConfig: true,
+                        styleLocks: true, // Added: support for style locks
+                        stylePreset: true, // Added: needed for style context resolution
+                        styleDetail: true, // Added: needed for style context resolution
+                        cinematicStyle: true, // Added: needed for style context resolution
+                        toneGuideline: true, // Added: needed for style context resolution
                     },
                 },
                 characters: {

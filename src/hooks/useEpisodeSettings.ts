@@ -6,6 +6,8 @@ import type { Episode, VoiceConfig, Series } from "@/types/episode";
 import type { RepresentationType } from "@/lib/style/profiles";
 import { getSingleClipMode, DEFAULT_SINGLE_CLIP_MODE } from "@/lib/video/utils/videoConfigUtils";
 import { parseProductionLocks } from "@/lib/utils/productionLocks";
+import { parseStyleLocks } from "@/lib/style/styleLocks";
+import type { StyleLocks } from "@/types/style";
 import { apiGet, apiPatch, apiPost } from "@/lib/utils/apiClient";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
@@ -137,6 +139,7 @@ export function useEpisodeSettings(episodeId: string) {
     // Derived state for series locks
     const linkedSeries = episode?.seriesId ? seriesList.find(s => s.id === episode.seriesId) : null;
     const seriesLocks = parseProductionLocks(linkedSeries?.productionLocks as string | Record<string, unknown> | null | undefined);
+    const styleLocks = parseStyleLocks(linkedSeries?.styleLocks);
 
     const hasChanges = JSON.stringify(formState) !== JSON.stringify(originalValues);
 
@@ -314,6 +317,7 @@ export function useEpisodeSettings(episodeId: string) {
         seriesList,
         linkedSeries,
         seriesLocks,
+        styleLocks,
         isLoading,
         isSaving,
         isSyncing,

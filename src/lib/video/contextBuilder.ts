@@ -7,6 +7,7 @@ import { resolveVideoStyleContext } from '@/lib/video/styleContext';
 import { generateShotSpecFromPanel, type PanelInput } from "@/lib/story/motionPlanner";
 import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { formatShotTimeline } from "@/lib/video/shotTimelineFormatter";
+import { getSceneLocationName } from "@/lib/scene/utils";
 
 // Initialize adapters
 import { buildKeyframeSegments, parsePanelKeyframes } from "@/lib/panels/keyframes";
@@ -208,7 +209,7 @@ export async function prepareVideoGenerationContext(
         });
 
         if (prevPanel) {
-            const locName = prevPanel.scene?.episodeLocation?.name || "Unknown Location";
+            const locName = getSceneLocationName(prevPanel.scene) || "Unknown Location";
             previousShotContext = `[Previous Shot]: ${prevPanel.action} at ${locName}`;
         }
     }
@@ -428,7 +429,7 @@ export async function prepareVideoGenerationContext(
     if (panel.scene?.referenceImage?.imageUrl) {
         relatedReferenceImages.push({
             data: panel.scene.referenceImage.imageUrl,
-            label: `Scene: ${panel.scene.name || panel.scene.episodeLocation?.name || 'Scene'}`,
+            label: `Scene: ${panel.scene.name || getSceneLocationName(panel.scene) || 'Scene'}`,
             mimeType: "image/png"
         });
     } else if (panel.scene?.episodeLocation?.imageUrl) {

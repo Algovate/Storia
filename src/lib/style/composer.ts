@@ -3,10 +3,10 @@ import {
     getStylePreset,
     isActionComicStyle,
 } from "@/lib/style/profiles";
-import { getAIConfig } from "@/lib/config/loader";
-import { type CinematicStyle, getCinematicStylePrompt } from "@/types/style";
+import { type CinematicStyle, getCinematicStylePrompt, type StyleLocks } from "@/types/style";
 import { resolveStyleFieldSimple } from "@/lib/style/fieldResolver";
 import type { EpisodeStyleInput } from "@/lib/style/types";
+import { parseStyleLocks } from "./styleLocks";
 
 /**
  * Parse color palette from JSON string
@@ -50,6 +50,8 @@ export interface StyleContext {
     textureStyle?: string | null;
     cinematicStyle?: CinematicStyle;  // Renamed from cameraLanguage
     toneGuideline?: string | null;   // Overall mood/atmosphere
+    // Style locks information (for UI display and enforcement)
+    styleLocks?: StyleLocks;
 }
 
 
@@ -59,7 +61,11 @@ export interface StyleContext {
  * Now includes colorPalette, lightingStyle, textureStyle, and globalNegativePrompt from series.
  */
 export async function composeStylePrompt(style: StyleContext): Promise<{ positive: string; negative: string }> {
-    const baseStyles = getAIConfig().image_generation.base_styles;
+    // Dynamically import server-side config to avoid bundling Node.js modules in client code
+    // Import directly from loader.ts (not server.ts) to avoid server.ts's top-level imports
+    // This ensures Node.js modules (fs, path) are only loaded when this function is actually called
+    const loaderModule = await import("@/lib/config/loader");
+    const baseStyles = loaderModule.getAIConfig().image_generation.base_styles;
     const base = baseStyles[style.representationType] || baseStyles['illustration']; // Fallback to illustration
     const preset = getStylePreset(style.representationType, style.stylePreset);
     const positiveParts = [base.positive];
@@ -146,35 +152,59 @@ export function shouldAnalyzeAction(style: StyleContext): boolean {
     return isActionComicStyle(style.representationType, style.stylePreset);
 }
 
+// Re-export parseStyleLocks for backward compatibility
+// New code should import directly from @/lib/style/styleLocks
+export { parseStyleLocks } from "./styleLocks";
+
 /**
  * Build StyleContext from a episode object.
  * Optionally include series baseline fields.
  * 
- * Note: This function only resolves Episode > Series priority (no preset fallbacks).
+ * Note: This function resolves Episode > Series priority, but respects style locks.
+ * Locked fields are forced to use series values.
  * For video generation with preset support, use resolveVideoStyleContext instead.
  */
 export function getStyleContext(episode: EpisodeStyleInput): StyleContext {
     const series = episode.series;
+    const styleLocks = parseStyleLocks(series?.styleLocks);
 
-    // Helper to resolve a field with Episode > Series priority
-    const resolve = (fieldName: keyof Pick<EpisodeStyleInput, 'globalNegativePrompt' | 'lightingStyle' | 'textureStyle' | 'cinematicStyle' | 'toneGuideline' | 'colorPalette'>) =>
-        resolveStyleFieldSimple(episode[fieldName], series?.[fieldName]);
+    // Helper to resolve a field with lock check
+    // If field is locked, force use series value; otherwise Episode > Series priority
+    const resolveWithLock = (
+        fieldName: keyof Pick<EpisodeStyleInput, 'globalNegativePrompt' | 'lightingStyle' | 'textureStyle' | 'cinematicStyle' | 'toneGuideline' | 'colorPalette'>
+    ) => {
+        // If field is locked, force use series value
+        if (styleLocks?.lockedFields?.includes(fieldName)) {
+            return series?.[fieldName] ?? null;
+        }
+        // Otherwise, normal priority: Episode > Series
+        return resolveStyleFieldSimple(episode[fieldName], series?.[fieldName]);
+    };
 
-    // Resolve all style fields with Episode > Series priority
-    const globalNegativePrompt = resolve('globalNegativePrompt');
-    const lightingStyle = resolve('lightingStyle');
-    const textureStyle = resolve('textureStyle');
-    const cinematicStyle = resolve('cinematicStyle');
-    const toneGuideline = resolve('toneGuideline');
+    // Resolve all style fields (considering locks)
+    const globalNegativePrompt = resolveWithLock('globalNegativePrompt');
+    const lightingStyle = resolveWithLock('lightingStyle');
+    const textureStyle = resolveWithLock('textureStyle');
+    const cinematicStyle = resolveWithLock('cinematicStyle');
+    const toneGuideline = resolveWithLock('toneGuideline');
 
-    // Parse color palette (Episode takes priority over Series)
-    const colorPalette = parseColorPalette(resolve('colorPalette'));
+    // Parse color palette (Episode takes priority over Series, unless locked)
+    const colorPalette = parseColorPalette(resolveWithLock('colorPalette'));
+
+    // Resolve stylePreset and styleDetail (not in locked fields list, but check allowEpisodeOverride)
+    const allowOverride = styleLocks?.allowEpisodeOverride !== false; // Default true
+    const stylePreset = allowOverride 
+        ? (episode.stylePreset ?? series?.stylePreset ?? null)
+        : (series?.stylePreset ?? null);
+    const styleDetail = allowOverride
+        ? (episode.styleDetail ?? series?.styleDetail ?? null)
+        : (series?.styleDetail ?? null);
 
     return {
         representationType: episode.representationType,
-        stylePreset: episode.stylePreset ?? null,
-        styleDetail: episode.styleDetail ?? null,
-        // Merge episode + series fields (Episode takes priority)
+        stylePreset,
+        styleDetail,
+        // Merge episode + series fields (respecting locks)
         // Note: Image generation doesn't use preset fallbacks here, they're handled in composeStylePrompt
         globalNegativePrompt,
         colorPalette,
@@ -182,5 +212,6 @@ export function getStyleContext(episode: EpisodeStyleInput): StyleContext {
         textureStyle,
         cinematicStyle: cinematicStyle as CinematicStyle | null,
         toneGuideline,
+        styleLocks: styleLocks || undefined, // Include locks info for UI display (convert null to undefined)
     };
 }

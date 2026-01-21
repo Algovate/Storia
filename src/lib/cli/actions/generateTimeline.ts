@@ -3,6 +3,7 @@ import { generateShotTimelinePlan } from '@/lib/ai/shotTimelinePlanner';
 import { formatShotTimeline } from '@/lib/video/shotTimelineFormatter';
 import type { StepOutput } from './types';
 import { formatElapsedTime, formatSuccessMessage, extractErrorMessage } from './utils';
+import { getSceneLocationSetting } from '@/lib/scene/utils';
 
 export interface TimelineActionResult {
     stepOutput: StepOutput;
@@ -21,7 +22,7 @@ function buildTimelineInput(
 ) {
     return {
         action: panel.action || "",
-        sceneDescription: panel.scene?.episodeLocation?.setting || null,
+        sceneDescription: getSceneLocationSetting(panel.scene) || null,
         emotion: panel.emotion || null,
         cameraMotion: panel.cameraMotion || null,
         cameraType: panel.cameraType || null,
