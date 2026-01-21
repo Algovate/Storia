@@ -22,6 +22,7 @@ import { ResourceSidebar, ResourceCategory } from "./ResourceSidebar";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ResourceInspector, InspectableItem } from "./ResourceInspector";
 import { CompactSelect } from "@/components/ui/CompactSelect";
+import { ImageLightbox, LightboxImage } from "@/components/common/ImageLightbox";
 
 interface ResourceLibraryDialogProps {
     isOpen: boolean;
@@ -89,6 +90,9 @@ export function ResourceLibraryDialog({
     const [isPromoting, setIsPromoting] = useState(false);
     const [generationType, setGenerationType] = useState<"single" | "sheet">("single");
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    // Lightbox State
+    const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(null);
 
     // Type guard for resources that have an image URL
     const hasImageUrl = (item: InspectableItem | null): item is InspectableItem & { imageUrl: string | null } => {
@@ -810,6 +814,11 @@ export function ResourceLibraryDialog({
                         onSelect={(loc) => setSelectedItem({ ...loc, type: "episode-location" })}
                         selectedId={selectedItem?.id}
                         episodeId={episodeId}
+                        onImageClick={(loc) => loc.imageUrl && setLightboxImage({
+                            src: loc.imageUrl,
+                            alt: loc.name,
+                            title: loc.name
+                        })}
                     />
                 );
             case "series-characters":
@@ -865,6 +874,11 @@ export function ResourceLibraryDialog({
                         onSelect={(item) => setSelectedItem({ ...item, type: "episode-item" })}
                         selectedId={selectedItem?.id}
                         episodeId={episodeId}
+                        onImageClick={(item) => item.imageUrl && setLightboxImage({
+                            src: item.imageUrl,
+                            alt: item.name,
+                            title: item.name
+                        })}
                     />
                 );
             default:
@@ -1119,6 +1133,12 @@ export function ResourceLibraryDialog({
                     isLoading={isPromoting}
                 />
             )}
+
+            {/* Image Lightbox */}
+            <ImageLightbox
+                image={lightboxImage}
+                onClose={() => setLightboxImage(null)}
+            />
         </Dialog>
     );
 

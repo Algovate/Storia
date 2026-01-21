@@ -29,6 +29,7 @@ interface ItemLibraryProps {
     onSelect?: (item: EpisodeItem) => void;
     selectedId?: string;
     episodeId?: string;
+    onImageClick?: (item: EpisodeItem) => void;
 }
 
 const CATEGORY_OPTIONS = [
@@ -48,7 +49,8 @@ export function ItemLibrary({
     isLoading,
     onSelect,
     selectedId,
-    episodeId
+    episodeId,
+    onImageClick
 }: ItemLibraryProps) {
     const toast = useToast();
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -203,6 +205,7 @@ export function ItemLibrary({
                                     onSelect?.(item);
                                     setExpandedId(item.id);
                                 }}
+                                onImageClick={onImageClick ? () => onImageClick(item) : undefined}
                                 episodeId={episodeId}
                             />
                         </div>

@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useToast } from "@/components/ui";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 import type { Character } from "@/types/episode";
@@ -11,6 +11,28 @@ interface UseCharactersOptions {
     setTaskLastUpdate?: React.Dispatch<React.SetStateAction<number>>;
 }
 
+/**
+ * Deep equality check for characters array
+ * Compares characters by their IDs and key properties to avoid unnecessary updates
+ */
+function charactersEqual(a: Character[], b: Character[]): boolean {
+    if (a.length !== b.length) return false;
+    return a.every((charA, index) => {
+        const charB = b[index];
+        if (!charB || charA.id !== charB.id) return false;
+        // Compare key properties that would indicate a meaningful change
+        const hasConfirmedImageA = charA.referenceImages?.some(img => img.isConfirmed) ?? false;
+        const hasConfirmedImageB = charB.referenceImages?.some(img => img.isConfirmed) ?? false;
+        return (
+            charA.name === charB.name &&
+            charA.appearance === charB.appearance &&
+            charA.clothing === charB.clothing &&
+            charA.colors === charB.colors &&
+            hasConfirmedImageA === hasConfirmedImageB
+        );
+    });
+}
+
 export function useCharacters({ episodeId, initialCharacters = [], onUpdate, setTaskLastUpdate }: UseCharactersOptions) {
     const toast = useToast();
     const [characters, setCharacters] = useState<Character[]>(initialCharacters);
@@ -19,6 +41,18 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
 
     // Use shared async task waiter hook
     const { waitForTask } = useAsyncTaskWaiter({ episodeId });
+
+    // Track previous initialCharacters to avoid unnecessary updates
+    const prevInitialCharactersRef = useRef<Character[]>(initialCharacters);
+
+    // Sync initialCharacters changes to state (e.g., after episode data loads)
+    useEffect(() => {
+        // Check if characters actually changed to prevent unnecessary updates
+        if (initialCharacters && !charactersEqual(prevInitialCharactersRef.current, initialCharacters)) {
+            setCharacters(initialCharacters);
+            prevInitialCharactersRef.current = initialCharacters;
+        }
+    }, [initialCharacters]);
 
 
     const handleGenerateReference = useCallback(async (characterId: string, appearanceData?: { appearance?: string; clothing?: string; colors?: string; characterName?: string }) => {

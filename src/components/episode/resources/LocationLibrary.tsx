@@ -29,6 +29,7 @@ interface LocationLibraryProps {
     onSelect?: (location: EpisodeLocation) => void;
     selectedId?: string;
     episodeId?: string;
+    onImageClick?: (location: EpisodeLocation) => void;
 }
 
 export function LocationLibrary({
@@ -39,7 +40,8 @@ export function LocationLibrary({
     isLoading,
     onSelect,
     selectedId,
-    episodeId
+    episodeId,
+    onImageClick
 }: LocationLibraryProps) {
     const toast = useToast();
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -122,7 +124,7 @@ export function LocationLibrary({
             try {
                 await waitForTask(taskId);
                 toast.success(`地点「${location.name}」的图片已生成`);
-                
+
                 // Refresh locations to show new image
                 if (onRefresh) {
                     await onRefresh();
@@ -227,6 +229,7 @@ export function LocationLibrary({
                                     onSelect?.(location);
                                     setExpandedId(location.id);
                                 }}
+                                onImageClick={onImageClick ? () => onImageClick(location) : undefined}
                                 episodeId={episodeId}
                             />
                         </div>
