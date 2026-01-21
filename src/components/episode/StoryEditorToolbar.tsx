@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, CompactSelect } from "@/components/ui";
 import {
-    FileText, Pencil, Eye, Maximize2, Minimize2,
+    FileText, Maximize2, Minimize2,
     Sparkles, Wand2, Loader2, Import
 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
@@ -59,8 +59,6 @@ export function StoryEditorToolbar({
     onOpenResourceLibrary,
 }: StoryEditorToolbarProps) {
     const {
-        isPreviewMode,
-        setIsPreviewMode,
         isFullscreen,
         toggleFullscreen,
         setIsFullscreen,
@@ -71,7 +69,6 @@ export function StoryEditorToolbar({
         handleParse,
         storyText,
         wordCount,
-        paragraphCount,
         isSaving,
         isDirty,
         detailLevel,
@@ -92,140 +89,59 @@ export function StoryEditorToolbar({
 
     return (
         <div className="h-12 border-b flex items-center justify-between px-4 bg-background/80 backdrop-blur z-20">
-            {/* Left Section: Info & Navigation */}
-            <div className="flex items-center gap-3">
+            {/* Left Section: Title & Stats */}
+            <div className="flex items-center gap-4">
                 {/* Title */}
-                <span className="font-semibold text-sm flex items-center text-foreground hidden md:flex">
+                <span className="font-semibold text-sm flex items-center text-foreground">
                     <FileText className="h-4 w-4 mr-2 text-muted-foreground" />
                     剧本正文
                 </span>
 
+                {/* Stats - Compact chip style */}
+                <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-muted/50 text-xs text-muted-foreground">
+                        <span>{wordCount.toLocaleString()}</span>
+                        <span className="text-muted-foreground/50">字</span>
+                    </div>
 
-
-                <div className="h-4 w-[1px] bg-border/50" />
-
-                {/* View Mode Toggle - Compact Pill Style */}
-                <div className="flex items-center bg-muted/40 rounded-lg p-0.5">
-                    <button
-                        onClick={() => setViewMode("text")}
-                        className={cn(
-                            "px-3 py-1.5 rounded-md text-xs font-medium transition-all",
-                            viewMode === "text"
-                                ? "bg-background shadow-sm text-foreground"
-                                : "text-muted-foreground hover:text-foreground"
-                        )}
-                        title="专注写作模式"
-                    >
-                        专注
-                    </button>
-                    <button
-                        onClick={() => setViewMode("enhanced")}
-                        className={cn(
-                            "px-3 py-1.5 rounded-md text-xs font-medium transition-all",
-                            viewMode === "enhanced"
-                                ? "bg-background shadow-sm text-foreground"
-                                : "text-muted-foreground hover:text-foreground"
-                        )}
-                        title="工作台模式 (大纲/正文/分镜)"
-                    >
-                        工作台
-                    </button>
-                </div>
-
-                <div className="h-4 w-[1px] bg-border/50" />
-
-                {/* Stats Display */}
-                <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                    <span title="当前字数">
-                        {storyEditor.wordCount} 字
-                    </span>
                     {hasParsed && sceneCount > 0 && (
-                        <>
-                            <span className="w-1 h-1 rounded-full bg-border" />
-                            <span title="场景数量">
-                                {sceneCount} 场
-                            </span>
-                        </>
+                        <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-muted/50 text-xs text-muted-foreground">
+                            <span>{sceneCount}</span>
+                            <span className="text-muted-foreground/50">场</span>
+                        </div>
+                    )}
+
+                    {/* Save Status */}
+                    {(isSaving || showSavedHint || isDirty) && (
+                        <div
+                            className="flex items-center gap-1.5 px-2 py-1 rounded-full text-xs"
+                            title={isSaving ? "保存中..." : showSavedHint ? "已保存" : "有未保存的更改"}
+                        >
+                            {isSaving ? (
+                                <>
+                                    <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+                                    <span className="text-muted-foreground">保存中</span>
+                                </>
+                            ) : showSavedHint ? (
+                                <>
+                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                    <span className="text-emerald-600 dark:text-emerald-400">已保存</span>
+                                </>
+                            ) : (
+                                <>
+                                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                                    <span className="text-amber-600 dark:text-amber-400">未保存</span>
+                                </>
+                            )}
+                        </div>
                     )}
                 </div>
-
-                {/* Status Indicator - Icon only with tooltip */}
-                {(isSaving || showSavedHint || isDirty) && (
-                    <div
-                        className="flex items-center ml-2"
-                        title={isSaving ? "保存中..." : showSavedHint ? "已保存" : "有未保存的更改"}
-                    >
-                        {isSaving ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
-                        ) : showSavedHint ? (
-                            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                        ) : (
-                            <span className="h-2 w-2 rounded-full bg-amber-500" />
-                        )}
-                    </div>
-                )}
             </div>
 
-            {/* Right Section: Actions */}
-            <div className="flex items-center gap-1">
-                {/* Edit/Preview Toggle - Compact */}
-                <div className="flex items-center bg-muted/40 rounded-lg p-0.5 mr-1">
-                    <button
-                        onClick={() => setIsPreviewMode(false)}
-                        className={cn(
-                            "flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all",
-                            !isPreviewMode
-                                ? "bg-background shadow-sm text-foreground"
-                                : "text-muted-foreground hover:text-foreground"
-                        )}
-                        title="编辑模式"
-                    >
-                        <Pencil className="h-3 w-3" />
-                        <span className="hidden sm:inline">编辑</span>
-                    </button>
-                    <button
-                        onClick={() => setIsPreviewMode(true)}
-                        disabled={!storyText.trim()}
-                        className={cn(
-                            "flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all",
-                            isPreviewMode
-                                ? "bg-background shadow-sm text-foreground"
-                                : "text-muted-foreground hover:text-foreground",
-                            !storyText.trim() && "opacity-40 cursor-not-allowed"
-                        )}
-                        title="预览模式"
-                    >
-                        <Eye className="h-3 w-3" />
-                        <span className="hidden sm:inline">预览</span>
-                    </button>
-                </div>
-
-                {/* Fullscreen */}
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7"
-                    onClick={() => (toggleFullscreen || setIsFullscreen)(!isFullscreen)}
-                    title={isFullscreen ? "退出全屏" : "全屏编辑"}
-                >
-                    {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-                </Button>
-
-                <div className="h-4 w-[1px] bg-border/40 mx-1" />
-
-                {/* AI Assistant */}
-                <Button
-                    variant={isSmartAssistantOpen ? "secondary" : "ghost"}
-                    size="sm"
-                    className="h-7 text-xs"
-                    onClick={() => (toggleSmartAssistant || setIsSmartAssistantOpen)(!isSmartAssistantOpen)}
-                >
-                    <Sparkles className={cn("h-3.5 w-3.5", isSmartAssistantOpen ? "text-purple-500" : "")} />
-                    <span className="ml-1.5 hidden sm:inline">{isSmartAssistantOpen ? "关闭" : "AI"}</span>
-                </Button>
-
-                {/* Detail Level - Compact */}
-                <div className="w-32 hidden md:block">
+            {/* Center Section: Primary Action */}
+            <div className="flex items-center gap-2">
+                {/* Detail Level */}
+                <div className="w-36">
                     <CompactSelect
                         label=""
                         value={detailLevel}
@@ -234,27 +150,12 @@ export function StoryEditorToolbar({
                     />
                 </div>
 
-                <div className="h-4 w-[1px] bg-border/40 mx-1" />
-
-                {/* Wizard Entry Button */}
-                <Link href={`/episodes/${episodeId}/wizard`}>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 text-xs"
-                        title="使用导入向导分步解析故事"
-                    >
-                        <Import className="h-3.5 w-3.5" />
-                        <span className="ml-1.5 hidden sm:inline">向导</span>
-                    </Button>
-                </Link>
-
                 {/* Parse Button - Primary Action */}
                 <Button
                     onClick={handleParse}
                     disabled={isParsing || storyText.length < 10}
                     size="sm"
-                    className="h-7 text-xs bg-primary hover:bg-primary/90"
+                    className="h-8 text-xs bg-primary hover:bg-primary/90 px-4"
                 >
                     {isParsing ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -262,8 +163,51 @@ export function StoryEditorToolbar({
                         <Wand2 className="h-3.5 w-3.5" />
                     )}
                     <span className="ml-1.5">
-                        {isParsing ? "解析中" : (hasParsed ? "重新解析" : "拆解场景")}
+                        {isParsing ? "解析中..." : (hasParsed ? "重新解析" : "拆解场景")}
                     </span>
+                </Button>
+            </div>
+
+            {/* Right Section: Secondary Actions */}
+            <div className="flex items-center gap-1">
+                {/* AI Assistant */}
+                <Button
+                    variant={isSmartAssistantOpen ? "secondary" : "ghost"}
+                    size="sm"
+                    className={cn(
+                        "h-8 text-xs gap-1.5",
+                        isSmartAssistantOpen && "bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20"
+                    )}
+                    onClick={() => (toggleSmartAssistant || setIsSmartAssistantOpen)(!isSmartAssistantOpen)}
+                >
+                    <Sparkles className={cn("h-3.5 w-3.5", isSmartAssistantOpen && "text-purple-500")} />
+                    <span>AI 创作</span>
+                </Button>
+
+                <div className="h-4 w-[1px] bg-border/40 mx-1" />
+
+                {/* Wizard Entry */}
+                <Link href={`/episodes/${episodeId}/wizard`}>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 text-xs gap-1.5"
+                        title="使用导入向导分步解析故事"
+                    >
+                        <Import className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">向导</span>
+                    </Button>
+                </Link>
+
+                {/* Fullscreen */}
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() => (toggleFullscreen || setIsFullscreen)(!isFullscreen)}
+                    title={isFullscreen ? "退出全屏" : "全屏编辑"}
+                >
+                    {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
                 </Button>
             </div>
         </div>

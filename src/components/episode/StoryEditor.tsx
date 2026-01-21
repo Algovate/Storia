@@ -3,14 +3,13 @@ import { useRouter } from "next/navigation";
 import { Textarea } from "@/components/ui";
 import { StoryEditorToolbar } from "./StoryEditorToolbar";
 import { SmartAssistant } from "./SmartAssistant";
-import { StoryPreview } from "./StoryPreview";
 import { cn } from "@/lib/infra/utils";
 import { STORY_EDITOR_PLACEHOLDER } from "@/constants/storyEditor";
 import type { useStoryEditor } from "@/hooks/useStoryEditor";
 import type { EpisodeLocation } from "@/types/episode";
 import type { useScenes } from "@/hooks/useScenes";
 import { SceneList } from "@/components/episode/SceneList";
-import { ChevronLeft, ChevronRight, Eye } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, Wand2 } from "lucide-react";
 import { useDebounce } from "@/hooks/useDebounce";
 
 interface StoryEditorProps {
@@ -20,7 +19,7 @@ interface StoryEditorProps {
     characterCount: number;
     sceneCount: number;
     scenes: ReturnType<typeof useScenes>;
-    locations?: EpisodeLocation[]; // Added locations prop
+    locations?: EpisodeLocation[];
 }
 
 export type StoryViewMode = "text" | "enhanced";
@@ -32,8 +31,9 @@ export function StoryEditor({
     characterCount,
     sceneCount,
     scenes,
-    locations = [], // Default to empty array
+    locations = [],
 }: StoryEditorProps) {
+    // Simplified: Always use workbench mode, no toggle needed
     const [viewMode, setViewMode] = useState<StoryViewMode>("enhanced");
 
     // Editor state
@@ -41,7 +41,7 @@ export function StoryEditor({
 
     // Ref for textarea
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-    
+
     // Debounced story text for height calculation optimization
     const debouncedStoryText = useDebounce(storyEditor.storyText, 150);
 
@@ -64,12 +64,8 @@ export function StoryEditor({
 
     // Handle scene navigation - jump to panels page
     const handleSceneClick = useCallback((sceneId: string) => {
-        // Navigate to panels page with scene highlight
         router.push(`/episodes/${episodeId}/panels?highlightScene=${sceneId}`);
     }, [router, episodeId]);
-
-    // Use enhanced view based on view mode
-    const isEnhancedView = viewMode === "enhanced";
 
     return (
         <div className={cn(
@@ -91,105 +87,109 @@ export function StoryEditor({
                 {/* Center: Text Editor */}
                 <div className="flex-1 relative overflow-y-auto custom-scrollbar">
                     <div className={cn(
-                        "max-w-[70ch] mx-auto px-12 py-8 relative",
-                        storyEditor.isPreviewMode && "animate-in fade-in duration-200"
+                        "max-w-[70ch] mx-auto px-8 md:px-12 py-8 relative"
                     )}>
-                        {!storyEditor.isPreviewMode ? (
-                            <Textarea
-                                ref={(ref) => {
-                                    textareaRef.current = ref;
-                                    if (ref) {
-                                        updateTextareaHeight();
-                                    }
-                                }}
-                                value={storyEditor.storyText}
-                                onChange={(e) => {
-                                    storyEditor.setStoryText(e.target.value);
-                                    // Height will be updated via debounced effect for better performance
-                                }}
-                                placeholder={STORY_EDITOR_PLACEHOLDER}
-                                className={cn(
-                                    "w-full resize-none border-0 focus-visible:ring-0 p-0",
-                                    "bg-transparent placeholder:text-muted-foreground/40",
-                                    "story-editor-text relative z-0",
-                                    "!text-base !leading-[1.8] !tracking-wider",
-                                    storyEditor.isFullscreen ? "h-full min-h-[calc(100vh-12rem)]" : "overflow-hidden"
-                                )}
-                                style={!storyEditor.isFullscreen ? { minHeight: '600px' } : undefined}
-                                disabled={storyEditor.isParsing}
-                                spellCheck={false}
-                            />
-                        ) : (
-                            <StoryPreview storyText={storyEditor.storyText} />
-                        )}
+                        <Textarea
+                            ref={(ref) => {
+                                textareaRef.current = ref;
+                                if (ref) {
+                                    updateTextareaHeight();
+                                }
+                            }}
+                            value={storyEditor.storyText}
+                            onChange={(e) => {
+                                storyEditor.setStoryText(e.target.value);
+                            }}
+                            placeholder={STORY_EDITOR_PLACEHOLDER}
+                            className={cn(
+                                "w-full resize-none border-0 focus-visible:ring-0 p-0",
+                                "bg-transparent placeholder:text-muted-foreground/40",
+                                "story-editor-text relative z-0",
+                                "!text-base !leading-[1.8] !tracking-wider",
+                                storyEditor.isFullscreen ? "h-full min-h-[calc(100vh-12rem)]" : "overflow-hidden"
+                            )}
+                            style={!storyEditor.isFullscreen ? { minHeight: '600px' } : undefined}
+                            disabled={storyEditor.isParsing}
+                            spellCheck={false}
+                        />
                     </div>
                 </div>
 
-                {/* Right: Scene List (Unified Sidebar) - Only in Enhanced Mode */}
-                {isEnhancedView && (
-                    <>
-                        {!isRightPanelCollapsed ? (
-                            <div className="w-[400px] flex flex-col border-l bg-background">
-                                <div className="h-10 px-3 flex items-center justify-between border-b bg-muted/10">
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-xs font-medium text-muted-foreground">
-                                            场景列表 {scenes.scenes.length > 0 && <span className="text-foreground/60">({scenes.scenes.length})</span>}
-                                        </span>
-                                        {scenes.badge}
+                {/* Right: Scene List Panel */}
+                {!isRightPanelCollapsed ? (
+                    <div className="w-80 lg:w-96 flex flex-col border-l bg-background">
+                        {/* Panel Header */}
+                        <div className="h-12 px-4 flex items-center justify-between border-b bg-muted/5">
+                            <div className="flex items-center gap-2">
+                                <span className="text-sm font-medium text-foreground">
+                                    场景列表
+                                </span>
+                                {scenes.scenes.length > 0 && (
+                                    <span className="px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium">
+                                        {scenes.scenes.length}
+                                    </span>
+                                )}
+                                {scenes.badge}
+                            </div>
+                            <button
+                                onClick={() => setIsRightPanelCollapsed(true)}
+                                className="p-1.5 hover:bg-muted rounded-md text-muted-foreground hover:text-foreground transition-colors"
+                                title="收起面板"
+                            >
+                                <ChevronRight className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        {/* Panel Content */}
+                        <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+                            {scenes.scenes.length === 0 ? (
+                                <div className="h-full flex flex-col items-center justify-center text-center px-6 py-12">
+                                    <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center mb-4">
+                                        <Wand2 className="h-8 w-8 text-primary/40" />
                                     </div>
-                                    <button
-                                        onClick={() => setIsRightPanelCollapsed(true)}
-                                        className="p-1 hover:bg-muted/50 rounded text-muted-foreground"
-                                    >
-                                        <ChevronRight className="w-3.5 h-3.5" />
-                                    </button>
+                                    <h4 className="font-medium text-foreground mb-2">还没有场景</h4>
+                                    <p className="text-sm text-muted-foreground leading-relaxed">
+                                        点击工具栏的<span className="text-primary font-medium mx-0.5">「拆解场景」</span>按钮，<br />
+                                        AI 将自动将剧本分解为场景
+                                    </p>
                                 </div>
-                                <div className="flex-1 overflow-y-auto p-3 custom-scrollbar">
-                                    {/* Unified Scene List (Visual + Edit + Generate) */}
-                                    {scenes.scenes.length === 0 ? (
-                                        <div className="h-full flex flex-col items-center justify-center text-muted-foreground text-sm p-4 text-center">
-                                            <div className="h-12 w-12 rounded-full bg-muted/50 flex items-center justify-center mb-3">
-                                                <Eye className="h-6 w-6 text-muted-foreground/40" />
-                                            </div>
-                                            <p className="text-xs">
-                                                解析剧本后，此处将显示场景列表<br />
-                                                支持编辑场景、生成参考图和预览分镜
-                                            </p>
-                                        </div>
-                                    ) : (
-                                        <SceneList
-                                            scenes={scenes.scenes}
-                                            editingId={scenes.editingScene}
-                                            savingId={scenes.savingScene}
-                                            generatingRefId={scenes.generatingSceneRef}
-                                            onEdit={scenes.setEditingScene}
-                                            onCancel={scenes.handleCancelEdit}
-                                            onSave={scenes.handleSaveScene}
-                                            onChange={scenes.handleSceneChange}
-                                            hasChanges={scenes.hasSceneChanges}
-                                            onGenerateRef={scenes.handleGenerateSceneRef}
-                                            onConfirmRef={scenes.handleConfirmSceneRef}
-                                            onImageClick={handleSceneClick}
-                                            locations={locations}
-                                            episodeId={episodeId}
-                                        />
-                                    )}
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="w-8 border-l bg-muted/5 flex items-center justify-center cursor-pointer hover:bg-muted/10" onClick={() => setIsRightPanelCollapsed(false)}>
-                                <button
-                                    className="p-1 hover:bg-muted/50 rounded"
-                                    title="展开场景面板"
-                                >
-                                    <ChevronLeft className="w-4 h-4 text-muted-foreground" />
-                                </button>
-                            </div>
-                        )}
-                    </>
+                            ) : (
+                                <SceneList
+                                    scenes={scenes.scenes}
+                                    editingId={scenes.editingScene}
+                                    savingId={scenes.savingScene}
+                                    generatingRefId={scenes.generatingSceneRef}
+                                    onEdit={scenes.setEditingScene}
+                                    onCancel={scenes.handleCancelEdit}
+                                    onSave={scenes.handleSaveScene}
+                                    onChange={scenes.handleSceneChange}
+                                    hasChanges={scenes.hasSceneChanges}
+                                    onGenerateRef={scenes.handleGenerateSceneRef}
+                                    onConfirmRef={scenes.handleConfirmSceneRef}
+                                    onImageClick={handleSceneClick}
+                                    locations={locations}
+                                    episodeId={episodeId}
+                                />
+                            )}
+                        </div>
+                    </div>
+                ) : (
+                    /* Collapsed Panel */
+                    <div
+                        className="w-10 border-l bg-muted/5 flex items-center justify-center cursor-pointer hover:bg-muted/10 transition-colors"
+                        onClick={() => setIsRightPanelCollapsed(false)}
+                    >
+                        <button
+                            className="p-1.5 hover:bg-muted rounded-md text-muted-foreground hover:text-foreground"
+                            title="展开场景面板"
+                        >
+                            <ChevronLeft className="w-4 h-4" />
+                        </button>
+                    </div>
                 )}
             </div>
 
+            {/* Smart Assistant - Floating Panel */}
             <SmartAssistant
                 isOpen={storyEditor.isSmartAssistantOpen}
                 onClose={() => storyEditor.setIsSmartAssistantOpen(false)}
