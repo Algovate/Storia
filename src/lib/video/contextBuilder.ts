@@ -35,7 +35,8 @@ export async function prepareVideoGenerationContext(
             scene: {
                 include: {
                     episodeLocation: true,
-                    items: true
+                    items: true,
+                    referenceImage: true
                 }
             },
             items: true
@@ -214,7 +215,7 @@ export async function prepareVideoGenerationContext(
 
     // Use overrideDuration if provided, otherwise fall back to panel.targetVideoDuration
     const baseDuration = overrideDuration !== undefined ? overrideDuration : (panel.targetVideoDuration || 5);
-    
+
     const panelInput: PanelInput = {
         id: panel.id,
         action: panel.action || "",
@@ -262,7 +263,7 @@ export async function prepareVideoGenerationContext(
             }
             return panel.shotTimeline || null;
         })(),
-        
+
         // Representation type from Episode
         representationType: episode?.representationType || null,
     };
