@@ -8,6 +8,7 @@ import {
     notFoundResponse,
     badRequestResponse,
 } from "@/lib/api/utils";
+import { referenceImagesQuery } from "@/lib/infra/queryBuilders";
 
 // POST /api/episodes/[id]/characters/[charId]/image - Upload character reference image
 export async function POST(
@@ -30,7 +31,7 @@ export async function POST(
         // Verify character exists and belongs to episode
         const character = await prisma.character.findFirst({
             where: { id: charId, episodeId },
-            include: { referenceImages: true },
+            include: { referenceImages: referenceImagesQuery() },
         });
 
         if (!character) {
@@ -92,7 +93,7 @@ export async function POST(
         // Since we just confirmed one for this character, we only need to check OTHER characters
         const allCharacters = await prisma.character.findMany({
             where: { episodeId },
-            include: { referenceImages: true },
+            include: { referenceImages: referenceImagesQuery() },
         });
 
         const allConfirmed = allCharacters.every(c =>

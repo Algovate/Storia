@@ -1,4 +1,8 @@
 import prisma from "@/lib/infra/db";
+import {
+    referenceImagesQuery,
+    sceneReferenceImageSelect,
+} from "@/lib/infra/queryBuilders";
 import { AsyncTask, PanelStatus, Episode } from "@prisma/client";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 import {
@@ -40,10 +44,23 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
                         sanitizationConfig: true,
                     },
                 },
-                characters: { include: { referenceImages: true } },
+                characters: {
+                    include: {
+                        referenceImages: referenceImagesQuery(),
+                    },
+                },
                 panels: {
                     orderBy: { order: "asc" },
-                    include: { scene: { include: { referenceImage: true, episodeLocation: true } } }
+                    include: {
+                        scene: {
+                            include: {
+                                referenceImage: {
+                                    select: sceneReferenceImageSelect,
+                                },
+                                episodeLocation: true,
+                            },
+                        },
+                    },
                 }
             },
         });
@@ -54,7 +71,15 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         const panel = await prisma.panel.findUnique({
             where: { id: task.panelId },
             include: {
-                scene: { include: { referenceImage: true, episodeLocation: true, items: true } },
+                scene: {
+                    include: {
+                        referenceImage: {
+                            select: sceneReferenceImageSelect,
+                        },
+                        episodeLocation: true,
+                        items: true,
+                    },
+                },
                 items: true,
                 seriesItem: true
             }

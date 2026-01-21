@@ -9,8 +9,6 @@ import { sanitizeContent } from "../contentSanitizer";
 import type { AnalyzedCharacter, AnalyzedScene, AnalyzedPanel } from "./types";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
-import { findTextRange, rangesOverlap } from "@/lib/story/textHighlighting";
-import type { ScriptBeat, TextRange } from "@/types/script";
 
 export interface GeneratePanelsOptions {
     characters: AnalyzedCharacter[]; // REQUIRED: Strong dependency
@@ -21,8 +19,7 @@ export interface GeneratePanelsOptions {
     sceneCount?: number; // Total scenes in episode, to allocate panel budget
     editingBuffer?: number; // Multiplier for generating extra material (e.g., 2.0 = 2x footage)
     scriptText?: string;
-    scriptBeats?: ScriptBeat[];
-    storyText?: string; // Original story text for beat filtering
+    storyText?: string; // Original story text
     sceneIndex?: number; // Current scene index (0-based) for progress display
     totalScenes?: number; // Total number of scenes for progress display
     sanitizationConfig?: {
@@ -41,134 +38,6 @@ function buildNarrationInstruction(preference: "auto" | "low" | "none"): string 
     return "旁白控制：保持对话与旁白平衡，按剧情需要分配。";
 }
 
-/**
- * Filter beats that are relevant to a specific scene based on text matching
- * Uses scene.evidenceRefs and beats.reference to find overlapping text ranges
- * Returns filtered beats with confidence scores
- */
-interface BeatMatchResult {
-    beat: ScriptBeat;
-    confidence: number; // 0-1, higher means more confident match
-}
-
-/**
- * Cache for text range lookups to avoid redundant computations
- * Key: storyText hash + reference text, Value: TextRange | null
- */
-const textRangeCache = new Map<string, TextRange | null>();
-
-/**
- * Clear the text range cache (useful for testing or when story text changes)
- */
-export function clearTextRangeCache(): void {
-    textRangeCache.clear();
-}
-
-/**
- * Get cached or compute text range with caching
- */
-function getCachedTextRange(storyText: string, reference: string): TextRange | null {
-    // Create a simple hash key (using first 100 chars of storyText + reference)
-    // For production, consider using a proper hash function
-    const cacheKey = `${storyText.substring(0, 100).length}_${reference}`;
-    
-    if (textRangeCache.has(cacheKey)) {
-        return textRangeCache.get(cacheKey) || null;
-    }
-    
-    const range = findTextRange(storyText, reference);
-    textRangeCache.set(cacheKey, range);
-    return range;
-}
-
-function filterBeatsForScene(
-    scene: AnalyzedScene,
-    beats: ScriptBeat[],
-    storyText?: string
-): ScriptBeat[] {
-    if (!beats || beats.length === 0) {
-        return [];
-    }
-
-    // If no storyText or scene evidenceRefs, use fallback with low confidence
-    if (!storyText || !scene.evidenceRefs || scene.evidenceRefs.length === 0) {
-        logger.warn(`[filterBeatsForScene] No storyText or scene evidenceRefs for scene "${scene.name}", using fallback strategy`);
-        // Return beats with lower confidence (0.3) to indicate uncertainty
-        // In the future, we could filter by scene name/keyword matching
-        return beats;
-    }
-
-    // Extract scene evidence content
-    const sceneEvidenceContents: string[] = [];
-    for (const ref of scene.evidenceRefs) {
-        if (ref && typeof ref === 'object' && 'content' in ref) {
-            const content = String(ref.content);
-            if (content.trim()) {
-                sceneEvidenceContents.push(content);
-            }
-        }
-    }
-
-    if (sceneEvidenceContents.length === 0) {
-        logger.warn(`[filterBeatsForScene] No valid evidence content in scene "${scene.name}", using fallback`);
-        return beats;
-    }
-
-    // Find text ranges for scene evidence (with caching)
-    const sceneRanges = sceneEvidenceContents
-        .map(content => getCachedTextRange(storyText, content))
-        .filter((range): range is NonNullable<typeof range> => range !== null);
-
-    if (sceneRanges.length === 0) {
-        logger.warn(`[filterBeatsForScene] Could not find text ranges for scene evidence in scene "${scene.name}", using fallback`);
-        return beats;
-    }
-
-    // Score beats by checking if their reference overlaps with scene evidence ranges
-    const beatMatches: BeatMatchResult[] = beats.map(beat => {
-        let confidence = 0;
-
-        if (!beat.reference || !beat.reference.trim()) {
-            // If beat has no reference, give low confidence (0.2) - might be relevant but uncertain
-            confidence = 0.2;
-        } else {
-            const beatRange = getCachedTextRange(storyText, beat.reference);
-            if (!beatRange) {
-                // If we can't find the beat's reference, give very low confidence (0.1)
-                confidence = 0.1;
-            } else {
-                // Check if beat range overlaps with any scene evidence range
-                const overlaps = sceneRanges.some(sceneRange => rangesOverlap(beatRange, sceneRange));
-                if (overlaps) {
-                    // High confidence for overlapping ranges
-                    confidence = 0.9;
-                    logger.debug(`[filterBeatsForScene] Beat "${beat.id}" matches scene "${scene.name}" with high confidence`);
-                } else {
-                    // No overlap, but reference exists - check for keyword similarity
-                    const sceneText = sceneEvidenceContents.join(' ').toLowerCase();
-                    const beatText = beat.reference.toLowerCase();
-                    const commonWords = beatText.split(/\s+/).filter(word => 
-                        word.length > 2 && sceneText.includes(word)
-                    );
-                    // Low confidence based on keyword matching
-                    confidence = Math.min(0.3, commonWords.length * 0.1);
-                }
-            }
-        }
-
-        return { beat, confidence };
-    });
-
-    // Filter beats with confidence >= 0.3 (threshold for relevance)
-    const threshold = 0.3;
-    const filteredBeats = beatMatches
-        .filter(match => match.confidence >= threshold)
-        .sort((a, b) => b.confidence - a.confidence) // Sort by confidence descending
-        .map(match => match.beat);
-
-    logger.debug(`[filterBeatsForScene] Filtered ${beats.length} beats to ${filteredBeats.length} for scene "${scene.name}" (threshold: ${threshold})`);
-    return filteredBeats;
-}
 
 export async function generatePanelsForScene(
     scene: AnalyzedScene,
@@ -229,38 +98,7 @@ export async function generatePanelsForScene(
     }
 
     let scriptContext = "";
-    if (options.scriptBeats && options.scriptBeats.length > 0) {
-        // Filter beats to only include those relevant to this scene
-        const filteredBeats = filterBeatsForScene(scene, options.scriptBeats, options.storyText);
-
-        if (filteredBeats.length > 0) {
-            const beatSummary = filteredBeats.map(b =>
-                `- [${b.id}] ${b.title} (${b.summary}) ${b.cameraHint ? `[镜头建议: ${b.cameraHint}]` : ''}`
-            ).join('\n');
-            const beatIds = filteredBeats.map(b => b.id).join(', ');
-            scriptContext = `
-        **【参考剧本 Beats】**：
-        以下是剧本节拍，请重点参考这些 Beats 中的视觉描述和镜头建议来设计分镜：
-        ${beatSummary}
-        
-        **要求**：
-        - 如果 Beat 中有明确的 cameraHint，请尽量采纳。
-        - 分镜应覆盖这些 Beats 的关键内容。
-        - **重要**：如果某个分镜参考了上述 Beats 中的内容，必须在分镜的 \`evidenceRefs\` 字段中包含该 Beat 的 ID 引用。
-        - Beat ID 引用格式：\`{ "id": "E-beat-01", "content": "beat-01 对应的原文片段" }\` 或 \`{ "id": "beat-01", "content": "..." }\`
-        - 可用的 Beat ID：${beatIds}
-        - 每个分镜的 \`evidenceRefs\` 必须包含原文片段引用（格式：\`{ "id": "E1", "content": "原文片段" }\`），如果参考了 Beat，还要包含 Beat ID 引用。`;
-        } else {
-            logger.debug(`[generatePanelsForScene] No beats matched scene "${scene.name}", using scriptText fallback if available`);
-            // Fallback to scriptText if no beats match
-            if (options.scriptText) {
-                scriptContext = `
-        **【参考原剧本】**：
-        ${options.scriptText.slice(0, 1000)}...
-        `;
-            }
-        }
-    } else if (options.scriptText) {
+    if (options.scriptText) {
         scriptContext = `
         **【参考原剧本】**：
         ${options.scriptText.slice(0, 1000)}...
@@ -469,87 +307,23 @@ export async function generatePanelsForAllScenes(
     3. Action 描述中涉及角色动作时，请确保符合其性格特征。`;
     }
 
-    // Build script context with scene-specific beat assignments
+    // Build script context
     let scriptContext = "";
-    const sceneBeatAssignments: Map<number, ScriptBeat[]> = new Map();
-    
-    if (options.scriptBeats && options.scriptBeats.length > 0 && options.storyText) {
-        // Filter beats for each scene to avoid scope expansion
-        const totalBeatIds = new Set<string>(options.scriptBeats.map(b => b.id));
-        const assignedBeatIds = new Set<string>();
-        
-        scenes.forEach((scene, index) => {
-            const filteredBeats = filterBeatsForScene(scene, options.scriptBeats || [], options.storyText);
-            if (filteredBeats.length > 0) {
-                sceneBeatAssignments.set(index, filteredBeats);
-                for (const beat of filteredBeats) {
-                    assignedBeatIds.add(beat.id);
-                }
-                logger.debug(`[generatePanelsForAllScenes] Scene ${index + 1} "${scene.name}": assigned ${filteredBeats.length} beats (${filteredBeats.map(b => b.id).join(', ')})`);
-            }
-        });
-        
-        // Log unassigned beats for diagnosis
-        const unassignedBeats = Array.from(totalBeatIds).filter(id => !assignedBeatIds.has(id));
-        if (unassignedBeats.length > 0) {
-            logger.warn(`[generatePanelsForAllScenes] ${unassignedBeats.length} beats were not assigned to any scene: ${unassignedBeats.join(', ')}. These beats will not appear in the prompt and cannot be referenced by AI.`);
-        }
-        
-        // Build global beats summary (for reference, but each scene should only use its assigned beats)
-        const allBeatIds = new Set<string>();
-        sceneBeatAssignments.forEach(beats => {
-            for (const beat of beats) {
-                allBeatIds.add(beat.id);
-            }
-        });
-        
-        if (allBeatIds.size > 0 && options.scriptBeats) {
-            const allBeats = options.scriptBeats.filter(b => allBeatIds.has(b.id));
-            const beatSummary = allBeats.map(b =>
-                `- [${b.id}] ${b.title} (${b.summary}) ${b.cameraHint ? `[镜头建议: ${b.cameraHint}]` : ''}`
-            ).join('\n');
-            const beatIdsList = Array.from(allBeatIds).join(', ');
-            
-            scriptContext = `
-    **【参考剧本 Beats】**（全局参考）：
-    以下是所有相关的剧本节拍：
-    ${beatSummary}
-    
-    **重要约束**：
-    - 每个场景只能使用分配给它的 Beats（见下方场景列表中的"相关 Beats"字段）
-    - **严禁跨场景使用 Beats**：场景 1 的分镜不能使用场景 2 的 Beats
-    - 如果某个分镜参考了 Beats 中的内容，必须在分镜的 \`evidenceRefs\` 字段中包含该 Beat 的 ID 引用
-    - Beat ID 引用格式：\`{ "id": "E-beat-01", "content": "beat-01 对应的原文片段" }\` 或 \`{ "id": "beat-01", "content": "..." }\`
-    - 可用的 Beat ID：${beatIdsList}
-    - 每个分镜的 \`evidenceRefs\` 必须包含原文片段引用（格式：\`{ "id": "E1", "content": "原文片段" }\`），如果参考了 Beat，还要包含 Beat ID 引用。`;
-        } else {
-            logger.debug(`[generatePanelsForAllScenes] No beats matched any scene, using scriptText fallback if available`);
-            if (options.scriptText) {
-                scriptContext = `
-    **【参考原剧本】**：
-    ${options.scriptText.slice(0, 1000)}...`;
-            }
-        }
-    } else if (options.scriptText) {
+    if (options.scriptText) {
         scriptContext = `
     **【参考原剧本】**：
     ${options.scriptText.slice(0, 1000)}...`;
     }
 
-    // Build scenes list with scene-specific beat assignments
+    // Build scenes list
     const scenesList = scenes.map((scene, index) => {
         const sceneNum = index + 1;
-        const assignedBeats = sceneBeatAssignments.get(index) || [];
-        const beatsInfo = assignedBeats.length > 0
-            ? `\n  - 相关 Beats：${assignedBeats.map(b => `[${b.id}] ${b.title}`).join(', ')}（仅限此场景使用）`
-            : '\n  - 相关 Beats：无（此场景没有匹配的 Beats）';
-        
         return `场景 ${sceneNum}：
   - 名称：${scene.name || `场景 ${sceneNum}`}
   - 描述：${scene.description}
   - 氛围：${scene.mood || "未知"}
   - 地点：${scene.setting || "未知"}
-  - 作用：${scene.sceneReason || "未知"}${beatsInfo}`;
+  - 作用：${scene.sceneReason || "未知"}`;
     }).join('\n\n');
 
     const template = await getTemplate('generatePanelsForAllScenes');

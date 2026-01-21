@@ -34,7 +34,7 @@ models:
 
   story_improvement: gemini-3-flash
 
-  # 剧本生成 - 在分镜前生成 beat list / 剧本片段
+  # 剧本生成 - 在分镜前生成剧本文本
   story_script: gemini-3-flash
 
   # 动作分析 - 分析动作语义（类别、阶段、强度、镜头、特效等）

@@ -4,7 +4,6 @@ import prisma from "@/lib/infra/db";
 import { StoryService } from "@/lib/episode/services/storyService";
 import { convertWizardData } from "@/lib/wizard/typeConversion";
 import type { AnalyzedCharacter, AnalyzedScene } from "@/lib/ai/story/types";
-import type { ScriptBeat } from "@/types/script";
 
 export async function POST(
     request: NextRequest,
@@ -12,7 +11,7 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
-        const { storyText, characters, beats, scenes } = await request.json();
+        const { storyText, characters, scenes } = await request.json();
 
         if (!storyText || typeof storyText !== "string") {
             return successResponse({ error: "故事内容不能为空" }, 400);
@@ -45,8 +44,7 @@ export async function POST(
                     const panels = await import("@/lib/ai/story/panelGeneration").then(m =>
                         m.generatePanelsForScene(scene, {
                             characters: characters as AnalyzedCharacter[],
-                            scriptBeats: beats,
-                            storyText: storyText, // Pass storyText for beat filtering
+                            storyText: storyText,
                             // Optional: Pass target duration or style preference if available in request
                             // For now using defaults
                         })
@@ -65,16 +63,11 @@ export async function POST(
             processedScenes
         );
 
-        // Build script result from beats if available
-        const scriptResult = beats && Array.isArray(beats) && beats.length > 0
-            ? {
-                scriptText: (beats as ScriptBeat[])
-                    .map((b) => b.summary || b.title)
-                    .join("\n"),
-                beats: beats as ScriptBeat[],
-                detailLevel: "medium" as const,
-            }
-            : undefined;
+        // Build script result
+        const scriptResult = {
+            scriptText: storyText, // Use storyText as scriptText
+            detailLevel: "medium" as const,
+        };
 
         // Save directly using StoryService
         const result = await StoryService.saveParsedStory(

@@ -6,7 +6,6 @@ template: |
 
   表现类型：{representationLabel}
   {characterContext}
-  {beatsContext}
 
   请以 JSON 格式输出，格式如下：
   {

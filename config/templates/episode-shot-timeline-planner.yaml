@@ -7,7 +7,6 @@
 # - {seriesContext}: 系列信息部分（可能为空）
 # - {episodeInfo}: 剧集信息部分
 # - {charactersSection}: 角色列表部分（可能为空）
-# - {scriptBeatsSection}: 剧情节拍部分（可能为空）
 # - {fullStorySection}: 完整剧本部分（可能为空）
 # - {panelsList}: 分镜列表部分
 
@@ -29,8 +28,6 @@ template: |
   {episodeInfo}
 
   {charactersSection}
-
-  {scriptBeatsSection}
 
   {fullStorySection}
 

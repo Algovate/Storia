@@ -27,18 +27,7 @@ interface ParsedTaskMetadata {
 		items?: number;
 	};
 	scriptResult?: {
-		beats?: Array<{ id?: string; title?: string; summary?: string }>;
 		detailLevel?: string;
-	};
-	beatValidation?: {
-		passed?: number;
-		failed?: number;
-		total?: number;
-	};
-	beatPanelMappingValidation?: {
-		isValid?: boolean;
-		issuesCount?: number;
-		issues?: string[];
 	};
 	parseResult?: {
 		characters?: Array<{ name?: string; storyRole?: string }>;
@@ -70,14 +59,13 @@ interface ParsedTaskMetadata {
 		scenesMatched?: Array<{ name: string; seriesName: string; method: string }>;
 		locationsMatched?: Array<{ name: string; seriesName: string; method: string }>;
 	};
-	result?: {
+		result?: {
 		sceneCount?: number;
 		panelCount?: number;
 		characters?: Array<unknown>;
 		newCharacters?: Array<unknown>;
 		newScenes?: Array<unknown>;
 		newItems?: Array<unknown>;
-		script?: { beats?: Array<unknown> };
 		shotTimeline?: {
 			panelsWithTimeline?: number;
 			totalPanels?: number;
@@ -89,9 +77,7 @@ interface ParsedTaskMetadata {
 	metrics?: {
 		seriesContextTime?: number | string;
 		scriptGenerationTime?: number | string;
-		scriptValidationTime?: number | string;
 		parseStoryTime?: number | string;
-		mappingValidationTime?: number | string;
 		actionExpansionTime?: number | string;
 		actionExpansionCount?: number;
 		actionExpansionFailed?: number;
@@ -125,61 +111,10 @@ function displayScriptFeedback(
 	script: ParsedTaskMetadata['scriptResult'],
 	metrics: ParsedTaskMetadata['metrics']
 ): void {
-	if (!script?.beats || !Array.isArray(script.beats)) return;
-	
-	const time = formatTimeMetric(metrics?.scriptGenerationTime);
-	const timeStr = time ? ` (${time})` : '';
-	verbose(`📝 剧本: ${script.beats.length} 个节拍${timeStr}`);
-	
-	// Show all beats with titles (完整显示)
-	if (script.beats.length > 0) {
-		const beatTitles = script.beats.map(b => `"${b.title || b.id || 'Untitled'}"`).join(', ');
-		verbose(`  ${beatTitles}`);
-	}
-}
-
-/**
- * Display beat validation feedback (35-40%)
- */
-function displayBeatValidationFeedback(
-	validation: ParsedTaskMetadata['beatValidation']
-): void {
-	if (!validation?.total) return;
-	
-	const passed = validation.passed || 0;
-	const failed = validation.failed || 0;
-	if (failed > 0) {
-		verbose(`✓ 验证: ${passed}/${validation.total} 通过, ${failed} 失败`);
-	} else {
-		verbose(`✓ 验证: ${passed}/${validation.total} 通过`);
-	}
-}
-
-/**
- * Display beat-panel mapping validation feedback (45%)
- */
-function displayBeatPanelMappingValidationFeedback(
-	validation: ParsedTaskMetadata['beatPanelMappingValidation']
-): void {
-	// metrics parameter removed as it's not used
-	if (!validation) return;
-	
-	const isValid = validation.isValid ?? false;
-	const issuesCount = validation.issuesCount || 0;
-	const issues = validation.issues || [];
-	
-	if (isValid) {
-		verbose(`✓ 映射: 有效`);
-	} else if (issuesCount > 0) {
-		verbose(`✓ 映射: 发现 ${issuesCount} 个问题`);
-		// Display all issues in verbose mode
-		if (issues.length > 0) {
-			issues.forEach((issue, index) => {
-				verbose(`  ${index + 1}. ${issue}`);
-			});
-		}
-	} else {
-		verbose(`✓ 映射: 验证完成`);
+	if (script?.detailLevel) {
+		const time = formatTimeMetric(metrics?.scriptGenerationTime);
+		const timeStr = time ? ` (${time})` : '';
+		verbose(`📝 剧本: 细节等级 ${script.detailLevel}${timeStr}`);
 	}
 }
 
@@ -618,17 +553,6 @@ function displayVerboseFeedback(metadata: ParsedTaskMetadata, previousMetadata?:
 		markFeedbackDisplayed('scriptResult', metadata.scriptResult);
 	}
 
-	// Beat validation: show if available and changed
-	if (metadata.beatValidation && hasFeedbackChanged('beatValidation', metadata.beatValidation)) {
-		displayBeatValidationFeedback(metadata.beatValidation);
-		markFeedbackDisplayed('beatValidation', metadata.beatValidation);
-	}
-
-	// Beat-panel mapping validation: show if available and changed
-	if (metadata.beatPanelMappingValidation && hasFeedbackChanged('beatPanelMappingValidation', metadata.beatPanelMappingValidation)) {
-		displayBeatPanelMappingValidationFeedback(metadata.beatPanelMappingValidation);
-		markFeedbackDisplayed('beatPanelMappingValidation', metadata.beatPanelMappingValidation);
-	}
 
 	// Parse result: show if available and changed
 	if (metadata.parseResult && hasFeedbackChanged('parseResult', metadata.parseResult)) {
@@ -730,10 +654,6 @@ function displayFinalResultSummary(
 	if (result.newItems && Array.isArray(result.newItems) && result.newItems.length > 0) {
 		parts.push(`+${result.newItems.length} 新道具`);
 	}
-	if (result.script?.beats && Array.isArray(result.script.beats)) {
-		parts.push(`${result.script.beats.length} 节拍`);
-	}
-	
 	// Display shot timeline information if available
 	const timelineInfo = formatShotTimelineInfo(result.shotTimeline, "覆盖率");
 	if (timelineInfo) {
@@ -931,7 +851,6 @@ export async function runParseCommand(
 					newCharacters: result.newCharacters,
 					newScenes: result.newScenes,
 					newItems: result.newItems,
-					script: result.script,
 					shotTimeline: result.shotTimeline
 				},
 				finalSaveProgress

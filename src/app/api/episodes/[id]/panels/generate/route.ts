@@ -12,6 +12,7 @@ import {
 import { emitBatchProgress } from "@/lib/ws";
 import { getStyleContext } from "@/lib/style/composer";
 import { RepresentationType } from "@/lib/style/profiles";
+import { referenceImagesQuery } from "@/lib/infra/queryBuilders";
 
 const generatePanelSchema = z.object({
     panelId: z.string().optional(),
@@ -64,7 +65,9 @@ export async function POST(
             where: { id: episodeId },
             include: {
                 characters: {
-                    include: { referenceImages: true },
+                    include: {
+                        referenceImages: referenceImagesQuery(),
+                    },
                 },
                 series: true,
                 panels: {

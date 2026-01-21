@@ -1,7 +1,6 @@
 import prisma from "@/lib/infra/db";
 import type { SplitScenesOptions } from "./sceneSegmentation";
 import type { AnalyzedCharacter } from "./types";
-import type { ScriptBeat } from "@/types/script";
 import type { RepresentationType } from "@/lib/style/profiles";
 
 /**
@@ -46,17 +45,14 @@ export async function getEpisodeSceneConfig(
  * 
  * @param config - Episode configuration
  * @param characters - Optional analyzed characters
- * @param scriptBeats - Optional script beats
  * @returns SplitScenesOptions object
  */
 export function buildSplitScenesOptions(
     config: EpisodeSceneConfig,
-    characters?: AnalyzedCharacter[],
-    scriptBeats?: ScriptBeat[]
+    characters?: AnalyzedCharacter[]
 ): SplitScenesOptions {
     return {
         characters: characters,
-        scriptBeats: scriptBeats,
         targetDuration: config.targetDuration || undefined,
         representationType: config.representationType || undefined,
     };

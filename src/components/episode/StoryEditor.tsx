@@ -1,7 +1,5 @@
-import { useState, useMemo, useRef, useCallback } from "react";
+import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
-import { useEnhancedBeats } from "@/hooks/useEnhancedBeats";
 import { Textarea } from "@/components/ui";
 import { StoryEditorToolbar } from "./StoryEditorToolbar";
 import { SmartAssistant } from "./SmartAssistant";
@@ -13,12 +11,9 @@ import { detectSceneBoundaries, getLineOffset } from "@/lib/story/sceneDetection
 import type { useStoryEditor } from "@/hooks/useStoryEditor";
 import type { EpisodeLocation } from "@/types/episode";
 import type { useScenes } from "@/hooks/useScenes";
-
-// New enhanced components
-import { EnhancedScriptBeatBoard } from "./story/EnhancedScriptBeatBoard";
-import { TextHighlightOverlay } from "./story/TextHighlightOverlay";
 import { SceneList } from "@/components/episode/SceneList";
 import { ChevronLeft, ChevronRight, Eye } from "lucide-react";
+import { useDebounce } from "@/hooks/useDebounce";
 
 interface StoryEditorProps {
     storyEditor: ReturnType<typeof useStoryEditor>;
@@ -45,13 +40,14 @@ export function StoryEditor({
     const [expandedScenes, setExpandedScenes] = useState<Set<string>>(new Set());
     const [viewMode, setViewMode] = useState<StoryViewMode>("enhanced");
 
-    // Enhanced editor state
-    const [selectedBeatId, setSelectedBeatId] = useState<string | null>(null);
-    const [isLeftPanelCollapsed, setIsLeftPanelCollapsed] = useState(false);
+    // Editor state
     const [isRightPanelCollapsed, setIsRightPanelCollapsed] = useState(false);
 
-    // Ref for textarea (used by TextHighlightOverlay)
+    // Ref for textarea
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+    
+    // Debounced story text for height calculation optimization
+    const debouncedStoryText = useDebounce(storyEditor.storyText, 150);
 
     // Detect scene boundaries in the text
     const sceneBoundaries = useMemo(() => {
@@ -60,6 +56,20 @@ export function StoryEditor({
         }
         return detectSceneBoundaries(storyEditor.storyText, scenes.scenes);
     }, [hasParsed, scenes.scenes, storyEditor.storyText]);
+
+    // Optimized height calculation with debouncing
+    const updateTextareaHeight = useCallback(() => {
+        if (textareaRef.current && !storyEditor.isFullscreen) {
+            const textarea = textareaRef.current;
+            textarea.style.height = 'auto';
+            textarea.style.height = `${Math.max(window.innerHeight - 300, textarea.scrollHeight)}px`;
+        }
+    }, [storyEditor.isFullscreen]);
+
+    // Update height when debounced text changes (optimized)
+    useEffect(() => {
+        updateTextareaHeight();
+    }, [debouncedStoryText, updateTextareaHeight, storyEditor.isFullscreen]);
 
     const toggleSceneExpansion = (sceneId: string) => {
         setExpandedScenes(prev => {
@@ -73,23 +83,8 @@ export function StoryEditor({
         });
     };
 
-    const scriptPreview = storyEditor.scriptPreview;
-    const beats = scriptPreview?.beats || [];
-
-    // Build enhanced beats with scene associations
-    const enhancedBeats = useEnhancedBeats({
-        beats,
-        scenes: scenes.scenes,
-        storyText: storyEditor.storyText || "",
-    });
-
     // Router for navigation
     const router = useRouter();
-
-    // Handle beat selection
-    const handleBeatSelect = useCallback((beatId: string | null) => {
-        setSelectedBeatId(beatId);
-    }, []);
 
     // Handle scene navigation - jump to panels page
     const handleSceneClick = useCallback((sceneId: string) => {
@@ -97,17 +92,8 @@ export function StoryEditor({
         router.push(`/episodes/${episodeId}/panels?highlightScene=${sceneId}`);
     }, [router, episodeId]);
 
-    // Keyboard shortcuts for beat navigation
-    useKeyboardShortcuts({
-        beats: enhancedBeats,
-        selectedBeatId,
-        onBeatSelect: handleBeatSelect,
-        onSave: storyEditor.handleSave,
-        isEditing: !storyEditor.isPreviewMode,
-    });
-
-    // Use enhanced view when we have beats
-    const useEnhancedView = viewMode === "enhanced";
+    // Use enhanced view based on view mode
+    const isEnhancedView = viewMode === "enhanced";
 
     return (
         <div className={cn(
@@ -126,47 +112,6 @@ export function StoryEditor({
             />
 
             <div className="flex-1 flex overflow-hidden">
-                {/* Left: Beat Board (Only in Enhanced Mode) */}
-                {useEnhancedView && beats.length > 0 && (
-                    <>
-                        {!isLeftPanelCollapsed && (
-                            <div className="w-[280px] flex flex-col border-r bg-muted/5">
-                                <div className="h-8 px-3 flex items-center justify-between border-b bg-muted/10">
-                                    <span className="text-xs font-medium text-muted-foreground">
-                                        节拍 {beats.length > 0 && <span className="text-foreground/60">({beats.length})</span>}
-                                    </span>
-                                    <button
-                                        onClick={() => setIsLeftPanelCollapsed(true)}
-                                        className="p-0.5 hover:bg-muted/50 rounded"
-                                    >
-                                        <ChevronLeft className="w-3.5 h-3.5 text-muted-foreground" />
-                                    </button>
-                                </div>
-                                <EnhancedScriptBeatBoard
-                                    beats={enhancedBeats}
-                                    scenes={scenes.scenes}
-                                    selectedBeatId={selectedBeatId}
-                                    onBeatSelect={handleBeatSelect}
-                                    onSceneClick={handleSceneClick}
-                                    className="flex-1"
-                                />
-                            </div>
-                        )}
-                        {/* Collapsed Left Panel Toggle */}
-                        {isLeftPanelCollapsed && (
-                            <div className="w-8 border-r bg-muted/5 flex items-center justify-center">
-                                <button
-                                    onClick={() => setIsLeftPanelCollapsed(false)}
-                                    className="p-1 hover:bg-muted/50 rounded"
-                                    title="展开节拍面板"
-                                >
-                                    <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                                </button>
-                            </div>
-                        )}
-                    </>
-                )}
-
                 {/* Center: Text Editor */}
                 <div className="flex-1 relative overflow-y-auto custom-scrollbar">
                     <div className={cn(
@@ -207,31 +152,17 @@ export function StoryEditor({
                                     </div>
                                 )}
 
-                                {/* Text Highlight Overlay - Only in Enhanced View */}
-                                {useEnhancedView && beats.length > 0 && (
-                                    <TextHighlightOverlay
-                                        textContent={storyEditor.storyText}
-                                        selectedBeat={enhancedBeats.find(b => b.id === selectedBeatId) || null}
-                                        textareaRef={textareaRef}
-                                        onTextClick={setSelectedBeatId}
-                                        beats={enhancedBeats}
-                                        className="!text-base !leading-[1.8] !tracking-wider"
-                                    />
-                                )}
-
                                 <Textarea
                                     ref={(ref) => {
                                         textareaRef.current = ref;
-                                        if (ref && !storyEditor.isFullscreen) {
-                                            ref.style.height = 'auto';
-                                            ref.style.height = `${Math.max(window.innerHeight - 300, ref.scrollHeight)}px`;
+                                        if (ref) {
+                                            updateTextareaHeight();
                                         }
                                     }}
                                     value={storyEditor.storyText}
                                     onChange={(e) => {
                                         storyEditor.setStoryText(e.target.value);
-                                        e.target.style.height = 'auto';
-                                        e.target.style.height = `${Math.max(window.innerHeight - 300, e.target.scrollHeight)}px`;
+                                        // Height will be updated via debounced effect for better performance
                                     }}
                                     placeholder={STORY_EDITOR_PLACEHOLDER}
                                     className={cn(
@@ -253,7 +184,7 @@ export function StoryEditor({
                 </div>
 
                 {/* Right: Scene List (Unified Sidebar) - Only in Enhanced Mode */}
-                {useEnhancedView && (
+                {isEnhancedView && (
                     <>
                         {!isRightPanelCollapsed ? (
                             <div className="w-[400px] flex flex-col border-l bg-background">

@@ -1,5 +1,5 @@
 /**
- * Utilities for managing text highlighting based on beat source ranges
+ * Utilities for managing text highlighting and text range matching
  */
 
 import type { TextRange } from "@/types/script";
@@ -39,12 +39,10 @@ export function findTextRange(fullText: string, reference: string): TextRange | 
     if (!reference || !fullText) return null;
 
     let rawRange: TextRange | null = null;
-    let matchStrategy = 'None';
 
     // Strategy 1: Exact match
     const exactIndex = fullText.indexOf(reference);
     if (exactIndex !== -1) {
-        matchStrategy = 'Exact';
         rawRange = rangeFromOffset(fullText, exactIndex, reference.length);
     }
 
@@ -52,7 +50,6 @@ export function findTextRange(fullText: string, reference: string): TextRange | 
     if (!rawRange) {
         const skeletalMatch = findSkeletalMatch(fullText, reference);
         if (skeletalMatch) {
-            matchStrategy = 'Skeletal';
             rawRange = skeletalMatch;
         }
     }
@@ -65,7 +62,6 @@ export function findTextRange(fullText: string, reference: string): TextRange | 
         if (fuzzyIndex !== -1) {
             // Fallback to skeletal if normalized found (mapping back is hard otherwise)
             rawRange = findSkeletalMatch(fullText, reference);
-            if (rawRange) matchStrategy = 'Normalized+Skeletal';
         }
     }
 
@@ -82,13 +78,12 @@ export function findTextRange(fullText: string, reference: string): TextRange | 
             const suffix = reference.substring(reference.length - 5);
             const suffixIndex = fullText.indexOf(suffix, expectedEndWindowStart);
 
-            let endPos;
+            let endPos: number;
             if (suffixIndex !== -1 && suffixIndex < expectedEndWindowEnd) {
                 endPos = suffixIndex + suffix.length;
             } else {
                 endPos = Math.min(startPos + reference.length, fullText.length);
             }
-            matchStrategy = 'Prefix';
             rawRange = rangeFromOffset(fullText, startPos, endPos - startPos);
         }
     }
@@ -102,7 +97,6 @@ export function findTextRange(fullText: string, reference: string): TextRange | 
                 const tailRef = reference.substring(reference.length - 15);
                 const tailRange = findSkeletalMatch(fullText, tailRef);
                 if (tailRange && (tailRange.startLine * 10000 + tailRange.startChar) > (headRange.startLine * 10000 + headRange.startChar)) {
-                    matchStrategy = 'Head/Tail';
                     rawRange = {
                         startLine: headRange.startLine,
                         startChar: headRange.startChar,
@@ -265,7 +259,6 @@ function rangeFromOffset(text: string, startOffset: number, length: number): Tex
 }
 
 /**
-/**
  * Check if two ranges overlap
  */
 export function rangesOverlap(range1: TextRange, range2: TextRange): boolean {
@@ -329,7 +322,7 @@ export function highlightTextRanges(
     markers.forEach(({ offset, isStart, id, className }) => {
         result += text.substring(lastOffset, offset);
         if (isStart) {
-            result += `<mark data-beat-id="${id}" class="${className || 'beat-highlight'}">`;
+            result += `<mark data-range-id="${id}" class="${className || 'text-highlight'}">`;
         } else {
             result += `</mark>`;
         }

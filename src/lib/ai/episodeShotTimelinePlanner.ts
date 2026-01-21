@@ -55,7 +55,6 @@ export interface EpisodeShotTimelineInput {
     seriesGenre?: string | null;
     // Story and characters
     fullStory?: string | null;
-    scriptBeats?: string | null;  // Story beats/節奏點
     characters?: CharacterInfo[];
     dryRun?: boolean;
     model?: string;
@@ -191,7 +190,6 @@ async function buildEpisodeTimelinePrompt(input: EpisodeShotTimelineInput): Prom
         seriesGenre,
         fullStory,
         characters,
-        scriptBeats,
     } = input;
 
     const template = await getTemplate('episodeShotTimelinePlanner');
@@ -230,15 +228,6 @@ ${cinematicStyle ? `- 电影风格：${cinematicStyle}` : ''}
         charactersSection = charList;
     }
 
-    // Build script beats section
-    let scriptBeatsSection = "";
-    if (scriptBeats) {
-        scriptBeatsSection = `
-## 剧情节拍 (Script Beats)
-${scriptBeats}
-`;
-    }
-
     // Build full story section
     let fullStorySection = "";
     if (fullStory) {
@@ -271,7 +260,6 @@ ${panel.rhythmTag ? `- 节奏标签：${panel.rhythmTag}` : ''}
         seriesContext: seriesContext,
         episodeInfo: episodeInfo,
         charactersSection: charactersSection,
-        scriptBeatsSection: scriptBeatsSection,
         fullStorySection: fullStorySection,
         panelsList: panelsList
     });

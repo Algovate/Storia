@@ -1,5 +1,5 @@
 template: |
-  你是一个专业的剧本拆解师。请根据以下故事内容输出一个可供视觉分镜参考的剧本 beats 列表。
+  你是一个专业的剧本拆解师。请根据以下故事内容输出一个可供视觉分镜参考的剧本文本。
 
   故事内容：
   {storyText}
@@ -9,22 +9,12 @@ template: |
 
   输出结构说明：
   {
-    "scriptText": "一句话概括 + 各 beat 之间的过渡（用于给 parseStory 参考）",
-    "beats": [
-      {
-        "id": "beat-01",
-        "title": "片段标题，简短有冲击力",
-        "summary": "60-120 字描述视觉画面、动作、内心与对话",
-        "dialogue": "角色：具体台词（可选）",
-        "emotion": "角色情绪标签（如：紧张、愤怒、释然）",
-        "reference": "从原文中提取的完整片段（60-120字），必须是原文的连续文本，用于定位",
-        "cameraHint": "可选：建议使用的景别/构图关键词（如：close-up, wide, 逆光）",
-        "note": "可选：对分镜/节奏的额外提示"{enhancedSection}
-      }
-    ]
+    "scriptText": "完整的剧本文本，包含场景描述、对话和动作说明。文本应结构清晰，便于后续的视觉分镜解析。长度应控制在 {minWords}-{maxWords} 字之间。"
   }
 
   细节等级：{detailLevel}（{detailDescription}）
-  要求 {minBeats}-{maxBeats} 个 beats，每个 summary 保持 {minWords}-{maxWords} 字。
-
-  {enhancedInstruction}{normalInstruction}
+  
+  要求：
+  - scriptText 应保持 {minWords}-{maxWords} 字的长度
+  - 包含清晰的场景描述、角色动作和对话
+  - 适合用于后续的视觉分镜生成

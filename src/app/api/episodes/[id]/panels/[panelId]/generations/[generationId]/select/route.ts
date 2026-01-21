@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getRouteParams, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/api/utils";
 import { GenerationService, type GenerationType } from "@/lib/episode/services/generationService";
 import prisma from "@/lib/infra/db";
+import { selectedImageGenerationSelect, selectedGenerationSelect } from "@/lib/infra/queryBuilders";
 
 const selectGenerationSchema = z.object({
     type: z.enum(["image", "video", "aiVideo"]),
@@ -49,10 +50,17 @@ export async function POST(
         // Return updated panel
         const updatedPanel = await prisma.panel.findUnique({
             where: { id: panelId },
-            include: {
-                selectedImageGeneration: true,
-                selectedVideoGeneration: true,
-                selectedAiVideoGeneration: true,
+            select: {
+                id: true,
+                selectedImageGeneration: {
+                    select: selectedImageGenerationSelect,
+                },
+                selectedVideoGeneration: {
+                    select: selectedGenerationSelect,
+                },
+                selectedAiVideoGeneration: {
+                    select: selectedGenerationSelect,
+                },
             },
         });
 

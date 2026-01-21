@@ -43,9 +43,9 @@ interface StoryEditorToolbarProps {
 }
 
 const DETAIL_LEVEL_OPTIONS = [
-    { value: "low", label: "低 - 概述", description: "3-4 个 beat，主线节奏" },
-    { value: "medium", label: "中 - 推荐", description: "5-6 个 beat，平衡动作与对话" },
-    { value: "high", label: "高 - 动作/情绪", description: "7+ 个 beat，带镜头/构图提示" },
+    { value: "low", label: "低 - 概述", description: "快速解析，关注核心场景" },
+    { value: "medium", label: "中 - 推荐", description: "平衡场景细节与对话" },
+    { value: "high", label: "高 - 动作/情绪", description: "详细解析，包含镜头和情绪提示" },
 ];
 
 export function StoryEditorToolbar({

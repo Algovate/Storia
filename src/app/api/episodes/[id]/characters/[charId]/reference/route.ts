@@ -8,6 +8,7 @@ import {
     successResponse,
     notFoundResponse,
 } from "@/lib/api/utils";
+import { referenceImagesQuery } from "@/lib/infra/queryBuilders";
 
 const confirmReferenceSchema = z.object({
     isConfirmed: z.boolean(),
@@ -37,7 +38,7 @@ export async function POST(
 
         const character = await prisma.character.findFirst({
             where: { id: charId, episodeId },
-            include: { referenceImages: true },
+            include: { referenceImages: referenceImagesQuery() },
         });
 
         if (!character) {
@@ -86,7 +87,7 @@ export async function POST(
         if (!styleReferenceImageUrls || styleReferenceImageUrls.length === 0) {
             const allCharacters = await prisma.character.findMany({
                 where: { episodeId },
-                include: { referenceImages: true },
+                include: { referenceImages: referenceImagesQuery() },
             });
 
             const getConfirmedImage = (c: { referenceImages: Array<{ isConfirmed: boolean; imageUrl?: string | null }> }) =>
@@ -177,7 +178,7 @@ export async function PATCH(
 
         const character = await prisma.character.findFirst({
             where: { id: charId, episodeId },
-            include: { referenceImages: true },
+            include: { referenceImages: referenceImagesQuery() },
         });
 
         if (!character) {
@@ -221,7 +222,7 @@ export async function PATCH(
         if (isConfirmed) {
             const allCharacters = await prisma.character.findMany({
                 where: { episodeId },
-                include: { referenceImages: true },
+                include: { referenceImages: referenceImagesQuery() },
             });
 
             // Check if ALL characters have AT LEAST ONE confirmed image

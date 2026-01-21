@@ -1,5 +1,4 @@
 import type { AnalyzedCharacter, AnalyzedScene } from "@/lib/ai/story/types";
-import type { ScriptBeat } from "@/types/script";
 
 /**
  * Request payload for analyzing characters from story text
@@ -16,27 +15,11 @@ export interface AnalyzeCharactersResponse {
 }
 
 /**
- * Request payload for generating story beats
- */
-export interface GenerateBeatsRequest {
-    storyText: string;
-    characters?: AnalyzedCharacter[];
-}
-
-/**
- * Response from beat generation API
- */
-export interface GenerateBeatsResponse {
-    beats: ScriptBeat[];
-}
-
-/**
  * Request payload for splitting story into scenes
  */
 export interface SplitScenesRequest {
     storyText: string;
     characters?: AnalyzedCharacter[];
-    beats?: ScriptBeat[];
 }
 
 /**
@@ -52,7 +35,6 @@ export interface SplitScenesResponse {
 export interface GeneratePanelsRequest {
     storyText: string;
     characters: AnalyzedCharacter[];
-    beats: ScriptBeat[];
     scenes: AnalyzedScene[];
 }
 
@@ -124,66 +106,18 @@ export async function analyzeCharacters(
 }
 
 /**
- * Generates story beats from text
- * 
- * @param episodeId - The episode ID
- * @param storyText - The story text to generate beats from
- * @param characters - Optional analyzed characters for context
- * @returns Promise resolving to generated beats
- * @throws {WizardApiError} If the API request fails
- */
-export async function generateBeats(
-    episodeId: string,
-    storyText: string,
-    characters?: AnalyzedCharacter[]
-): Promise<ScriptBeat[]> {
-    try {
-        const response = await fetch(`/api/episodes/${episodeId}/wizard/generate-beats`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                storyText,
-                characters,
-            } satisfies GenerateBeatsRequest),
-        });
-
-        if (!response.ok) {
-            const error = await response.json().catch(() => ({ error: "节拍生成失败" }));
-            throw new WizardApiError(
-                error.error || "节拍生成失败",
-                "generate-beats",
-                response.status
-            );
-        }
-
-        const data: GenerateBeatsResponse = await response.json();
-        return data.beats || [];
-    } catch (error) {
-        if (error instanceof WizardApiError) {
-            throw error;
-        }
-        throw new WizardApiError(
-            (error as Error).message || "节拍生成失败",
-            "generate-beats"
-        );
-    }
-}
-
-/**
  * Splits story into scenes
  * 
  * @param episodeId - The episode ID
  * @param storyText - The story text to split
  * @param characters - Optional analyzed characters for context
- * @param beats - Optional story beats for context
  * @returns Promise resolving to split scenes
  * @throws {WizardApiError} If the API request fails
  */
 export async function splitScenes(
     episodeId: string,
     storyText: string,
-    characters?: AnalyzedCharacter[],
-    beats?: ScriptBeat[]
+    characters?: AnalyzedCharacter[]
 ): Promise<AnalyzedScene[]> {
     try {
         const response = await fetch(`/api/episodes/${episodeId}/wizard/split-scenes`, {
@@ -192,7 +126,6 @@ export async function splitScenes(
             body: JSON.stringify({
                 storyText,
                 characters,
-                beats,
             } satisfies SplitScenesRequest),
         });
 

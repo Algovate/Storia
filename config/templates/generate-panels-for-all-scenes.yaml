@@ -24,11 +24,10 @@ template: |
           "dialogue": "对话内容（可选）",
           "narration": "旁白内容（可选）",
           "emotion": "情绪（可选）",
-          "cameraType": "景别（可选）",
-          "cameraAngle": "机位角度（可选）",
+          "cameraType": "景别（必需）",
+          "cameraAngle": "机位角度（必需）",
           "evidenceRefs": [
-            { "id": "E1", "content": "对应的原文片段（用于可追溯性）" },
-            { "id": "E-beat-01", "content": "如果参考了 beat-01，必须包含此引用，格式：E-beat-XX 或 beat-XX" }
+            { "id": "E1", "content": "对应的原文片段（用于可追溯性）" }
           ]
         },
         ...
@@ -49,24 +48,37 @@ template: |
   6. 确保 `charactersOnScreen` 是【可用角色列表】的子集。
   7. {quantityInstruction}
   8. **短镜头策略 (Short Cuts)**：由于视频模型限制（Max 10s），**请勿设计长镜头**。对于连续发生的动作，请拆分为多个连续的短镜头（Panels），每个控制在 5-8秒。避免单个分镜承载过多剧情。
-  9. **Beats 使用范围限制**（重要）：
-     - 每个场景只能使用分配给它的 Beats（见场景列表中的"相关 Beats"字段）
-     - **严禁跨场景使用 Beats**：场景 1 的分镜绝对不能使用场景 2 的 Beats
-     - 如果场景没有分配 Beats（显示"相关 Beats：无"），则不要使用任何 Beats
-     - 严格遵循场景边界，避免 beats 范围扩大
+  9. **镜头推断 (Camera Inference)**：**必须**为每个分镜推断并填充 `cameraType` 和 `cameraAngle` 字段：
+     - **cameraType（景别）**：根据 action 描述自动推断合适的景别类型
+       - `close-up`：特写镜头，用于表现角色表情、情绪细节、重要物品
+       - `medium`：中景，用于表现角色上半身和部分环境，适合对话和动作
+       - `wide`：全景，用于表现完整场景、环境、多人互动
+       - `extreme-close-up`：大特写，用于强调细节、情绪强度
+       - `medium-wide`：中全景，介于中景和全景之间
+       - `extreme-wide`：大远景，用于表现宏大场景、环境氛围
+     - **cameraAngle（机位角度）**：根据情绪、动作强度和叙事需求推断角度
+       - `eye-level`：平视，标准视角，中性叙事
+       - `low-angle`：仰视，增强角色力量感、威严感，适合英雄、反派登场
+       - `high-angle`：俯视，表现角色渺小、脆弱，或展示环境全貌
+       - `dutch`：倾斜角度，表现紧张、不安、混乱
+       - `bird-eye`：鸟瞰，俯视全景，展示空间布局
+       - `worm-eye`：虫眼视角，极低角度仰视，戏剧化效果
+     - **推断原则**：
+       - 根据 action 中的动作类型（对话、战斗、观察、情绪表达等）选择合适景别
+       - 根据场景氛围和情绪强度选择角度
+       - 对话场景优先使用 `medium` + `eye-level`
+       - 动作/战斗场景使用 `wide` 或 `medium-wide` + `low-angle` 或 `high-angle`
+       - 情绪特写使用 `close-up` 或 `extreme-close-up` + `eye-level`
+       - 环境展示使用 `wide` 或 `extreme-wide` + `high-angle` 或 `bird-eye`
+     - **重要**：这两个字段是必需的，不要留空或标记为"可选"
   10. **证据引用 (evidenceRefs)**：每个分镜必须包含 `evidenceRefs` 字段：
      - 必须包含原文片段引用（格式：`{ "id": "E1", "content": "原文片段..." }`），用于可追溯性
-     - 如果分镜参考了【参考剧本 Beats】中的某个 beat，**必须在 evidenceRefs 中包含该 beat 的 ID 引用**
-     - Beat ID 引用格式：`{ "id": "E-beat-01", "content": "beat-01 对应的原文片段" }` 或 `{ "id": "beat-01", "content": "..." }`
-     - Beat ID 必须与场景的"相关 Beats"中列出的 beat ID 完全一致（如 beat-01, beat-02 等）
-     - 如果分镜参考了多个 beats，每个 beat 都要在 evidenceRefs 中包含
-     - **再次强调**：只能使用分配给该场景的 Beats，不能使用其他场景的 Beats
   11. **软性时间参考 (Soft Budget)**：每个场景的参考时长约为 {sceneEffectiveDuration}s。
      - **允许超出**：为了保证每个分镜的质量（10s时长 + 丰富细节），**完全允许超出此预算**。
      - **优先级**：优先保证分镜的叙事完整性和视觉丰富度，**不要**为了凑时长而强制压缩。
-  10. **Total Duration**: Must be **<= 10.0 seconds** (Hard Max) per panel.
-  11. **Phase Density**: Please maximize the number of phases to tell a rich story, but **do not exceed 9 phases** per panel.
-  12. 保持分镜之间的连贯性和一致性，考虑整体叙事节奏。
-  13. 只输出 JSON，不要其他解释。
+  12. **Total Duration**: Must be **<= 10.0 seconds** (Hard Max) per panel.
+  13. **Phase Density**: Please maximize the number of phases to tell a rich story, but **do not exceed 9 phases** per panel.
+  14. 保持分镜之间的连贯性和一致性，考虑整体叙事节奏。
+  15. 只输出 JSON，不要其他解释。
 
   重要：必须返回有效的JSON格式，包含所有场景的分镜结果。每个场景的键名必须与输入中的场景编号完全匹配（scene_1, scene_2, ...）。

@@ -4,6 +4,7 @@ import { transformCharacter } from "@/lib/characters/utils";
 import { handleApiError, successResponse, getRouteParams, notFoundResponse } from "@/lib/api/utils";
 import { analyzeCharacter } from "@/lib/ai/analyzeCharacter";
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
+import { referenceImagesQuery } from "@/lib/infra/queryBuilders";
 
 // POST /api/episodes/[id]/characters - Create a new character with AI extraction
 export async function POST(
@@ -84,7 +85,7 @@ export async function POST(
                 profession: characterData.profession,
             },
             include: {
-                referenceImages: true,
+                referenceImages: referenceImagesQuery(),
             },
         });
 
@@ -135,7 +136,7 @@ export async function POST(
         // Fetch updated character
         const updatedCharacter = await prisma.character.findUnique({
             where: { id: character.id },
-            include: { referenceImages: true },
+            include: { referenceImages: referenceImagesQuery() },
         });
 
         return successResponse(transformCharacter(updatedCharacter!));

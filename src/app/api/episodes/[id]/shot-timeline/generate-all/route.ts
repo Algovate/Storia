@@ -138,7 +138,6 @@ export async function POST(
             seriesGenre: episode.series?.description || null,  // Series description as genre context
             // Story and characters
             fullStory: episode.story?.rawText || null,
-            scriptBeats: episode.story?.scriptBeats || null,
             characters: characters.length > 0 ? characters : undefined,
             dryRun,
         });

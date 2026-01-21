@@ -7,7 +7,6 @@ import { runItemsCommand } from './items';
 import { runEpisodeCommand } from './episode';
 
 export interface ShowScriptOptions {
-    showBeats?: boolean;
     json?: boolean;
     output?: string;
 }
@@ -53,7 +52,6 @@ export interface ShowEpisodeOptions {
  */
 export async function showScript(episodeId: string, options: ShowScriptOptions = {}) {
     await runScriptCommand(episodeId, {
-        showBeats: options.showBeats,
         json: options.json,
         output: options.output,
     });

@@ -93,7 +93,6 @@ export async function runTimelineCommand(episodeId: string, options: TimelineCom
             seriesGenre: episode.series?.description || null,
             // Story and characters
             fullStory: episode.story?.rawText || null,
-            scriptBeats: episode.story?.scriptBeats || null,
             characters: characters.length > 0 ? characters : undefined,
             dryRun,
             model,

@@ -230,19 +230,19 @@ model PlotThread {
   id           String   @id @default(cuid())
   seriesId     String
   series       Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
-  
+
   name         String   // Thread name (e.g., "失踪少女之谜")
   description  String?  // Detailed description
   threadType   String   @default("main") // "main" | "sub" | "character" | "mystery"
   status       String   @default("setup") // "setup" | "developing" | "climax" | "resolved" | "abandoned"
   priority     Int      @default(0) // Importance ranking
   notes        String?  // Writer notes
-  
+
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
-  
+
   episodes     PlotThreadEpisode[]
-  
+
   @@index([seriesId])
   @@index([status])
 }
@@ -253,13 +253,13 @@ model PlotThreadEpisode {
   plotThreadId String
   plotThread   PlotThread @relation(fields: [plotThreadId], references: [id], onDelete: Cascade)
   episodeId    String     // Links to Episode
-  
+
   touchType    String     // "setup" | "advance" | "payoff" | "reference"
   significance String?    // "minor" | "moderate" | "major"
   notes        String?
-  
+
   createdAt    DateTime   @default(now())
-  
+
   @@unique([plotThreadId, episodeId])
   @@index([episodeId])
 }
@@ -270,14 +270,14 @@ model CharacterStateSnapshot {
   characterId    String   // Links to Character
   episodeId      String   // Links to Episode
   episodeOrder   Int      // Episode order for sorting
-  
+
   knowledgeState String?  // JSON: { knows: [], doesntKnow: [], suspects: [] }
   relationships  String?  // JSON: [{ targetId, relation, sentiment, intensity }]
   emotionalState String?  // Current emotional baseline
   physicalState  String?  // Injuries, transformations, etc.
-  
+
   createdAt      DateTime @default(now())
-  
+
   @@unique([characterId, episodeId])
   @@index([episodeId])
 }
@@ -287,19 +287,19 @@ model SeriesBible {
   id              String   @id @default(cuid())
   seriesId        String   @unique
   series          Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
-  
+
   worldSetting    String?  // 世界观描述
   timePeriod      String?  // 时代背景
   geography       String?  // 地理设定
   socialRules     String?  // 社会规则
   magicSystem     String?  // 魔法/科技体系
-  
+
   centralTheme    String?  // 核心主题
   thematicMotifs  String?  // JSON: 主题母题列表
-  
+
   narrativeRules  String?  // JSON: { pov, tense, allowedDevices[], forbiddenDevices[] }
   toneSpectrum    String?  // JSON: { min, max, default }
-  
+
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }
@@ -309,16 +309,16 @@ model SeriesOutline {
   id           String   @id @default(cuid())
   seriesId     String   @unique
   series       Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
-  
+
   logline      String   // 一句话概念
   genre        String?  // 类型
   targetLength Int?     // 目标集数
   rawOutline   String?  // 大纲原文
   parsedArcs   String?  // JSON: 解析后的故事弧线
-  
+
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
-  
+
   episodeBriefs EpisodeBrief[]
 }
 
@@ -328,29 +328,29 @@ model EpisodeBrief {
   seriesId      String
   outlineId     String
   episodeId     String? // 关联的实际剧集
-  
+
   episodeNumber Int
   title         String?
   synopsis      String  // 本集剧情概要
   goal          String? // 本集叙事目标
   hook          String? // 开场钩子
   cliffhanger   String? // 结尾悬念
-  
+
   plotThreadActions String? // JSON: [{ threadId, action }]
   focusCharacters   String? // JSON: 本集主要角色
-  
+
   status        String  @default("draft") // draft | approved | generated
-  
+
   // 分集来源追踪 (M1 Auto Split)
   splitSource     String?  // 原始文本来源标识
   splitMethod     String?  // "ai" | "manual" | "hybrid"
   splitConfidence Float?   // AI 分集置信度 (0-1)
-  
+
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
-  
+
   outline       SeriesOutline @relation(fields: [outlineId], references: [id], onDelete: Cascade)
-  
+
   @@index([seriesId, episodeNumber])
   @@index([outlineId])
 }
@@ -360,16 +360,16 @@ model UsedElement {
   id           String   @id @default(cuid())
   seriesId     String
   series       Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
-  
+
   elementType  String   // "plot_device" | "revelation" | "location_event" | "dialogue_pattern"
   description  String   // 元素描述
   firstUsedIn  String   // 首次使用的剧集ID
   usageCount   Int      @default(1)
   variations   String?  // JSON: [{ episodeId, howVaried }]
-  
+
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
-  
+
   @@index([seriesId, elementType])
 }
 
@@ -378,23 +378,23 @@ model TimelineEvent {
   id           String   @id @default(cuid())
   seriesId     String
   series       Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
-  
+
   episodeId    String?  // 关联剧集（可选，系列级事件可为空）
   sceneId      String?  // 关联场景（可选）
-  
+
   eventTime    String   // 事件时间（故事内时间，如 "Day 1 - Morning"）
   sortOrder    Int      // 用于排序的数值
   title        String
   description  String?
   characterIds String?  // JSON: 参与角色ID
   locationId   String?  // 发生地点
-  
+
   isFlashback  Boolean  @default(false) // 是否回忆
   isFlashforward Boolean @default(false) // 是否预叙
-  
+
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
-  
+
   @@index([seriesId, sortOrder])
   @@index([episodeId])
 }
@@ -582,36 +582,36 @@ model Panel {
   fxConfig        String?     // JSON: [{ type, strength, direction }]
   sfxConfig       String?     // JSON: { text, style, position }
 
-  
+
   // Audio/Video Generation
   audioUrl        String?     // URL to the generated narration/dialogue audio
   audioPrompt     String?     // Prompt used for TTS generation
   videoUrl        String?     // URL to the generated motion comic video (Mixed with audio)
   aiVideoUrl      String?     // URL to the raw AI-generated video (Silent / Visual only)
   narration       String?     // Optional narration text if different from dialogue
-  
+
   // Video Director Config (AI-assisted)
   videoDuration   Float?      // Actual duration of the generated video file
   targetVideoDuration Float?  // Target/Desired duration set by user
   durationLocked  Boolean     @default(false) // Lock duration to prevent AI overrides
   cameraMotion    String?     // zoom_in | zoom_out | pan_left | pan_right | shake | static
   transitionType  String?     // cut | fade | dissolve | wipe
-  
+
   // Sound Design (新增)
   soundDesignSpec String?     // JSON: SoundDesignSpec { voiceLine?, soundEffects?, bgm? }
-  
+
   // ShotSpec Layer (PRD 0.8 - 生产指令)
   keyframes       String?     // JSON: PanelKeyframe[]
   motionPrompt    String?     // AI-derived motion/action description
   negativePrompt  String?     // Negative prompt for video generation
   shotSpecJson    String?     // Full ShotSpec JSON for export/import
   videoModel      String?     // Video model: local-ffmpeg | volcengine-seedance | sora-beta
-  
+
   // Timeline Control (PRD 6.2 - 时间轴精确控制)
   timelineStart     Float?    // Panel start time in video timeline (seconds)
   subtitleInTime    Float?    // Subtitle fade-in time relative to panel start (seconds)
   subtitleOutTime   Float?    // Subtitle fade-out time relative to panel start (seconds)
-  
+
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 

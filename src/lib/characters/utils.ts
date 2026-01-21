@@ -2,8 +2,22 @@ import { VoiceConfig, Character } from "@/types/episode";
 import type { Prisma } from "@prisma/client";
 
 // Character from Prisma with related data (as returned from prisma queries with include)
+// Note: referenceImages may not include imageData (binary data) for performance
 type CharacterWithReferenceImage = Prisma.CharacterGetPayload<{
-    include: { referenceImages: true }
+    include: { 
+        referenceImages: {
+            select: {
+                id: true;
+                characterId: true;
+                imageUrl: true;
+                thumbnailUrl: true;
+                imageType: true;
+                isConfirmed: true;
+                createdAt: true;
+                // imageData is excluded for performance
+            }
+        }
+    }
 }>;
 
 /**

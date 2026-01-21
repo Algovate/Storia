@@ -40,7 +40,6 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
     const [hasReachedRecommendedLength, setHasReachedRecommendedLength] = useState(false);
 
     // Update story text when initialText changes
-    // Update story text when initialText changes
     useEffect(() => {
         if (initialText) {
             setStoryText(initialText);
@@ -83,12 +82,27 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
         }
     }, [storyText, isDirty, episodeId, toast]);
 
-    // Auto-save effect
+    // Auto-save effect - optimized to avoid dependency on handleSave
     useEffect(() => {
-        if (debouncedStoryText !== lastSavedText) {
-            handleSave(false);
+        if (debouncedStoryText !== lastSavedText && debouncedStoryText.trim().length >= 10) {
+            // Only auto-save if text is different and meets minimum length requirement
+            const performAutoSave = async () => {
+                setIsSaving(true);
+                try {
+                    const result = await apiPatch(`/api/episodes/${episodeId}/story`, { rawText: debouncedStoryText });
+                    if (result.success) {
+                        setLastSavedText(debouncedStoryText);
+                    }
+                } catch (error) {
+                    // Silent fail for auto-save - user can manually save if needed
+                    console.error("Auto-save failed:", error);
+                } finally {
+                    setIsSaving(false);
+                }
+            };
+            performAutoSave();
         }
-    }, [debouncedStoryText, lastSavedText, handleSave]);
+    }, [debouncedStoryText, lastSavedText, episodeId]);
 
     useEffect(() => {
         setScriptPreview(initialScript);

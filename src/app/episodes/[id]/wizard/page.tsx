@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useStoryWizard } from "@/hooks/useStoryWizard";
 import { WizardLayout } from "@/components/wizard/WizardLayout";
 import { CharacterStep } from "@/components/wizard/CharacterStep";
-import { BeatStep } from "@/components/wizard/BeatStep";
 import { SceneStep } from "@/components/wizard/SceneStep";
 import { PanelStep } from "@/components/wizard/PanelStep";
 
@@ -17,8 +16,7 @@ interface PageProps {
  * Story wizard page component
  * 
  * Orchestrates the multi-step wizard flow for importing story content,
- * including character analysis, beat generation, scene splitting, and
- * panel generation.
+ * including character analysis, scene splitting, and panel generation.
  */
 
 export default function StoryWizardPage({ params }: PageProps) {
@@ -61,17 +59,6 @@ export default function StoryWizardPage({ params }: PageProps) {
                 );
             case 2:
                 return (
-                    <BeatStep
-                        beats={wizard.beats}
-                        onBeatsChange={wizard.setBeats}
-                        isGenerating={wizard.isGeneratingBeats}
-                        onGenerate={wizard.generateBeats}
-                        onNext={wizard.nextStep}
-                        onBack={wizard.prevStep}
-                    />
-                );
-            case 3:
-                return (
                     <SceneStep
                         scenes={wizard.scenes}
                         onScenesChange={wizard.setScenes}
@@ -81,7 +68,7 @@ export default function StoryWizardPage({ params }: PageProps) {
                         onBack={wizard.prevStep}
                     />
                 );
-            case 4:
+            case 3:
                 return (
                     <PanelStep
                         scenes={wizard.scenes}

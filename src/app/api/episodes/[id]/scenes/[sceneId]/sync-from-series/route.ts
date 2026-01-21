@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, notFoundResponse, successResponse, errorResponse } from "@/lib/api/utils";
+import { sceneReferenceImageSelect } from "@/lib/infra/queryBuilders";
 
 // POST /api/episodes/[id]/scenes/[sceneId]/sync-from-series
 // Updates this episode scene with the linked series location's data
@@ -77,7 +78,11 @@ export async function POST(
         // Fetch updated scene
         const updated = await prisma.scene.findUnique({
             where: { id: sceneId },
-            include: { referenceImage: true },
+            include: {
+                referenceImage: {
+                    select: sceneReferenceImageSelect,
+                },
+            },
         });
 
         return successResponse({

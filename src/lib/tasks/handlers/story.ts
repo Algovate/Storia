@@ -1,8 +1,7 @@
 import prisma from "@/lib/infra/db";
 import type { AsyncTask } from "@prisma/client";
 import { generateStory, improveStory, parseStory, expandPanelActionIfNeeded, expandPanelActionsBatch, assessActionQuality } from "@/lib/ai/storyEngine";
-import { generateScript, validateBeatQuality } from "@/lib/ai/scriptGenerator";
-import { validateBeatPanelMapping } from "@/lib/story/beatSceneMapping";
+import { generateScript } from "@/lib/ai/scriptGenerator";
 import { StoryService } from "@/lib/episode/services/storyService";
 import { emitTaskComplete, emitTaskUpdate } from "@/lib/ws";
 import { claimAsyncTask } from "@/lib/tasks/handlers/taskClaim";
@@ -42,9 +41,7 @@ interface StoryParsingMetadata {
 interface ParseMetrics {
     seriesContextTime?: number;
     scriptGenerationTime?: number;
-    scriptValidationTime?: number;
     parseStoryTime?: number;
-    mappingValidationTime?: number;
     actionExpansionTime?: number;
     actionExpansionCount?: number;
     actionExpansionFailed?: number;
@@ -590,7 +587,6 @@ export async function processStoryParsingSync(
 				generateScript(rawText, {
 					detailLevel: requestedDetailLevel,
 					representationType: representationType || episode.representationType,
-					enhanced: true, // Request enhanced beats with quality scores
 					episodeId: episodeId,
 				}),
 				scriptTimeout,
@@ -603,71 +599,10 @@ export async function processStoryParsingSync(
 			if (scriptResult && onProgress) {
 				await onProgress(30, "生成剧本", {
 					scriptResult: {
-						beats: scriptResult.beats.map(b => ({
-							id: b.id,
-							title: b.title,
-							summary: b.summary ? (b.summary.length > 100 ? b.summary.substring(0, 100) + '...' : b.summary) : undefined,
-						})),
 						detailLevel: scriptResult.detailLevel,
 					}
 				}, metrics);
 			}
-
-			// 4. Validate beat quality (35%)
-			if (scriptResult && scriptResult.beats.length > 0) {
-				if (analysisConfig.beat_validation?.enabled) {
-					if (onProgress) {
-						await onProgress(35, "验证 beat 质量", undefined, metrics);
-					}
-					const validationStartTime = Date.now();
-
-					const validation = await validateBeatQuality(scriptResult.beats);
-					metrics.scriptValidationTime = Date.now() - validationStartTime;
-
-                    if (validation.failed.length > 0) {
-                        logger.warn(`[StoryTask] ${validation.failed.length}/${scriptResult.beats.length} beats failed validation`);
-
-                        // Log detailed failure reasons for debugging
-                        validation.failed.slice(0, 3).forEach(({ beat, reason }) => {
-                            logger.debug(`[StoryTask] Beat "${beat.id}" failed: ${reason}`);
-                        });
-
-                        // Improved strategy: Use passed beats if we have enough, otherwise try to fix failed beats
-                        const minRequiredBeats = Math.max(1, Math.ceil(scriptResult.beats.length * 0.5)); // At least 50% needed
-
-                        if (validation.passed.length >= minRequiredBeats) {
-                            // If we have enough passed beats, use only those
-                            scriptResult = {
-                                ...scriptResult,
-                                beats: validation.passed
-                            };
-                            logger.debug(`[StoryTask] Using ${validation.passed.length} validated beats (${validation.failed.length} filtered out)`);
-                        } else if (validation.passed.length > 0) {
-                            // Not enough passed beats, but we have some - use all but log warning
-                            logger.warn(`[StoryTask] Only ${validation.passed.length} beats passed validation (minimum: ${minRequiredBeats}), using all beats with warnings`);
-                            // Keep all beats but mark failed ones for potential manual review
-                        } else {
-                            // No beats passed validation - this is a critical issue
-                            logger.error(`[StoryTask] All ${scriptResult.beats.length} beats failed validation!`);
-                            // Still use all beats as fallback, but this indicates a serious problem
-                            logger.warn(`[StoryTask] Using all beats despite validation failures - this may indicate a validation issue or poor AI output`);
-                        }
-                    } else {
-                        logger.debug(`[StoryTask] All ${scriptResult.beats.length} beats passed validation`);
-                    }
-
-					// Update progress with validation results
-					if (onProgress) {
-						await onProgress(35, "验证 beat 质量", {
-							beatValidation: {
-								total: scriptResult.beats.length,
-								passed: validation.passed.length,
-								failed: validation.failed.length,
-							}
-						}, metrics);
-					}
-                }
-            }
         } catch (error) {
             logger.warn(`[StoryTask] Script generation failed, falling back to raw story:`, { error });
             // Continue without script
@@ -688,7 +623,6 @@ export async function processStoryParsingSync(
 				representationType: representationType || episode.representationType,
 				seriesContext,
 				scriptText: scriptResult?.scriptText,
-				scriptBeats: scriptResult?.beats,
 				editingBuffer,
 			}),
 			parseTimeout,
@@ -788,54 +722,6 @@ export async function processStoryParsingSync(
             throw new Error("Failed to parse story data: invalid or incomplete response");
         }
 
-		// 6. Validate beat-panel mapping (45%)
-		if (scriptResult && scriptResult.beats.length > 0 && typedParsedData.scenes) {
-			try {
-				if (onProgress) {
-					await onProgress(45, "验证 beat-panel 映射", undefined, metrics);
-				}
-				const mappingStartTime = Date.now();
-
-                // Convert ScriptBeat[] to EnhancedScriptBeat[] for validation
-                const enhancedBeats = scriptResult.beats.map(beat => ({
-                    ...beat,
-                    qualityScore: {
-                        completeness: beat.summary && beat.summary.length > 50 ? 0.9 : 0.6,
-                        coherence: beat.dialogue ? 0.85 : 0.7,
-                        visualClarity: beat.cameraHint ? 0.9 : 0.6,
-                    }
-                }));
-
-
-                const mappingValidation = validateBeatPanelMapping(
-                    enhancedBeats,
-                    typedParsedData.scenes as unknown as import("@/types/episode").Scene[],
-                    rawText
-                );
-
-                metrics.mappingValidationTime = Date.now() - mappingStartTime;
-
-                if (!mappingValidation.isValid && mappingValidation.issues.length > 0) {
-                    logger.warn(`[StoryTask] Beat-Panel mapping validation found issues:`, { issues: mappingValidation.issues });
-                } else {
-                    logger.debug(`[StoryTask] Beat-Panel mapping validation passed`);
-                }
-
-                // Update progress with validation results
-                if (onProgress) {
-                    await onProgress(45, "验证 beat-panel 映射", {
-                        beatPanelMappingValidation: {
-                            isValid: mappingValidation.isValid,
-                            issuesCount: mappingValidation.issues.length,
-                            issues: mappingValidation.issues.length > 0 ? mappingValidation.issues : undefined,
-                        }
-                    }, metrics);
-                }
-            } catch (validationError) {
-                logger.warn(`[StoryTask] Beat-Panel mapping validation failed:`, { validationError });
-                // Don't fail the task, just log the warning
-            }
-        }
 
         // 7. Auto-expand low-quality panel actions if enabled (50-60%)
         if (analysisConfig.action_expansion?.auto_expand && typedParsedData.scenes) {
@@ -1187,7 +1073,6 @@ export async function processStoryParsingSync(
 			script: scriptResult
 				? {
 					scriptText: scriptResult.scriptText,
-					beats: scriptResult.beats,
 					detailLevel: scriptResult.detailLevel,
 				}
 				: undefined,

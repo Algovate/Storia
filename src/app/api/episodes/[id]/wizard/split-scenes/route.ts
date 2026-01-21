@@ -10,7 +10,7 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
-        const { storyText, characters, beats } = await request.json();
+        const { storyText, characters } = await request.json();
 
         if (!storyText || typeof storyText !== "string") {
             return successResponse({ error: "故事内容不能为空" }, 400);
@@ -22,8 +22,7 @@ export async function POST(
         // Build options using shared utility (ensures consistency)
         const options = buildSplitScenesOptions(
             config,
-            characters as AnalyzedCharacter[],
-            beats
+            characters as AnalyzedCharacter[]
         );
 
         const scenes = await splitScenesAI(storyText, options);

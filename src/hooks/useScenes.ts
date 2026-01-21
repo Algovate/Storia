@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useToast } from "@/components/ui";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 import type { Scene } from "@/types/episode";
@@ -22,6 +22,15 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
 
     // Use shared async task waiter hook with 3 minute timeout for scenes
     const { waitForTask } = useAsyncTaskWaiter({ episodeId, timeoutMs: 180000 });
+
+    // Sync initialScenes changes to state (e.g., after image generation completes)
+    useEffect(() => {
+        // Only sync when not editing to avoid overwriting user's changes
+        if (!editingScene && initialScenes) {
+            setScenes(initialScenes);
+            setOriginalScenes(initialScenes);
+        }
+    }, [initialScenes, editingScene]);
 
 
     const handleSceneChange = useCallback((sceneId: string, field: string | Partial<Scene>, value?: string | null) => {

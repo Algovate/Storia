@@ -2,11 +2,10 @@
 
 import { useState, useCallback, useEffect } from "react";
 import type { AnalyzedCharacter, AnalyzedScene } from "@/lib/ai/story/types";
-import type { ScriptBeat } from "@/types/script";
 import * as wizardApi from "@/lib/wizard/wizardApiClient";
 import { apiGet } from "@/lib/utils/apiClient";
 
-export type WizardStep = 1 | 2 | 3 | 4;
+export type WizardStep = 1 | 2 | 3;
 
 /**
  * State structure for the story wizard
@@ -15,11 +14,9 @@ export interface WizardState {
     currentStep: WizardStep;
     storyText: string;
     characters: AnalyzedCharacter[];
-    beats: ScriptBeat[];
     scenes: AnalyzedScene[];
     // Loading states per step
     isAnalyzingCharacters: boolean;
-    isGeneratingBeats: boolean;
     isSplittingScenes: boolean;
     isGeneratingPanels: boolean;
     // Error states
@@ -30,10 +27,8 @@ const initialState: WizardState = {
     currentStep: 1,
     storyText: "",
     characters: [],
-    beats: [],
     scenes: [],
     isAnalyzingCharacters: false,
-    isGeneratingBeats: false,
     isSplittingScenes: false,
     isGeneratingPanels: false,
     error: null,
@@ -43,8 +38,7 @@ const initialState: WizardState = {
  * Custom hook for managing story wizard state and operations
  * 
  * This hook orchestrates the multi-step wizard flow for importing and analyzing
- * story content, including character analysis, beat generation, scene splitting,
- * and panel generation.
+ * story content, including character analysis, scene splitting, and panel generation.
  * 
  * @param episodeId - The episode ID for which the wizard is running
  * @returns Wizard state and action methods
@@ -113,10 +107,6 @@ export function useStoryWizard(episodeId: string) {
         setState((prev) => ({ ...prev, characters }));
     }, []);
 
-    const setBeats = useCallback((beats: ScriptBeat[]) => {
-        setState((prev) => ({ ...prev, beats }));
-    }, []);
-
     const setScenes = useCallback((scenes: AnalyzedScene[]) => {
         setState((prev) => ({ ...prev, scenes }));
     }, []);
@@ -131,7 +121,7 @@ export function useStoryWizard(episodeId: string) {
 
     const nextStep = useCallback(() => {
         setState((prev) => {
-            if (prev.currentStep < 4) {
+            if (prev.currentStep < 3) {
                 return { ...prev, currentStep: (prev.currentStep + 1) as WizardStep, error: null };
             }
             return prev;
@@ -174,32 +164,6 @@ export function useStoryWizard(episodeId: string) {
     }, [episodeId, state.storyText, setError]);
 
     /**
-     * Generates story beats from the current story text and characters
-     * Updates the beats state on success
-     */
-    const generateBeats = useCallback(async () => {
-        setState((prev) => ({ ...prev, isGeneratingBeats: true, error: null }));
-        try {
-            const beats = await wizardApi.generateBeats(
-                episodeId,
-                state.storyText,
-                state.characters.length > 0 ? state.characters : undefined
-            );
-            setState((prev) => ({
-                ...prev,
-                beats,
-                isGeneratingBeats: false,
-            }));
-        } catch (error) {
-            setState((prev) => ({
-                ...prev,
-                isGeneratingBeats: false,
-                error: error instanceof wizardApi.WizardApiError ? error.message : "节拍生成失败",
-            }));
-        }
-    }, [episodeId, state.storyText, state.characters]);
-
-    /**
      * Splits the story into scenes based on current context
      * Updates the scenes state on success
      */
@@ -209,8 +173,7 @@ export function useStoryWizard(episodeId: string) {
             const scenes = await wizardApi.splitScenes(
                 episodeId,
                 state.storyText,
-                state.characters.length > 0 ? state.characters : undefined,
-                state.beats.length > 0 ? state.beats : undefined
+                state.characters.length > 0 ? state.characters : undefined
             );
             setState((prev) => ({
                 ...prev,
@@ -224,7 +187,7 @@ export function useStoryWizard(episodeId: string) {
                 error: error instanceof wizardApi.WizardApiError ? error.message : "场景拆分失败",
             }));
         }
-    }, [episodeId, state.storyText, state.characters, state.beats]);
+    }, [episodeId, state.storyText, state.characters]);
 
     /**
      * Generates panels from scenes (synchronous parse & save)
@@ -243,7 +206,6 @@ export function useStoryWizard(episodeId: string) {
             const success = await wizardApi.generatePanels(episodeId, {
                 storyText: state.storyText,
                 characters: state.characters,
-                beats: state.beats,
                 scenes: scenesToGenerate,
             });
 
@@ -257,20 +219,18 @@ export function useStoryWizard(episodeId: string) {
             }));
             return false;
         }
-    }, [episodeId, state.storyText, state.characters, state.beats, state.scenes]);
+    }, [episodeId, state.storyText, state.characters, state.scenes]);
 
     return {
         ...state,
         setStoryText,
         setCharacters,
-        setBeats,
         setScenes,
         setError,
         goToStep,
         nextStep,
         prevStep,
         analyzeCharacters,
-        generateBeats,
         splitScenes,
         generatePanels,
     };

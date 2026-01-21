@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, notFoundResponse, successResponse, errorResponse } from "@/lib/api/utils";
+import { referenceImagesQuery } from "@/lib/infra/queryBuilders";
 
 // POST /api/episodes/[id]/characters/[charId]/sync-from-series
 // Updates this episode character with the linked series character's data
@@ -15,7 +16,7 @@ export async function POST(
             where: { id: charId, episodeId },
             include: {
                 seriesCharacter: true,
-                referenceImages: true,
+                referenceImages: referenceImagesQuery(),
             },
         });
         if (!character) {
@@ -83,7 +84,7 @@ export async function POST(
         // Fetch updated character
         const updated = await prisma.character.findUnique({
             where: { id: charId },
-            include: { referenceImages: true },
+            include: { referenceImages: referenceImagesQuery() },
         });
 
         return successResponse({

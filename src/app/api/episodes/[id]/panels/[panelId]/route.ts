@@ -9,6 +9,7 @@ import {
     noContentResponse,
 } from "@/lib/api/utils";
 import { resequencePanelOrders } from "@/lib/panels/utils";
+import { panelQuery } from "@/lib/infra/queryBuilders";
 
 
 
@@ -96,18 +97,13 @@ export async function GET(
 
         const panel = await prisma.panel.findFirst({
             where: { id: panelId, episodeId },
-            include: {
-                scene: true,
-                generations: { orderBy: { createdAt: "desc" } },
-                selectedImageGeneration: true,
-                selectedVideoGeneration: true,
-                selectedAiVideoGeneration: true,
-                episode: {
-                    include: {
-                        characters: true,
-                    },
-                },
-            },
+            ...panelQuery({
+                includeGenerations: true,
+                includeSelectedGenerations: true,
+                includeScene: true,
+                includeEpisode: true,
+                generationsTake: 10,
+            }),
         });
 
         if (!panel) {

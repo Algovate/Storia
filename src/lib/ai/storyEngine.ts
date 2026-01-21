@@ -5,7 +5,6 @@ import { unifiedAI as genAI } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
 import { sanitizeContent } from "./contentSanitizer";
 import { DEFAULT_TEXT_SAFETY_SETTINGS } from "./safetySettings";
-import type { ScriptBeat } from "@/types/script";
 import { logger } from "@/lib/infra/logger";
 import type { RepresentationType } from "@/lib/style/profiles";
 import { splitScenes, type SplitScenesOptions } from "./story/sceneSegmentation";
@@ -110,7 +109,6 @@ export async function parseStory(
     representationType?: RepresentationType;
     seriesContext?: SeriesContext;
     scriptText?: string;
-    scriptBeats?: ScriptBeat[];
     editingBuffer?: number;
   }
 ) {
@@ -136,8 +134,7 @@ export async function parseStory(
       targetDuration: options?.targetDuration,
       representationType: options?.representationType,
     },
-    characters,
-    options?.scriptBeats
+    characters
   );
 
   const scenes = await splitScenes(storyText, splitOptions);
@@ -152,8 +149,7 @@ export async function parseStory(
     targetDuration: options?.targetDuration,
     sceneCount: sceneCount,
     scriptText: options?.scriptText,
-    scriptBeats: options?.scriptBeats,
-    storyText: storyText, // Pass storyText for beat filtering
+    storyText: storyText,
     editingBuffer: options?.editingBuffer,
   };
 

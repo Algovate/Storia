@@ -117,7 +117,6 @@ export class StoryService {
                     episodeId,
                     rawText,
                     scriptText: script?.scriptText || null,
-                    scriptBeats: script?.beats ? JSON.stringify(script.beats) : null,
                 };
                 return await tx.story.create({ data: storyData });
             }, TRANSACTION_TIMEOUTS.QUICK);

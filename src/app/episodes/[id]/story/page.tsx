@@ -86,7 +86,6 @@ export default function StoryPage({ params }: StoryPageProps) {
         if (!episode?.story) return null;
         return {
             scriptText: episode.story.scriptText || "",
-            beats: episode.story.scriptBeats || [],
             detailLevel: "medium" as ScriptDetailLevel,
         };
     }, [episode?.story]);

@@ -11,7 +11,14 @@ import {
     errorResponse,
 } from "@/lib/api/utils";
 import { transformCharacters } from "@/lib/characters/utils";
-import type { ScriptBeat } from "@/types/script";
+import {
+    referenceImagesQuery,
+    sceneReferenceImageSelect,
+    generationsQuery,
+    selectedImageGenerationSelect,
+    selectedGenerationSelect,
+    panelSelect,
+} from "@/lib/infra/queryBuilders";
 
 // VoiceConfig schema for narrator voice configuration
 const voiceConfigSchema = z.object({
@@ -46,15 +53,6 @@ function parseProductionLocks(raw: string | null | undefined): ProductionLocks |
     }
 }
 
-function parseScriptBeats(raw: string | null | undefined): ScriptBeat[] | null {
-    if (!raw) return null;
-    try {
-        return JSON.parse(raw) as ScriptBeat[];
-    } catch {
-        console.warn("Failed to parse scriptBeats");
-        return null;
-    }
-}
 
 const updateEpisodeSchema = z.object({
     name: z.string().min(1).max(100).optional(),
@@ -176,7 +174,9 @@ export async function GET(
                         scenes: {
                             orderBy: { order: "asc" },
                             include: {
-                                referenceImage: true,
+                                referenceImage: {
+                                    select: sceneReferenceImageSelect,
+                                },
                                 panels: {
                                     select: {
                                         id: true,
@@ -199,7 +199,18 @@ export async function GET(
                 characters: {
                     include: {
                         referenceImages: {
-                            orderBy: { createdAt: "desc" }
+                            select: {
+                                id: true,
+                                characterId: true,
+                                imageUrl: true,
+                                thumbnailUrl: true,
+                                imageType: true,
+                                isConfirmed: true,
+                                createdAt: true,
+                                // Exclude imageData (binary data)
+                            },
+                            orderBy: { createdAt: "desc" },
+                            take: 5, // Limit to 5 most recent reference images
                         },
                         seriesCharacter: true
                     },
@@ -211,18 +222,25 @@ export async function GET(
                 },
                 panels: {
                     orderBy: { order: "asc" },
-                    include: {
-                        generations: {
-                            orderBy: { createdAt: "desc" },
-                            take: 10, // Limit to recent generations for performance
+                    select: {
+                        ...panelSelect,
+                        // Relations
+                        generations: generationsQuery(10),
+                        selectedImageGeneration: {
+                            select: selectedImageGenerationSelect,
                         },
-                        selectedImageGeneration: true,
-                        selectedVideoGeneration: true,
-                        selectedAiVideoGeneration: true,
+                        selectedVideoGeneration: {
+                            select: selectedGenerationSelect,
+                        },
+                        selectedAiVideoGeneration: {
+                            select: selectedGenerationSelect,
+                        },
                         scene: {
                             include: {
                                 episodeLocation: true,
-                                referenceImage: true,
+                                referenceImage: {
+                                    select: sceneReferenceImageSelect,
+                                },
                             },
                         },
                         items: true,
@@ -237,12 +255,7 @@ export async function GET(
         }
 
         const { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan, sanitizationConfig } = parseEpisodeConfigFields(episode);
-        const storyWithScript = episode.story
-            ? {
-                ...episode.story,
-                scriptBeats: parseScriptBeats(episode.story.scriptBeats),
-            }
-            : null;
+        const storyWithScript = episode.story || null;
 
         const transformedEpisode = {
             ...episode,
@@ -367,7 +380,9 @@ export async function PATCH(
                         scenes: {
                             orderBy: { order: "asc" },
                             include: {
-                                referenceImage: true,
+                                referenceImage: {
+                                    select: sceneReferenceImageSelect,
+                                },
                                 panels: {
                                     select: {
                                         id: true,
@@ -389,17 +404,13 @@ export async function PATCH(
                 },
                 characters: {
                     include: {
-                        referenceImages: {
-                            orderBy: { createdAt: "desc" }
-                        },
+                        referenceImages: referenceImagesQuery(5),
                     },
                 },
                 panels: {
                     orderBy: { order: "asc" },
                     include: {
-                        generations: {
-                            orderBy: { attemptNumber: "desc" },
-                        },
+                        generations: generationsQuery(10, "attemptNumber"),
                     },
                 },
             },

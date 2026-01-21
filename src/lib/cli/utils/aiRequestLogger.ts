@@ -100,8 +100,6 @@ const callerToBusinessDescription: Record<string, string> = {
     '[generatePanels]': '正在生成分镜',
     'expandAction': '正在扩展动作描述',
     '[expandAction]': '正在扩展动作描述',
-    'validateBeatQuality': '正在验证 beat 质量',
-    '[validateBeatQuality]': '正在验证 beat 质量',
 };
 
 /**

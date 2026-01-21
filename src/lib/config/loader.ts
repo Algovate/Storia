@@ -312,13 +312,6 @@ export interface EnrichPanelConfig {
     adaptive_threshold?: AdaptiveThresholdConfig;
 }
 
-export interface BeatValidationConfig {
-    enabled: boolean;
-    min_summary_length: number;
-    require_camera_hint: boolean;
-    require_reference: boolean;
-}
-
 export interface ActionExpansionConfig {
     auto_expand: boolean;
     quality_threshold: number;
@@ -339,8 +332,6 @@ export interface DurationBudgetConfig {
 }
 
 export interface ScriptDetailLevelConfig {
-    min_beats: number;
-    max_beats: number;
     min_words: number;
     max_words: number;
     description: string;
@@ -359,7 +350,6 @@ export interface AIAnalysisConfig {
     min_dialogue_len: number;
     enable_visual_analysis: boolean;
     enrich_panel: EnrichPanelConfig;
-    beat_validation?: BeatValidationConfig;
     action_expansion?: ActionExpansionConfig;
     perception_image: PerceptionImageConfig;
     duration_budget: DurationBudgetConfig;

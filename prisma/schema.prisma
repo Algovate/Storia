@@ -426,7 +426,6 @@ model Story {
   episode           Episode  @relation(fields: [episodeId], references: [id], onDelete: Cascade)
   rawText           String
   scriptText        String?
-  scriptBeats       String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 

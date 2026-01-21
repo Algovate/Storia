@@ -64,7 +64,7 @@ export function ResourceLibraryDialog({
     const toast = useToast();
 
     // State
-    const [selectedCategory, setSelectedCategory] = useState<ResourceCategory>("series-locations");
+    const [selectedCategory, setSelectedCategory] = useState<ResourceCategory>(seriesId ? "series-locations" : "episode-locations");
     const [selectedItem, setSelectedItem] = useState<InspectableItem | null>(null);
     const [editingResource, setEditingResource] = useState<InspectableItem | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -886,6 +886,7 @@ export function ResourceLibraryDialog({
                     setSelectedCategory(cat);
                     setSelectedItem(null); // Clear selection on category switch
                 }}
+                seriesId={seriesId}
             />
 
             {/* 2. Main Content Area */}

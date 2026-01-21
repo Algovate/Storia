@@ -321,14 +321,12 @@ const COMMAND_HELPS: Record<string, CommandHelpConfig> = {
 		description: '查看剧集信息（只读命令）',
 		params: ['<subcommand>', '<episodeId>'],
 		options: [
-			'  --beats                 显示详细剧本节拍（show script）',
 			'  --detailed              显示详细信息（show panels/panel）',
 			'  --json                  以 JSON 格式输出',
 			'  --output=<file>         保存输出到文件',
 		],
 		examples: [
 			'storia show script ep123456',
-			'storia show script ep123456 --beats',
 			'storia show panels ep123456 --detailed',
 			'storia show panel ep123456 0',
 		],
@@ -561,7 +559,7 @@ Usage:
   storia <command> <episodeId> [arguments] [options]
 
 查看类命令（只读，不需要 index）:
-  show script <episodeId>          Show scriptText and scriptBeats for the episode
+  show script <episodeId>          Show scriptText for the episode
   show panels <episodeId>          Show summary of all panels in the episode
   show panel <episodeId> <index>   Show detailed information for specific panel(s)
   show characters <episodeId>      Show all characters in the episode
@@ -622,7 +620,6 @@ Index format (Python array syntax):
   --log-api-calls                  Save AI API request/response logs to output/api-logs/ directory
 
 查看类命令选项:
-  --beats                          Show detailed script beats (show script)
   --detailed                       Show detailed information (show panels/panel)
 
 工具类命令选项:
@@ -641,7 +638,6 @@ Index format (Python array syntax):
 Examples:
   # 查看命令
   storia show script ep123456
-  storia show script ep123456 --beats
   storia show script ep123456 --json --output=script.json
   storia show panels ep123456
   storia show panels ep123456 --detailed
@@ -829,11 +825,10 @@ async function main() {
 		);
 
 		if (showSubcommand === "script") {
-			const showBeats = hasOption(options, "beats");
 			const json = hasOption(options, "json");
 			const output = getOptionValue(optionValues, "output");
 
-			await showScript(episodeId, { showBeats, json, output });
+			await showScript(episodeId, { json, output });
 			return;
 		} else if (showSubcommand === "panels") {
 			const json = hasOption(options, "json");
