@@ -23,6 +23,7 @@ interface ResourceCardProps<T> {
     isGenerating?: boolean;
     isExpanded: boolean;
     onGenerate?: () => void;
+    onDryRun?: () => void;
     onConfirm?: () => void;
     onImageClick?: () => void;
     onToggleExpand: () => void;
@@ -44,6 +45,7 @@ export function ResourceCard<T extends Record<string, any>>({
     isGenerating = false,
     isExpanded,
     onGenerate,
+    onDryRun,
     onConfirm,
     onImageClick,
     onToggleExpand,
@@ -181,8 +183,15 @@ export function ResourceCard<T extends Record<string, any>>({
                                 e.stopPropagation();
                                 onGenerate();
                             }}
+                            onContextMenu={(e) => {
+                                if (onDryRun) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    onDryRun();
+                                }
+                            }}
                             disabled={isGenerating || isUploading}
-                            title={hasImage ? "重新生成" : "AI 生成图片"}
+                            title={hasImage ? "重新生成 (右键预览)" : "AI 生成图片 (右键预览)"}
                         >
                             {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
                         </Button>

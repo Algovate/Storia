@@ -1254,6 +1254,404 @@ export async function preparePanelGenerationContext(
     };
 }
 
+/**
+ * Prepares location generation context (prompt, reference images) without executing the API call.
+ * Used for "Dry Run" preview.
+ */
+export async function prepareLocationGenerationContext(
+    locationName: string,
+    description?: string,
+    setting?: string,
+    mood?: string,
+    styleContext?: StyleContext,
+    styleReferenceImages?: string[],
+    imageGenModel?: string,
+    aspectRatio?: string
+) {
+    const style = styleContext ? await composeStylePrompt(styleContext) : null;
+    const safeName = (await sanitizeGenerationText(locationName)) || locationName;
+    const safeDescription = (await sanitizeGenerationText(description)) || description;
+    const safeSetting = (await sanitizeGenerationText(setting)) || setting;
+    const safeMood = (await sanitizeGenerationText(mood)) || mood;
+
+    let prompt = `Create a background/environment illustration for a location.
+
+Location name: ${safeName}`;
+
+    if (safeDescription) prompt += `\nDescription: ${safeDescription}`;
+    if (safeSetting) prompt += `\nLocation type/Setting: ${safeSetting}`;
+    if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
+
+    if (styleReferenceImages && styleReferenceImages.length > 0) {
+        prompt += `\n\nSTYLE REFERENCE GUIDELINES:\nThe provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ARTISTIC STYLE REFERENCE ONLY.\nExtract and apply: line weight, coloring technique, shading method, texture style, lighting approach.\nDO NOT copy: location layout, specific architecture, or environment content.\nCreate a completely new location matching the description above, but rendered in the visual style of the reference(s).`;
+    }
+
+    if (style) {
+        prompt += `\n\nStyle: ${style.positive}.
+Avoid: ${style.negative}.`;
+    }
+
+    prompt += `
+  
+Requirements:
+- NO characters or people in the image
+- Focus on environment, architecture, and atmosphere
+- Establish the visual tone and lighting for this location
+- Professional quality background art suitable for story panels
+- This location may be reused across multiple scenes, so create a versatile and consistent visual reference
+
+NEGATIVE PROMPT / RESTRICTIONS:
+${styleReferenceImages && styleReferenceImages.length > 0 ? "- DO NOT copy location layout, architecture, or environment content from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference location - only use its artistic style\n" : ""}- ${getStrictNegativePrompt()}
+- NO signs, NO labels
+- ${getStrictNoTextInstruction()}`;
+
+    const targetAspectRatio = aspectRatio || getAIConfig().image_generation.default_aspect_ratio;
+    const targetModel = getTargetModel(imageGenModel);
+
+    // Prepare reference images array
+    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
+        ? styleReferenceImages.map((img, idx) => ({
+            data: img,
+            mimeType: "image/png",
+            label: `style_ref_${idx}`
+        }))
+        : [];
+
+    // Build inputs object for Dry Run display
+    const inputs: Record<string, any> = {
+        aspectRatio: targetAspectRatio,
+    };
+
+    // Add reference images to inputs for display in Dry Run dialog
+    referenceImages.forEach((refImg, idx) => {
+        const key = refImg.label || `referenceImage_${idx}`;
+        inputs[key] = refImg.data;
+    });
+
+    return {
+        prompt,
+        referenceImages,
+        model: targetModel,
+        aspectRatio: targetAspectRatio,
+        styleContext: style,
+        inputs
+    };
+}
+
+/**
+ * Prepares scene generation context (prompt, reference images) without executing the API call.
+ * Used for "Dry Run" preview.
+ */
+export async function prepareSceneGenerationContext(
+    description: string,
+    setting?: string,
+    mood?: string,
+    styleContext?: StyleContext,
+    styleReferenceImages?: string[],
+    imageGenModel?: string,
+    aspectRatio?: string
+) {
+    const style = styleContext ? await composeStylePrompt(styleContext) : null;
+    const safeDescription = (await sanitizeGenerationText(description)) || description;
+    const safeSetting = (await sanitizeGenerationText(setting)) || setting;
+    const safeMood = (await sanitizeGenerationText(mood)) || mood;
+    
+    let prompt = `Create a background/environment illustration for a scene.
+
+Scene description: ${safeDescription}`;
+
+    if (safeSetting) prompt += `\nLocation: ${safeSetting}`;
+    if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
+
+    if (styleReferenceImages && styleReferenceImages.length > 0) {
+        prompt += `\n\nSTYLE REFERENCE GUIDELINES:
+The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ARTISTIC STYLE REFERENCE ONLY.
+Extract and apply: line weight, coloring technique, shading method, texture style, lighting approach.
+DO NOT copy: scene composition, environment layout, specific objects, or scene content.
+Create a completely new scene matching the description above, but rendered in the visual style of the reference(s).`;
+    }
+
+    if (style) {
+        prompt += `\n\nStyle: ${style.positive}.
+Avoid: ${style.negative}.`;
+    }
+    
+    prompt += `
+  
+Requirements:
+- NO characters or people in the image
+- Focus on environment, architecture, and atmosphere
+- Establish the visual tone and lighting for this scene
+- Professional quality background art suitable for story panels
+
+NEGATIVE PROMPT / RESTRICTIONS:
+${styleReferenceImages && styleReferenceImages.length > 0 ? "- DO NOT copy scene content, composition, or layout from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference scene - only use its artistic style\n" : ""}- ${getStrictNegativePrompt()}
+- NO signs, NO labels
+- ${getStrictNoTextInstruction()}`;
+
+    const targetAspectRatio = aspectRatio || getAIConfig().image_generation.default_aspect_ratio;
+    const targetModel = getTargetModel(imageGenModel);
+
+    // Prepare reference images array
+    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
+        ? styleReferenceImages.map((img, idx) => ({
+            data: img,
+            mimeType: "image/png",
+            label: `style_ref_${idx}`
+        }))
+        : [];
+
+    // Build inputs object for Dry Run display
+    const inputs: Record<string, any> = {
+        aspectRatio: targetAspectRatio,
+    };
+
+    // Add reference images to inputs for display in Dry Run dialog
+    referenceImages.forEach((refImg, idx) => {
+        const key = refImg.label || `referenceImage_${idx}`;
+        inputs[key] = refImg.data;
+    });
+
+    return {
+        prompt,
+        referenceImages,
+        model: targetModel,
+        aspectRatio: targetAspectRatio,
+        styleContext: style,
+        inputs
+    };
+}
+
+/**
+ * Prepares item generation context (prompt, reference images) without executing the API call.
+ * Used for "Dry Run" preview.
+ */
+export async function prepareItemGenerationContext(
+    itemName: string,
+    description: string,
+    category: string,
+    styleContext: StyleContext,
+    styleReferenceImages?: string[],
+    imageGenModel?: string,
+    generationType?: "single" | "sheet"
+) {
+    const style = await composeStylePrompt(styleContext);
+    const safeDescription = (await sanitizeGenerationText(description)) || description;
+
+    let prompt = "";
+
+    if (generationType === "sheet") {
+        if (styleReferenceImages && styleReferenceImages.length > 0) {
+            prompt = `Create a professional item reference sheet for a 3D artist.
+Item Name: ${itemName}
+Category: ${category}
+Description: ${safeDescription}
+
+IMPORTANT - STYLE REFERENCE USAGE:
+The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style).
+DO NOT COPY the item from the reference image(s).
+YOU MUST DRAW A NEW ITEM matching the "Description" above, but rendered in the "Style" of the reference image(s).
+
+Requirements:
+- Three distinct views: Isometric perspective, Front view, and Side/Top view.
+- Neutral, plain background (grey or white) for easy asset extraction.
+- Consistent proportions and details across all views.
+- High-quality concept art style.
+
+Style: ${style.positive}
+Avoid: ${style.negative}
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- DO NOT include any text, names, or labels from the reference image(s).
+- DO NOT make the item look like the reference item(s).
+- ${getStrictNegativePrompt()}
+- ${getStrictNoTextInstruction()}`;
+        } else {
+            prompt = `Create a professional item reference sheet for a 3D artist.
+Item Name: ${itemName}
+Category: ${category}
+Description: ${safeDescription}
+
+Requirements:
+- Three distinct views: Isometric perspective, Front view, and Side/Top view.
+- Neutral, plain background (grey or white) for easy asset extraction.
+- Consistent proportions and details across all views.
+- High-quality concept art style.
+
+Style: ${style.positive}
+Avoid: ${style.negative}
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- ${getStrictNegativePrompt()}
+- ${getStrictNoTextInstruction()}`;
+        }
+    } else {
+        if (styleReferenceImages && styleReferenceImages.length > 0) {
+            prompt = `Create a high-quality concept art asset of an item/prop.
+Item Name: ${itemName}
+Category: ${category}
+Description: ${safeDescription}
+
+IMPORTANT - STYLE REFERENCE USAGE:
+The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style).
+DO NOT COPY the item from the reference image(s).
+YOU MUST DRAW A NEW ITEM matching the "Description" above, but rendered in the "Style" of the reference image(s).
+
+Style: ${style.positive}
+Avoid: ${style.negative}
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- DO NOT include any text, names, or labels from the reference image(s).
+- DO NOT make the item look like the reference item(s).
+- ${getStrictNegativePrompt()}
+- ${getStrictNoTextInstruction()}
+- Focus on the item with a neutral background suitable for asset extraction.`;
+        } else {
+            prompt = `Create a high-quality concept art asset of an item/prop.
+Item Name: ${itemName}
+Category: ${category}
+Description: ${safeDescription}
+
+Style: ${style.positive}
+Avoid: ${style.negative}
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- ${getStrictNegativePrompt()}
+- ${getStrictNoTextInstruction()}
+- Focus on the item with a neutral background suitable for asset extraction.`;
+        }
+    }
+
+    const targetModel = getTargetModel(imageGenModel);
+
+    // Prepare reference images array
+    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
+        ? styleReferenceImages.map((img, idx) => ({
+            data: img,
+            mimeType: "image/png",
+            label: `style_ref_${idx}`
+        }))
+        : [];
+
+    // Build inputs object for Dry Run display
+    const inputs: Record<string, any> = {
+        aspectRatio: generationType === "sheet"
+            ? getAIConfig().image_generation.reference_sheet_aspect_ratio
+            : undefined,
+        generationType: generationType || "single",
+    };
+
+    // Add reference images to inputs for display in Dry Run dialog
+    referenceImages.forEach((refImg, idx) => {
+        const key = refImg.label || `referenceImage_${idx}`;
+        inputs[key] = refImg.data;
+    });
+
+    return {
+        prompt,
+        referenceImages,
+        model: targetModel,
+        styleContext: style,
+        inputs
+    };
+}
+
+/**
+ * Prepares character generation context (prompt, reference images) without executing the API call.
+ * Used for "Dry Run" preview.
+ */
+export async function prepareCharacterGenerationContext(
+    characterName: string,
+    appearance: string,
+    clothing: string,
+    colors: string,
+    styleContext: StyleContext,
+    styleReferenceImages?: string[],
+    imageGenModel?: string,
+    improvementNote?: string,
+    hasExistingRef?: boolean
+) {
+    const style = await composeStylePrompt(styleContext);
+    // Merge improvement note into appearance if provided
+    const finalAppearance = improvementNote
+        ? `${appearance}。改进要求：${improvementNote}`
+        : appearance;
+    const safeAppearance = (await sanitizeGenerationText(finalAppearance)) || finalAppearance;
+    const safeClothing = (await sanitizeGenerationText(clothing)) || clothing;
+    const safeColors = (await sanitizeGenerationText(colors)) || colors;
+    
+    let prompt = `Create a character reference sheet.
+Name: ${characterName}
+Appearance: ${safeAppearance}
+Clothing: ${safeClothing}
+Colors: ${safeColors}
+
+Style: ${style.positive}.
+Avoid: ${style.negative}.
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- ${getStrictNegativePrompt()}
+- ${getStrictNoTextInstruction()}
+
+Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
+
+    if (styleReferenceImages && styleReferenceImages.length > 0) {
+        prompt = `Create a character reference sheet.
+Name: ${characterName}
+Appearance: ${safeAppearance}
+Clothing: ${safeClothing}
+Colors: ${safeColors}
+
+IMPORTANT - STYLE REFERENCE USAGE:
+The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style).
+DO NOT COPY the character from the reference image(s).
+DO NOT COPY the gender, age, or specific features from the reference image(s).
+YOU MUST DRAW A NEW CHARACTER matching the "Appearance" description above, but rendered in the "Style" of the reference image(s).
+
+Style: ${style.positive}.
+Avoid: ${style.negative}.
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- ${getStrictNegativePrompt()}
+- DO NOT include any text, names, or labels from the reference image(s).
+- DO NOT make the character look like the reference character(s).
+- NO watermarks, NO signature.
+- ${getStrictNoTextInstruction()}
+
+Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
+    }
+
+    const targetModel = getTargetModel(imageGenModel);
+
+    // Prepare reference images array
+    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
+        ? styleReferenceImages.map((img, idx) => ({
+            data: img,
+            mimeType: "image/png",
+            label: `style_ref_${idx}`
+        }))
+        : [];
+
+    // Build inputs object for Dry Run display
+    const inputs: Record<string, any> = {
+        imageType: "sheet", // Default to sheet for character references
+    };
+
+    // Add reference images to inputs for display in Dry Run dialog
+    referenceImages.forEach((refImg, idx) => {
+        const key = refImg.label || `referenceImage_${idx}`;
+        inputs[key] = refImg.data;
+    });
+
+    return {
+        prompt,
+        referenceImages,
+        model: targetModel,
+        styleContext: style,
+        inputs
+    };
+}
+
 
 export async function generateEndFrameImage(
     startFrameData: string,

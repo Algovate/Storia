@@ -19,6 +19,8 @@ import { Badge } from "@/components/ui";
 import { useToast } from "@/components/ui";
 import { ImageUploadInput } from "@/components/common/ImageUploadInput";
 import { ItemCard } from "./ItemCard";
+import { DryRunDialog, type DryRunResult } from "@/components/common/DryRunDialog";
+import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 
 interface ItemLibraryProps {
     items: EpisodeItem[];
@@ -62,6 +64,18 @@ export function ItemLibrary({
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [expandedId, setExpandedId] = useState<string | null>(null);
     const [generatingId, setGeneratingId] = useState<string | null>(null);
+    const [isDryRunOpen, setIsDryRunOpen] = useState(false);
+    const [isDryRunLoading, setIsDryRunLoading] = useState(false);
+    const [dryRunData, setDryRunData] = useState<DryRunResult | null>(null);
+    const [dryRunItemId, setDryRunItemId] = useState<string | null>(null);
+
+    // Hook to wait for async task completion
+    const { waitForTask } = useAsyncTaskWaiter({
+        episodeId: episodeId || "",
+        resolveResult: (payload) => payload.resultUrl,
+        timeoutMs: 180000, // 3 minutes
+        enabled: !!episodeId,
+    });
 
     const handleAddSubmit = async () => {
         if (!newItemName.trim()) return;
@@ -88,6 +102,9 @@ export function ItemLibrary({
     const handleGenerateImage = async (itemId: string) => {
         if (!episodeId) return;
 
+        const item = items.find(i => i.id === itemId);
+        if (!item) return;
+
         setGeneratingId(itemId);
         try {
             const res = await fetch(`/api/episodes/${episodeId}/items/${itemId}/generate`, {
@@ -100,35 +117,128 @@ export function ItemLibrary({
                 throw new Error(data.error || "生成请求失败");
             }
 
-            toast.success("AI 生成任务已提交，请稍候...");
+            const data = await res.json();
+            const taskId = data.taskId;
 
-            // 启动轮询刷新，等待图片生成完成
-            let pollCount = 0;
-            const maxPolls = 60; // 最多轮询 60 次（约 2 分钟）
-            const pollInterval = setInterval(async () => {
-                pollCount++;
-                if (pollCount > maxPolls) {
-                    clearInterval(pollInterval);
-                    setGeneratingId(null);
-                    return;
-                }
+            toast.success("物品图片生成任务已启动");
 
-                // 刷新数据
+            // Wait for task completion via WebSocket
+            try {
+                await waitForTask(taskId);
+                toast.success(`物品「${item.name}」的图片已生成`);
+
+                // Refresh items to show new image
                 if (onRefresh) {
                     await onRefresh();
                 }
-
-                // 检查是否生成完成
-                const updatedItem = items.find(item => item.id === itemId);
-                if (updatedItem?.imageUrl) {
-                    clearInterval(pollInterval);
-                    setGeneratingId(null);
-                    toast.success("物品图片生成完成！");
-                }
-            }, 2000); // 每 2 秒轮询一次
+            } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : "生成失败";
+                toast.error(errorMessage);
+            }
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "生成失败");
+            toast.error(err instanceof Error ? err.message : "启动生成任务失败");
+        } finally {
             setGeneratingId(null);
+        }
+    };
+
+    const handleDryRun = async (itemId: string) => {
+        if (!episodeId) {
+            toast.error("无法预览：缺少剧集ID");
+            return;
+        }
+
+        const item = items.find(i => i.id === itemId);
+        if (!item) {
+            toast.error("物品不存在");
+            return;
+        }
+
+        setIsDryRunOpen(true);
+        setIsDryRunLoading(true);
+        setDryRunItemId(itemId);
+        setDryRunData(null);
+
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/items/${itemId}/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    itemName: item.name,
+                    description: item.description,
+                    category: item.category,
+                    generationType: "single",
+                    dryRun: true,
+                }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "预览失败");
+            }
+
+            const data = await res.json();
+            setDryRunData(data);
+        } catch (error) {
+            console.error("Dry run error:", error);
+            setDryRunData({ error: (error as Error).message });
+            toast.error("预览失败: " + (error as Error).message);
+        } finally {
+            setIsDryRunLoading(false);
+        }
+    };
+
+    const handleRealRun = async (dryRunDataResult: DryRunResult) => {
+        if (!episodeId || !dryRunItemId) return;
+
+        const item = items.find(i => i.id === dryRunItemId);
+        if (!item) return;
+
+        setIsDryRunOpen(false);
+        setGeneratingId(dryRunItemId);
+
+        try {
+            // Call the generate API without dryRun flag
+            const res = await fetch(`/api/episodes/${episodeId}/items/${dryRunItemId}/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    itemName: item.name,
+                    description: item.description,
+                    category: item.category,
+                    generationType: dryRunDataResult.inputs?.generationType || "single",
+                }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "生成任务创建失败");
+            }
+
+            const data = await res.json();
+            const taskId = data.taskId;
+
+            toast.success("物品图片生成任务已启动");
+
+            // Wait for task completion via WebSocket
+            try {
+                await waitForTask(taskId);
+                toast.success(`物品「${item.name}」的图片已生成`);
+
+                // Refresh items to show new image
+                if (onRefresh) {
+                    await onRefresh();
+                }
+            } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : "生成失败";
+                toast.error(errorMessage);
+            }
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "启动生成任务失败";
+            toast.error(errorMessage);
+        } finally {
+            setGeneratingId(null);
+            setDryRunItemId(null);
         }
     };
 
@@ -199,6 +309,7 @@ export function ItemLibrary({
                                 isExpanded={expandedId === item.id}
                                 onToggleExpand={() => setExpandedId(expandedId === item.id ? null : item.id)}
                                 onGenerate={() => handleGenerateImage(item.id)}
+                                onDryRun={() => handleDryRun(item.id)}
                                 onConfirm={() => handleConfirm(item.id)}
                                 onImageClick={onImageClick ? () => onImageClick(item) : undefined}
                                 episodeId={episodeId}
@@ -290,6 +401,15 @@ export function ItemLibrary({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            {/* Dry Run Dialog */}
+            <DryRunDialog
+                open={isDryRunOpen}
+                onOpenChange={setIsDryRunOpen}
+                data={dryRunData}
+                isLoading={isDryRunLoading}
+                onRun={handleRealRun}
+            />
         </div>
     );
 }

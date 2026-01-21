@@ -14,6 +14,7 @@ interface CharacterCardProps {
     isGenerating: boolean;
     isExpanded: boolean;
     onGenerate: (appearanceData?: { appearance?: string; clothing?: string; colors?: string; characterName?: string; improvementNote?: string }) => void;
+    onDryRun?: (appearanceData?: { appearance?: string; clothing?: string; colors?: string; characterName?: string; improvementNote?: string }) => void;
     onConfirm: (imageId?: string) => void;
     onImageClick?: () => void;
     onToggleExpand: () => void;
@@ -27,6 +28,7 @@ export function CharacterCard({
     isGenerating,
     isExpanded,
     onGenerate,
+    onDryRun,
     onConfirm,
     onImageClick,
     onToggleExpand,
@@ -153,6 +155,13 @@ export function CharacterCard({
                 characterName: character.name,
                 improvementNote: improvementNote || undefined
             })}
+            onDryRun={onDryRun ? () => onDryRun({
+                appearance: character.appearance || undefined,
+                clothing: character.clothing || undefined,
+                colors: character.colors || undefined,
+                characterName: character.name,
+                improvementNote: improvementNote || undefined
+            }) : undefined}
             onConfirm={() => onConfirm(displayImage?.id)}
             onImageClick={onImageClick}
             onToggleExpand={onToggleExpand}

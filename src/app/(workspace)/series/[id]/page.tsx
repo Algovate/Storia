@@ -9,7 +9,6 @@ import {
 import { DeleteSeriesDialog } from "@/components/series/DeleteSeriesDialog";
 import { SeriesOverview } from "@/components/series/settings/SeriesOverview";
 import { SeriesStyleSettings } from "@/components/series/settings/SeriesStyleSettings";
-import { SeriesProductionRules } from "@/components/series/settings/SeriesProductionRules";
 import { SeriesCharacterLibrary } from "@/components/series/settings/SeriesCharacterLibrary";
 import { SeriesLocationLibrary } from "@/components/series/settings/SeriesLocationLibrary";
 import { SeriesItemLibrary } from "@/components/series/settings/SeriesItemLibrary";
@@ -47,13 +46,12 @@ type SettingsTab = "overview" | "style" | "production" | "characters" | "locatio
 const NAV_GROUPS: Record<SeriesMode, string[]> = {
     planning: ["outline", "production-tools", "plotthreads", "bible", "timeline", "consistency"],
     assets: ["characters", "locations", "items", "used-elements", "templates"],
-    settings: ["overview", "style", "production", "danger"],
+    settings: ["overview", "style", "danger"],
 };
 
 const NAV_ITEMS_MAP = {
     overview: { label: "系列概览", icon: LayoutDashboard, description: "基本信息与统计" },
-    style: { label: "美术风格", icon: Palette, description: "系列视觉基调与调色板" },
-    production: { label: "生产规范", icon: Lock, description: "模型锁定与技术参数" },
+    style: { label: "生产规范与风格", icon: Palette, description: "系列视觉基调与技术参数" },
     characters: { label: "角色库", icon: Users, description: "管理系列常驻角色" },
     locations: { label: "地点库", icon: MapPin, description: "管理系列常用地点" },
     items: { label: "物品库", icon: Package, description: "管理系列常用物品" },
@@ -264,17 +262,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                     formState={formState}
                                     updateField={updateField}
                                     seriesId={seriesId}
-                                    onRefreshSeries={refreshSeries}
-                                />
-                            )}
-
-                            {/* Production Rules Tab */}
-                            {activeTab === "production" && (
-                                <SeriesProductionRules
-                                    formState={formState}
-                                    updateField={updateField}
                                     series={series}
-                                    seriesId={seriesId}
                                     onRefreshSeries={refreshSeries}
                                 />
                             )}

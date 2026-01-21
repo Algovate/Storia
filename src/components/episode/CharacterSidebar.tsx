@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/Label";
 import { Button } from "@/components/ui/Button";
 import Image from "next/image";
 import { useToast } from "@/components/ui";
+import { DryRunDialog, type DryRunResult } from "@/components/common/DryRunDialog";
 
 interface CharacterSidebarProps {
     characters: ReturnType<typeof useCharacters>;
@@ -38,6 +39,10 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
     const [isUploadingImage, setIsUploadingImage] = useState(false);
     const [isValidImage, setIsValidImage] = useState(true);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const [isDryRunOpen, setIsDryRunOpen] = useState(false);
+    const [isDryRunLoading, setIsDryRunLoading] = useState(false);
+    const [dryRunData, setDryRunData] = useState<DryRunResult | null>(null);
+    const [dryRunCharacterId, setDryRunCharacterId] = useState<string | null>(null);
 
     const confirmedCount = characters.characters.filter((c) => c.referenceImages?.some(img => img.isConfirmed)).length;
     const allConfirmed = characters.characters.length > 0
@@ -106,6 +111,68 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
     const actionLabel = !allHaveImages
         ? (isBatchGenerating ? "生成中..." : "全部生成")
         : "全部确认";
+
+    const handleDryRun = async (characterId: string, appearanceData?: { appearance?: string; clothing?: string; colors?: string; characterName?: string; improvementNote?: string }) => {
+        if (!characters.characters.find(c => c.id === characterId)) {
+            toast.error("角色不存在");
+            return;
+        }
+
+        setIsDryRunOpen(true);
+        setIsDryRunLoading(true);
+        setDryRunCharacterId(characterId);
+        setDryRunData(null);
+
+        try {
+            const character = characters.characters.find(c => c.id === characterId);
+            if (!character) return;
+
+            const requestBody: { appearance?: string; clothing?: string; colors?: string; characterName?: string; improvementNote?: string; dryRun?: boolean } = {
+                dryRun: true,
+            };
+
+            if (appearanceData) {
+                if (appearanceData.appearance !== undefined) requestBody.appearance = appearanceData.appearance;
+                if (appearanceData.clothing !== undefined) requestBody.clothing = appearanceData.clothing;
+                if (appearanceData.colors !== undefined) requestBody.colors = appearanceData.colors;
+                if (appearanceData.characterName !== undefined) requestBody.characterName = appearanceData.characterName;
+                if (appearanceData.improvementNote !== undefined) requestBody.improvementNote = appearanceData.improvementNote;
+            } else {
+                requestBody.appearance = character.appearance;
+                requestBody.clothing = character.clothing;
+                requestBody.colors = character.colors;
+                requestBody.characterName = character.name;
+            }
+
+            const res = await fetch(`/api/episodes/${character.episodeId}/characters/${characterId}/reference`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(requestBody),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "预览失败");
+            }
+
+            const data = await res.json();
+            setDryRunData(data);
+        } catch (error) {
+            console.error("Dry run error:", error);
+            setDryRunData({ error: (error as Error).message });
+            toast.error("预览失败: " + (error as Error).message);
+        } finally {
+            setIsDryRunLoading(false);
+        }
+    };
+
+    const handleRealRun = async (dryRunDataResult: DryRunResult) => {
+        if (!dryRunCharacterId) return;
+
+        setIsDryRunOpen(false);
+        await characters.handleGenerateReference(dryRunCharacterId);
+        setDryRunCharacterId(null);
+    };
 
     return (
         <Sidebar
@@ -323,6 +390,7 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
                     characters={characters.characters}
                     generatingId={characters.generatingRef}
                     onGenerate={characters.handleGenerateReference}
+                    onDryRun={handleDryRun}
                     onConfirm={characters.handleConfirmReference}
                     onBatchGenerate={characters.handleBatchGenerate}
                     onBatchConfirm={characters.handleBatchConfirm}
@@ -335,6 +403,15 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
                     ttsModel={ttsModel}
                 />
             )}
+
+            {/* Dry Run Dialog */}
+            <DryRunDialog
+                open={isDryRunOpen}
+                onOpenChange={setIsDryRunOpen}
+                data={dryRunData}
+                isLoading={isDryRunLoading}
+                onRun={handleRealRun}
+            />
         </Sidebar>
     );
 }

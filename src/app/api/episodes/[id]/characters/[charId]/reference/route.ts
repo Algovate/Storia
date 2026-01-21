@@ -9,6 +9,9 @@ import {
     notFoundResponse,
 } from "@/lib/api/utils";
 import { referenceImagesQuery } from "@/lib/infra/queryBuilders";
+import { getStyleContext } from "@/lib/style/composer";
+import type { RepresentationType } from "@/lib/style/profiles";
+import { loadStyleReferenceImages } from "@/lib/tasks/handlers/image/utils";
 
 const confirmReferenceSchema = z.object({
     isConfirmed: z.boolean(),
@@ -23,6 +26,7 @@ const generateReferenceSchema = z.object({
     colors: z.string().optional(),
     characterName: z.string().optional(),
     improvementNote: z.string().optional(),
+    dryRun: z.boolean().optional(),
 });
 
 
@@ -53,6 +57,15 @@ export async function POST(
                     select: {
                         styleReferenceImages: true,
                         imageGenModel: true,
+                        colorPalette: true,
+                        lightingStyle: true,
+                        textureStyle: true,
+                        globalNegativePrompt: true,
+                        styleLocks: true,
+                        stylePreset: true,
+                        styleDetail: true,
+                        cinematicStyle: true,
+                        toneGuideline: true,
                     },
                 },
             },
@@ -117,6 +130,56 @@ export async function POST(
                 }
             }
         }
+
+        // --- DRY RUN LOGIC START ---
+        if (requestData.dryRun) {
+            if (!episode) {
+                return notFoundResponse("Episode");
+            }
+
+            // 1. Resolve Style Context
+            const styleContext = getStyleContext({
+                ...episode,
+                representationType: episode.representationType as RepresentationType,
+                series: episode.series
+            });
+
+            // 2. Load style reference images (using the same logic as above)
+            const styleReferenceImageDataArray = await loadStyleReferenceImages(
+                episode.styleReferenceImages,
+                episode.series?.styleReferenceImages,
+                styleReferenceImageUrls,
+                undefined,
+                "character-dry-run"
+            );
+
+            // Fix: Prepend Data URI scheme to raw base64 data to prevent 431 Request Header Fields Too Large error
+            const processedStyleReferenceImages = styleReferenceImageDataArray.map(img =>
+                img.startsWith("data:") ? img : `data:image/png;base64,${img}`
+            );
+
+            // 3. Prepare generation context
+            const { prepareCharacterGenerationContext } = await import("@/lib/ai/imageGenerator");
+            const context = await prepareCharacterGenerationContext(
+                characterName,
+                appearance,
+                clothing,
+                colors,
+                styleContext,
+                processedStyleReferenceImages.length > 0 ? processedStyleReferenceImages : undefined,
+                episode.series?.imageGenModel || undefined,
+                improvementNote,
+                character.referenceImages.length > 0
+            );
+
+            return successResponse({
+                dryRun: true,
+                prompt: context.prompt,
+                referenceImages: context.referenceImages,
+                inputs: context.inputs,
+            });
+        }
+        // --- DRY RUN LOGIC END ---
 
         // If appearance data was provided in request, update the character in database first
         // This ensures the database is in sync with what we're generating

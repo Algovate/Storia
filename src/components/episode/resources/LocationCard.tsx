@@ -8,6 +8,7 @@ interface LocationCardProps {
     isGenerating?: boolean;
     isExpanded: boolean;
     onGenerate?: () => void;
+    onDryRun?: () => void;
     onConfirm?: () => void;
     onImageClick?: () => void;
     onToggleExpand: () => void;

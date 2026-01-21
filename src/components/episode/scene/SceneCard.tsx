@@ -1,11 +1,11 @@
-import { useState } from "react";
-import { Film, MapPin, Image as ImageIcon } from "lucide-react";
+import { Film, MapPin } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import { ResourceCard } from "../resources/ResourceCard";
 import type { Scene, EpisodeLocation } from "@/types/episode";
 import { Badge, Button } from "@/components/ui";
 import { SceneLocationCard } from "./SceneLocationCard";
 import { SceneScriptSection } from "./SceneScriptSection";
+import { ScenePanelsPreview } from "./ScenePanelsPreview";
 import { getSceneLocationSetting, getSceneLocationName } from "@/lib/scene/utils";
 
 export interface SceneCardProps {
@@ -22,6 +22,7 @@ export interface SceneCardProps {
     onSave: () => void;
     onChange: (field: string | Partial<Scene>, value?: string | null) => void;
     onGenerateRef?: () => void;
+    onDryRunRef?: () => void;
     onConfirmRef?: () => void;
     onImageClick?: () => void;
     onInspectLocation?: (locationId: string) => void;
@@ -56,6 +57,7 @@ export function SceneCard({
     onSave,
     onChange,
     onGenerateRef,
+    onDryRunRef,
     onConfirmRef,
     onImageClick,
     onInspectLocation,
@@ -84,6 +86,7 @@ export function SceneCard({
             isGenerating={isGeneratingRef}
             isExpanded={isExpanded}
             onGenerate={onGenerateRef}
+            onDryRun={onDryRunRef}
             onConfirm={onConfirmRef}
             onImageClick={onImageClick}
             onToggleExpand={onToggleExpand}
@@ -184,6 +187,16 @@ export function SceneCard({
                             onMoodChange={(val) => onChange("mood", val)}
                             onInspectLocation={onInspectLocation}
                         />
+
+                        {/* SECTION 3: PANELS PREVIEW */}
+                        {!isEditing && panelCount > 0 && (
+                            <ScenePanelsPreview
+                                panels={scene.panels || []}
+                                episodeId={episodeId}
+                                sceneId={scene.id}
+                                maxVisible={9}
+                            />
+                        )}
 
                         {/* Actions Row (Edit Mode Only) */}
                         {isEditing && (

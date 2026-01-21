@@ -11,6 +11,7 @@ import type { useScenes } from "@/hooks/useScenes";
 import { SceneList } from "@/components/episode/SceneList";
 import { ChevronLeft, ChevronRight, Eye, Wand2 } from "lucide-react";
 import { useDebounce } from "@/hooks/useDebounce";
+import { DryRunDialog, type DryRunResult } from "@/components/common/DryRunDialog";
 
 interface StoryEditorProps {
     storyEditor: ReturnType<typeof useStoryEditor>;
@@ -40,6 +41,11 @@ export function StoryEditor({
 
     // Editor state
     const [isRightPanelCollapsed, setIsRightPanelCollapsed] = useState(false);
+    
+    // Dry Run state
+    const [isDryRunOpen, setIsDryRunOpen] = useState(false);
+    const [isDryRunLoading, setIsDryRunLoading] = useState(false);
+    const [dryRunData, setDryRunData] = useState<DryRunResult | null>(null);
 
     // Ref for textarea
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -68,6 +74,24 @@ export function StoryEditor({
     const handleSceneClick = useCallback((sceneId: string) => {
         router.push(`/episodes/${episodeId}/panels?highlightScene=${sceneId}`);
     }, [router, episodeId]);
+
+    // Handle dry run for scene reference
+    const handleDryRunSceneRef = useCallback(async (sceneId: string) => {
+        setIsDryRunOpen(true);
+        setIsDryRunLoading(true);
+        try {
+            const result = await scenes.handleDryRunSceneRef(sceneId);
+            if (result) {
+                setDryRunData(result as DryRunResult);
+            } else {
+                setDryRunData({ error: "预览失败" });
+            }
+        } catch (err) {
+            setDryRunData({ error: err instanceof Error ? err.message : "预览失败" });
+        } finally {
+            setIsDryRunLoading(false);
+        }
+    }, [scenes]);
 
     return (
         <div className={cn(
@@ -119,7 +143,7 @@ export function StoryEditor({
 
                 {/* Right: Scene List Panel */}
                 {!isRightPanelCollapsed ? (
-                    <div className="w-80 lg:w-96 flex flex-col border-l bg-background">
+                    <div className="w-96 lg:w-[520px] flex flex-col border-l bg-background">
                         {/* Panel Header */}
                         <div className="h-12 px-4 flex items-center justify-between border-b bg-muted/5">
                             <div className="flex items-center gap-2">
@@ -167,6 +191,7 @@ export function StoryEditor({
                                     onChange={scenes.handleSceneChange}
                                     hasChanges={scenes.hasSceneChanges}
                                     onGenerateRef={scenes.handleGenerateSceneRef}
+                                    onDryRunRef={handleDryRunSceneRef}
                                     onConfirmRef={scenes.handleConfirmSceneRef}
                                     onImageClick={handleSceneClick}
                                     locations={locations}
@@ -205,6 +230,14 @@ export function StoryEditor({
                 onGenreChange={storyEditor.setSelectedGenre}
                 selectedLength={storyEditor.selectedLength}
                 onLengthChange={storyEditor.setSelectedLength}
+            />
+
+            {/* Dry Run Dialog */}
+            <DryRunDialog
+                open={isDryRunOpen}
+                onOpenChange={setIsDryRunOpen}
+                data={dryRunData}
+                isLoading={isDryRunLoading}
             />
 
         </div>

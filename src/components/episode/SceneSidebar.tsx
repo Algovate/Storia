@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { EmptyState } from "./EmptyState";
 import { SceneList } from "./SceneList";
@@ -7,6 +8,8 @@ import { Check, ChevronRight, Loader2, MapPin, Zap } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import type { useScenes } from "@/hooks/useScenes";
 import type { useCharacters } from "@/hooks/useCharacters";
+import { DryRunDialog, type DryRunResult } from "@/components/common/DryRunDialog";
+import { useToast } from "@/components/ui";
 
 interface SceneSidebarProps {
     scenes: ReturnType<typeof useScenes>;
@@ -17,6 +20,12 @@ interface SceneSidebarProps {
 }
 
 export function SceneSidebar({ scenes, hasParsed, onCollapse, onImageClick, episodeId }: SceneSidebarProps) {
+    const toast = useToast();
+    const [isDryRunOpen, setIsDryRunOpen] = useState(false);
+    const [isDryRunLoading, setIsDryRunLoading] = useState(false);
+    const [dryRunData, setDryRunData] = useState<DryRunResult | null>(null);
+    const [dryRunSceneId, setDryRunSceneId] = useState<string | null>(null);
+
     const confirmedCount = scenes.scenes.filter((s) => s.referenceImage?.imageUrl).length;
     const allConfirmed = scenes.scenes.length > 0 && scenes.scenes.every((s) => s.referenceImage?.imageUrl);
     const hasAnyImage = scenes.scenes.some((s) => s.referenceImage?.imageUrl);
@@ -26,6 +35,54 @@ export function SceneSidebar({ scenes, hasParsed, onCollapse, onImageClick, epis
     const actionLabel = !allHaveImages
         ? (isBatchGenerating ? "生成中..." : "全部生成")
         : "全部确认";
+
+    const handleDryRun = async (sceneId: string) => {
+        if (!episodeId) {
+            toast.error("无法预览：缺少剧集ID");
+            return;
+        }
+
+        const scene = scenes.scenes.find(s => s.id === sceneId);
+        if (!scene) {
+            toast.error("场景不存在");
+            return;
+        }
+
+        setIsDryRunOpen(true);
+        setIsDryRunLoading(true);
+        setDryRunSceneId(sceneId);
+        setDryRunData(null);
+
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/scenes/${sceneId}/reference`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ dryRun: true }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "预览失败");
+            }
+
+            const data = await res.json();
+            setDryRunData(data);
+        } catch (error) {
+            console.error("Dry run error:", error);
+            setDryRunData({ error: (error as Error).message });
+            toast.error("预览失败: " + (error as Error).message);
+        } finally {
+            setIsDryRunLoading(false);
+        }
+    };
+
+    const handleRealRun = async (dryRunDataResult: DryRunResult) => {
+        if (!dryRunSceneId) return;
+
+        setIsDryRunOpen(false);
+        await scenes.handleGenerateSceneRef(dryRunSceneId);
+        setDryRunSceneId(null);
+    };
 
     return (
         <Sidebar
@@ -69,11 +126,21 @@ export function SceneSidebar({ scenes, hasParsed, onCollapse, onImageClick, epis
                     onChange={scenes.handleSceneChange}
                     hasChanges={scenes.hasSceneChanges}
                     onGenerateRef={scenes.handleGenerateSceneRef}
+                    onDryRunRef={handleDryRun}
                     onConfirmRef={scenes.handleConfirmSceneRef}
                     onImageClick={onImageClick}
                     episodeId={episodeId}
                 />
             )}
+
+            {/* Dry Run Dialog */}
+            <DryRunDialog
+                open={isDryRunOpen}
+                onOpenChange={setIsDryRunOpen}
+                data={dryRunData}
+                isLoading={isDryRunLoading}
+                onRun={handleRealRun}
+            />
         </Sidebar>
     );
 }

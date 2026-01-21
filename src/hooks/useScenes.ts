@@ -164,6 +164,29 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
         }
     }, [episodeId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
 
+    const handleDryRunSceneRef = useCallback(async (sceneId: string): Promise<{ prompt?: string; referenceImages?: Array<{ data: string; mimeType?: string; label?: string }>; inputs?: Record<string, unknown>; error?: string } | null> => {
+        try {
+            const result = await apiPost<{ dryRun?: boolean; prompt?: string; referenceImages?: Array<{ data: string; mimeType?: string; label?: string }>; inputs?: Record<string, unknown> }>(
+                `/api/episodes/${episodeId}/scenes/${sceneId}/reference`,
+                { dryRun: true }
+            );
+
+            if (!result.success) {
+                return { error: result.error || "预览失败" };
+            }
+
+            const data = result.data || {};
+            return {
+                prompt: data.prompt,
+                referenceImages: data.referenceImages,
+                inputs: data.inputs,
+            };
+        } catch (err) {
+            const message = err instanceof Error ? err.message : "预览失败";
+            return { error: message };
+        }
+    }, [episodeId]);
+
     const handleConfirmSceneRef = useCallback(async (sceneId: string) => {
         try {
             const result = await apiPatch(
@@ -269,6 +292,7 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
         handleSaveScene,
         hasSceneChanges,
         handleGenerateSceneRef,
+        handleDryRunSceneRef,
         handleConfirmSceneRef,
         handleBatchGenerateSceneRef,
         handleBatchConfirmSceneRef,

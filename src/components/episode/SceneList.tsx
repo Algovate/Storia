@@ -21,6 +21,7 @@ interface SceneListProps {
     onChange: (sceneId: string, field: string | Partial<Scene>, value?: string | null) => void;
     hasChanges: (sceneId: string) => boolean;
     onGenerateRef?: (sceneId: string) => void;
+    onDryRunRef?: (sceneId: string) => void;
     onConfirmRef?: (sceneId: string) => void;
     onImageClick?: (sceneId: string) => void;
     onInspectLocation?: (locationId: string) => void;
@@ -43,6 +44,7 @@ export function SceneList({
     onChange,
     hasChanges,
     onGenerateRef,
+    onDryRunRef,
     onConfirmRef,
     onImageClick,
     onInspectLocation,
@@ -101,6 +103,7 @@ export function SceneList({
                         onSave={() => onSave(scene.id)}
                         onChange={(field, value) => onChange(scene.id, field, value)}
                         onGenerateRef={onGenerateRef ? () => onGenerateRef(scene.id) : undefined}
+                        onDryRunRef={onDryRunRef ? () => onDryRunRef(scene.id) : undefined}
                         onConfirmRef={onConfirmRef ? () => onConfirmRef(scene.id) : undefined}
                         onImageClick={onImageClick ? () => onImageClick(scene.id) : undefined}
                         locations={locations}

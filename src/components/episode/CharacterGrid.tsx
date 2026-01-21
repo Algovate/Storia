@@ -10,6 +10,7 @@ interface CharacterGridProps {
     characters: Character[];
     generatingId: string | null;
     onGenerate: (characterId: string, appearanceData?: { appearance?: string; clothing?: string; colors?: string; characterName?: string }) => void;
+    onDryRun?: (characterId: string, appearanceData?: { appearance?: string; clothing?: string; colors?: string; characterName?: string; improvementNote?: string }) => void;
     onConfirm: (characterId: string, imageId?: string) => void;
     onBatchGenerate: () => void;
     onBatchConfirm: () => void;
@@ -29,6 +30,7 @@ export function CharacterGrid(props: CharacterGridProps) {
         characters,
         generatingId,
         onGenerate,
+        onDryRun,
         onConfirm,
         onImageClick,
         onCharacterUpdate,
@@ -84,6 +86,7 @@ export function CharacterGrid(props: CharacterGridProps) {
                             isGenerating={generatingId === character.id}
                             isExpanded={expandedId === character.id}
                             onGenerate={(appearanceData) => onGenerate(character.id, appearanceData)}
+                            onDryRun={onDryRun ? (appearanceData) => onDryRun(character.id, appearanceData) : undefined}
                             onConfirm={(imageId) => onConfirm(character.id, imageId)}
                             onImageClick={onImageClick ? () => onImageClick(character.id) : undefined}
                             onToggleExpand={() => setExpandedId(expandedId === character.id ? null : character.id)}

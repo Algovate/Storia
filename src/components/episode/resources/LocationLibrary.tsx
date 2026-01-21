@@ -19,6 +19,7 @@ import { useToast } from "@/components/ui";
 import { ImageUploadInput } from "@/components/common/ImageUploadInput";
 import { LocationCard } from "./LocationCard";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
+import { DryRunDialog, type DryRunResult } from "@/components/common/DryRunDialog";
 
 interface LocationLibraryProps {
     locations: EpisodeLocation[];
@@ -54,6 +55,10 @@ export function LocationLibrary({
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [expandedId, setExpandedId] = useState<string | null>(null);
     const [generatingLocationIds, setGeneratingLocationIds] = useState<Set<string>>(new Set());
+    const [isDryRunOpen, setIsDryRunOpen] = useState(false);
+    const [isDryRunLoading, setIsDryRunLoading] = useState(false);
+    const [dryRunData, setDryRunData] = useState<DryRunResult | null>(null);
+    const [dryRunLocationId, setDryRunLocationId] = useState<string | null>(null);
 
     // Hook to wait for async task completion
     const { waitForTask } = useAsyncTaskWaiter({
@@ -148,6 +153,110 @@ export function LocationLibrary({
         }
     };
 
+    const handleDryRun = async (locationId: string) => {
+        if (!episodeId) {
+            toast.error("无法预览：缺少剧集ID");
+            return;
+        }
+
+        const location = locations.find(loc => loc.id === locationId);
+        if (!location) {
+            toast.error("地点不存在");
+            return;
+        }
+
+        setIsDryRunOpen(true);
+        setIsDryRunLoading(true);
+        setDryRunLocationId(locationId);
+        setDryRunData(null);
+
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/locations/${locationId}/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    locationName: location.name,
+                    description: location.description,
+                    setting: location.setting,
+                    mood: location.mood,
+                    dryRun: true,
+                }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "预览失败");
+            }
+
+            const data = await res.json();
+            setDryRunData(data);
+        } catch (error) {
+            console.error("Dry run error:", error);
+            setDryRunData({ error: (error as Error).message });
+            toast.error("预览失败: " + (error as Error).message);
+        } finally {
+            setIsDryRunLoading(false);
+        }
+    };
+
+    const handleRealRun = async (dryRunDataResult: DryRunResult) => {
+        if (!episodeId || !dryRunLocationId) return;
+
+        const location = locations.find(loc => loc.id === dryRunLocationId);
+        if (!location) return;
+
+        setIsDryRunOpen(false);
+        setGeneratingLocationIds(prev => new Set(prev).add(dryRunLocationId));
+
+        try {
+            // Call the generate API without dryRun flag
+            const res = await fetch(`/api/episodes/${episodeId}/locations/${dryRunLocationId}/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    locationName: location.name,
+                    description: location.description,
+                    setting: location.setting,
+                    mood: location.mood,
+                }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "生成任务创建失败");
+            }
+
+            const data = await res.json();
+            const taskId = data.taskId;
+
+            toast.success("地点图片生成任务已启动");
+
+            // Wait for task completion via WebSocket
+            try {
+                await waitForTask(taskId);
+                toast.success(`地点「${location.name}」的图片已生成`);
+
+                // Refresh locations to show new image
+                if (onRefresh) {
+                    await onRefresh();
+                }
+            } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : "生成失败";
+                toast.error(errorMessage);
+            }
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "启动生成任务失败";
+            toast.error(errorMessage);
+        } finally {
+            setGeneratingLocationIds(prev => {
+                const next = new Set(prev);
+                next.delete(dryRunLocationId);
+                return next;
+            });
+            setDryRunLocationId(null);
+        }
+    };
+
     const handleConfirm = async (locationId: string) => {
         try {
             await onUpdateLocation(locationId, { isConfirmed: true });
@@ -225,6 +334,7 @@ export function LocationLibrary({
                                 isGenerating={generatingLocationIds.has(location.id)}
                                 onToggleExpand={() => setExpandedId(expandedId === location.id ? null : location.id)}
                                 onGenerate={() => handleGenerateImage(location.id)}
+                                onDryRun={() => handleDryRun(location.id)}
                                 onConfirm={() => handleConfirm(location.id)}
                                 onImageClick={onImageClick ? () => onImageClick(location) : undefined}
                                 episodeId={episodeId}
@@ -281,6 +391,15 @@ export function LocationLibrary({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            {/* Dry Run Dialog */}
+            <DryRunDialog
+                open={isDryRunOpen}
+                onOpenChange={setIsDryRunOpen}
+                data={dryRunData}
+                isLoading={isDryRunLoading}
+                onRun={handleRealRun}
+            />
         </div>
     );
 }

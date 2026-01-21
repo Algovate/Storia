@@ -13,7 +13,10 @@ const generateAllSchema = z.object({
     panelIds: z.array(z.string()).optional(), // If not provided, generate for all panels
     skipExisting: z.boolean().optional().default(false), // Skip panels that already have shot timeline
     saveResults: z.boolean().optional().default(true), // Whether to save results to database
-    dryRun: z.boolean().optional().default(false), // Dry run mode
+    dryRun: z.union([z.boolean(), z.string()]).transform(val => {
+        if (typeof val === 'boolean') return val;
+        return val === 'true';
+    }).optional().default(false), // Dry run mode
 });
 
 // =============================================================================
