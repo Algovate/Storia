@@ -94,6 +94,33 @@ export function ResourceLibraryDialog({
     // Lightbox State
     const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(null);
 
+    const handleResourceImageClick = (item: { name: string, imageUrl?: string | null }) => {
+        if (item.imageUrl) {
+            setLightboxImage({
+                src: item.imageUrl,
+                alt: item.name,
+                title: item.name
+            });
+        }
+    };
+
+    const handleCharacterImageClick = (charId: string) => {
+        const char = characters.characters.find(c => c.id === charId);
+        if (!char?.referenceImages?.length) return;
+
+        // Logic matching CharacterCard to find display image
+        const displayImage = [...char.referenceImages]
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+
+        if (displayImage?.imageUrl) {
+            setLightboxImage({
+                src: displayImage.imageUrl,
+                alt: char.name,
+                title: char.name
+            });
+        }
+    };
+
     // Type guard for resources that have an image URL
     const hasImageUrl = (item: InspectableItem | null): item is InspectableItem & { imageUrl: string | null } => {
         if (!item) return false;
@@ -814,11 +841,7 @@ export function ResourceLibraryDialog({
                         onSelect={(loc) => setSelectedItem({ ...loc, type: "episode-location" })}
                         selectedId={selectedItem?.id}
                         episodeId={episodeId}
-                        onImageClick={(loc) => loc.imageUrl && setLightboxImage({
-                            src: loc.imageUrl,
-                            alt: loc.name,
-                            title: loc.name
-                        })}
+                        onImageClick={handleResourceImageClick}
                     />
                 );
             case "series-characters":
@@ -851,22 +874,7 @@ export function ResourceLibraryDialog({
                             onSelect={(char) => setSelectedItem({ ...char, type: "episode-character" })}
 
                             selectedId={selectedItem?.id}
-                            onImageClick={(charId) => {
-                                const char = characters.characters.find(c => c.id === charId);
-                                if (!char?.referenceImages?.length) return;
-
-                                // Logic matching CharacterCard to find display image
-                                const displayImage = [...char.referenceImages]
-                                    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
-
-                                if (displayImage?.imageUrl) {
-                                    setLightboxImage({
-                                        src: displayImage.imageUrl,
-                                        alt: char.name,
-                                        title: char.name
-                                    });
-                                }
-                            }}
+                            onImageClick={handleCharacterImageClick}
                         />
                     </div>
                 );
@@ -891,11 +899,7 @@ export function ResourceLibraryDialog({
                         onSelect={(item) => setSelectedItem({ ...item, type: "episode-item" })}
                         selectedId={selectedItem?.id}
                         episodeId={episodeId}
-                        onImageClick={(item) => item.imageUrl && setLightboxImage({
-                            src: item.imageUrl,
-                            alt: item.name,
-                            title: item.name
-                        })}
+                        onImageClick={handleResourceImageClick}
                     />
                 );
             default:
