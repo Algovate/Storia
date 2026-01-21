@@ -847,11 +847,11 @@ export function ResourceLibraryDialog({
             case "series-characters":
                 return (
                     <SeriesCharacterLibrary
-                        seriesCharacters={seriesCharacters as any}
+                        seriesCharacters={seriesCharacters}
                         episodeCharacters={characters.characters}
                         onUseCharacter={handleUseSeriesCharacter}
                         isLoading={isSeriesCharactersLoading}
-                        onSelect={(char) => setSelectedItem({ ...char, type: "series-character" } as any)}
+                        onSelect={(char) => setSelectedItem({ ...char, type: "series-character" })}
                         selectedId={selectedItem?.id}
                     />
                 );

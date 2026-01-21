@@ -1,8 +1,8 @@
 
 import { Button } from "@/components/ui/Button";
 import { ScrollArea, Separator, Badge } from "@/components/ui";
-import type { SeriesCharacter } from "@prisma/client";
-import type { Character, SeriesItem, EpisodeItem, EpisodeLocation, SeriesLocation } from "@/types/episode";
+// import type { SeriesCharacter } from "@prisma/client";
+import type { Character, SeriesItem, EpisodeItem, EpisodeLocation, SeriesLocation, SeriesCharacter } from "@/types/episode";
 import { MapPin, Users, Package, Edit2, Trash2, ArrowDownToLine, ArrowUpToLine, Upload, Image as ImageIcon, Library, Loader2 } from "lucide-react";
 import Image from "next/image";
 

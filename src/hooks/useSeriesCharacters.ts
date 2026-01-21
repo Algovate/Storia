@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import type { SeriesCharacter } from "@prisma/client";
+import type { SeriesCharacter } from "@/types/episode";
 import { apiGet } from "@/lib/utils/apiClient";
 
 interface UseSeriesCharactersOptions {
