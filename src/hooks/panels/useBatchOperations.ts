@@ -4,6 +4,7 @@ import type { TaskUpdatePayload } from "@/types/socket";
 import { isSpeakableText } from "@/lib/tts/utils";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
+import { DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
 
 interface VideoConfig {
     duration: number;
@@ -172,7 +173,7 @@ export function useBatchOperations({
 
     // 2. Video Generation
     const generateVideos = useCallback(async (targetPanels: Panel[]) => {
-        const videoModel = episode?.videoModel || 'volcengine-seedance';
+        const videoModel = episode?.videoModel || DEFAULT_VIDEO_MODEL;
         let successCount = 0;
 
         try {

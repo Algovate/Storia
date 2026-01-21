@@ -19,6 +19,7 @@ import {
     selectedGenerationSelect,
     panelSelect,
 } from "@/lib/infra/queryBuilders";
+import { getAllModels } from "@/lib/models/registry";
 
 // VoiceConfig schema for narrator voice configuration
 const voiceConfigSchema = z.object({
@@ -65,13 +66,7 @@ const updateEpisodeSchema = z.object({
     aspectRatio: z.string().optional(), // Aspect ratio for all panels (e.g., "16:9", "1:1", "9:16")
     videoModel: z.string().optional(), // Video generation model (e.g., "local-ffmpeg", "volcengine-v2")
     ttsModel: z.enum(["volcengine", "gemini", "qwen3-tts-flash"]).optional(), // TTS model
-    imageGenModel: z.enum([
-        "doubao",
-        "gemini",
-        "wan2.6-t2i",
-        "models/qwen3-plus",
-        "models/gemini-3-pro-image-preview"
-    ]).optional(), // Image generation model
+    imageGenModel: z.string().optional(), // Image generation model (validated dynamically from models registry)
     seriesId: z.string().cuid().optional().nullable(),
     episodeNumber: z.number().int().min(1).optional().nullable(),
     globalNegativePrompt: z.string().optional(), // Negative prompt
@@ -327,6 +322,19 @@ export async function PATCH(
                         403
                     );
                 }
+            }
+        }
+
+        // Validate imageGenModel exists in registry if provided
+        if (validatedData.imageGenModel !== undefined) {
+            const allModels = getAllModels();
+            const imageModels = allModels.filter(m => m.type === "image");
+            const modelExists = imageModels.some(m => m.id === validatedData.imageGenModel);
+            if (!modelExists) {
+                return errorResponse(
+                    `无效的图像生成模型: ${validatedData.imageGenModel}`,
+                    400
+                );
             }
         }
 

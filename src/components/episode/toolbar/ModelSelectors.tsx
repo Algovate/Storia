@@ -4,7 +4,12 @@ import { useState } from "react";
 import { Film, Palette, Lock, Loader2 } from "lucide-react";
 import type { Episode } from "@/types/episode";
 import { useActiveModels } from "@/hooks/useActiveModels";
-import { VIDEO_MODELS as FALLBACK_VIDEO_MODELS, IMAGE_GEN_MODELS as FALLBACK_IMAGE_MODELS } from "@/lib/config/constants";
+import { 
+    VIDEO_MODELS as FALLBACK_VIDEO_MODELS, 
+    IMAGE_GEN_MODELS as FALLBACK_IMAGE_MODELS,
+    DEFAULT_VIDEO_MODEL,
+    DEFAULT_IMAGE_MODEL,
+} from "@/lib/config/constants";
 import { cn } from "@/lib/infra/utils";
 
 interface ModelSelectorsProps {
@@ -56,8 +61,8 @@ export function ModelSelectors({
     const isVideoLocked = !!productionLocks?.videoModel;
     const isImageLocked = !!productionLocks?.imageGenModel;
 
-    const currentVideoModel = episode?.videoModel || "volcengine-seedance";
-    const currentImageModel = episode?.imageGenModel || "doubao";
+    const currentVideoModel = episode?.videoModel || DEFAULT_VIDEO_MODEL;
+    const currentImageModel = episode?.imageGenModel || DEFAULT_IMAGE_MODEL;
 
     const selectedVideoLabel = videoOptions.find(m => m.value === currentVideoModel)?.label || currentVideoModel;
     const selectedImageLabel = imageOptions.find(m => m.value === currentImageModel)?.label || currentImageModel;

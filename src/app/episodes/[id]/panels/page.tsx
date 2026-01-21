@@ -36,6 +36,7 @@ import { useLocations } from "@/hooks/useLocations";
 import { useItems } from "@/hooks/useItems";
 import { useCharacters } from "@/hooks/useCharacters";
 import { getSingleClipModeFromEpisode } from "@/lib/video/utils/videoConfigUtils";
+import { DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
 
 
 interface PanelsPageProps {
@@ -432,13 +433,17 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ videoModel: model }),
             });
-            if (!res.ok) throw new Error("Failed to update video model");
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "Failed to update video model");
+            }
             const updated = await res.json();
             setEpisode(updated);
             toastRef.current.success(`视频模型已切换至: ${model}`);
         } catch (error) {
             console.error("Failed to update video model:", error);
-            toastRef.current.error("视频模型更新失败");
+            const errorMessage = error instanceof Error ? error.message : "视频模型更新失败";
+            toastRef.current.error(errorMessage);
             throw error;
         }
     }, [episodeId]);
@@ -450,13 +455,17 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ imageGenModel: model }),
             });
-            if (!res.ok) throw new Error("Failed to update image model");
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "Failed to update image model");
+            }
             const updated = await res.json();
             setEpisode(updated);
             toastRef.current.success(`图像模型已切换至: ${model}`);
         } catch (error) {
             console.error("Failed to update image model:", error);
-            toastRef.current.error("图像模型更新失败");
+            const errorMessage = error instanceof Error ? error.message : "图像模型更新失败";
+            toastRef.current.error(errorMessage);
             throw error;
         }
     }, [episodeId]);
@@ -779,7 +788,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         isVideoPlaying={isVideoPlaying}
                                         generatingAudioPanel={generatingAudioPanel}
                                         generatingVideoPanel={generatingVideoPanel}
-                                        selectedGenerationModel={episode?.videoModel || 'volcengine-seedance'}
+                                        selectedGenerationModel={episode?.videoModel || DEFAULT_VIDEO_MODEL}
                                         onPrevPanel={() => {
                                             if (selectedPanelIndex > 0) {
                                                 setSelectedPanelIndex(Math.max(0, selectedPanelIndex - 1));
@@ -828,7 +837,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         isBatchMode={isBatchMode}
                                         selectedPanelIds={selectedPanelIds}
                                         audioDirectorPlan={episode?.audioDirectorPlan}
-                                        videoModel={episode?.videoModel || 'volcengine-seedance'}
+                                        videoModel={episode?.videoModel || DEFAULT_VIDEO_MODEL}
                                         onToggleSelect={(panelId: string) => {
                                             setSelectedPanelIds((prev) => {
                                                 const newSet = new Set(prev);

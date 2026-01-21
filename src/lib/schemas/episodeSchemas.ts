@@ -26,10 +26,7 @@ export const createEpisodeSchema = z.object({
     seriesId: z.string().cuid().optional().nullable(),
     episodeNumber: z.number().int().min(1).optional().default(1),
     ttsModel: z.enum(["volcengine", "gemini"]).optional().default(EPISODE_DEFAULTS.ttsModel),
-    imageGenModel: z.enum([
-        "doubao",
-        "gemini-3-pro-image-preview"
-    ]).optional().default(EPISODE_DEFAULTS.imageGenModel),
+    imageGenModel: z.string().optional().default(EPISODE_DEFAULTS.imageGenModel), // Validated dynamically from models registry
     targetDuration: z.number().min(30).max(600).optional().default(EPISODE_DEFAULTS.targetDuration),
     editingBuffer: z.number().min(1.0).max(3.0).optional().default(1.0),
     aspectRatio: z.string().optional().default(EPISODE_DEFAULTS.aspectRatio),
@@ -49,11 +46,7 @@ export const updateEpisodeSchema = z.object({
     styleDetail: z.string().optional().nullable(),
     aspectRatio: z.string().optional(),
     videoModel: z.string().optional(),
-    imageGenModel: z.enum([
-        "doubao",
-        "models/qwen3-plus",
-        "models/gemini-3-pro-image-preview"
-    ]).optional(),
+    imageGenModel: z.string().optional(), // Validated dynamically from models registry
     seriesId: z.string().cuid().optional().nullable(),
     episodeNumber: z.number().int().min(1).optional(),
     narratorVoiceId: z.string().optional(),
