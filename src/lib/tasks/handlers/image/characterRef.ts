@@ -61,6 +61,7 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
     // 3. Load style reference images (support multiple)
     // Priority: 1. From metadata (styleReferenceImageUrls), 2. From series, 3. Legacy single image
     const styleReferenceImageDataArray = await loadStyleReferenceImages(
+        episode.styleReferenceImages,
         episode.series?.styleReferenceImages,
         metadataStyleReferenceImageUrls && Array.isArray(metadataStyleReferenceImageUrls) ? metadataStyleReferenceImageUrls : undefined,
         styleReferenceImageUrl,

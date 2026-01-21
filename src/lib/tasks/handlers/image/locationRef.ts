@@ -1,7 +1,7 @@
 import prisma from "@/lib/infra/db";
 import type { AsyncTask } from "@prisma/client";
 import { generateLocationImage } from "@/lib/ai/imageGenerator";
-import { isTaskCancelled, saveImageWithThumbnail, completeImageTask, handleResourceNotFound, loadEpisodeWithSeries, getEpisodeStyleContext } from "./utils";
+import { loadStyleReferenceImages, isTaskCancelled, saveImageWithThumbnail, completeImageTask, handleResourceNotFound, loadEpisodeWithSeries, getEpisodeStyleContext } from "./utils";
 
 interface LocationRefTaskMetadata {
     locationId: string;
@@ -45,6 +45,15 @@ export async function processLocationRefTask(task: AsyncTask, metadata: Record<s
         return { taskId: task.id, status: "CANCELLED", updated: true };
     }
 
+    // Load series style reference images if available
+    const styleReferenceImageDataArray = await loadStyleReferenceImages(
+        episode.styleReferenceImages,
+        episode.series?.styleReferenceImages,
+        undefined,
+        undefined,
+        "processLocationRefTask"
+    );
+
     // 1. Generate Image
     const result = await generateLocationImage(
         locationName,
@@ -54,7 +63,8 @@ export async function processLocationRefTask(task: AsyncTask, metadata: Record<s
         getEpisodeStyleContext(episode),
         imageGenModel,
         aspectRatio,
-        task.episodeId
+        task.episodeId,
+        styleReferenceImageDataArray.length > 0 ? styleReferenceImageDataArray : undefined
     );
 
     // 2. Save File

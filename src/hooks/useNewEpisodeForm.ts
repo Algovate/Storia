@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import type { RepresentationType } from "@/lib/style/profiles";
 import { parseProductionLocks } from "@/lib/utils/productionLocks";
 import { apiGet, apiPost } from "@/lib/utils/apiClient";
+import { DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
 
 interface Series {
     id: string;
@@ -45,7 +46,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
     const [hasCustomEpisode, setHasCustomEpisode] = useState(false);
     const [suggestedEpisodeNumber, setSuggestedEpisodeNumber] = useState<number | null>(null);
     const [ttsModel, setTtsModel] = useState("volcengine");
-    const [imageGenModel, setImageGenModel] = useState("doubao");
+    const [imageGenModel, setImageGenModel] = useState(DEFAULT_IMAGE_MODEL);
     const [representationType, setRepresentationType] = useState<RepresentationType>("comic");
     const [stylePreset, setStylePreset] = useState<string | null>(null);
     const [styleDetail, setStyleDetail] = useState("");

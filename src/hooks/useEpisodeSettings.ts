@@ -10,6 +10,7 @@ import { parseStyleLocks } from "@/lib/style/styleLocks";
 import type { StyleLocks } from "@/types/style";
 import { apiGet, apiPatch, apiPost } from "@/lib/utils/apiClient";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
+import { DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
 
 export interface SettingsFormState {
     aspectRatio: string;
@@ -33,6 +34,7 @@ export interface SettingsFormState {
     productionStrategy: string;
     referenceStrategy: string;
     singleClipMode: boolean;
+    styleReferenceImages: string | null;
 }
 
 const defaultFormState: SettingsFormState = {
@@ -47,7 +49,7 @@ const defaultFormState: SettingsFormState = {
     narratorVoiceId: "",
     enableModelAudio: true,
     narrationPreference: "auto",
-    imageGenModel: "doubao",
+    imageGenModel: DEFAULT_IMAGE_MODEL,
     imageEditModel: "doubao-seededit-3-0-i2i",
     skipConsistencyCheck: true,
     audioDirectorAutoGenerateBgm: true,
@@ -57,6 +59,7 @@ const defaultFormState: SettingsFormState = {
     productionStrategy: "cost-saving",
     referenceStrategy: "SINGLE_FRAME",
     singleClipMode: DEFAULT_SINGLE_CLIP_MODE,
+    styleReferenceImages: null,
 };
 
 /**
@@ -80,13 +83,14 @@ function buildFormStateFromEpisode(data: Episode): SettingsFormState {
         targetDuration: data.targetDuration || EPISODE_DEFAULTS.targetDuration,
         narrationPreference: (data.narrationPreference && ["auto", "low", "none"].includes(data.narrationPreference)
             ? data.narrationPreference : "auto") as "auto" | "low" | "none",
-        imageGenModel: data.imageGenModel || "doubao",
+        imageGenModel: (data.imageGenModel && data.imageGenModel !== "doubao") ? data.imageGenModel : DEFAULT_IMAGE_MODEL, // Migrate legacy "doubao" to new default
         imageEditModel: data.imageEditModel || "doubao-seededit-3-0-i2i",
         skipConsistencyCheck: data.skipConsistencyCheck ?? true,
         audioDirectorAutoGenerateBgm: data.audioDirectorAutoGenerateBgm ?? true,
         sandiaoMode: data.sandiaoMode ?? false,
         productionStrategy: data.productionStrategy || "cost-saving",
         referenceStrategy: data.referenceStrategy || "SINGLE_FRAME",
+        styleReferenceImages: data.styleReferenceImages || null,
     };
 }
 
@@ -121,6 +125,7 @@ function buildEpisodeUpdateBody(formState: SettingsFormState): Record<string, un
         audioDirectorAutoGenerateBgm: formState.audioDirectorAutoGenerateBgm,
         productionStrategy: formState.productionStrategy,
         referenceStrategy: formState.referenceStrategy,
+        styleReferenceImages: formState.styleReferenceImages,
     };
 }
 

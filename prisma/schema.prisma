@@ -153,6 +153,7 @@ model Episode {
   cinematicStyle               String? // Shooting style: cinematic, documentary, music_video, vlog, surveillance
   soraGenerationStyle          String? // Sora-specific generation style override
   toneGuideline                String? // Text guideline for tone
+  styleReferenceImages         String? // JSON: array of image URLs (priority > Series)
   createdAt                    DateTime           @default(now())
   updatedAt                    DateTime           @updatedAt
 

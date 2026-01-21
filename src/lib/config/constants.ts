@@ -153,7 +153,7 @@ export const VIDEO_MODELS: { value: string; label: string; badge?: string; descr
 export const TTS_MODELS: { value: string; label: string; badge?: string; description?: string }[] = [];
 
 export const DEFAULT_VIDEO_MODEL = "seedance-1-5-pro";
-export const DEFAULT_IMAGE_MODEL = "doubao";
+export const DEFAULT_IMAGE_MODEL = "doubao-seedream-4-5"; // Updated from "doubao" (deprecated)
 export const DEFAULT_IMAGE_EDIT_MODEL = "doubao-seededit-3-0-i2i";
 export const DEFAULT_TTS_MODEL = "volcengine";
 

@@ -2,6 +2,7 @@ import {
     type RepresentationType,
     getStylePreset,
     isActionComicStyle,
+    SPECIAL_PRESETS,
 } from "@/lib/style/profiles";
 import { type CinematicStyle, getCinematicStylePrompt, type StyleLocks } from "@/types/style";
 import { resolveStyleFieldSimple } from "@/lib/style/fieldResolver";
@@ -67,7 +68,12 @@ export async function composeStylePrompt(style: StyleContext): Promise<{ positiv
     const loaderModule = await import("@/lib/config/loader");
     const baseStyles = loaderModule.getAIConfig().image_generation.base_styles;
     const base = baseStyles[style.representationType] || baseStyles['illustration']; // Fallback to illustration
-    const preset = getStylePreset(style.representationType, style.stylePreset);
+
+    // Skip preset if it's the special 'use_reference' preset (handled via reference images)
+    const preset = (style.stylePreset && style.stylePreset !== SPECIAL_PRESETS.USE_REFERENCE)
+        ? getStylePreset(style.representationType, style.stylePreset)
+        : null;
+
     const positiveParts = [base.positive];
     const negativeParts = [base.negative];
 
@@ -77,7 +83,7 @@ export async function composeStylePrompt(style: StyleContext): Promise<{ positiv
 
     // NEW: Try to expand stylePreset using video preset system (for unified preset support)
     // This allows using presets like "monochrome", "anime", etc. across both image and video
-    if (style.stylePreset) {
+    if (style.stylePreset && style.stylePreset !== SPECIAL_PRESETS.USE_REFERENCE) {
         try {
             // Dynamically import video presets (avoid circular dependency)
             const { getStylePreset: getVideoPreset } = await import('@/lib/video/stylePresets');
@@ -193,7 +199,7 @@ export function getStyleContext(episode: EpisodeStyleInput): StyleContext {
 
     // Resolve stylePreset and styleDetail (not in locked fields list, but check allowEpisodeOverride)
     const allowOverride = styleLocks?.allowEpisodeOverride !== false; // Default true
-    const stylePreset = allowOverride 
+    const stylePreset = allowOverride
         ? (episode.stylePreset ?? series?.stylePreset ?? null)
         : (series?.stylePreset ?? null);
     const styleDetail = allowOverride

@@ -87,8 +87,9 @@ export async function processItemRefTask(task: AsyncTask, metadata: Record<strin
     } else {
         console.log(`[processItemRefTask] Generating item image for ${itemName} (Type: ${generationType || "single"})`);
 
-        // 5. Load series style reference images if available
+        // 5. Load episode priority style reference images
         const styleReferenceImageDataArray = await loadStyleReferenceImages(
+            episode.styleReferenceImages,
             episode.series?.styleReferenceImages,
             undefined,
             undefined,

@@ -17,13 +17,17 @@ interface StyleReferenceImageSource {
 }
 
 /**
- * Load and validate style reference images from series or metadata
+ * Load and validate style reference images from episode, series or metadata
+ * Priority: 1. From metadata, 2. From episode, 3. From series, 4. Legacy single image
+ * 
+ * @param episodeStyleReferenceImages - JSON string from episode.styleReferenceImages (new)
  * @param seriesStyleReferenceImages - JSON string from series.styleReferenceImages
  * @param metadataUrls - Optional array of URLs from task metadata
  * @param context - Context name for logging (e.g., "processCharacterRefTask")
  * @returns Array of base64-encoded image data
  */
 export async function loadStyleReferenceImages(
+    episodeStyleReferenceImages: string | null | undefined,
     seriesStyleReferenceImages: string | null | undefined,
     metadataUrls?: string[],
     legacyUrl?: string,
@@ -32,10 +36,26 @@ export async function loadStyleReferenceImages(
     const styleReferenceImageDataArray: string[] = [];
     let styleReferenceImageUrls: string[] = [];
 
-    // Priority: 1. From metadata, 2. From series, 3. Legacy single image
+    // Priority: 1. Metadata (task-specific override)
     if (metadataUrls && Array.isArray(metadataUrls)) {
         styleReferenceImageUrls = metadataUrls;
-    } else if (seriesStyleReferenceImages) {
+    }
+    // Priority: 2. Episode reference images (Episode overrides Series)
+    else if (episodeStyleReferenceImages) {
+        try {
+            const episodeRefImages = JSON.parse(episodeStyleReferenceImages) as StyleReferenceImageSource[];
+            if (episodeRefImages && episodeRefImages.length > 0) {
+                styleReferenceImageUrls = episodeRefImages.map(img => img.imageUrl);
+                // console.log(`[${context}] Using Episode style reference images (${styleReferenceImageUrls.length})`);
+            }
+        } catch (e) {
+            console.error(`[${context}] Failed to parse episode styleReferenceImages:`, e);
+        }
+    }
+
+    // Priority: 3. Series reference images (Fallback if no Episode images)
+    // Only verify series images if we haven't found any yet
+    if (styleReferenceImageUrls.length === 0 && seriesStyleReferenceImages) {
         try {
             const seriesRefImages = JSON.parse(seriesStyleReferenceImages) as StyleReferenceImageSource[];
             if (seriesRefImages && seriesRefImages.length > 0) {
@@ -45,8 +65,10 @@ export async function loadStyleReferenceImages(
             console.error(`[${context}] Failed to parse series styleReferenceImages:`, e);
             // Continue without style references rather than failing the entire task
         }
-    } else if (legacyUrl) {
-        // Legacy: single image URL (backward compatibility)
+    }
+
+    // Priority: 4. Legacy single image (Backward compatibility)
+    if (styleReferenceImageUrls.length === 0 && legacyUrl) {
         styleReferenceImageUrls = [legacyUrl];
     }
 

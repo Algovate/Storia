@@ -39,6 +39,7 @@ export async function processSceneGenerationTask(task: AsyncTask, metadata: Reco
 
     // Load series style reference images if available
     const styleReferenceImageDataArray = await loadStyleReferenceImages(
+        episode.styleReferenceImages,
         episode.series?.styleReferenceImages,
         undefined,
         undefined,

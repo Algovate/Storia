@@ -9,6 +9,7 @@ import { DEFAULT_SINGLE_CLIP_MODE } from "@/lib/video/utils/videoConfigUtils";
 import { parseProductionLocks } from "@/lib/utils/productionLocks";
 import { apiGet, apiPatch, apiDelete } from "@/lib/utils/apiClient";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
+import { DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
 
 interface UseSeriesDataOptions {
     seriesId: string;
@@ -132,7 +133,7 @@ const DEFAULT_FORM_STATE: SeriesFormState = {
     soraGenerationStyle: "NARRATIVE_CINEMA",
     ttsModel: "volcengine",
     toneGuideline: "",
-    imageGenModel: "doubao",
+    imageGenModel: DEFAULT_IMAGE_MODEL,
     imageEditModel: "doubao-seededit-3-0-i2i",
     videoModel: "seedance-1-5-pro",
     imageResolution: "1K",
@@ -203,7 +204,7 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 soraGenerationStyle: data.soraGenerationStyle || null,
                 ttsModel: data.ttsModel || "volcengine",
                 toneGuideline: data.toneGuideline || "",
-                imageGenModel: data.imageGenModel || "doubao",
+                imageGenModel: data.imageGenModel || DEFAULT_IMAGE_MODEL,
                 imageEditModel: data.imageEditModel || "doubao-seededit-3-0-i2i",
                 videoModel: data.videoModel || "seedance-1-5-pro",
                 imageResolution: data.imageResolution || "1K",

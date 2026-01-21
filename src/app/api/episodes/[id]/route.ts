@@ -1,4 +1,5 @@
-import { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { z } from "zod";
 import { deletePublicFile } from "@/lib/image/operations";
@@ -20,6 +21,8 @@ import {
     panelSelect,
 } from "@/lib/infra/queryBuilders";
 import { getAllModels } from "@/lib/models/registry";
+import { DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
+import { parseProductionLocks } from "@/lib/utils/productionLocks";
 
 // VoiceConfig schema for narrator voice configuration
 const voiceConfigSchema = z.object({
@@ -36,22 +39,18 @@ const videoGenerationConfigSchema = z.object({
     singleClipMode: z.boolean().optional(),
 }).nullable();
 
-// Helper to parse production locks
-interface ProductionLocks {
-    imageGenModel?: string;
-    videoModel?: string;
-    imageResolution?: string;
-    highFidelityMode?: boolean;
-    lockSingleClipMode?: boolean;
-}
-
-function parseProductionLocks(raw: string | null | undefined): ProductionLocks | null {
-    if (!raw) return null;
-    try {
-        return JSON.parse(raw) as ProductionLocks;
-    } catch {
-        return null;
+// Helper to parse JSON config fields from database
+function parseJsonField<T>(value: string | T | null | undefined): T | null {
+    if (!value) return null;
+    if (typeof value === "string") {
+        try {
+            return JSON.parse(value) as T;
+        } catch {
+            console.warn("Failed to parse JSON field");
+            return null;
+        }
     }
+    return value as T;
 }
 
 
@@ -85,72 +84,131 @@ const updateEpisodeSchema = z.object({
         whitelistEnabled: z.boolean().optional(),
     }).optional().nullable(), // Episode sanitization config
     referenceStrategy: z.enum(["SINGLE_FRAME", "SMART_GRID"]).optional(), // Reference image strategy for video generation
-});
+    productionStrategy: z.string().optional(), // Production strategy (e.g., "cost-saving")
+    styleReferenceImages: z.string().nullable().optional(), // JSON: array of image URLs (priority > Series)
+}).strip(); // Strip unknown fields (safer for PATCH endpoints)
 
-function parseEpisodeConfigFields(episode: unknown) {
-    let narratorVoiceConfig = null;
-    let videoGenerationConfig = null;
-    let audioDirectorPlan = null;
-    let sanitizationConfig = null;
+interface EpisodeConfigFields {
+    narratorVoiceConfig?: string | null;
+    videoGenerationConfig?: string | null;
+    audioDirectorPlan?: string | null;
+    sanitizationConfig?: string | null;
+}
 
-    const episodeWithNarrator = episode as { narratorVoiceConfig?: string | null };
-    if (episodeWithNarrator.narratorVoiceConfig) {
-        if (typeof episodeWithNarrator.narratorVoiceConfig === "string") {
-            try {
-                narratorVoiceConfig = JSON.parse(episodeWithNarrator.narratorVoiceConfig);
-            } catch {
-                console.warn("Failed to parse narratorVoiceConfig");
-            }
-        } else {
-            narratorVoiceConfig = episodeWithNarrator.narratorVoiceConfig;
+function parseEpisodeConfigFields(episode: EpisodeConfigFields): {
+    narratorVoiceConfig: unknown;
+    videoGenerationConfig: unknown;
+    audioDirectorPlan: unknown;
+    sanitizationConfig: unknown;
+} {
+    return {
+        narratorVoiceConfig: parseJsonField(episode.narratorVoiceConfig),
+        videoGenerationConfig: parseJsonField(episode.videoGenerationConfig),
+        audioDirectorPlan: parseJsonField(episode.audioDirectorPlan),
+        sanitizationConfig: parseJsonField(episode.sanitizationConfig),
+    };
+}
+
+interface ProductionLocks {
+    imageGenModel?: boolean;
+    videoModel?: boolean;
+    lockSingleClipMode?: boolean;
+}
+
+/**
+ * Validate production locks and return list of locked fields being updated
+ */
+function validateProductionLocks(
+    productionLocks: string | Record<string, unknown> | null | undefined,
+    validatedData: z.infer<typeof updateEpisodeSchema>
+): string[] {
+    const locks = parseProductionLocks(productionLocks) as ProductionLocks | null;
+    if (!locks) return [];
+
+    const lockedFields: string[] = [];
+
+    if (locks.imageGenModel && validatedData.imageGenModel !== undefined) {
+        lockedFields.push("imageGenModel");
+    }
+    if (locks.videoModel && validatedData.videoModel !== undefined) {
+        lockedFields.push("videoModel");
+    }
+
+    // Check for singleClipMode lock inside videoGenerationConfig
+    if (locks.lockSingleClipMode && validatedData.videoGenerationConfig !== undefined) {
+        if (validatedData.videoGenerationConfig?.singleClipMode !== undefined) {
+            lockedFields.push("singleClipMode");
         }
     }
 
-    const episodeWithVideoConfig = episode as { videoGenerationConfig?: string | null };
-    if (episodeWithVideoConfig.videoGenerationConfig) {
-        if (typeof episodeWithVideoConfig.videoGenerationConfig === "string") {
-            try {
-                videoGenerationConfig = JSON.parse(episodeWithVideoConfig.videoGenerationConfig);
-            } catch {
-                console.warn("Failed to parse videoGenerationConfig");
-            }
-        } else {
-            videoGenerationConfig = episodeWithVideoConfig.videoGenerationConfig;
-        }
+    return lockedFields;
+}
+
+/**
+ * Validate and migrate imageGenModel if provided
+ * Returns error response if validation fails, null if successful
+ */
+function validateAndMigrateImageModel(
+    validatedData: z.infer<typeof updateEpisodeSchema>
+): NextResponse | null {
+    if (validatedData.imageGenModel === undefined) {
+        return null;
     }
 
-    const episodeWithAudioDirector = episode as { audioDirectorPlan?: string | null };
-    if (episodeWithAudioDirector.audioDirectorPlan) {
-        if (typeof episodeWithAudioDirector.audioDirectorPlan === "string") {
-            try {
-                audioDirectorPlan = JSON.parse(episodeWithAudioDirector.audioDirectorPlan);
-            } catch {
-                console.warn("Failed to parse audioDirectorPlan");
-            }
-        } else {
-            audioDirectorPlan = episodeWithAudioDirector.audioDirectorPlan;
-        }
+    // Migrate legacy "doubao" to new default
+    if (validatedData.imageGenModel === "doubao") {
+        validatedData.imageGenModel = DEFAULT_IMAGE_MODEL;
     }
 
-    const episodeWithSanitization = episode as { sanitizationConfig?: string | null };
-    if (episodeWithSanitization.sanitizationConfig) {
-        if (typeof episodeWithSanitization.sanitizationConfig === "string") {
-            try {
-                sanitizationConfig = JSON.parse(episodeWithSanitization.sanitizationConfig);
-            } catch {
-                console.warn("Failed to parse sanitizationConfig");
-            }
-        } else {
-            sanitizationConfig = episodeWithSanitization.sanitizationConfig;
-        }
+    const allModels = getAllModels();
+    const imageModels = allModels.filter(m => m.type === "image");
+    const modelExists = imageModels.some(m => m.id === validatedData.imageGenModel);
+
+    if (!modelExists) {
+        console.error(
+            `Invalid imageGenModel: ${validatedData.imageGenModel}. Available: ${imageModels.map(m => m.id).join(", ")}`
+        );
+        return errorResponse(
+            `无效的图像生成模型: ${validatedData.imageGenModel}`,
+            400
+        );
     }
 
-    return { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan, sanitizationConfig };
+    return null;
+}
+
+/**
+ * Serialize config fields to JSON strings for database storage
+ */
+function serializeConfigFields(
+    validatedData: z.infer<typeof updateEpisodeSchema>
+): Record<string, unknown> {
+    const dataToUpdate: Record<string, unknown> = { ...validatedData };
+
+    if (validatedData.narratorVoiceConfig !== undefined) {
+        dataToUpdate.narratorVoiceConfig = validatedData.narratorVoiceConfig
+            ? JSON.stringify(validatedData.narratorVoiceConfig)
+            : null;
+    }
+
+    if (validatedData.videoGenerationConfig !== undefined) {
+        dataToUpdate.videoGenerationConfig = validatedData.videoGenerationConfig
+            ? JSON.stringify(validatedData.videoGenerationConfig)
+            : null;
+    }
+
+    if (validatedData.sanitizationConfig !== undefined) {
+        dataToUpdate.sanitizationConfig = validatedData.sanitizationConfig
+            ? JSON.stringify(validatedData.sanitizationConfig)
+            : null;
+    }
+
+    return dataToUpdate;
 }
 
 // GET /api/episodes/[id] - Get episode details
 export async function GET(
-    request: NextRequest,
+    _request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
@@ -275,8 +333,33 @@ export async function PATCH(
 ) {
     try {
         const id = await getEpisodeId(params);
-        const body = await request.json();
-        const validatedData = updateEpisodeSchema.parse(body);
+
+        let body: unknown;
+        try {
+            body = await request.json();
+        } catch (parseError) {
+            console.error("Failed to parse request body:", parseError);
+            return NextResponse.json(
+                { error: "Invalid JSON in request body" },
+                { status: 400 }
+            );
+        }
+
+        // Use safeParse to get better error details
+        const validationResult = updateEpisodeSchema.safeParse(body as Record<string, unknown>);
+        if (!validationResult.success) {
+            const errorDetails = validationResult.error.errors;
+            const errorMessage = `Validation failed: ${errorDetails.map(e => `${e.path.join('.')}: ${e.message}`).join(', ')}`;
+            console.error("Episode update validation failed:", errorMessage);
+            return NextResponse.json(
+                {
+                    error: errorMessage,
+                    details: errorDetails,
+                },
+                { status: 400 }
+            );
+        }
+        const validatedData = validationResult.data;
 
         // Get episode with series info to check production locks
         const existingEpisode = await prisma.episode.findUnique({
@@ -293,49 +376,21 @@ export async function PATCH(
         }
 
         // Check production locks from series
-        if (existingEpisode.series?.productionLocks) {
-            const locks = parseProductionLocks(existingEpisode.series.productionLocks);
-            if (locks) {
-                const lockedFields: string[] = [];
-
-                if (locks.imageGenModel && validatedData.imageGenModel !== undefined) {
-                    lockedFields.push("imageGenModel");
-                }
-                if (locks.videoModel && validatedData.videoModel !== undefined) {
-                    lockedFields.push("videoModel");
-                }
-
-                // Check for singleClipMode lock inside videoGenerationConfig
-                if (locks.lockSingleClipMode && validatedData.videoGenerationConfig !== undefined) {
-                    // Check if the update actually contains singleClipMode
-                    if (validatedData.videoGenerationConfig && validatedData.videoGenerationConfig.singleClipMode !== undefined) {
-                        lockedFields.push("singleClipMode");
-                    }
-                }
-
-                // Note: imageResolution and highFidelityMode are checked if they were in the schema
-                // Currently not in updateEpisodeSchema, but can be added later
-
-                if (lockedFields.length > 0) {
-                    return errorResponse(
-                        `以下字段被系列锁定，无法修改: ${lockedFields.join(", ")}`,
-                        403
-                    );
-                }
-            }
+        const lockedFields = validateProductionLocks(
+            existingEpisode.series?.productionLocks,
+            validatedData
+        );
+        if (lockedFields.length > 0) {
+            return errorResponse(
+                `以下字段被系列锁定，无法修改: ${lockedFields.join(", ")}`,
+                403
+            );
         }
 
-        // Validate imageGenModel exists in registry if provided
-        if (validatedData.imageGenModel !== undefined) {
-            const allModels = getAllModels();
-            const imageModels = allModels.filter(m => m.type === "image");
-            const modelExists = imageModels.some(m => m.id === validatedData.imageGenModel);
-            if (!modelExists) {
-                return errorResponse(
-                    `无效的图像生成模型: ${validatedData.imageGenModel}`,
-                    400
-                );
-            }
+        // Validate and migrate imageGenModel if provided
+        const modelValidationError = validateAndMigrateImageModel(validatedData);
+        if (modelValidationError) {
+            return modelValidationError;
         }
 
         const targetSeriesId = validatedData.seriesId ?? existingEpisode.seriesId;
@@ -353,26 +408,8 @@ export async function PATCH(
             }
         }
 
-        // Serialize narratorVoiceConfig and others to JSON string for storage
-        const dataToUpdate: Record<string, unknown> = { ...validatedData };
-
-        if (validatedData.narratorVoiceConfig !== undefined) {
-            dataToUpdate.narratorVoiceConfig = validatedData.narratorVoiceConfig
-                ? JSON.stringify(validatedData.narratorVoiceConfig)
-                : null;
-        }
-
-        if (validatedData.videoGenerationConfig !== undefined) {
-            dataToUpdate.videoGenerationConfig = validatedData.videoGenerationConfig
-                ? JSON.stringify(validatedData.videoGenerationConfig)
-                : null;
-        }
-
-        if (validatedData.sanitizationConfig !== undefined) {
-            dataToUpdate.sanitizationConfig = validatedData.sanitizationConfig
-                ? JSON.stringify(validatedData.sanitizationConfig)
-                : null;
-        }
+        // Serialize config fields to JSON strings for storage
+        const dataToUpdate = serializeConfigFields(validatedData);
 
         await prisma.episode.update({
             where: { id },
@@ -444,7 +481,7 @@ export async function PATCH(
 
 // DELETE /api/episodes/[id] - Delete episode
 export async function DELETE(
-    request: NextRequest,
+    _request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {

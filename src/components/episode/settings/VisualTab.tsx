@@ -1,7 +1,8 @@
 "use client";
 
 import { CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge, Button } from "@/components/ui";
-import { Laugh, Wand2, ShieldCheck, ShieldOff, Lock, RefreshCw } from "lucide-react";
+import { Laugh, Wand2, ShieldCheck, ShieldOff, Lock, RefreshCw, InfoIcon } from "lucide-react";
+import { StyleReferenceUploader, type StyleReferenceImage } from "@/components/shared/StyleReferenceUploader";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 import { IMAGE_GEN_MODELS, IMAGE_EDIT_MODELS } from "@/lib/config/constants";
 import { useActiveModels } from "@/hooks/useActiveModels";
@@ -16,7 +17,7 @@ interface VisualTabProps {
     formState: SettingsFormState;
     seriesLocks: any;
     styleLocks?: StyleLocks | null;
-    linkedSeries?: { id: string; [key: string]: unknown } | null;
+    linkedSeries?: { id: string;[key: string]: unknown } | null;
     episodeId?: string;
     updateField: <K extends keyof SettingsFormState>(field: K, value: SettingsFormState[K]) => void;
     onFieldChange?: (field: string, value: unknown) => void; // Optional callback for locked fields
@@ -27,6 +28,17 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
     const { models: activeImageEditModels } = useActiveModels("image_edit");
     const toast = useToast();
     const [isSyncing, setIsSyncing] = useState(false);
+    const [isUploadingRef, setIsUploadingRef] = useState(false);
+
+    // Helper to parse images
+    const tryParseImages = (jsonStr: string | null): StyleReferenceImage[] | null => {
+        if (!jsonStr) return null;
+        try {
+            return JSON.parse(jsonStr);
+        } catch {
+            return null;
+        }
+    };
 
     // Helper to check if a style field is locked
     const isStyleFieldLocked = (field: string): boolean => {
@@ -128,7 +140,7 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
                         <span className="text-sm font-medium">风格预设 (Style Preset)</span>
                         {isStyleFieldLocked("stylePreset") && <LockedBadge />}
                     </div>
-                        <ChipSelector
+                    <ChipSelector
                         label=""
                         options={STYLE_PRESET_CATALOG[formState.representationType as RepresentationType]?.map(p => ({ value: p.id, label: p.label })) || []}
                         value={formState.stylePreset}
@@ -138,7 +150,7 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
                             }
                         }}
                         allowNull
-                        note={isStyleFieldLocked("stylePreset") 
+                        note={isStyleFieldLocked("stylePreset")
                             ? `已锁定：使用系列值 "${getSeriesValue("stylePreset") || "未设置"}"`
                             : "在该表现形式下的具体艺术流派"}
                     />
@@ -146,6 +158,69 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
                         <p className="text-[11px] text-muted-foreground">
                             此字段已被系列锁定，无法修改
                         </p>
+                    )}
+
+                    {/* Style Reference Image Uploader */}
+                    {formState.stylePreset === 'use_reference' && !isStyleFieldLocked("stylePreset") && (
+                        <div className="mt-4 border-t pt-4">
+                            <div className="mb-4">
+                                <h4 className="text-sm font-medium mb-1">剧集风格参考图</h4>
+                                <p className="text-xs text-muted-foreground mb-3">
+                                    上传剧集专属的参考图。如未上传，将自动使用系列的参考图。
+                                </p>
+
+                                {linkedSeries && (linkedSeries as any).styleReferenceImages && (
+                                    <div className="mb-3 p-3 bg-muted/50 rounded-lg text-xs flex items-start gap-2">
+                                        <InfoIcon className="h-3.5 w-3.5 mt-0.5 text-blue-500" />
+                                        <div>
+                                            <span className="font-medium">系列继承状态：</span>
+                                            系列已有 {JSON.parse((linkedSeries as any).styleReferenceImages).length} 张参考图。
+                                            {(tryParseImages(formState.styleReferenceImages)?.length || 0) > 0
+                                                ? "当前上传的剧集参考图将优先于系列图使用。"
+                                                : "当前将直接使用系列参考图。"}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            <StyleReferenceUploader
+                                images={tryParseImages(formState.styleReferenceImages) || []}
+                                onUpload={async (file) => {
+                                    setIsUploadingRef(true);
+                                    try {
+                                        const formData = new FormData();
+                                        formData.append("file", file);
+                                        const res = await fetch(`/api/episodes/${episodeId}/style-reference/image`, {
+                                            method: "POST",
+                                            body: formData
+                                        });
+                                        if (!res.ok) throw new Error("Upload failed");
+                                        const data = await res.json();
+                                        updateField("styleReferenceImages", JSON.stringify(data.images));
+                                    } catch (e) {
+                                        toast.error("上传失败");
+                                    } finally {
+                                        setIsUploadingRef(false);
+                                    }
+                                }}
+                                onDelete={async (index) => {
+                                    try {
+                                        const res = await fetch(`/api/episodes/${episodeId}/style-reference/image`, {
+                                            method: "DELETE",
+                                            body: JSON.stringify({ index }),
+                                            headers: { "Content-Type": "application/json" }
+                                        });
+                                        if (!res.ok) throw new Error("Delete failed");
+                                        const data = await res.json();
+                                        updateField("styleReferenceImages", JSON.stringify(data.images));
+                                    } catch (e) {
+                                        toast.error("删除失败");
+                                    }
+                                }}
+                                isUploading={isUploadingRef}
+                                description="上传剧集参考图 (优先级 > 系列参考图)"
+                            />
+                        </div>
                     )}
                 </div>
 

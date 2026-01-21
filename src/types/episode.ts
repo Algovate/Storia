@@ -75,6 +75,7 @@ export interface Episode {
     sanitizationConfig?: EpisodeSanitizationConfig | null; // Episode-level sanitization settings
     productionStrategy?: string | null; // Production strategy (e.g., "cost-saving")
     referenceStrategy?: string | null; // Reference image strategy (e.g., "SINGLE_FRAME", "SMART_GRID")
+    styleReferenceImages?: string | null; // JSON: array of image URLs (priority > Series)
     // Global Style Parameters (match Series for standalone episodes)
     colorPalette?: unknown; // JSON: palette/name/hex[]
     lightingStyle?: string | null; // Preferred lighting description

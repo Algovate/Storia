@@ -12,6 +12,7 @@ interface ChipSelectorProps {
     onChange: (value: string | null) => void;
     allowNull?: boolean;
     note?: string;
+    disabled?: boolean;
 }
 
 export function ChipSelector({
@@ -20,7 +21,8 @@ export function ChipSelector({
     value,
     onChange,
     allowNull,
-    note
+    note,
+    disabled = false
 }: ChipSelectorProps) {
     return (
         <div className="space-y-2">
@@ -32,22 +34,24 @@ export function ChipSelector({
                 {options.map((option) => (
                     <button
                         key={option.value}
-                        onClick={() => onChange(option.value)}
+                        onClick={() => !disabled && onChange(option.value)}
+                        disabled={disabled}
                         className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all ${value === option.value
-                            ? "bg-primary text-primary-foreground shadow-sm"
-                            : "bg-muted/50 hover:bg-muted text-foreground"
-                            }`}
+                                ? "bg-primary text-primary-foreground shadow-sm"
+                                : "bg-muted/50 hover:bg-muted text-foreground"
+                            } ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
                     >
                         {option.label}
                     </button>
                 ))}
                 {allowNull && (
                     <button
-                        onClick={() => onChange(null)}
+                        onClick={() => !disabled && onChange(null)}
+                        disabled={disabled}
                         className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all ${value === null
-                            ? "bg-primary text-primary-foreground shadow-sm"
-                            : "bg-muted/50 hover:bg-muted text-foreground"
-                            }`}
+                                ? "bg-primary text-primary-foreground shadow-sm"
+                                : "bg-muted/50 hover:bg-muted text-foreground"
+                            } ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
                     >
                         默认
                     </button>

@@ -206,7 +206,8 @@ export async function generateLocationImage(
     styleContext?: StyleContext,
     imageGenModel?: string,
     aspectRatio?: string,
-    episodeId?: string
+    episodeId?: string,
+    styleReferenceImages?: string[] // Added: support for multiple style reference images
 ): Promise<ImageGenerationResult> {
     const style = styleContext ? await composeStylePrompt(styleContext) : null;
     const safeName = (await sanitizeGenerationText(locationName)) || locationName;
@@ -221,6 +222,10 @@ Location name: ${safeName}`;
     if (safeDescription) prompt += `\nDescription: ${safeDescription}`;
     if (safeSetting) prompt += `\nLocation type/Setting: ${safeSetting}`;
     if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
+
+    if (styleReferenceImages && styleReferenceImages.length > 0) {
+        prompt += `\n\nSTYLE REFERENCE GUIDELINES:\nThe provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ARTISTIC STYLE REFERENCE ONLY.\nExtract and apply: line weight, coloring technique, shading method, texture style, lighting approach.\nDO NOT copy: location layout, specific architecture, or environment content.\nCreate a completely new location matching the description above, but rendered in the visual style of the reference(s).`;
+    }
 
     if (style) {
         prompt += `\n\nStyle: ${style.positive}.
@@ -237,7 +242,7 @@ Requirements:
 - This location may be reused across multiple scenes, so create a versatile and consistent visual reference
 
 NEGATIVE PROMPT / RESTRICTIONS:
-- ${getStrictNegativePrompt()}
+${styleReferenceImages && styleReferenceImages.length > 0 ? "- DO NOT copy location layout, architecture, or environment content from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference location - only use its artistic style\n" : ""}- ${getStrictNegativePrompt()}
 - NO signs, NO labels
 - ${getStrictNoTextInstruction()}`;
 
@@ -245,8 +250,18 @@ NEGATIVE PROMPT / RESTRICTIONS:
     const targetModel = getTargetModel(imageGenModel);
     const startTime = Date.now();
 
+    // Prepare reference images array
+    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
+        ? styleReferenceImages.map((img, idx) => ({
+            data: img,
+            mimeType: "image/png",
+            label: `style_ref_${idx}`
+        }))
+        : undefined;
+
     const result = await unifiedAI.models.generateImage({
         prompt,
+        referenceImages,
         usageContext: "location_reference",
         modelOverride: targetModel,
         aspectRatio: targetAspectRatio

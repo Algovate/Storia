@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { Laugh, Wand2, Image as ImageIcon, Upload, X, Loader2, Lock, Unlock } from "lucide-react";
 import Image from "next/image";
 import { ChipSelector, Separator, SwitchRow, Button, useToast } from "@/components/ui";
+import { StyleReferenceUploader, type StyleReferenceImage } from "@/components/shared/StyleReferenceUploader";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 import { SORA_STYLES } from "@/lib/video/soraStyles";
 import type { StyleLocks } from "@/types/style";
@@ -16,18 +17,16 @@ interface SeriesStyleSettingsProps {
     onRefreshSeries?: () => void;
 }
 
-interface StyleReferenceImage {
-    imageUrl: string;
-    thumbnailUrl?: string | null;
-}
+
 
 export function SeriesStyleSettings({ formState, updateField, seriesId, onRefreshSeries }: SeriesStyleSettingsProps) {
     const toast = useToast();
-    const fileInputRef = useRef<HTMLInputElement>(null);
     const [styleReferenceImages, setStyleReferenceImages] = useState<StyleReferenceImage[]>([]);
     const [isLoadingImages, setIsLoadingImages] = useState(true);
     const [isUploading, setIsUploading] = useState(false);
-    const [deletingIndex, setDeletingIndex] = useState<number | null>(null);
+
+    // Check if user has selected use_reference preset
+    const isUsingReferencePreset = formState.stylePreset === 'use_reference';
     const [styleLocks, setStyleLocks] = useState<StyleLocks>({
         lockedFields: [],
         allowEpisodeOverride: true,
@@ -73,82 +72,6 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, onRefres
         };
         loadStyleLocks();
     }, [seriesId]);
-
-    const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-        const file = event.target.files?.[0];
-        if (!file) return;
-
-        if (!file.type.startsWith("image/")) {
-            toast.error("请选择图片文件");
-            return;
-        }
-
-        // Check file size (50MB limit)
-        const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
-        if (file.size > MAX_FILE_SIZE) {
-            toast.error(
-                `文件大小超过限制。最大允许 50MB，当前文件大小: ${(file.size / 1024 / 1024).toFixed(2)}MB。请先压缩图片后再上传。`
-            );
-            if (fileInputRef.current) {
-                fileInputRef.current.value = "";
-            }
-            return;
-        }
-
-        setIsUploading(true);
-        try {
-            const formDataToUpload = new FormData();
-            formDataToUpload.append("file", file);
-
-            const res = await fetch(`/api/series/${seriesId}/style-reference/image`, {
-                method: "POST",
-                body: formDataToUpload,
-            });
-
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || "上传失败");
-            }
-
-            const result = await res.json();
-            setStyleReferenceImages(result.images || []);
-            toast.success("风格参考图上传成功");
-            onRefreshSeries?.();
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "上传失败");
-        } finally {
-            setIsUploading(false);
-            if (fileInputRef.current) {
-                fileInputRef.current.value = "";
-            }
-        }
-    };
-
-    const handleDeleteImage = async (index: number) => {
-        if (!confirm("确定要删除这张风格参考图吗？")) return;
-
-        setDeletingIndex(index);
-        try {
-            const image = styleReferenceImages[index];
-            const res = await fetch(`/api/series/${seriesId}/style-reference/image?imageUrl=${encodeURIComponent(image.imageUrl)}`, {
-                method: "DELETE",
-            });
-
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || "删除失败");
-            }
-
-            const result = await res.json();
-            setStyleReferenceImages(result.images || []);
-            toast.success("风格参考图已删除");
-            onRefreshSeries?.();
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "删除失败");
-        } finally {
-            setDeletingIndex(null);
-        }
-    };
 
     const handleStyleLocksUpdate = async (updatedLocks: StyleLocks) => {
         setIsSavingLocks(true);
@@ -237,7 +160,7 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, onRefres
                         value={formState.stylePreset}
                         onChange={(v) => updateField("stylePreset", v)}
                         allowNull
-                        note="该表现类型下的具体流派"
+                        note="选择该表现类型下的具体流派或使用参考图"
                     />
                 )}
 
@@ -333,93 +256,82 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, onRefres
                 </div>
             </div>
 
-            {/* Style Reference Images Section */}
-            <div>
-                <div className="mb-4">
-                    <h3 className="text-lg font-semibold">风格参考图</h3>
-                    <p className="text-sm text-muted-foreground">上传参考图用于统一角色、场景、物品的生成风格（画风、线条、着色方式等）</p>
-                </div>
-
-                <div className="p-6 rounded-xl border bg-card shadow-sm space-y-4">
-                    {/* Upload Button */}
-                    <div className="flex items-center gap-4">
-                        <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept="image/*"
-                            onChange={handleImageUpload}
-                            className="hidden"
-                        />
-                        <Button
-                            onClick={() => fileInputRef.current?.click()}
-                            disabled={isUploading}
-                            variant="outline"
-                            className="flex items-center gap-2"
-                        >
-                            {isUploading ? (
-                                <>
-                                    <Loader2 className="h-4 w-4 animate-spin" />
-                                    上传中...
-                                </>
-                            ) : (
-                                <>
-                                    <Upload className="h-4 w-4" />
-                                    上传参考图
-                                </>
-                            )}
-                        </Button>
-                        <span className="text-sm text-muted-foreground">
-                            支持多张参考图，用于更好地定义风格
-                        </span>
+            {/* Style Reference Images Section - Only show when use_reference preset is selected */}
+            {isUsingReferencePreset && (
+                <div>
+                    <div className="mb-4">
+                        <h3 className="text-lg font-semibold">风格参考图</h3>
+                        <p className="text-sm text-muted-foreground">上传参考图用于统一角色、场景、物品的生成风格（画风、线条、着色方式等）</p>
                     </div>
 
-                    {/* Images Grid */}
-                    {isLoadingImages ? (
-                        <div className="flex items-center justify-center py-8">
-                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                        </div>
-                    ) : styleReferenceImages.length > 0 ? (
-                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                            {styleReferenceImages.map((img, index) => (
-                                <div
-                                    key={index}
-                                    className="relative group aspect-square rounded-lg border border-input bg-muted overflow-hidden"
-                                >
-                                    <Image
-                                        src={img.thumbnailUrl || img.imageUrl}
-                                        alt={`风格参考图 ${index + 1}`}
-                                        fill
-                                        sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
-                                        className="object-cover"
-                                    />
-                                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
-                                        <Button
-                                            variant="destructive"
-                                            size="sm"
-                                            onClick={() => handleDeleteImage(index)}
-                                            disabled={deletingIndex === index}
-                                            className="flex items-center gap-2"
-                                        >
-                                            {deletingIndex === index ? (
-                                                <Loader2 className="h-3 w-3 animate-spin" />
-                                            ) : (
-                                                <X className="h-3 w-3" />
-                                            )}
-                                            删除
-                                        </Button>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <div className="flex flex-col items-center justify-center py-12 text-center border-2 border-dashed border-muted rounded-lg">
-                            <ImageIcon className="h-12 w-12 text-muted-foreground mb-4" />
-                            <p className="text-sm text-muted-foreground mb-2">暂无风格参考图</p>
-                            <p className="text-xs text-muted-foreground">上传参考图以统一生成风格</p>
-                        </div>
-                    )}
+                    <StyleReferenceUploader
+                        images={styleReferenceImages}
+                        isLoading={isLoadingImages}
+                        isUploading={isUploading}
+                        onUpload={async (file) => {
+                            if (!file.type.startsWith("image/")) {
+                                toast.error("请选择图片文件");
+                                return;
+                            }
+
+                            // Check file size (50MB limit)
+                            const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+                            if (file.size > MAX_FILE_SIZE) {
+                                toast.error(`文件大小超过限制 (max 50MB)`);
+                                return;
+                            }
+
+                            setIsUploading(true);
+                            try {
+                                const formDataToUpload = new FormData();
+                                formDataToUpload.append("file", file);
+
+                                const res = await fetch(`/api/series/${seriesId}/style-reference/image`, {
+                                    method: "POST",
+                                    body: formDataToUpload,
+                                });
+
+                                if (!res.ok) {
+                                    const data = await res.json();
+                                    throw new Error(data.error || "上传失败");
+                                }
+
+                                const result = await res.json();
+                                setStyleReferenceImages(result.images || []);
+                                toast.success("风格参考图上传成功");
+
+                                // Auto-clear conflicting stylePreset
+                                if (result.images && result.images.length > 0 && formState.stylePreset && formState.stylePreset !== "use_reference") {
+                                    updateField("stylePreset", null);
+                                    toast.info("已自动清除风格预设（与参考图互斥）");
+                                }
+
+                                onRefreshSeries?.();
+                            } catch (err) {
+                                toast.error("上传失败");
+                            } finally {
+                                setIsUploading(false);
+                            }
+                        }}
+                        onDelete={async (index) => {
+                            if (!confirm("确定要删除这张风格参考图吗？")) return;
+                            try {
+                                const image = styleReferenceImages[index];
+                                const res = await fetch(`/api/series/${seriesId}/style-reference/image?imageUrl=${encodeURIComponent(image.imageUrl)}`, {
+                                    method: "DELETE",
+                                });
+                                if (!res.ok) throw new Error("删除失败");
+                                const result = await res.json();
+                                setStyleReferenceImages(result.images || []);
+                                toast.success("风格参考图已删除");
+                                onRefreshSeries?.();
+                            } catch (err) {
+                                toast.error("删除失败");
+                            }
+                        }}
+                    />
                 </div>
-            </div>
+            )}
 
             {/* Style Locks Configuration Section */}
             <div>
