@@ -849,7 +849,24 @@ export function ResourceLibraryDialog({
                             onRevertToConfirmed={characters.handleRevertToConfirmed}
                             onAddCharacter={() => characters.handleAddCharacter()}
                             onSelect={(char) => setSelectedItem({ ...char, type: "episode-character" })}
+
                             selectedId={selectedItem?.id}
+                            onImageClick={(charId) => {
+                                const char = characters.characters.find(c => c.id === charId);
+                                if (!char?.referenceImages?.length) return;
+
+                                // Logic matching CharacterCard to find display image
+                                const displayImage = [...char.referenceImages]
+                                    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+
+                                if (displayImage?.imageUrl) {
+                                    setLightboxImage({
+                                        src: displayImage.imageUrl,
+                                        alt: char.name,
+                                        title: char.name
+                                    });
+                                }
+                            }}
                         />
                     </div>
                 );

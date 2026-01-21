@@ -223,7 +223,10 @@ export function ResourceCard<T extends Record<string, any>>({
                     {resource.imageUrl && (
                         <div
                             className="relative w-full aspect-video rounded-xl overflow-hidden bg-muted cursor-zoom-in group/image shadow-sm ring-1 ring-border/50"
-                            onClick={onImageClick}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onImageClick?.();
+                            }}
                         >
                             <Image
                                 src={resource.imageUrl}
