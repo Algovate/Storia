@@ -39,8 +39,7 @@ type TaskTypeOption = {
     value: string;
 };
 
-async function getTasks(page: number, filters: TaskFilters) {
-    const skip = (page - 1) * PAGE_SIZE;
+function buildWhereClause(filters: TaskFilters): Prisma.AsyncTaskWhereInput {
     const where: Prisma.AsyncTaskWhereInput = {};
 
     if (filters.status) {
@@ -48,9 +47,15 @@ async function getTasks(page: number, filters: TaskFilters) {
     }
 
     if (filters.type) {
-        // Cast to AsyncTaskType enum if it's a valid value
         where.type = filters.type as AsyncTaskType;
     }
+
+    return where;
+}
+
+async function getTasks(page: number, filters: TaskFilters) {
+    const skip = (page - 1) * PAGE_SIZE;
+    const where = buildWhereClause(filters);
 
     const [tasks, total, statusGroups, typeRows] = await Promise.all([
         prisma.asyncTask.findMany({
@@ -87,7 +92,10 @@ async function getTasks(page: number, filters: TaskFilters) {
     const types = typeRows
         .map((row) => row.type)
         .filter((type): type is AsyncTaskType => type !== null)
-        .map((type) => ({ label: type.replace(/_/g, " "), value: type }))
+        .map((type) => ({
+            label: type.replace(/_/g, " "),
+            value: type,
+        }))
         .sort((a, b) => a.label.localeCompare(b.label));
 
     return { tasks: tasks as unknown as AsyncTask[], total, statusCounts, types };
@@ -115,10 +123,17 @@ export default async function AdminTasksPage({
     const cancelledCount = statusCounts.CANCELLED ?? 0;
     const activeCount = runningCount + pendingCount;
 
-    const kpis: KpiCard[] = [
+    const KPI_CONFIG: Array<{
+        label: string;
+        getValue: (counts: TaskStatusCounts) => number;
+        caption: string;
+        icon: typeof Activity;
+        tone: string;
+        iconTone: string;
+    }> = [
         {
             label: "运行中",
-            value: runningCount,
+            getValue: (counts) => counts.RUNNING ?? 0,
             caption: "实时执行",
             icon: Loader2,
             tone: "border-amber-200/70 bg-amber-50/70",
@@ -126,7 +141,7 @@ export default async function AdminTasksPage({
         },
         {
             label: "等待中",
-            value: pendingCount,
+            getValue: (counts) => counts.PENDING ?? 0,
             caption: "排队任务",
             icon: Clock,
             tone: "border-blue-200/70 bg-blue-50/70",
@@ -134,7 +149,7 @@ export default async function AdminTasksPage({
         },
         {
             label: "成功",
-            value: succeededCount,
+            getValue: (counts) => counts.SUCCEEDED ?? 0,
             caption: "已完成",
             icon: CheckCircle2,
             tone: "border-emerald-200/70 bg-emerald-50/70",
@@ -142,7 +157,7 @@ export default async function AdminTasksPage({
         },
         {
             label: "失败/取消",
-            value: failedCount + cancelledCount,
+            getValue: (counts) => (counts.FAILED ?? 0) + (counts.CANCELLED ?? 0),
             caption: "需要关注",
             icon: XCircle,
             tone: "border-rose-200/70 bg-rose-50/70",
@@ -150,40 +165,47 @@ export default async function AdminTasksPage({
         },
     ];
 
-    const filters = [
-        { label: "全部", value: undefined },
-        { label: "等待中", value: "PENDING" },
-        { label: "运行中", value: "RUNNING" },
-        { label: "成功", value: "SUCCEEDED" },
-        { label: "失败", value: "FAILED" },
-        { label: "已取消", value: "CANCELLED" },
-    ];
+    const kpis: KpiCard[] = KPI_CONFIG.map((config) => ({
+        ...config,
+        value: config.getValue(statusCounts),
+    }));
 
-    const buildFilterUrl = (status?: string, type?: string) => {
+    const STATUS_FILTER_OPTIONS = [
+        { label: "全部", value: undefined as const },
+        { label: "等待中", value: "PENDING" as const },
+        { label: "运行中", value: "RUNNING" as const },
+        { label: "成功", value: "SUCCEEDED" as const },
+        { label: "失败", value: "FAILED" as const },
+        { label: "已取消", value: "CANCELLED" as const },
+    ] as const;
+
+    const STATUS_COUNT_MAP: Record<string, number> = {
+        PENDING: pendingCount,
+        RUNNING: runningCount,
+        SUCCEEDED: succeededCount,
+        FAILED: failedCount,
+        CANCELLED: cancelledCount,
+    };
+
+    const buildFilterUrl = (status?: string, type?: string, targetPage?: number) => {
         const query = new URLSearchParams();
-        if (page > 1) query.set("page", String(page));
+        const pageToUse = targetPage ?? page;
+        if (pageToUse > 1) query.set("page", String(pageToUse));
         if (status) query.set("status", status);
-        if (type) query.set("type", type);
-        return `/admin/tasks${query.toString() ? `?${query.toString()}` : ""}`;
+        if (type) query.set("type", encodeURIComponent(type));
+        const queryString = query.toString();
+        return `/admin/tasks${queryString ? `?${queryString}` : ""}`;
     };
 
     const statusOptions = statusFilter
-        ? filters
-        : filters.map((filter) => ({
-              ...filter,
-              label:
-                  filter.value === "PENDING"
-                      ? `等待中 ${pendingCount}`
-                      : filter.value === "RUNNING"
-                        ? `运行中 ${runningCount}`
-                        : filter.value === "SUCCEEDED"
-                          ? `成功 ${succeededCount}`
-                          : filter.value === "FAILED"
-                            ? `失败 ${failedCount}`
-                            : filter.value === "CANCELLED"
-                              ? `已取消 ${cancelledCount}`
-                              : filter.label,
-          }));
+        ? STATUS_FILTER_OPTIONS
+        : STATUS_FILTER_OPTIONS.map((filter) => {
+              const count = filter.value ? STATUS_COUNT_MAP[filter.value] : undefined;
+              return {
+                  ...filter,
+                  label: count !== undefined ? `${filter.label} ${count}` : filter.label,
+              };
+          });
 
 
     return (
@@ -320,7 +342,7 @@ export default async function AdminTasksPage({
                             size="sm"
                             type="button"
                             disabled={page <= 1}
-                            href={page > 1 ? `/admin/tasks?page=${page - 1}` : undefined}
+                            href={page > 1 ? buildFilterUrl(statusFilter, typeFilter, page - 1) : undefined}
                         >
                             <ChevronLeft className="h-4 w-4 mr-1" />
                             上一页
@@ -330,7 +352,7 @@ export default async function AdminTasksPage({
                             size="sm"
                             type="button"
                             disabled={page >= totalPages}
-                            href={page < totalPages ? `/admin/tasks?page=${page + 1}` : undefined}
+                            href={page < totalPages ? buildFilterUrl(statusFilter, typeFilter, page + 1) : undefined}
                         >
                             下一页
                             <ChevronRight className="h-4 w-4 ml-1" />

@@ -245,58 +245,29 @@ function TaskDetailsPanel({ task, onClose }: { task: AsyncTask; onClose: () => v
 // Badges & Formatters
 // ---------------------------------------------------------------------------
 
+const ACTION_TYPE_CONFIG: Array<{
+    keywords: string[];
+    label: string;
+    className: string;
+}> = [
+    { keywords: ["image"], label: "图像生成", className: "border-emerald-200/70 bg-emerald-50 text-emerald-700" },
+    { keywords: ["video"], label: "视频合成", className: "border-blue-200/70 bg-blue-50 text-blue-700" },
+    { keywords: ["audio", "bgm"], label: "音频处理", className: "border-purple-200/70 bg-purple-50 text-purple-700" },
+    { keywords: ["tts", "voice"], label: "配音生成", className: "border-pink-200/70 bg-pink-50 text-pink-700" },
+    { keywords: ["ai", "analysis"], label: "AI 解析", className: "border-amber-200/70 bg-amber-50 text-amber-700" },
+];
+
 function TaskActionTag({ task }: { task: AsyncTask }) {
     const type = task.type.toLowerCase();
-
-    if (type.includes("image")) {
-        return (
-            <div className="inline-flex items-center gap-1 rounded-full border border-emerald-200/70 bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">
-                <Layers className="h-3 w-3" />
-                图像生成
-            </div>
-        );
-    }
-
-    if (type.includes("video")) {
-        return (
-            <div className="inline-flex items-center gap-1 rounded-full border border-blue-200/70 bg-blue-50 px-2 py-0.5 text-[11px] text-blue-700">
-                <Layers className="h-3 w-3" />
-                视频合成
-            </div>
-        );
-    }
-
-    if (type.includes("audio") || type.includes("bgm")) {
-        return (
-            <div className="inline-flex items-center gap-1 rounded-full border border-purple-200/70 bg-purple-50 px-2 py-0.5 text-[11px] text-purple-700">
-                <Layers className="h-3 w-3" />
-                音频处理
-            </div>
-        );
-    }
-
-    if (type.includes("tts") || type.includes("voice")) {
-        return (
-            <div className="inline-flex items-center gap-1 rounded-full border border-pink-200/70 bg-pink-50 px-2 py-0.5 text-[11px] text-pink-700">
-                <Layers className="h-3 w-3" />
-                配音生成
-            </div>
-        );
-    }
-
-    if (type.includes("ai") || type.includes("analysis")) {
-        return (
-            <div className="inline-flex items-center gap-1 rounded-full border border-amber-200/70 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700">
-                <Layers className="h-3 w-3" />
-                AI 解析
-            </div>
-        );
-    }
+    const config = ACTION_TYPE_CONFIG.find((c) => c.keywords.some((keyword) => type.includes(keyword))) || {
+        label: "任务执行",
+        className: "border-slate-200/70 bg-slate-50 text-slate-600",
+    };
 
     return (
-        <div className="inline-flex items-center gap-1 rounded-full border border-slate-200/70 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600">
+        <div className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]", config.className)}>
             <Layers className="h-3 w-3" />
-            任务执行
+            {config.label}
         </div>
     );
 }
@@ -356,44 +327,59 @@ function TaskDuration({ task }: { task: AsyncTask }) {
     );
 }
 
-function TaskStatusBadge({ status }: { status: string }) {
-    let className = "border-muted-foreground text-muted-foreground";
-    let icon = null;
+const STATUS_CONFIG: Record<string, { className: string; icon: React.ReactNode }> = {
+    PENDING: {
+        className: "border-blue-500/30 text-blue-600 bg-blue-50 dark:bg-blue-950/20",
+        icon: <Clock className="h-3 w-3 mr-1" />,
+    },
+    RUNNING: {
+        className: "border-amber-500/30 text-amber-600 bg-amber-50 dark:bg-amber-950/20",
+        icon: <Loader2 className="h-3 w-3 mr-1 animate-spin" />,
+    },
+    SUCCEEDED: {
+        className: "border-green-500/30 text-green-600 bg-green-50 dark:bg-green-950/20",
+        icon: <CheckCircle2 className="h-3 w-3 mr-1" />,
+    },
+    FAILED: {
+        className: "border-red-500/30 text-red-600 bg-red-50 dark:bg-red-950/20",
+        icon: <XCircle className="h-3 w-3 mr-1" />,
+    },
+    CANCELLED: {
+        className: "border-gray-500/30 text-gray-600 bg-gray-50 dark:bg-gray-950/20",
+        icon: <XCircle className="h-3 w-3 mr-1" />,
+    },
+};
 
-    if (status === "PENDING") {
-        className = "border-blue-500/30 text-blue-600 bg-blue-50 dark:bg-blue-950/20";
-        icon = <Clock className="h-3 w-3 mr-1" />;
-    } else if (status === "RUNNING") {
-        className = "border-amber-500/30 text-amber-600 bg-amber-50 dark:bg-amber-950/20";
-        icon = <Loader2 className="h-3 w-3 mr-1 animate-spin" />;
-    } else if (status === "SUCCEEDED") {
-        className = "border-green-500/30 text-green-600 bg-green-50 dark:bg-green-950/20";
-        icon = <CheckCircle2 className="h-3 w-3 mr-1" />;
-    } else if (status === "FAILED") {
-        className = "border-red-500/30 text-red-600 bg-red-50 dark:bg-red-950/20";
-        icon = <XCircle className="h-3 w-3 mr-1" />;
-    } else if (status === "CANCELLED") {
-        className = "border-gray-500/30 text-gray-600 bg-gray-50 dark:bg-gray-950/20";
-        icon = <XCircle className="h-3 w-3 mr-1" />;
-    }
+function TaskStatusBadge({ status }: { status: string }) {
+    const config = STATUS_CONFIG[status] || {
+        className: "border-muted-foreground text-muted-foreground",
+        icon: null,
+    };
 
     return (
-        <Badge variant="outline" className={cn("text-[10px] font-bold px-1.5 py-0 h-5 flex items-center gap-0.5", className)}>
-            {icon}
+        <Badge variant="outline" className={cn("text-[10px] font-bold px-1.5 py-0 h-5 flex items-center gap-0.5", config.className)}>
+            {config.icon}
             {status}
         </Badge>
     );
 }
 
+const TYPE_COLOR_CONFIG: Array<{
+    keywords: string[];
+    className: string;
+}> = [
+    { keywords: ["image"], className: "border-green-500/30 text-green-600 bg-green-50 dark:bg-green-950/20" },
+    { keywords: ["video"], className: "border-blue-500/30 text-blue-600 bg-blue-50 dark:bg-blue-950/20" },
+    { keywords: ["audio", "bgm"], className: "border-purple-500/30 text-purple-600 bg-purple-50 dark:bg-purple-950/20" },
+    { keywords: ["tts", "voice"], className: "border-pink-500/30 text-pink-600 bg-pink-50 dark:bg-pink-950/20" },
+    { keywords: ["ai", "analysis"], className: "border-amber-500/30 text-amber-600 bg-amber-50 dark:bg-amber-950/20" },
+];
+
 function TaskTypeBadge({ type }: { type: string }) {
     const formatted = type.toUpperCase().replace(/_/g, " ");
-    let className = "border-muted-foreground text-muted-foreground";
-
-    if (type.includes("image")) className = "border-green-500/30 text-green-600 bg-green-50 dark:bg-green-950/20";
-    if (type.includes("video")) className = "border-blue-500/30 text-blue-600 bg-blue-50 dark:bg-blue-950/20";
-    if (type.includes("audio") || type.includes("bgm")) className = "border-purple-500/30 text-purple-600 bg-purple-50 dark:bg-purple-950/20";
-    if (type.includes("tts") || type.includes("voice")) className = "border-pink-500/30 text-pink-600 bg-pink-50 dark:bg-pink-950/20";
-    if (type.includes("ai") || type.includes("analysis")) className = "border-amber-500/30 text-amber-600 bg-amber-50 dark:bg-amber-950/20";
+    const typeLower = type.toLowerCase();
+    const config = TYPE_COLOR_CONFIG.find((c) => c.keywords.some((keyword) => typeLower.includes(keyword)));
+    const className = config?.className || "border-muted-foreground text-muted-foreground";
 
     return (
         <Badge variant="outline" className={cn("text-[10px] font-bold px-1.5 py-0 h-5 truncate max-w-[120px]", className)}>
