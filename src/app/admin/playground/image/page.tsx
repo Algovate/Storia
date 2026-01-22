@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Loader2, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { ModelDefinition } from "../types";
-import { DebugPanel } from "../components/DebugPanel";
 import { Button } from "@/components/ui/Button";
 import Image from "next/image";
 
@@ -15,7 +14,6 @@ export default function ImagePlaygroundPage() {
     const [selectedModel, setSelectedModel] = useState<ModelDefinition | null>(null);
     const [isGenerating, setIsGenerating] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [debugData, setDebugData] = useState<{ request: unknown; response: unknown } | null>(null);
 
     // Image Specific State
     const [prompt, setPrompt] = useState("A cyberpunk cityscape with neon lights, realistic, detailed");
@@ -51,7 +49,6 @@ export default function ImagePlaygroundPage() {
 
         setIsGenerating(true);
         setError(null);
-        setDebugData(null);
         setImageResult(null);
 
         try {
@@ -73,10 +70,6 @@ export default function ImagePlaygroundPage() {
 
             if (!res.ok) {
                 throw new Error(data.error || "Generation failed");
-            }
-
-            if (data.debug) {
-                setDebugData(data.debug);
             }
 
             if (data.type === "image" && data.data) {
@@ -225,17 +218,6 @@ export default function ImagePlaygroundPage() {
                         </div>
                     )}
                 </div>
-
-                {/* Right: Debug (Collapsible/Overlay could be better but let's stick to column for now) */}
-                {/* Actually, let's put debug in a bottom panel or tab if we want to save space, 
-                     but for consistency with previous playground, let's keep a column or make it toggleable 
-                     For now, I'll make it a right column but maybe narrower 
-                  */}
-                {debugData && (
-                    <div className="w-[300px] border-l bg-background shrink-0">
-                        <DebugPanel debugData={debugData} />
-                    </div>
-                )}
             </div>
         </div>
     );

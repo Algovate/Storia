@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/Input";
 import { Loader2, Sparkles, Trash2, MapPin, ArrowRight, ArrowLeft, Merge } from "lucide-react";
 import type { AnalyzedScene } from "@/lib/ai/story/types";

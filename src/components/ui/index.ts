@@ -1,5 +1,5 @@
 export { Button } from "./Button";
-export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "./Card";
+export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "./card";
 export { Input } from "./Input";
 export { Textarea } from "./Textarea";
 export { Badge } from "./Badge";

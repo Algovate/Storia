@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Loader2, ArrowLeft, MessageSquare, Send } from "lucide-react";
 import Link from "next/link";
 import { ModelDefinition } from "../types";
-import { DebugPanel } from "../components/DebugPanel";
 import { Button } from "@/components/ui/Button";
 
 export default function TextPlaygroundPage() {
@@ -14,7 +13,6 @@ export default function TextPlaygroundPage() {
     const [selectedModel, setSelectedModel] = useState<ModelDefinition | null>(null);
     const [isGenerating, setIsGenerating] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [debugData, setDebugData] = useState<{ request: unknown; response: unknown } | null>(null);
 
     // Text Specific State
     const [prompt, setPrompt] = useState("Explain the concept of quantum computing to a 5-year-old.");
@@ -63,7 +61,6 @@ export default function TextPlaygroundPage() {
 
         setIsGenerating(true);
         setError(null);
-        setDebugData(null);
         setTextResult(null);
 
         try {
@@ -85,10 +82,6 @@ export default function TextPlaygroundPage() {
 
             if (!res.ok) {
                 throw new Error(data.error || "Generation failed");
-            }
-
-            if (data.debug) {
-                setDebugData(data.debug);
             }
 
             if (data.type === "text" && data.data) {
@@ -220,13 +213,6 @@ export default function TextPlaygroundPage() {
                         </div>
                     )}
                 </div>
-
-                {/* Right: Debug */}
-                {debugData && (
-                    <div className="w-[300px] border-l bg-background shrink-0">
-                        <DebugPanel debugData={debugData} />
-                    </div>
-                )}
             </div>
         </div>
     );

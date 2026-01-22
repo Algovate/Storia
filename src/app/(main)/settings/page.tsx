@@ -8,7 +8,7 @@ import {
     CardDescription,
     CardHeader,
     CardTitle,
-} from "@/components/ui/Card";
+} from "@/components/ui/card";
 import { Label } from "@/components/ui/Label";
 import { Button } from "@/components/ui/Button";
 

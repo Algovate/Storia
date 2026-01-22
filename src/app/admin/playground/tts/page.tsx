@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Loader2, ArrowLeft, Mic, Play } from "lucide-react";
 import Link from "next/link";
 import { ModelDefinition } from "../types";
-import { DebugPanel } from "../components/DebugPanel";
 import { Button } from "@/components/ui/Button";
 
 export default function TtsPlaygroundPage() {
@@ -14,7 +13,6 @@ export default function TtsPlaygroundPage() {
     const [selectedModel, setSelectedModel] = useState<ModelDefinition | null>(null);
     const [isGenerating, setIsGenerating] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [debugData, setDebugData] = useState<{ request: unknown; response: unknown } | null>(null);
 
     // TTS Specific State
     const [text, setText] = useState("Hello, this is a test of the text to speech capabilities.");
@@ -57,7 +55,6 @@ export default function TtsPlaygroundPage() {
 
         setIsGenerating(true);
         setError(null);
-        setDebugData(null);
         setAudioResult(null);
 
         try {
@@ -78,10 +75,6 @@ export default function TtsPlaygroundPage() {
 
             if (!res.ok) {
                 throw new Error(data.error || "Generation failed");
-            }
-
-            if (data.debug) {
-                setDebugData(data.debug);
             }
 
             if (data.type === "tts" && data.data) {
@@ -218,13 +211,6 @@ export default function TtsPlaygroundPage() {
                         </div>
                     )}
                 </div>
-
-                {/* Right: Debug */}
-                {debugData && (
-                    <div className="w-[300px] border-l bg-background shrink-0">
-                        <DebugPanel debugData={debugData} />
-                    </div>
-                )}
             </div>
         </div>
     );

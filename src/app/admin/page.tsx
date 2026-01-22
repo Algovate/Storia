@@ -1,4 +1,4 @@
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Activity, Users, CheckCircle2, XCircle, LayoutDashboard, Zap } from "lucide-react";
 
 import prisma from "@/lib/infra/db";

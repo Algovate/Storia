@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Image as ImageIcon, Video, Mic, MessageSquare, ArrowRight } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function PlaygroundLandingPage() {
     const categories = [

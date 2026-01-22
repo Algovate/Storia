@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, Clapperboard, ArrowLeft, CheckCircle, Square, CheckSquare } from "lucide-react";
 import type { AnalyzedScene } from "@/lib/ai/story/types";
 import { cn } from "@/lib/infra/utils";

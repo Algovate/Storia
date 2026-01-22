@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Loader2, ArrowLeft, Video, Upload, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { ModelDefinition } from "../types";
-import { DebugPanel } from "../components/DebugPanel";
 import { Button } from "@/components/ui/Button";
 
 export default function VideoPlaygroundPage() {
@@ -14,7 +13,6 @@ export default function VideoPlaygroundPage() {
     const [selectedModel, setSelectedModel] = useState<ModelDefinition | null>(null);
     const [isGenerating, setIsGenerating] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [debugData, setDebugData] = useState<{ request: unknown; response: unknown } | null>(null);
 
     // Video Specific State
     const [prompt, setPrompt] = useState("A cinematic drone shot of a futuristic city");
@@ -84,7 +82,6 @@ export default function VideoPlaygroundPage() {
 
         setIsGenerating(true);
         setError(null);
-        setDebugData(null);
         setVideoResult(null);
 
         try {
@@ -108,10 +105,6 @@ export default function VideoPlaygroundPage() {
 
             if (!res.ok) {
                 throw new Error(data.error || "Generation failed");
-            }
-
-            if (data.debug) {
-                setDebugData(data.debug);
             }
 
             if (data.type === "video" && data.data) {
@@ -244,13 +237,6 @@ export default function VideoPlaygroundPage() {
                         </div>
                     )}
                 </div>
-
-                {/* Right: Debug */}
-                {debugData && (
-                    <div className="w-[300px] border-l bg-background shrink-0">
-                        <DebugPanel debugData={debugData} />
-                    </div>
-                )}
             </div>
         </div>
     );

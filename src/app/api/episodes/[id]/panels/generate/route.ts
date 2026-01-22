@@ -177,19 +177,25 @@ export async function POST(
             } as any : null;
 
             // 4.5. Resolve Scene Reference Image (with fallback to episodeLocation)
-            // For Dry Run: Allow unconfirmed scene reference images (preview only, not actual generation)
-            // For actual generation: Only use confirmed scene reference images (enforced in processSinglePanel)
+            // IMPORTANT: Dry Run must match actual generation logic exactly
+            // Priority: 1. SceneReferenceImage (must be confirmed) > 2. EpisodeLocation.imageUrl
+            // This ensures Dry Run accurately reflects what will be used in actual generation
             let sceneReferenceImageUrl: string | undefined;
             const sceneName = panel.scene?.name || (panel.scene ? `Scene #${panel.scene.order + 1}` : 'unknown');
             
-            // Diagnostic logging for scene reference image resolution
-            // Priority: SceneReferenceImage (confirmed or unconfirmed for dry run) > EpisodeLocation.imageUrl
-            if (panel.scene?.referenceImage?.imageUrl) {
+            // Match the exact logic from processSinglePanel (lines 461-479)
+            if (panel.scene?.referenceImage?.imageUrl && panel.scene.referenceImage.isConfirmed) {
                 sceneReferenceImageUrl = panel.scene.referenceImage.imageUrl;
-                if (panel.scene.referenceImage.isConfirmed) {
-                    console.log(`[panels/generate] [DRY RUN] Using confirmed scene-specific reference image for panel ${panel.id} (scene: "${sceneName}", URL: ${sceneReferenceImageUrl})`);
+                console.log(`[panels/generate] [DRY RUN] Using confirmed scene-specific reference image for panel ${panel.id} (scene: "${sceneName}", URL: ${sceneReferenceImageUrl})`);
+            } else if (panel.scene?.referenceImage?.imageUrl && !panel.scene.referenceImage.isConfirmed) {
+                // Scene reference image exists but is not confirmed - will not be used, try fallback
+                console.log(`[panels/generate] [DRY RUN] Scene reference image exists but is not confirmed for panel ${panel.id} (scene: "${sceneName}") - will not be used, trying episodeLocation fallback`);
+                if (panel.scene?.episodeLocation?.imageUrl) {
+                    sceneReferenceImageUrl = panel.scene.episodeLocation.imageUrl;
+                    const locationName = panel.scene.episodeLocation.name || panel.scene.episodeLocation.setting || 'location';
+                    console.log(`[panels/generate] [DRY RUN] Using episode location reference image for panel ${panel.id} (location: "${locationName}", URL: ${sceneReferenceImageUrl})`);
                 } else {
-                    console.log(`[panels/generate] [DRY RUN] Using unconfirmed scene-specific reference image for panel ${panel.id} (scene: "${sceneName}", URL: ${sceneReferenceImageUrl}) - Note: This is for preview only, actual generation requires confirmation`);
+                    console.log(`[panels/generate] [DRY RUN] No scene reference image available for panel ${panel.id} (scene: "${sceneName}") - SceneReferenceImage is unconfirmed and no EpisodeLocation.imageUrl`);
                 }
             } else if (panel.scene?.episodeLocation?.imageUrl) {
                 sceneReferenceImageUrl = panel.scene.episodeLocation.imageUrl;

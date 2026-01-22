@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { Card } from "@/components/ui/Card";
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/infra/utils";
 import { Button } from "@/components/ui/Button";
 import { MapPin, Image as ImageIcon, Check, ArrowDownToLine, Search } from "lucide-react";
