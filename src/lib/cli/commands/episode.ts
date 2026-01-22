@@ -35,7 +35,7 @@ export async function runEpisodeCommand(episodeId: string, options: EpisodeComma
                 where: { episodeId },
                 select: {
                     rawText: true,
-                    scriptText: true,
+                    storySummary: true,
                     scenes: { select: { id: true } }
                 }
             }),
@@ -111,7 +111,7 @@ export async function runEpisodeCommand(episodeId: string, options: EpisodeComma
             // Story info
             hasStory: !!storyData,
             storyLength: storyData?.rawText.length || 0,
-            hasScript: !!storyData?.scriptText,
+            hasScript: !!storyData?.storySummary, // Keep hasScript name for backward compatibility
 
             // Metadata
             createdAt: episode.createdAt,

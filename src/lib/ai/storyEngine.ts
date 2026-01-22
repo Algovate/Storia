@@ -108,7 +108,7 @@ export async function parseStory(
     panelCountRange?: { min: number; max: number };
     representationType?: RepresentationType;
     seriesContext?: SeriesContext;
-    scriptText?: string;
+    storySummary?: string; // Story summary/outline (not a full script) - used as context for panel generation
     editingBuffer?: number;
   }
 ) {
@@ -126,8 +126,8 @@ export async function parseStory(
 
   logger.info(`[parseStory] Analyzed ${characters.length} characters and ${items.length} items.`);
 
-  // Step 3: Split Scenes (now also generates scriptText)
-  // Use scriptText as input context if available, but splitScenes primary input is "storyText".
+  // Step 3: Split Scenes (now also generates storySummary)
+  // Use storySummary as input context if available, but splitScenes primary input is "storyText".
   // Note: legacy parseStory used storyText input.
   const splitOptions = buildSplitScenesOptions(
     {
@@ -139,11 +139,11 @@ export async function parseStory(
 
   const splitResult = await splitScenes(storyText, splitOptions);
   const scenes = splitResult.scenes;
-  // Use generated scriptText if available, otherwise fallback to provided scriptText or storyText
-  const effectiveScriptText = splitResult.scriptText || options?.scriptText;
+  // Use generated storySummary if available, otherwise fallback to provided storySummary or storyText
+  const effectiveStorySummary = splitResult.storySummary || options?.storySummary;
   logger.info(`[parseStory] Split into ${scenes.length} scenes. Target Duration: ${options?.targetDuration}`); // Added Log
-  if (effectiveScriptText) {
-    logger.info(`[parseStory] Using scriptText from scene splitting (length: ${effectiveScriptText.length})`);
+  if (effectiveStorySummary) {
+    logger.info(`[parseStory] Using storySummary from scene splitting (length: ${effectiveStorySummary.length})`);
   }
 
   // Step 4: Generate Panels for all scenes in a single batch call
@@ -154,7 +154,7 @@ export async function parseStory(
     narrationPreference: options?.narrationPreference,
     targetDuration: options?.targetDuration,
     sceneCount: sceneCount,
-    scriptText: effectiveScriptText,
+    storySummary: effectiveStorySummary,
     storyText: storyText,
     editingBuffer: options?.editingBuffer,
   };

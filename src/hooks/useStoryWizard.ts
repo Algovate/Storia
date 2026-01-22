@@ -13,7 +13,7 @@ export type WizardStep = 1 | 2 | 3;
 export interface WizardState {
     currentStep: WizardStep;
     storyText: string;
-    scriptText?: string; // Generated script text from scene splitting
+    storySummary?: string; // Generated story summary/outline from scene splitting (not a full script)
     // Resource states
     characters: AnalyzedCharacter[];
     locations: AnalyzedLocation[];
@@ -30,7 +30,7 @@ export interface WizardState {
 const initialState: WizardState = {
     currentStep: 1,
     storyText: "",
-    scriptText: undefined,
+    storySummary: undefined,
     characters: [],
     locations: [],
     items: [],
@@ -59,7 +59,7 @@ export function useStoryWizard(episodeId: string) {
         const fetchEpisodeData = async () => {
             try {
                 const result = await apiGet<{
-                    story?: { rawText?: string; scriptText?: string };
+                    story?: { rawText?: string; storySummary?: string };
                     title?: string;
                     description?: string;
                 }>(`/api/episodes/${episodeId}`);
@@ -71,9 +71,9 @@ export function useStoryWizard(episodeId: string) {
                     // Try to finding story content from various sources
                     let content = "";
 
-                    // 1. Try Story model (raw script content) if available
-                    if (data?.story?.rawText || data?.story?.scriptText) {
-                        content = data.story.rawText || data.story.scriptText || "";
+                    // 1. Try Story model (raw story content) if available
+                    if (data?.story?.rawText || data?.story?.storySummary) {
+                        content = data.story.rawText || data.story.storySummary || "";
                     }
                     // 2. Fallback to Episode title/description
                     else if (data?.title || data?.description) {
@@ -171,7 +171,7 @@ export function useStoryWizard(episodeId: string) {
 
     /**
      * Splits the story into scenes based on current context
-     * Updates the scenes state on success, also saves scriptText if generated
+     * Updates the scenes state on success, also saves storySummary if generated
      */
     const splitScenes = useCallback(async () => {
         setState((prev) => ({ ...prev, isSplittingScenes: true, error: null }));
@@ -184,7 +184,7 @@ export function useStoryWizard(episodeId: string) {
             setState((prev) => ({
                 ...prev,
                 scenes: result.scenes,
-                scriptText: result.scriptText,
+                storySummary: result.storySummary,
                 isSplittingScenes: false,
             }));
         } catch (error) {
@@ -212,7 +212,7 @@ export function useStoryWizard(episodeId: string) {
 
             const success = await wizardApi.generatePanels(episodeId, {
                 storyText: state.storyText,
-                scriptText: state.scriptText, // Use generated scriptText if available
+                storySummary: state.storySummary, // Use generated storySummary if available
                 characters: state.characters,
                 scenes: scenesToGenerate,
             });
@@ -227,7 +227,7 @@ export function useStoryWizard(episodeId: string) {
             }));
             return false;
         }
-    }, [episodeId, state.storyText, state.scriptText, state.characters, state.scenes]);
+    }, [episodeId, state.storyText, state.storySummary, state.characters, state.scenes]);
 
     return {
         ...state,

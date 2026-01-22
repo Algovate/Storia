@@ -18,7 +18,7 @@ export interface GeneratePanelsOptions {
     targetDuration?: number; // Total episode target duration, used to estimate panel count per scene
     sceneCount?: number; // Total scenes in episode, to allocate panel budget
     editingBuffer?: number; // Multiplier for generating extra material (e.g., 2.0 = 2x footage)
-    scriptText?: string;
+    storySummary?: string; // Story summary/outline (not a full script) - used as context reference
     storyText?: string; // Original story text
     sceneIndex?: number; // Current scene index (0-based) for progress display
     totalScenes?: number; // Total number of scenes for progress display
@@ -97,11 +97,12 @@ export async function generatePanelsForScene(
     3. Action 描述中涉及角色动作时，请确保符合其性格特征。`;
     }
 
+    // Build story summary context for reference
     let scriptContext = "";
-    const referenceText = options.scriptText || options.storyText;
+    const referenceText = options.storySummary || options.storyText;
     if (referenceText) {
         scriptContext = `
-        **【参考原剧本】**：
+        **【参考故事概要】**：
         ${referenceText.slice(0, 1000)}...
         `;
     }
@@ -282,12 +283,12 @@ export async function generatePanelsForAllScenes(
     3. Action 描述中涉及角色动作时，请确保符合其性格特征。`;
     }
 
-    // Build script context
+    // Build story summary context for reference
     let scriptContext = "";
-    const referenceText = options.scriptText || options.storyText;
+    const referenceText = options.storySummary || options.storyText;
     if (referenceText) {
         scriptContext = `
-    **【参考原剧本】**：
+    **【参考故事概要】**：
     ${referenceText.slice(0, 1000)}...`;
     }
 

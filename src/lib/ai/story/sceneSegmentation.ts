@@ -8,11 +8,11 @@ import { getDetailGuidance, buildToneLine } from "./scriptUtils";
 import type { ScriptDetailLevel } from "@/types/script";
 
 /**
- * Result of scene splitting operation, optionally including script text
+ * Result of scene splitting operation, optionally including story summary
  */
 export interface SplitScenesResult {
     scenes: AnalyzedScene[];
-    scriptText?: string;
+    storySummary?: string; // Story summary/outline (not a full script) - used as context for panel generation
 }
 
 /**
@@ -37,11 +37,11 @@ export interface SplitScenesOptions {
 }
 
 /**
- * Split story into scenes and optionally generate script text in a single operation
+ * Split story into scenes and optionally generate story summary in a single operation
  * 
  * @param storyText - The story text to split
- * @param options - Options for scene splitting and script generation
- * @returns Result containing scenes and optional scriptText
+ * @param options - Options for scene splitting and story summary generation
+ * @returns Result containing scenes and optional storySummary
  */
 export async function splitScenes(
     storyText: string,
@@ -95,12 +95,13 @@ export async function splitScenes(
 
     const parsed = parseJsonFromText(responseText) as { 
         scenes?: AnalyzedScene[];
-        scriptText?: string;
+        scriptText?: string; // Template still uses scriptText, we'll map it to storySummary
     };
     
     // Normalize and return result
+    // Map scriptText from template to storySummary in our interface
     return {
         scenes: parsed.scenes || [],
-        scriptText: parsed.scriptText?.trim() || undefined,
+        storySummary: parsed.scriptText?.trim() || undefined,
     };
 }

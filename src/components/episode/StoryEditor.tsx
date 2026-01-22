@@ -135,7 +135,7 @@ export function StoryEditor({
                 <div className="flex-1 relative overflow-y-auto custom-scrollbar">
                     {viewMode === "text" ? (
                         <ScriptViewer
-                            scriptText={storyEditor.scriptPreview?.scriptText || ""}
+                            scriptText={storyEditor.scriptPreview?.storySummary || ""}
                             className="bg-muted/10 min-h-full"
                         />
                     ) : (

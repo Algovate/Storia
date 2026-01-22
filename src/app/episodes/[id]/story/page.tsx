@@ -109,7 +109,7 @@ export default function StoryPage({ params }: StoryPageProps) {
     const initialScript = useMemo(() => {
         if (!episode?.story) return null;
         return {
-            scriptText: episode.story.scriptText || "",
+            storySummary: episode.story.storySummary || "",
             detailLevel: "medium" as ScriptDetailLevel,
         };
     }, [episode?.story]);

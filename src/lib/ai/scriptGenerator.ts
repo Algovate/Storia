@@ -31,15 +31,15 @@ async function buildScriptPrompt(
 
 
 /**
- * Normalize and validate script result from AI response
+ * Normalize and validate story summary result from AI response
  * 
  * @param parsed - Parsed JSON response from AI
  * @param defaultDetailLevel - Default detail level to use if not provided in response
- * @returns Normalized ScriptResult
+ * @returns Normalized ScriptResult (with storySummary field)
  */
 function normalizeScriptResult(parsed: unknown, defaultDetailLevel: ScriptDetailLevel): ScriptResult {
-  const raw = parsed as { scriptText?: unknown; detailLevel?: unknown };
-  const scriptText = typeof raw?.scriptText === "string"
+  const raw = parsed as { scriptText?: unknown; detailLevel?: unknown }; // Template still uses scriptText
+  const storySummary = typeof raw?.scriptText === "string"
     ? raw.scriptText.trim()
     : "";
   
@@ -48,7 +48,7 @@ function normalizeScriptResult(parsed: unknown, defaultDetailLevel: ScriptDetail
     ? (raw.detailLevel as ScriptDetailLevel)
     : defaultDetailLevel;
 
-  return { scriptText, detailLevel: outputDetailLevel };
+  return { storySummary, detailLevel: outputDetailLevel };
 }
 
 
@@ -121,9 +121,9 @@ export async function generateScript(
 
       const result = normalizeScriptResult(parseJsonFromText(responseText), detailLevel);
 
-      // Validate result quality - only check scriptText
-      if (!result.scriptText || result.scriptText.trim().length === 0) {
-        throw new Error("Generated script has no scriptText");
+      // Validate result quality - only check storySummary
+      if (!result.storySummary || result.storySummary.trim().length === 0) {
+        throw new Error("Generated story summary has no content");
       }
 
       return result;

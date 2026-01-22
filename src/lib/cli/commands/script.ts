@@ -25,7 +25,7 @@ export async function runScriptCommand(episodeId: string, options: ScriptCommand
             include: {
                 story: {
                     select: {
-                        scriptText: true,
+                        storySummary: true,
                     }
                 },
             }
@@ -41,32 +41,32 @@ export async function runScriptCommand(episodeId: string, options: ScriptCommand
             process.exit(1);
         }
 
-        const scriptText = episode.story.scriptText;
+        const storySummary = episode.story.storySummary;
 
-        if (!scriptText) {
-            handleNoData('script', 'No script data found. Run "storia parse" to generate it.');
+        if (!storySummary) {
+            handleNoData('script', 'No story summary found. Run "storia parse" to generate it.');
             process.exit(1);
         }
 
         if (!json) {
             console.log(`Episode: \x1b[36m${episode.name}\x1b[0m`);
-            console.log(`Info:    Length: ${scriptText.length} chars\n`);
+            console.log(`Info:    Length: ${storySummary.length} chars\n`);
         }
 
         // Prepare output data
         const outputData = {
             episodeId,
             episodeName: episode.name,
-            scriptText: scriptText || null,
+            storySummary: storySummary || null,
         };
 
         outputResult(outputData, {
             json,
             output,
             formatter: () => {
-                if (scriptText) {
-                    printSection('SCRIPT TEXT');
-                    console.log(scriptText);
+                if (storySummary) {
+                    printSection('STORY SUMMARY');
+                    console.log(storySummary);
                     console.log();
                 }
             }

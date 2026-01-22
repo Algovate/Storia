@@ -43,7 +43,7 @@ export interface SplitScenesRequest {
  */
 export interface SplitScenesResponse {
     scenes: AnalyzedScene[];
-    scriptText?: string;
+    storySummary?: string; // Story summary/outline (not a full script) - used as context for panel generation
 }
 
 /**
@@ -51,7 +51,7 @@ export interface SplitScenesResponse {
  */
 export interface GeneratePanelsRequest {
     storyText: string;
-    scriptText?: string; // Optional script text (generated from scene splitting)
+    storySummary?: string; // Optional story summary (generated from scene splitting) - used as context reference
     characters: AnalyzedCharacter[];
     scenes: AnalyzedScene[];
 }
@@ -169,12 +169,12 @@ export async function analyzeCharacters(
 }
 
 /**
- * Splits story into scenes (now also generates scriptText)
+ * Splits story into scenes (now also generates storySummary)
  * 
  * @param episodeId - The episode ID
  * @param storyText - The story text to split
  * @param characters - Optional analyzed characters for context
- * @returns Promise resolving to split scenes (scriptText is included in response but not returned for backward compatibility)
+ * @returns Promise resolving to split scenes (storySummary is included in response but not returned for backward compatibility)
  * @throws {WizardApiError} If the API request fails
  */
 export async function splitScenes(
@@ -187,19 +187,19 @@ export async function splitScenes(
 }
 
 /**
- * Splits story into scenes and returns both scenes and scriptText
+ * Splits story into scenes and returns both scenes and storySummary
  * 
  * @param episodeId - The episode ID
  * @param storyText - The story text to split
  * @param characters - Optional analyzed characters for context
- * @returns Promise resolving to split scenes and optional scriptText
+ * @returns Promise resolving to split scenes and optional storySummary
  * @throws {WizardApiError} If the API request fails
  */
 export async function splitScenesWithScript(
     episodeId: string,
     storyText: string,
     characters?: AnalyzedCharacter[]
-): Promise<{ scenes: AnalyzedScene[]; scriptText?: string }> {
+): Promise<{ scenes: AnalyzedScene[]; storySummary?: string }> {
     try {
         const response = await fetch(`/api/episodes/${episodeId}/wizard/split-scenes`, {
             method: "POST",
@@ -222,7 +222,7 @@ export async function splitScenesWithScript(
         const data: SplitScenesResponse = await response.json();
         return {
             scenes: data.scenes || [],
-            scriptText: data.scriptText,
+            storySummary: data.storySummary,
         };
     } catch (error) {
         if (error instanceof WizardApiError) {

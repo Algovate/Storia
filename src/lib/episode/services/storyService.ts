@@ -128,7 +128,7 @@ export class StoryService {
                 const storyData: Parameters<typeof tx.story.create>[0]["data"] = {
                     episodeId,
                     rawText,
-                    scriptText: script?.scriptText || null,
+                    storySummary: script?.storySummary || null,
                 };
                 return await tx.story.create({ data: storyData });
             }, TRANSACTION_TIMEOUTS.QUICK);

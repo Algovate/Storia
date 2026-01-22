@@ -427,7 +427,7 @@ model Story {
   episodeId         String   @unique
   episode           Episode  @relation(fields: [episodeId], references: [id], onDelete: Cascade)
   rawText           String
-  scriptText        String?
+  storySummary      String?  // Story summary/outline (not a full script) - used as context for panel generation
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 

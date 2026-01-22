@@ -6,9 +6,10 @@ import { Button, CompactSelect } from "@/components/ui";
 import {
     FileText, Maximize2, Minimize2,
     Sparkles, Wand2, Loader2, Import,
-    Pencil, Eye
+    Pencil, Eye, ScrollText
 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
+import { FullScriptDialog } from "./FullScriptDialog";
 
 import type { ScriptDetailLevel } from "@/types/script";
 
@@ -77,6 +78,7 @@ export function StoryEditorToolbar({
     } = storyEditor;
 
     const [showSavedHint, setShowSavedHint] = useState(false);
+    const [isFullScriptDialogOpen, setIsFullScriptDialogOpen] = useState(false);
     const wasSavingRef = useRef(false);
 
     useEffect(() => {
@@ -194,10 +196,22 @@ export function StoryEditorToolbar({
                             viewMode === "text" ? "bg-muted text-foreground font-medium" : "text-muted-foreground"
                         )}
                         onClick={() => setViewMode("text")}
-                        title="剧本预览"
+                        title="故事概要预览"
                     >
                         <Eye className="h-3.5 w-3.5 mr-1.5" />
-                        预览
+                        概要
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className={cn(
+                            "h-7 px-3 text-xs text-muted-foreground"
+                        )}
+                        onClick={() => setIsFullScriptDialogOpen(true)}
+                        title="查看完整剧本（从分镜生成）"
+                    >
+                        <ScrollText className="h-3.5 w-3.5 mr-1.5" />
+                        完整剧本
                     </Button>
                 </div>
 
@@ -243,6 +257,13 @@ export function StoryEditorToolbar({
                     {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
                 </Button>
             </div>
+
+            {/* Full Script Dialog */}
+            <FullScriptDialog
+                open={isFullScriptDialogOpen}
+                onOpenChange={setIsFullScriptDialogOpen}
+                episodeId={episodeId}
+            />
         </div>
     );
 }

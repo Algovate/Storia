@@ -223,7 +223,7 @@ export interface Story {
     episodeId: string;
     rawText: string;
     scenes?: Scene[];
-    scriptText?: string | null;
+    storySummary?: string | null; // Story summary/outline (not a full script) - used as context for panel generation
 }
 
 export interface SceneReferenceImage {

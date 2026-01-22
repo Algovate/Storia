@@ -622,7 +622,7 @@ export async function processStoryParsingSync(
                 panelCountRange,
                 representationType: representationType || episode.representationType,
                 seriesContext,
-                scriptText: scriptResult?.scriptText,
+                storySummary: scriptResult?.storySummary,
                 editingBuffer,
             }),
             parseTimeout,
@@ -1076,7 +1076,7 @@ export async function processStoryParsingSync(
             shotTimeline: shotTimelineStats,
             script: scriptResult
                 ? {
-                    scriptText: scriptResult.scriptText,
+                    storySummary: scriptResult.storySummary,
                     detailLevel: scriptResult.detailLevel,
                 }
                 : undefined,

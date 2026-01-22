@@ -29,7 +29,7 @@ export async function POST(
 
         return successResponse({ 
             scenes: result.scenes,
-            scriptText: result.scriptText 
+            storySummary: result.storySummary 
         });
     } catch (error) {
         if (error instanceof Error && error.message === "Episode not found") {

@@ -16,18 +16,18 @@ export interface DetailGuidance {
  */
 const DEFAULT_DETAIL_GUIDANCE: Record<ScriptDetailLevel, DetailGuidance> = {
     low: {
-        minWords: 40,
-        maxWords: 60,
+        minWords: 100,
+        maxWords: 150,
         description: "只保留核心节奏与高阶目标（节奏缓慢，便于快速审阅）。",
     },
     medium: {
-        minWords: 60,
-        maxWords: 80,
+        minWords: 200,
+        maxWords: 300,
         description: "在节奏与细节之间保持平衡，包含关键动作、情绪和少量对话。",
     },
     high: {
-        minWords: 90,
-        maxWords: 120,
+        minWords: 400,
+        maxWords: 600,
         description: "细化到镜头动作、肢体与表情，带有画面构图建议，适用于动作/情绪高潮。",
     },
 };

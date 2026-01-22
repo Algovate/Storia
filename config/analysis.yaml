@@ -41,16 +41,16 @@ ai_analysis:
   # ----------------------------------------------------------------------------
   script_detail_levels:
     low:
-      min_words: 40
-      max_words: 60
+      min_words: 100
+      max_words: 150
       description: "只保留核心节奏与高阶目标（节奏缓慢，便于快速审阅）。"
     medium:
-      min_words: 60
-      max_words: 80
+      min_words: 200
+      max_words: 300
       description: "在节奏与细节之间保持平衡，包含关键动作、情绪和少量对话。"
     high:
-      min_words: 90
-      max_words: 120
+      min_words: 400
+      max_words: 600
       description: "细化到镜头动作、肢体与表情，带有画面构图建议，适用于动作/情绪高潮。"
 
   # ----------------------------------------------------------------------------

@@ -559,7 +559,7 @@ Usage:
   storia <command> <episodeId> [arguments] [options]
 
 查看类命令（只读，不需要 index）:
-  show script <episodeId>          Show scriptText for the episode
+  show script <episodeId>          Show story summary for the episode
   show panels <episodeId>          Show summary of all panels in the episode
   show panel <episodeId> <index>   Show detailed information for specific panel(s)
   show characters <episodeId>      Show all characters in the episode

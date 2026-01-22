@@ -11,7 +11,7 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
-        const { storyText, scriptText, characters, scenes } = await request.json();
+        const { storyText, storySummary, characters, scenes } = await request.json();
 
         if (!storyText || typeof storyText !== "string") {
             return successResponse({ error: "故事内容不能为空" }, 400);
@@ -45,7 +45,7 @@ export async function POST(
                         m.generatePanelsForScene(scene, {
                             characters: characters as AnalyzedCharacter[],
                             storyText: storyText,
-                            scriptText: scriptText, // Use generated scriptText if available
+                            storySummary: storySummary, // Use generated storySummary if available
                             // Optional: Pass target duration or style preference if available in request
                             // For now using defaults
                         })
@@ -64,9 +64,9 @@ export async function POST(
             processedScenes
         );
 
-        // Build script result - use generated scriptText if available, otherwise fallback to storyText
+        // Build script result - use generated storySummary if available, otherwise fallback to storyText
         const scriptResult = {
-            scriptText: scriptText || storyText, // Use generated scriptText if available
+            storySummary: storySummary || storyText, // Use generated storySummary if available
             detailLevel: "medium" as const,
         };
 

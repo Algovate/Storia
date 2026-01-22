@@ -13,7 +13,10 @@ export interface TextRange {
   endChar: number;
 }
 
+/**
+ * Result of story summary generation (not a full script, but a condensed summary for AI context)
+ */
 export interface ScriptResult {
-  scriptText: string;
+  storySummary: string; // Story summary/outline text
   detailLevel: ScriptDetailLevel;
 }
