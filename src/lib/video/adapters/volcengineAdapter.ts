@@ -109,19 +109,21 @@ export class VolcengineAdapter implements VideoAdapter {
                 text: promptText,
             });
 
-            // Add start frame image
-            const startImageUrl = await this.prepareImageUrl(inputs.startImage);
-            if (!startImageUrl) {
-                return {
-                    success: false,
-                    error: `Failed to prepare start image: ${inputs.startImage}`,
-                };
+            // Add start frame image if provided
+            if (inputs.startImage) {
+                const startImageUrl = await this.prepareImageUrl(inputs.startImage);
+                if (!startImageUrl) {
+                    return {
+                        success: false,
+                        error: `Failed to prepare start image: ${inputs.startImage}`,
+                    };
+                }
+                content.push({
+                    type: 'image_url',
+                    image_url: { url: startImageUrl },
+                    role: 'first_frame',
+                });
             }
-            content.push({
-                type: 'image_url',
-                image_url: { url: startImageUrl },
-                role: 'first_frame',
-            });
 
             // Add end frame image if provided AND model supports it
             // Using capabilities registry instead of hardcoded check

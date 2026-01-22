@@ -22,12 +22,14 @@ export class YunwuProvider implements AIProvider {
         // Convert VideoGenerationInput to VideoShotSpec
         const spec: import("@/types/shotSpec").VideoShotSpec = {
             id: 'temp-id',
+            panelId: 'temp-panel-id',
             type: 'video',
+            status: 'pending',
             inputs: {
                 positivePrompt: input.prompt || "",
-                startImage: input.startFrame || input.image,
+                ...(input.startFrame || input.image ? { startImage: input.startFrame || input.image } : {}),
                 // characterReferenceUrl is mapped from characterReference
-                characterReferenceUrl: input.characterReference,
+                ...(input.characterReference ? { characterReferenceUrl: input.characterReference } : {}),
             },
             parameters: {
                 model: (input.modelOverride || 'yunwu-sora-2') as import("@/types/shotSpec").VideoModel,

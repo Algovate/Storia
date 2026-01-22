@@ -462,11 +462,13 @@ export class VolcengineProvider implements AIProvider {
         // This is a bridge between the new UnifiedAI types and the existing video adapter types
         const spec: import("@/types/shotSpec").VideoShotSpec = {
             id: 'temp-id',
+            panelId: 'temp-panel-id',
             type: 'video',
+            status: 'pending',
             inputs: {
                 positivePrompt: input.prompt || "",
-                startImage: input.startFrame || input.image, // Support both new and legacy fields
-                endImage: input.endFrame,
+                ...(input.startFrame || input.image ? { startImage: input.startFrame || input.image } : {}),
+                ...(input.endFrame ? { endImage: input.endFrame } : {}),
             },
             parameters: {
                 model: (input.modelOverride || 'seedance-1-5-pro') as import("@/types/shotSpec").VideoModel,

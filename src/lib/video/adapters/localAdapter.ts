@@ -28,6 +28,14 @@ export class LocalFfmpegAdapter implements VideoAdapter {
             const { startImage } = inputs;
             const { duration, cameraMotion } = parameters;
 
+            // Local FFmpeg adapter requires a start image
+            if (!startImage) {
+                return {
+                    success: false,
+                    error: 'Local FFmpeg adapter requires a start image',
+                };
+            }
+
             // Resolve image path
             const absoluteImagePath = this.resolvePath(startImage);
             if (!fs.existsSync(absoluteImagePath)) {

@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import { Loader2, ArrowLeft, Video, Upload, AlertCircle, X, Music, Clock } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 import { ModelDefinition } from "../types";
 import { Button } from "@/components/ui/Button";
 
@@ -61,7 +62,13 @@ function ImageUploader({ label, value, onChange, onDelete }: {
             >
                 {preview ? (
                     <div className="relative group aspect-video bg-black/5 rounded overflow-hidden">
-                        <img src={preview} alt={label} className="w-full h-full object-contain" />
+                        <Image
+                            src={preview}
+                            alt={label}
+                            fill
+                            className="object-contain"
+                            unoptimized
+                        />
                         <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                             <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>Change</Button>
                         </div>

@@ -48,8 +48,8 @@ export type VideoModel =
  * Video production inputs
  */
 export interface VideoInputs {
-    /** Start frame image URL (required for keyframe constraint) */
-    startImage: string;
+    /** Start frame image URL (optional, for keyframe constraint) */
+    startImage?: string;
     /** End frame image URL (optional, for first-last frame locking) */
     endImage?: string;
     /** Positive prompt describing the motion/action */

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { Button, CompactSelect } from "@/components/ui";
 import {
     FileText, Maximize2, Minimize2,
-    Sparkles, Wand2, Loader2, Import
+    Sparkles, Wand2, Loader2, Import,
+    Pencil, Eye
 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 
@@ -170,6 +171,38 @@ export function StoryEditorToolbar({
 
             {/* Right Section: Secondary Actions */}
             <div className="flex items-center gap-1">
+                {/* View Mode Toggle */}
+                <div className="flex items-center p-1 rounded-lg mr-2">
+                    <Button
+                        variant={viewMode === "enhanced" ? "secondary" : "ghost"}
+                        size="sm"
+                        className={cn(
+                            "h-7 px-3 text-xs",
+                            viewMode === "enhanced" ? "bg-muted text-foreground font-medium" : "text-muted-foreground"
+                        )}
+                        onClick={() => setViewMode("enhanced")}
+                        title="编辑模式"
+                    >
+                        <Pencil className="h-3.5 w-3.5 mr-1.5" />
+                        编辑
+                    </Button>
+                    <Button
+                        variant={viewMode === "text" ? "secondary" : "ghost"}
+                        size="sm"
+                        className={cn(
+                            "h-7 px-3 text-xs",
+                            viewMode === "text" ? "bg-muted text-foreground font-medium" : "text-muted-foreground"
+                        )}
+                        onClick={() => setViewMode("text")}
+                        title="剧本预览"
+                    >
+                        <Eye className="h-3.5 w-3.5 mr-1.5" />
+                        预览
+                    </Button>
+                </div>
+
+                <div className="h-4 w-[1px] bg-border/40 mx-1" />
+
                 {/* AI Assistant */}
                 <Button
                     variant={isSmartAssistantOpen ? "secondary" : "ghost"}

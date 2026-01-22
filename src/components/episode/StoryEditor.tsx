@@ -12,6 +12,7 @@ import { SceneList } from "@/components/episode/SceneList";
 import { ChevronLeft, ChevronRight, Eye, Wand2 } from "lucide-react";
 import { useDebounce } from "@/hooks/useDebounce";
 import { DryRunDialog, type DryRunResult } from "@/components/common/DryRunDialog";
+import { ScriptViewer } from "./ScriptViewer";
 
 interface StoryEditorProps {
     storyEditor: ReturnType<typeof useStoryEditor>;
@@ -46,12 +47,22 @@ export function StoryEditor({
     items = [],
     seriesId,
 }: StoryEditorProps) {
-    // Simplified: Always use workbench mode, no toggle needed
+    // Mode: "text" = Script Preview (Formatted), "enhanced" = Editor (Raw)
+    // Renaming might be confusing, but checking Toolbar implementation:
+    // "text" often implies raw, but here we want to distinguish.
+    // Let's stick to "enhanced" as the Editor (default) and "text" as Script Preview?
+    // Actually, "enhanced" usually means the rich UI.
+    // Let's check how it was initialized: `useState<StoryViewMode>("enhanced")`
+    // I will interpret "enhanced" as the Writing/Editing mode (current default)
+    // and "text" as the Script Preview mode (formatted view).
+    // Or maybe I should rename for clarity: "editor" | "preview"
+    // To minimize breakage, I'll stick to types but maybe rename visually.
+    // Let's re-examine `StoryEditorToolbar` usage.
     const [viewMode, setViewMode] = useState<StoryViewMode>("enhanced");
 
     // Editor state
     const [isRightPanelCollapsed, setIsRightPanelCollapsed] = useState(false);
-    
+
     // Dry Run state
     const [isDryRunOpen, setIsDryRunOpen] = useState(false);
     const [isDryRunLoading, setIsDryRunLoading] = useState(false);
@@ -120,35 +131,42 @@ export function StoryEditor({
             />
 
             <div className="flex-1 flex overflow-hidden">
-                {/* Center: Text Editor */}
+                {/* Center: Text Editor or Script Viewer */}
                 <div className="flex-1 relative overflow-y-auto custom-scrollbar">
-                    <div className={cn(
-                        "max-w-[70ch] mx-auto px-8 md:px-12 py-8 relative"
-                    )}>
-                        <Textarea
-                            ref={(ref) => {
-                                textareaRef.current = ref;
-                                if (ref) {
-                                    updateTextareaHeight();
-                                }
-                            }}
-                            value={storyEditor.storyText}
-                            onChange={(e) => {
-                                storyEditor.setStoryText(e.target.value);
-                            }}
-                            placeholder={STORY_EDITOR_PLACEHOLDER}
-                            className={cn(
-                                "w-full resize-none border-0 focus-visible:ring-0 p-0",
-                                "bg-transparent placeholder:text-muted-foreground/40",
-                                "story-editor-text relative z-0",
-                                "!text-base !leading-[1.8] !tracking-wider",
-                                storyEditor.isFullscreen ? "h-full min-h-[calc(100vh-12rem)]" : "overflow-hidden"
-                            )}
-                            style={!storyEditor.isFullscreen ? { minHeight: '600px' } : undefined}
-                            disabled={storyEditor.isParsing}
-                            spellCheck={false}
+                    {viewMode === "text" ? (
+                        <ScriptViewer
+                            scriptText={storyEditor.scriptPreview?.scriptText || ""}
+                            className="bg-muted/10 min-h-full"
                         />
-                    </div>
+                    ) : (
+                        <div className={cn(
+                            "max-w-[70ch] mx-auto px-8 md:px-12 py-8 relative"
+                        )}>
+                            <Textarea
+                                ref={(ref) => {
+                                    textareaRef.current = ref;
+                                    if (ref) {
+                                        updateTextareaHeight();
+                                    }
+                                }}
+                                value={storyEditor.storyText}
+                                onChange={(e) => {
+                                    storyEditor.setStoryText(e.target.value);
+                                }}
+                                placeholder={STORY_EDITOR_PLACEHOLDER}
+                                className={cn(
+                                    "w-full resize-none border-0 focus-visible:ring-0 p-0",
+                                    "bg-transparent placeholder:text-muted-foreground/40",
+                                    "story-editor-text relative z-0",
+                                    "!text-base !leading-[1.8] !tracking-wider",
+                                    storyEditor.isFullscreen ? "h-full min-h-[calc(100vh-12rem)]" : "overflow-hidden"
+                                )}
+                                style={!storyEditor.isFullscreen ? { minHeight: '600px' } : undefined}
+                                disabled={storyEditor.isParsing}
+                                spellCheck={false}
+                            />
+                        </div>
+                    )}
                 </div>
 
                 {/* Right: Scene List Panel */}

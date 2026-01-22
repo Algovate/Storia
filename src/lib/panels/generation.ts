@@ -458,6 +458,7 @@ export async function processSinglePanel(
     // - SceneReferenceImage: Scene-specific visual composition guide (only when scene needs unique composition)
     let sceneReferenceImageData: string | undefined;
 
+    // Try scene reference image first (if confirmed)
     if (panel.scene?.referenceImage?.imageUrl && panel.scene.referenceImage.isConfirmed) {
         const imageData = await loadImageAsBase64(panel.scene.referenceImage.imageUrl);
         if (imageData) {
@@ -465,9 +466,13 @@ export async function processSinglePanel(
             const sceneName = panel.scene.name || `Scene #${panel.scene.order + 1}`;
             console.log(`[panels/generate] Using specific scene reference image for panel ${panel.id} (scene: "${sceneName}", scene-specific composition)`);
         } else {
-            console.warn(`[panels/generate] Scene reference image file not found for panel ${panel.id} (URL: ${panel.scene.referenceImage.imageUrl}) - generation will continue without it`);
+            console.warn(`[panels/generate] Scene reference image file not found for panel ${panel.id} (URL: ${panel.scene.referenceImage.imageUrl}) - falling back to episode location image`);
+            // Continue to fallback below
         }
-    } else if (panel.scene?.episodeLocation?.imageUrl) {
+    }
+
+    // Fallback to episode location image if scene reference image not available or failed to load
+    if (!sceneReferenceImageData && panel.scene?.episodeLocation?.imageUrl) {
         const imageData = await loadImageAsBase64(panel.scene.episodeLocation.imageUrl);
         if (imageData) {
             sceneReferenceImageData = imageData;
@@ -476,8 +481,10 @@ export async function processSinglePanel(
         } else {
             console.warn(`[panels/generate] Location reference image file not found for panel ${panel.id} (URL: ${panel.scene.episodeLocation.imageUrl}) - generation will continue without it`);
         }
-    } else {
-        // Log diagnostic information when no scene reference is available
+    }
+
+    // Log diagnostic information when no scene reference is available
+    if (!sceneReferenceImageData) {
         const sceneName = panel.scene?.name || (panel.scene ? `Scene #${panel.scene.order + 1}` : 'unknown');
         if (!panel.scene) {
             console.log(`[panels/generate] Panel ${panel.id} has no scene - no scene reference image available`);
