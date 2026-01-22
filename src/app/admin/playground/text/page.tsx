@@ -483,11 +483,36 @@ export default function TextPlaygroundPage() {
                                 </CardHeader>
                                 <CardContent>
                                     <div className="text-sm leading-relaxed whitespace-pre-wrap font-mono bg-muted/30 rounded-md p-4">
-                                        {useJsonMode ? (
-                                            <pre className="text-xs overflow-x-auto">
-                                                {JSON.stringify(JSON.parse(textResult), null, 2)}
-                                            </pre>
-                                        ) : (
+                                        {useJsonMode ? (() => {
+                                            try {
+                                                const parsed = JSON.parse(textResult);
+                                                return (
+                                                    <pre className="text-xs overflow-x-auto">
+                                                        {JSON.stringify(parsed, null, 2)}
+                                                    </pre>
+                                                );
+                                            } catch (parseError) {
+                                                return (
+                                                    <div className="space-y-2">
+                                                        <div className="flex items-start gap-2 p-2 rounded bg-destructive/10 text-destructive text-xs">
+                                                            <XCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                                                            <div>
+                                                                <p className="font-medium">JSON 解析失败</p>
+                                                                <p className="mt-1 text-muted-foreground">
+                                                                    {parseError instanceof Error ? parseError.message : "响应不是有效的 JSON 格式"}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                        <div className="pt-2 border-t">
+                                                            <p className="text-xs text-muted-foreground mb-2">原始响应：</p>
+                                                            <pre className="text-xs overflow-x-auto text-foreground">
+                                                                {textResult}
+                                                            </pre>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            }
+                                        })() : (
                                             textResult
                                         )}
                                     </div>
