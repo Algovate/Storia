@@ -12,7 +12,7 @@ import {
 import { emitBatchProgress } from "@/lib/ws";
 import { getStyleContext } from "@/lib/style/composer";
 import { RepresentationType } from "@/lib/style/profiles";
-import { referenceImagesQuery } from "@/lib/infra/queryBuilders";
+import { referenceImagesQuery, sceneReferenceImageSelect } from "@/lib/infra/queryBuilders";
 
 const generatePanelSchema = z.object({
     panelId: z.string().optional(),
@@ -75,7 +75,9 @@ export async function POST(
                     include: {
                         scene: {
                             include: {
-                                referenceImage: true,
+                                referenceImage: {
+                                    select: sceneReferenceImageSelect,
+                                },
                                 episodeLocation: {
                                     select: {
                                         id: true,
@@ -175,12 +177,36 @@ export async function POST(
             } as any : null;
 
             // 4.5. Resolve Scene Reference Image (with fallback to episodeLocation)
-            // Match the logic from processSinglePanel: prefer confirmed scene reference image, fallback to episodeLocation
+            // For Dry Run: Allow unconfirmed scene reference images (preview only, not actual generation)
+            // For actual generation: Only use confirmed scene reference images (enforced in processSinglePanel)
             let sceneReferenceImageUrl: string | undefined;
-            if (panel.scene?.referenceImage?.imageUrl && panel.scene.referenceImage.isConfirmed) {
+            const sceneName = panel.scene?.name || (panel.scene ? `Scene #${panel.scene.order + 1}` : 'unknown');
+            
+            // Diagnostic logging for scene reference image resolution
+            // Priority: SceneReferenceImage (confirmed or unconfirmed for dry run) > EpisodeLocation.imageUrl
+            if (panel.scene?.referenceImage?.imageUrl) {
                 sceneReferenceImageUrl = panel.scene.referenceImage.imageUrl;
+                if (panel.scene.referenceImage.isConfirmed) {
+                    console.log(`[panels/generate] [DRY RUN] Using confirmed scene-specific reference image for panel ${panel.id} (scene: "${sceneName}", URL: ${sceneReferenceImageUrl})`);
+                } else {
+                    console.log(`[panels/generate] [DRY RUN] Using unconfirmed scene-specific reference image for panel ${panel.id} (scene: "${sceneName}", URL: ${sceneReferenceImageUrl}) - Note: This is for preview only, actual generation requires confirmation`);
+                }
             } else if (panel.scene?.episodeLocation?.imageUrl) {
                 sceneReferenceImageUrl = panel.scene.episodeLocation.imageUrl;
+                const locationName = panel.scene.episodeLocation.name || panel.scene.episodeLocation.setting || 'location';
+                console.log(`[panels/generate] [DRY RUN] Using episode location reference image for panel ${panel.id} (scene: "${sceneName}", location: "${locationName}", URL: ${sceneReferenceImageUrl})`);
+            } else {
+                // No scene reference image available - provide detailed diagnostics
+                if (!panel.scene) {
+                    console.log(`[panels/generate] [DRY RUN] Panel ${panel.id} has no scene - no scene reference image available`);
+                } else if (!panel.scene.referenceImage && !panel.scene.episodeLocation) {
+                    console.log(`[panels/generate] [DRY RUN] No scene reference image for panel ${panel.id} (scene: "${sceneName}") - scene has no SceneReferenceImage and is not linked to an EpisodeLocation`);
+                } else if (!panel.scene.episodeLocation) {
+                    console.log(`[panels/generate] [DRY RUN] No scene reference image for panel ${panel.id} (scene: "${sceneName}") - scene is not linked to an EpisodeLocation`);
+                } else if (!panel.scene.episodeLocation.imageUrl) {
+                    const locationName = panel.scene.episodeLocation.name || panel.scene.episodeLocation.setting || 'location';
+                    console.log(`[panels/generate] [DRY RUN] No scene reference image for panel ${panel.id} (scene: "${sceneName}") - linked location "${locationName}" has no imageUrl`);
+                }
             }
 
             // 5. Resolve Action Semantic

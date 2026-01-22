@@ -9,7 +9,7 @@ import {
     type Base64ImageResult,
 } from "@/lib/image/operations";
 import { analyzeActionSemantic } from "@/lib/story/actionPlanner";
-import { applyComicFX, FXConfig, FXType } from "@/lib/style/comicFxEngine";
+import { applyComicFX, type FXConfig, type FXType } from "@/lib/style/comicFxEngine";
 import { type ConsistencyProfile } from "@/lib/style/consistencyProfiles";
 import { getAIConfig } from "@/lib/config/server";
 import { type StyleContext, shouldAnalyzeAction } from "@/lib/style/composer";
@@ -459,11 +459,38 @@ export async function processSinglePanel(
     let sceneReferenceImageData: string | undefined;
 
     if (panel.scene?.referenceImage?.imageUrl && panel.scene.referenceImage.isConfirmed) {
-        sceneReferenceImageData = await loadImageAsBase64(panel.scene.referenceImage.imageUrl);
-        console.log(`[panels/generate] Using specific scene reference image for panel ${panel.id} (scene-specific composition)`);
+        const imageData = await loadImageAsBase64(panel.scene.referenceImage.imageUrl);
+        if (imageData) {
+            sceneReferenceImageData = imageData;
+            const sceneName = panel.scene.name || `Scene #${panel.scene.order + 1}`;
+            console.log(`[panels/generate] Using specific scene reference image for panel ${panel.id} (scene: "${sceneName}", scene-specific composition)`);
+        } else {
+            console.warn(`[panels/generate] Scene reference image file not found for panel ${panel.id} (URL: ${panel.scene.referenceImage.imageUrl}) - generation will continue without it`);
+        }
     } else if (panel.scene?.episodeLocation?.imageUrl) {
-        sceneReferenceImageData = await loadImageAsBase64(panel.scene.episodeLocation.imageUrl);
-        console.log(`[panels/generate] Using linked location image for panel ${panel.id} (Location: ${panel.scene.episodeLocation.name})`);
+        const imageData = await loadImageAsBase64(panel.scene.episodeLocation.imageUrl);
+        if (imageData) {
+            sceneReferenceImageData = imageData;
+            const locationName = panel.scene.episodeLocation.name || panel.scene.episodeLocation.setting || 'location';
+            console.log(`[panels/generate] Using linked location image for panel ${panel.id} (Location: "${locationName}")`);
+        } else {
+            console.warn(`[panels/generate] Location reference image file not found for panel ${panel.id} (URL: ${panel.scene.episodeLocation.imageUrl}) - generation will continue without it`);
+        }
+    } else {
+        // Log diagnostic information when no scene reference is available
+        const sceneName = panel.scene?.name || (panel.scene ? `Scene #${panel.scene.order + 1}` : 'unknown');
+        if (!panel.scene) {
+            console.log(`[panels/generate] Panel ${panel.id} has no scene - no scene reference image available`);
+        } else if (!panel.scene.referenceImage && !panel.scene.episodeLocation) {
+            console.log(`[panels/generate] No scene reference image for panel ${panel.id} (scene: "${sceneName}") - scene has no SceneReferenceImage and is not linked to an EpisodeLocation`);
+        } else if (panel.scene.referenceImage && !panel.scene.referenceImage.isConfirmed) {
+            console.log(`[panels/generate] No scene reference image for panel ${panel.id} (scene: "${sceneName}") - SceneReferenceImage exists but is not confirmed`);
+        } else if (!panel.scene.episodeLocation) {
+            console.log(`[panels/generate] No scene reference image for panel ${panel.id} (scene: "${sceneName}") - scene is not linked to an EpisodeLocation`);
+        } else if (!panel.scene.episodeLocation.imageUrl) {
+            const locationName = panel.scene.episodeLocation.name || panel.scene.episodeLocation.setting || 'location';
+            console.log(`[panels/generate] No scene reference image for panel ${panel.id} (scene: "${sceneName}") - linked location "${locationName}" has no imageUrl`);
+        }
     }
 
     // Build Scene Context
