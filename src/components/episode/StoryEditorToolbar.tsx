@@ -50,6 +50,8 @@ const DETAIL_LEVEL_OPTIONS = [
     { value: "high", label: "高 - 动作/情绪", description: "详细解析，包含镜头和情绪提示" },
 ];
 
+const MIN_STORY_TEXT_LENGTH = 10;
+
 export function StoryEditorToolbar({
     episodeId,
     storyEditor,
@@ -156,7 +158,7 @@ export function StoryEditorToolbar({
                 {/* Parse Button - Primary Action */}
                 <Button
                     onClick={handleParse}
-                    disabled={isParsing || storyText.length < 10}
+                    disabled={isParsing || storyText.length < MIN_STORY_TEXT_LENGTH}
                     size="sm"
                     className="h-8 text-xs bg-primary hover:bg-primary/90 px-4"
                 >

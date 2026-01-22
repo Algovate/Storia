@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui";
 import { Loader2, Download, X } from "lucide-react";
-import { cn } from "@/lib/infra/utils";
+import { useFullScript } from "@/hooks/useFullScript";
+import { downloadTextFile } from "@/lib/utils/fileDownload";
 
 interface FullScriptDialogProps {
     open: boolean;
@@ -13,59 +14,25 @@ interface FullScriptDialogProps {
 }
 
 export function FullScriptDialog({ open, onOpenChange, episodeId }: FullScriptDialogProps) {
-    const [script, setScript] = useState<string | null>(null);
-    const [isLoading, setIsLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [panelCount, setPanelCount] = useState<number>(0);
-    const [sceneCount, setSceneCount] = useState<number>(0);
+    const { data, isLoading, error, fetchScript, reset } = useFullScript({
+        episodeId,
+        groupByScene: true,
+        includeSceneInfo: true,
+        includeCameraInfo: true,
+        includeDuration: true,
+    });
 
     useEffect(() => {
         if (open && episodeId) {
             fetchScript();
         } else {
-            // Reset state when dialog closes
-            setScript(null);
-            setError(null);
-            setPanelCount(0);
-            setSceneCount(0);
+            reset();
         }
-    }, [open, episodeId]);
-
-    const fetchScript = async () => {
-        setIsLoading(true);
-        setError(null);
-        try {
-            const response = await fetch(`/api/episodes/${episodeId}/script/generate?groupByScene=true&includeSceneInfo=true&includeCameraInfo=true&includeDuration=true`);
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.error || "生成剧本失败");
-            }
-
-            setScript(data.script || "");
-            setPanelCount(data.panelCount || 0);
-            setSceneCount(data.sceneCount || 0);
-        } catch (err) {
-            const message = err instanceof Error ? err.message : "生成剧本时发生错误";
-            setError(message);
-            console.error("Failed to generate script:", err);
-        } finally {
-            setIsLoading(false);
-        }
-    };
+    }, [open, episodeId, fetchScript, reset]);
 
     const handleDownload = () => {
-        if (!script) return;
-
-        const blob = new Blob([script], { type: "text/plain;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `episode-${episodeId}-script.txt`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        if (!data?.script) return;
+        downloadTextFile(data.script, `episode-${episodeId}-script.txt`);
     };
 
     return (
@@ -83,10 +50,10 @@ export function FullScriptDialog({ open, onOpenChange, episodeId }: FullScriptDi
                             <X className="h-4 w-4" />
                         </Button>
                     </div>
-                    {(panelCount > 0 || sceneCount > 0) && (
+                    {data && (data.sceneCount > 0 || data.panelCount > 0) && (
                         <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
-                            {sceneCount > 0 && <span>{sceneCount} 个场景</span>}
-                            {panelCount > 0 && <span>{panelCount} 个分镜</span>}
+                            {data.sceneCount > 0 && <span>{data.sceneCount} 个场景</span>}
+                            {data.panelCount > 0 && <span>{data.panelCount} 个分镜</span>}
                         </div>
                     )}
                 </DialogHeader>
@@ -112,11 +79,11 @@ export function FullScriptDialog({ open, onOpenChange, episodeId }: FullScriptDi
                                 </Button>
                             </div>
                         </div>
-                    ) : script ? (
+                    ) : data?.script ? (
                         <div className="flex-1 overflow-y-auto custom-scrollbar bg-white dark:bg-zinc-950">
                             <div className="max-w-[900px] mx-auto py-8 px-12">
                                 <pre className="whitespace-pre-wrap font-mono text-sm leading-relaxed text-foreground/90">
-                                    {script}
+                                    {data.script}
                                 </pre>
                             </div>
                         </div>
@@ -150,7 +117,7 @@ export function FullScriptDialog({ open, onOpenChange, episodeId }: FullScriptDi
                                     "刷新"
                                 )}
                             </Button>
-                            {script && (
+                            {data?.script && (
                                 <Button
                                     onClick={handleDownload}
                                     variant="default"
