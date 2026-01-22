@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { Loader2, ArrowLeft, Video, Upload, AlertCircle, X, Music, Clock } from "lucide-react";
+import { Loader2, ArrowLeft, Video, Upload, AlertCircle, X, Music, Clock, Monitor, Maximize2 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { ModelDefinition } from "../types";
@@ -16,6 +16,7 @@ interface CapabilityProps {
     maxDuration?: number;
     supportedDurations?: number[];
     supportedAspectRatios?: string[];
+    resolutions?: string[];
 }
 
 // Simple Image Uploader Component
@@ -108,8 +109,15 @@ export default function VideoPlaygroundPage() {
     const [endFrame, setEndFrame] = useState<string | null>(null);
     const [characterRef, setCharacterRef] = useState<string | null>(null);
     const [duration, setDuration] = useState<number>(5);
+    const [aspectRatio, setAspectRatio] = useState<string>("16:9");
+    const [resolution, setResolution] = useState<string>("720p");
     const [withAudio, setWithAudio] = useState(false);
     const [videoResult, setVideoResult] = useState<{ videoData?: string; mimeType?: string; taskId?: string } | null>(null);
+
+    // Get capabilities from selected model
+    const caps = (selectedModel?.detailedCapabilities as CapabilityProps) || {};
+    const supportedAspectRatios = caps.supportedAspectRatios?.length ? caps.supportedAspectRatios : ["16:9", "9:16", "1:1"];
+    const resolutions = caps.resolutions?.length ? caps.resolutions : ["720p"];
 
     // Polling
     useEffect(() => {
@@ -118,12 +126,6 @@ export default function VideoPlaygroundPage() {
         if (videoResult?.taskId && !videoResult.videoData) {
             pollInterval = setInterval(async () => {
                 // In a real implementation this would check status API
-                // For this playground logic, we might need a status endpoint
-                // But for now, since previous implementation didn't have one exposed in this file,
-                // we'll assume the generate call waits OR we rely on what the API returns.
-                // If API returns taskId, we probably need to check status.
-                // However, without a dedicated status checking component here, 
-                // we might just display "Processing Task ID..."
             }, 2000);
         }
 
@@ -153,14 +155,27 @@ export default function VideoPlaygroundPage() {
         fetchModels();
     }, []);
 
-    // Set default duration when model changes
+    // Reset settings when model changes
     useEffect(() => {
         if (selectedModel && selectedModel.detailedCapabilities) {
-            const caps = selectedModel.detailedCapabilities as CapabilityProps;
-            if (caps.supportedDurations && caps.supportedDurations.length > 0) {
-                setDuration(caps.supportedDurations[0]);
-            } else if (caps.maxDuration) {
-                setDuration(Math.min(5, caps.maxDuration)); // Default to 5 or max
+            const modelCaps = selectedModel.detailedCapabilities as CapabilityProps;
+            // Set default duration
+            if (modelCaps.supportedDurations && modelCaps.supportedDurations.length > 0) {
+                setDuration(modelCaps.supportedDurations[0]);
+            } else if (modelCaps.maxDuration) {
+                setDuration(Math.min(5, modelCaps.maxDuration));
+            }
+            // Set default aspect ratio
+            if (modelCaps.supportedAspectRatios && modelCaps.supportedAspectRatios.length > 0) {
+                setAspectRatio(modelCaps.supportedAspectRatios[0]);
+            } else {
+                setAspectRatio("16:9");
+            }
+            // Set default resolution
+            if (modelCaps.resolutions && modelCaps.resolutions.length > 0) {
+                setResolution(modelCaps.resolutions[0]);
+            } else {
+                setResolution("720p");
             }
         }
     }, [selectedModel]);
@@ -173,11 +188,13 @@ export default function VideoPlaygroundPage() {
         setVideoResult(null);
 
         try {
-            const requestBody: any = {
+            const requestBody: Record<string, unknown> = {
                 modelId: selectedModel.id,
                 modelType: "video",
                 prompt,
                 duration,
+                aspectRatio,
+                resolution,
                 withAudio,
             };
 
@@ -210,7 +227,13 @@ export default function VideoPlaygroundPage() {
         }
     };
 
-    const caps = (selectedModel?.detailedCapabilities as CapabilityProps) || {};
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center min-h-screen">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen bg-background flex flex-col h-screen overflow-hidden">
@@ -282,6 +305,50 @@ export default function VideoPlaygroundPage() {
                             />
                         )}
 
+                        {/* Aspect Ratio Selector */}
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium flex items-center gap-2">
+                                <Maximize2 className="w-3.5 h-3.5" /> Aspect Ratio
+                            </label>
+                            <div className="flex flex-wrap gap-2">
+                                {supportedAspectRatios.map((ratio) => (
+                                    <button
+                                        key={ratio}
+                                        onClick={() => setAspectRatio(ratio)}
+                                        className={`px-3 py-1.5 rounded-md text-xs border transition-colors ${aspectRatio === ratio
+                                            ? "bg-primary text-primary-foreground border-primary"
+                                            : "bg-background hover:bg-muted"
+                                            }`}
+                                    >
+                                        {ratio}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Resolution Selector - Only show if multiple resolutions */}
+                        {resolutions.length > 1 && (
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium flex items-center gap-2">
+                                    <Monitor className="w-3.5 h-3.5" /> Resolution
+                                </label>
+                                <div className="flex flex-wrap gap-2">
+                                    {resolutions.map((res) => (
+                                        <button
+                                            key={res}
+                                            onClick={() => setResolution(res)}
+                                            className={`px-3 py-1.5 rounded-md text-xs border transition-colors ${resolution === res
+                                                ? "bg-primary text-primary-foreground border-primary"
+                                                : "bg-background hover:bg-muted"
+                                                }`}
+                                        >
+                                            {res}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
                         {/* Duration Selector */}
                         <div className="space-y-2">
                             <label className="text-sm font-medium flex items-center gap-2">
@@ -294,8 +361,8 @@ export default function VideoPlaygroundPage() {
                                             key={d}
                                             onClick={() => setDuration(d)}
                                             className={`px-3 py-1.5 rounded-md text-xs border transition-colors ${duration === d
-                                                    ? "bg-primary text-primary-foreground border-primary"
-                                                    : "bg-background hover:bg-muted"
+                                                ? "bg-primary text-primary-foreground border-primary"
+                                                : "bg-background hover:bg-muted"
                                                 }`}
                                         >
                                             {d}s

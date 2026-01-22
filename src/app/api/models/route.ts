@@ -44,6 +44,7 @@ function getVideoCapabilities(modelId: string): Record<string, unknown> {
     return {
         supportsStartFrame: caps.supportsStartFrame,
         supportsEndFrame: caps.supportsEndFrame,
+        supportsCharacterRef: caps.supportsCharacterRef,
         minDuration: caps.minDuration,
         maxDuration: caps.maxDuration,
         supportedDurations: caps.supportedDurations,
@@ -124,9 +125,9 @@ function getTextCapabilities(modelConfig: ModelConfig): Record<string, unknown> 
 function enrichModelWithCapabilities(model: ModelDefinition): ModelWithCapabilities {
     const config = getModelsConfig();
     const modelConfig = getModelConfigByType(config, model.type, model.id);
-    
+
     let detailedCapabilities: Record<string, unknown> | undefined;
-    
+
     try {
         switch (model.type) {
             case "image":
@@ -155,8 +156,8 @@ function enrichModelWithCapabilities(model: ModelDefinition): ModelWithCapabilit
 
     return {
         ...model,
-        detailedCapabilities: detailedCapabilities && Object.keys(detailedCapabilities).length > 0 
-            ? detailedCapabilities 
+        detailedCapabilities: detailedCapabilities && Object.keys(detailedCapabilities).length > 0
+            ? detailedCapabilities
             : undefined,
     };
 }
@@ -170,12 +171,12 @@ export async function GET(request: NextRequest) {
     // If active filtering is requested (default for UI)
     if (!admin) {
         let models = getActiveModels(type || undefined);
-        
+
         // Add detailed capabilities if requested
         if (withCapabilities) {
             models = models.map(enrichModelWithCapabilities);
         }
-        
+
         return NextResponse.json({ models });
     }
 

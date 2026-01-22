@@ -12,15 +12,23 @@ const testSchema = z.object({
     prompt: z.string().optional(),
     text: z.string().optional(),
     aspectRatio: z.string().optional(),
+    negativePrompt: z.string().optional(),
     temperature: z.number().optional(),
     maxTokens: z.number().optional(),
     voiceId: z.string().optional(),
+    // Image specific
+    referenceImages: z.array(z.object({
+        data: z.string(),
+        mimeType: z.string().optional(),
+        label: z.string().optional(),
+    })).optional(),
     // Video specific
     imageUrl: z.string().optional(),
     startFrame: z.string().optional(),
     endFrame: z.string().optional(),
     characterReference: z.string().optional(),
     duration: z.number().optional(),
+    resolution: z.string().optional(),
     withAudio: z.boolean().optional(),
 });
 
@@ -41,10 +49,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                 }
 
                 try {
+                    // Prepare reference images if provided
+                    const referenceImages = params.referenceImages?.map(ref => ({
+                        data: ref.data.includes(',') ? ref.data.split(',')[1] : ref.data, // Strip data URL prefix if present
+                        mimeType: ref.mimeType,
+                        label: ref.label,
+                    }));
+
                     const result = await unifiedAI.models.generateImage({
                         prompt: params.prompt,
                         aspectRatio: params.aspectRatio || "1:1",
                         modelOverride: modelId,
+                        referenceImages,
                     });
 
                     return NextResponse.json({
@@ -184,13 +200,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
             case "video": {
                 try {
+                    // Process frame data - strip data URL prefix if present
+                    const processImage = (img: string | undefined) => {
+                        if (!img) return undefined;
+                        return img.includes(',') ? img.split(',')[1] : img;
+                    };
+
                     const result = await unifiedAI.models.generateVideo({
                         prompt: params.prompt || "",
-                        image: params.imageUrl, // Map legacy field if present (though we don't have it in schema yet, let's assume raw body property or ignored)
-                        // Actually we need to extend testSchema to support new video params
-                        // For now, let's just pass what we have
+                        startFrame: processImage(params.startFrame),
+                        endFrame: processImage(params.endFrame),
+                        characterReference: processImage(params.characterReference),
+                        duration: params.duration,
+                        aspectRatio: params.aspectRatio,
+                        resolution: params.resolution as "720p" | "1080p" | undefined,
+                        withAudio: params.withAudio,
                         modelOverride: modelId,
-                        // We need to parse more params from body if we want rich video support
                     });
 
                     return NextResponse.json({

@@ -1,11 +1,147 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Loader2, ArrowLeft } from "lucide-react";
+import { useEffect, useState, useRef } from "react";
+import { Loader2, ArrowLeft, Upload, AlertCircle, X, Image as ImageIcon, Plus } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 import { ModelDefinition } from "../types";
 import { Button } from "@/components/ui/Button";
-import Image from "next/image";
+
+interface ImageCapabilityProps {
+    supportsAspectRatio?: boolean;
+    supportsResolution?: boolean;
+    supportsReferenceImages?: boolean;
+    maxReferenceImages?: number;
+    defaultAspectRatio?: string;
+    supportedAspectRatios?: string[];
+}
+
+// Reusable Image Uploader Component (from video playground pattern)
+function ImageUploader({ label, value, onChange, onDelete }: {
+    label: string,
+    value: string | null,
+    onChange: (val: string) => void,
+    onDelete?: () => void
+}) {
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [preview, setPreview] = useState<string | null>(value);
+
+    useEffect(() => {
+        setPreview(value);
+    }, [value]);
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            const result = reader.result as string;
+            setPreview(result);
+            onChange(result);
+        };
+        reader.readAsDataURL(file);
+    };
+
+    return (
+        <div className="space-y-2">
+            <div className="flex justify-between items-center">
+                <label className="text-sm font-medium">{label}</label>
+                {value && onDelete && (
+                    <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive" onClick={onDelete}>
+                        <X className="h-3 w-3" />
+                    </Button>
+                )}
+            </div>
+
+            <div
+                className={`relative border-2 border-dashed rounded-lg p-4 transition-colors ${preview ? 'border-primary/50 bg-primary/5' : 'border-muted-foreground/20 hover:border-primary/50'
+                    }`}
+            >
+                {preview ? (
+                    <div className="relative group aspect-square bg-black/5 rounded overflow-hidden">
+                        <Image
+                            src={preview}
+                            alt={label}
+                            fill
+                            className="object-contain"
+                            unoptimized
+                        />
+                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>Change</Button>
+                        </div>
+                    </div>
+                ) : (
+                    <div
+                        className="flex flex-col items-center justify-center cursor-pointer py-4"
+                        onClick={() => fileInputRef.current?.click()}
+                    >
+                        <Upload className="h-8 w-8 text-muted-foreground mb-2 opacity-50" />
+                        <p className="text-xs text-muted-foreground text-center">Click to upload</p>
+                    </div>
+                )}
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleFileChange}
+                />
+            </div>
+        </div>
+    );
+}
+
+// Compact reference image slot
+function ReferenceImageSlot({ index, value, onChange, onDelete }: {
+    index: number,
+    value: string | null,
+    onChange: (val: string) => void,
+    onDelete: () => void
+}) {
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            onChange(reader.result as string);
+        };
+        reader.readAsDataURL(file);
+    };
+
+    return (
+        <div className="relative group">
+            {value ? (
+                <div className="relative w-20 h-20 rounded-lg overflow-hidden border-2 border-primary/30 bg-muted">
+                    <Image src={value} alt={`Reference ${index + 1}`} fill className="object-cover" unoptimized />
+                    <button
+                        onClick={onDelete}
+                        className="absolute top-1 right-1 w-5 h-5 bg-black/60 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                        <X className="w-3 h-3 text-white" />
+                    </button>
+                </div>
+            ) : (
+                <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-20 h-20 rounded-lg border-2 border-dashed border-muted-foreground/30 hover:border-primary/50 flex items-center justify-center transition-colors"
+                >
+                    <Plus className="w-5 h-5 text-muted-foreground/50" />
+                </button>
+            )}
+            <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleFileChange}
+            />
+        </div>
+    );
+}
 
 export default function ImagePlaygroundPage() {
     // Shared State
@@ -19,7 +155,13 @@ export default function ImagePlaygroundPage() {
     const [prompt, setPrompt] = useState("A cyberpunk cityscape with neon lights, realistic, detailed");
     const [negativePrompt, setNegativePrompt] = useState("");
     const [aspectRatio, setAspectRatio] = useState("16:9");
+    const [referenceImages, setReferenceImages] = useState<(string | null)[]>([null]);
     const [imageResult, setImageResult] = useState<{ imageData: string; mimeType: string } | null>(null);
+
+    // Get capabilities from selected model
+    const caps = (selectedModel?.detailedCapabilities as ImageCapabilityProps) || {};
+    const maxRefs = caps.maxReferenceImages || 5;
+    const supportedAspectRatios = caps.supportedAspectRatios?.length ? caps.supportedAspectRatios : ["1:1", "16:9", "9:16", "4:3", "3:4"];
 
     useEffect(() => {
         const fetchModels = async () => {
@@ -44,6 +186,34 @@ export default function ImagePlaygroundPage() {
         fetchModels();
     }, []);
 
+    // Reset aspect ratio when model changes
+    useEffect(() => {
+        if (selectedModel && caps.defaultAspectRatio) {
+            setAspectRatio(caps.defaultAspectRatio);
+        }
+    }, [selectedModel, caps.defaultAspectRatio]);
+
+    // Manage reference images array
+    const updateReferenceImage = (index: number, value: string | null) => {
+        const newRefs = [...referenceImages];
+        newRefs[index] = value;
+
+        // Add empty slot if we filled the last one and haven't hit max
+        if (value && index === newRefs.length - 1 && newRefs.length < maxRefs) {
+            newRefs.push(null);
+        }
+
+        setReferenceImages(newRefs);
+    };
+
+    const deleteReferenceImage = (index: number) => {
+        const newRefs = referenceImages.filter((_, i) => i !== index);
+        if (newRefs.length === 0 || newRefs.every(r => r !== null)) {
+            newRefs.push(null);
+        }
+        setReferenceImages(newRefs);
+    };
+
     const handleGenerate = async () => {
         if (!selectedModel) return;
 
@@ -52,13 +222,22 @@ export default function ImagePlaygroundPage() {
         setImageResult(null);
 
         try {
-            const requestBody = {
+            // Collect valid reference images
+            const validRefs = referenceImages
+                .filter((r): r is string => r !== null)
+                .map(r => ({ data: r }));
+
+            const requestBody: Record<string, unknown> = {
                 modelId: selectedModel.id,
                 modelType: selectedModel.type,
                 prompt,
                 negativePrompt,
                 aspectRatio,
             };
+
+            if (validRefs.length > 0 && caps.supportsReferenceImages) {
+                requestBody.referenceImages = validRefs;
+            }
 
             const res = await fetch("/api/admin/playground/test", {
                 method: "POST",
@@ -151,16 +330,41 @@ export default function ImagePlaygroundPage() {
                             />
                         </div>
 
+                        {/* Reference Images - Only show if model supports it */}
+                        {caps.supportsReferenceImages && (
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium flex items-center gap-2">
+                                    <ImageIcon className="w-3.5 h-3.5" />
+                                    Reference Images
+                                    <span className="text-xs text-muted-foreground font-normal">
+                                        (max {maxRefs})
+                                    </span>
+                                </label>
+                                <div className="flex flex-wrap gap-2">
+                                    {referenceImages.slice(0, maxRefs).map((ref, i) => (
+                                        <ReferenceImageSlot
+                                            key={i}
+                                            index={i}
+                                            value={ref}
+                                            onChange={(val) => updateReferenceImage(i, val)}
+                                            onDelete={() => deleteReferenceImage(i)}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Aspect Ratio - Dynamic based on model */}
                         <div className="space-y-2">
                             <label className="text-sm font-medium">Aspect Ratio</label>
                             <div className="grid grid-cols-3 gap-2">
-                                {["1:1", "16:9", "9:16", "4:3", "3:4"].map((ratio) => (
+                                {supportedAspectRatios.map((ratio) => (
                                     <button
                                         key={ratio}
                                         onClick={() => setAspectRatio(ratio)}
-                                        className={`px-3 py-2 rounded-md text-xs border ${aspectRatio === ratio
-                                                ? "bg-primary text-primary-foreground border-primary"
-                                                : "bg-background hover:bg-muted"
+                                        className={`px-3 py-2 rounded-md text-xs border transition-colors ${aspectRatio === ratio
+                                            ? "bg-primary text-primary-foreground border-primary"
+                                            : "bg-background hover:bg-muted"
                                             }`}
                                     >
                                         {ratio}
@@ -186,8 +390,9 @@ export default function ImagePlaygroundPage() {
                         </Button>
 
                         {error && (
-                            <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm">
-                                {error}
+                            <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex gap-2 items-start">
+                                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                                <span>{error}</span>
                             </div>
                         )}
                     </div>
@@ -220,13 +425,5 @@ export default function ImagePlaygroundPage() {
                 </div>
             </div>
         </div>
-    );
-}
-
-function ImageIcon({ className }: { className?: string }) {
-    return (
-        <svg className={className} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Zm10.5-11.25h.008v.008h-.008V8.25Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
-        </svg>
     );
 }
