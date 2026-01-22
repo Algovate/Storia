@@ -1,10 +1,10 @@
 
-import { AIProvider, GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput } from "./types";
+import type { GenerateContentResponse } from "@google/genai";
+import type { AIProvider, GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput } from "./types";
 import { genAI, extractImageFromResponse, buildContentArray } from "@/lib/ai/config";
 import { getEffectiveModel } from "@/lib/config/server";
 import { getImageModelCapabilities } from "@/lib/modelCapabilities";
 import { inferAspectRatioFromResolution } from "@/lib/ai/resolutionResolver";
-import type { GenerateContentResponse } from "@google/genai";
 
 /**
  * Detects if a string is likely a base64-encoded string (without data: prefix)
@@ -28,28 +28,102 @@ function isLikelyBase64(str: string): boolean {
     return str.length > 1000;
 }
 
+interface ApiError extends Error {
+    status?: number;
+    code?: string;
+    cause?: Error;
+}
+
 export class GoogleProvider implements AIProvider {
     id = "google";
+
+    /**
+     * Extracts text from a GenerateContentResponse, handling both method and property access
+     */
+    private extractTextFromResponse(response: GenerateContentResponse): string {
+        // The Google GenAI SDK may have a .text() method or .text property
+        // Check for method first (newer SDK versions)
+        const responseWithMethod = response as GenerateContentResponse & { text?: (() => string) | string };
+        if (responseWithMethod.text && typeof responseWithMethod.text === 'function') {
+            try {
+                return responseWithMethod.text();
+            } catch (e) {
+                // Fallback or ignore if text() throws (e.g. safety blocks)
+                console.warn("[GoogleProvider] response.text() failed", e);
+            }
+        } else if (typeof responseWithMethod.text === 'string') {
+            return responseWithMethod.text;
+        }
+        
+        // Fallback to nested structure (older SDK versions or when method/property unavailable)
+        if (response?.candidates?.[0]?.content?.parts?.[0]?.text) {
+            return response.candidates[0].content.parts[0].text;
+        }
+        
+        return "";
+    }
+
+    /**
+     * Handles API errors with consistent error messages and logging
+     */
+    private handleApiError(error: unknown, model: string, context: string): never {
+        const err = error as ApiError;
+        const errorMessage = err.message || String(error);
+        
+        // Provide more helpful error messages for common network issues
+        if (errorMessage.includes("fetch failed") || errorMessage.includes("ECONNREFUSED") || errorMessage.includes("ENOTFOUND")) {
+            const enhancedError = new Error(
+                `Network error connecting to Google AI API: ${errorMessage}. ` +
+                `Please check your internet connection, API key configuration (LLM_API_KEY), and firewall settings. ` +
+                `Model: ${model}`
+            );
+            enhancedError.cause = err;
+            console.error(`[GoogleProvider] Network Error (${context}):`, {
+                message: errorMessage,
+                model,
+                code: err.code,
+                status: err.status,
+            });
+            throw enhancedError;
+        }
+        
+        // Handle API-specific errors
+        if (err.status === 401 || err.status === 403) {
+            const enhancedError = new Error(
+                `Authentication failed: Invalid or missing API key. Please check your LLM_API_KEY environment variable.`
+            );
+            enhancedError.cause = err;
+            throw enhancedError;
+        }
+        
+        if (err.status === 404 || errorMessage.includes("not found")) {
+            throw new Error(`Model unavailable (${model}). Please switch to a validated model.`);
+        }
+        
+        if (err.status === 429 || errorMessage.includes("quota")) {
+            throw new Error("Request limit exceeded or quota exhausted. Please try again later.");
+        }
+        
+        if (err.status === 503 || errorMessage.includes("overloaded")) {
+            throw new Error("Gemini service is busy. Please try again later.");
+        }
+        
+        // Log and re-throw other errors with context
+        console.error(`[GoogleProvider] API Error (${context}):`, {
+            message: errorMessage,
+            model,
+            status: err.status,
+            code: err.code,
+        });
+        throw error;
+    }
 
     async generateContent(params: GenerateContentParams): Promise<UnifiedResponse> {
         try {
             const response = await genAI.models.generateContent(params);
 
             // Extract text safely
-            let text = "";
-            // The NEW Google GenAI SDK (0.0.1+) response has a .text() method
-            // heavily relying on correct typing here, but runtime check is safer
-            if (response && typeof (response as any).text === 'function') {
-                try {
-                    text = (response as any).text();
-                } catch (e) {
-                    // Fallback or ignore if text() throws (e.g. safety blocks)
-                    console.warn("[GoogleProvider] response.text() failed", e);
-                }
-            } else if (response?.candidates?.[0]?.content?.parts?.[0]?.text) {
-                // Fallback for raw objects or older SDK interactions
-                text = response.candidates[0].content.parts[0].text;
-            }
+            let text = this.extractTextFromResponse(response);
 
             // If text is still empty, check for other reasons
             if (!text) {
@@ -92,59 +166,7 @@ export class GoogleProvider implements AIProvider {
                 promptFeedback: response.promptFeedback
             } as UnifiedResponse;
         } catch (error) {
-            const err = error as Error & { status?: number; code?: string; cause?: Error };
-            const errorMessage = err.message || String(error);
-            
-            // Provide more helpful error messages for common network issues
-            if (errorMessage.includes("fetch failed") || errorMessage.includes("ECONNREFUSED") || errorMessage.includes("ENOTFOUND")) {
-                const enhancedError = new Error(
-                    `Network error connecting to Google AI API: ${errorMessage}. ` +
-                    `Please check your internet connection, API key configuration (LLM_API_KEY), and firewall settings. ` +
-                    `Model: ${params.model}`
-                );
-                enhancedError.cause = err;
-                console.error("[GoogleProvider] Network Error:", {
-                    message: errorMessage,
-                    model: params.model,
-                    code: err.code,
-                    status: err.status,
-                });
-                throw enhancedError;
-            }
-            
-            // Handle API-specific errors
-            if (err.status === 401 || err.status === 403) {
-                const enhancedError = new Error(
-                    `Authentication failed: Invalid or missing API key. Please check your LLM_API_KEY environment variable.`
-                );
-                enhancedError.cause = err;
-                throw enhancedError;
-            }
-            
-            if (err.status === 429) {
-                const enhancedError = new Error(
-                    `Rate limit exceeded. Please try again later or check your API quota.`
-                );
-                enhancedError.cause = err;
-                throw enhancedError;
-            }
-            
-            if (err.status === 503) {
-                const enhancedError = new Error(
-                    `Google AI service is temporarily unavailable. Please try again later.`
-                );
-                enhancedError.cause = err;
-                throw enhancedError;
-            }
-            
-            // Log and re-throw other errors with context
-            console.error("[GoogleProvider] API Error:", {
-                message: errorMessage,
-                model: params.model,
-                status: err.status,
-                code: err.code,
-            });
-            throw error;
+            this.handleApiError(error, params.model, "generateContent");
         }
     }
 
@@ -273,22 +295,7 @@ export class GoogleProvider implements AIProvider {
                 config,
             });
         } catch (error: unknown) {
-            const err = error as Error & { status?: number; message?: string };
-            console.error("[GoogleProvider] Image API Call Failed", error);
-            // Handle error mapping similar to adapter
-            if (err.status === 404 || err.message?.includes("not found")) {
-                throw new Error(`Model unavailable (${modelToUse}). Please switch to a validated model (e.g., Gemini 3 Pro Image).`);
-            }
-            if (err.status === 429 || err.message?.includes("quota")) {
-                throw new Error("Request limit exceeded or quota exhausted. Please try again later.");
-            }
-            if (err.status === 503 || err.message?.includes("overloaded")) {
-                throw new Error("Gemini service is busy. Please try again later.");
-            }
-            if (err.status === 403) {
-                throw new Error("Invalid API Key or permission denied.");
-            }
-            throw error;
+            this.handleApiError(error, modelToUse, "generateImage");
         }
 
         const imageResult = extractImageFromResponse(response);
