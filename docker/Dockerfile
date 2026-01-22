@@ -46,7 +46,7 @@ ENV DATABASE_URL="file:/tmp/build.db"
 
 RUN mkdir -p /tmp && \
     touch /tmp/build.db && \
-    npx prisma db push --accept-data-loss && \
+    npx prisma migrate deploy && \
     npm run build && \
     npm run build:server
 

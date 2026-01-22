@@ -42,17 +42,10 @@ export interface ImageEditInput {
     size?: string;                 // "adaptive" | "1024x1024" | etc.
 }
 
-export interface VideoGenerationInput {
-    prompt?: string;
-    image?: string; // URL or Base64
-    modelOverride?: string;
-    duration?: number; // Duration in seconds (if supported)
-    resolution?: "720p" | "1080p";
-}
-
 export interface VideoGenerationOutput {
-    videoData: string; // URL
-    mimeType: string;
+    videoData?: string; // URL or Base64
+    taskId?: string; // For async generation
+    mimeType?: string;
 }
 
 export interface AIProvider {
@@ -61,4 +54,21 @@ export interface AIProvider {
     generateImage?(input: ImageGenerationInput): Promise<ImageGenerationOutput>;
     editImage?(input: ImageEditInput): Promise<ImageGenerationOutput>;
     generateVideo?(input: VideoGenerationInput): Promise<VideoGenerationOutput>;
+}
+
+export interface VideoGenerationInput {
+    prompt: string; // Made required as it's usually essential
+    image?: string; // Legacy/Simple image input (URL or Base64)
+
+    // Rich video inputs
+    startFrame?: string; // URL or Base64
+    endFrame?: string; // URL or Base64
+    characterReference?: string; // URL or Base64
+
+    // Parameters
+    modelOverride?: string;
+    duration?: number; // Duration in seconds (if supported)
+    resolution?: "720p" | "1080p";
+    aspectRatio?: string; // "16:9", "9:16", "1:1"
+    withAudio?: boolean; // Request audio generation if supported
 }

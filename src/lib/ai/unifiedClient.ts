@@ -29,7 +29,7 @@ export class UnifiedAIClient {
 
             // Extract prompt for logging
             const prompt = extractPromptFromParams(params);
-            
+
             // Log AI request in verbose mode
             if (typeof window === 'undefined') {
                 // Only in Node.js environment (CLI context)
@@ -79,12 +79,12 @@ export class UnifiedAIClient {
 
             // Output model information only in verbose mode
             try {
-                const { isVerbose, verbose, debug } = await import('@/lib/cli/utils/logger').catch(() => ({ 
-                    isVerbose: () => false, 
-                    verbose: () => {}, 
-                    debug: () => {} 
+                const { isVerbose, verbose, debug } = await import('@/lib/cli/utils/logger').catch(() => ({
+                    isVerbose: () => false,
+                    verbose: () => { },
+                    debug: () => { }
                 }));
-                
+
                 if (isVerbose()) {
                     const displayName = modelName || requestedModel;
                     verbose(`[UnifiedClient] Using model: ${displayName} (${providerId}/${realModelId})`);
@@ -92,7 +92,7 @@ export class UnifiedAIClient {
                         verbose(`[UnifiedClient] Using model default resolution: ${resolved.size}`);
                     }
                 }
-                
+
                 debug(`[UnifiedClient] generateImage request. Input model: ${requestedModel}, Resolved Provider: ${providerId}, Real Model: ${realModelId}`);
             } catch {
                 // Ignore if logger is not available
@@ -123,6 +123,42 @@ export class UnifiedAIClient {
             }
 
             return provider.editImage({
+                ...input,
+                modelOverride: realModelId
+            });
+        },
+
+        generateVideo: async (input: import("./providers/types").VideoGenerationInput): Promise<import("./providers/types").VideoGenerationOutput> => {
+            // Determine model to use
+            const requestedModel = input.modelOverride || "yunwu-sora-2";
+            const { providerId, realModelId, modelName } = resolveModelProvider(requestedModel);
+
+            // Log AI request in verbose mode
+            if (typeof window === 'undefined') {
+                try {
+                    const { isVerbose, verbose, debug } = await import('@/lib/cli/utils/logger').catch(() => ({
+                        isVerbose: () => false,
+                        verbose: () => { },
+                        debug: () => { }
+                    }));
+
+                    if (isVerbose()) {
+                        verbose(`[UnifiedClient] Using video model: ${modelName || requestedModel} (${providerId}/${realModelId})`);
+                    }
+                    debug(`[UnifiedClient] generateVideo request. Input model: ${requestedModel}, Provider: ${providerId}`);
+                } catch {
+                    // Ignore if logger is not available
+                }
+            }
+
+            const provider = getProvider(providerId);
+
+            if (!provider.generateVideo) {
+                console.error(`[UnifiedClient] Provider ${providerId} does not support video generation`);
+                throw new Error(`Provider ${providerId} does not support video generation`);
+            }
+
+            return provider.generateVideo({
                 ...input,
                 modelOverride: realModelId
             });

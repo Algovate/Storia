@@ -15,13 +15,13 @@ function isLikelyBase64(str: string): boolean {
     if (str.length < 100) {
         return false; // Too short to be a base64 image
     }
-    
+
     // Check if it contains only base64 characters (allowing for whitespace/newlines)
     const base64Pattern = /^[A-Za-z0-9+/=\s\n\r]*$/;
     if (!base64Pattern.test(str)) {
         return false;
     }
-    
+
     // If it's very long (> 1000 chars) and matches base64 pattern, it's likely base64
     // URLs are typically much shorter
     return str.length > 1000;
@@ -144,8 +144,8 @@ export class VolcengineProvider implements AIProvider {
 
     async generateImage(input: ImageGenerationInput): Promise<ImageGenerationOutput> {
         // Import debug logger once at function start
-        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
-        
+        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
+
         const apiKey = process.env.VOLCENGINE_ARK_API_KEY;
         if (!apiKey) {
             throw new Error("VOLCENGINE_ARK_API_KEY is not set");
@@ -161,7 +161,7 @@ export class VolcengineProvider implements AIProvider {
         // Build request
         // If size is explicitly provided, use it; otherwise map from aspectRatio
         const targetSize = size || this.mapAspectRatioToSize(aspectRatio);
-        
+
         const requestBody: DoubaoImageRequest = {
             model: input.modelOverride || DEFAULT_MODEL,
             prompt,
@@ -197,7 +197,7 @@ export class VolcengineProvider implements AIProvider {
                             // Public path - use loadPublicImageAsBase64
                             // loadPublicImageAsBase64 will log detailed error information including absolute path
                             base64 = await loadPublicImageAsBase64(img.data);
-                            
+
                             // If loading failed and we have label information, log the source entity
                             // (URL and path are already logged by loadPublicImageAsBase64 above)
                             if (!base64 && img.label) {
@@ -337,8 +337,8 @@ export class VolcengineProvider implements AIProvider {
 
     async editImage(input: ImageEditInput): Promise<ImageGenerationOutput> {
         // Import debug logger once at function start
-        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
-        
+        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
+
         const apiKey = process.env.VOLCENGINE_ARK_API_KEY;
         if (!apiKey) {
             throw new Error("VOLCENGINE_ARK_API_KEY is not set");
@@ -445,5 +445,52 @@ export class VolcengineProvider implements AIProvider {
             default:
                 return "1024x1024";
         }
+    }
+
+    async generateVideo(input: import("./types").VideoGenerationInput): Promise<import("./types").VideoGenerationOutput> {
+        // Import debug logger
+        const { debug, error: logError } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { }, error: () => { } }));
+
+        // Dynamically import adapter to avoid circular deps if any
+        const { createVolcengineAdapter } = await import('@/lib/video/adapters/volcengineAdapter').then(m => ({
+            createVolcengineAdapter: () => new m.VolcengineAdapter()
+        }));
+
+        const adapter = createVolcengineAdapter();
+
+        // Convert VideoGenerationInput to VideoShotSpec
+        // This is a bridge between the new UnifiedAI types and the existing video adapter types
+        const spec: import("@/types/shotSpec").VideoShotSpec = {
+            id: 'temp-id',
+            type: 'video',
+            inputs: {
+                positivePrompt: input.prompt || "",
+                startImage: input.startFrame || input.image, // Support both new and legacy fields
+                endImage: input.endFrame,
+            },
+            parameters: {
+                model: (input.modelOverride || 'seedance-1-5-pro') as import("@/types/shotSpec").VideoModel,
+                duration: input.duration || 5,
+                aspectRatio: (input.aspectRatio || "16:9") as "16:9" | "9:16" | "1:1" | "4:3" | "3:4",
+            },
+            vendorParams: {
+                style_preset: input.withAudio ? 'with_audio' : undefined
+            }
+        };
+
+        debug(`[VolcengineProvider] generateVideo calling adapter with model: ${spec.parameters.model}`);
+
+        const result = await adapter.generate(spec);
+
+        if (!result.success || !result.taskId) {
+            const errorMsg = result.error || "Unknown video generation error";
+            logError(`[VolcengineProvider] Video generation failed: ${errorMsg}`);
+            throw new Error(errorMsg);
+        }
+
+        return {
+            taskId: result.taskId,
+            mimeType: "video/mp4" // Expected output
+        };
     }
 }

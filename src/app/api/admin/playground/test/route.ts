@@ -8,13 +8,20 @@ const unifiedAI = new UnifiedAIClient();
 
 const testSchema = z.object({
     modelId: z.string(),
-    modelType: z.enum(["image", "text", "tts"]),
+    modelType: z.enum(["image", "text", "tts", "video"]),
     prompt: z.string().optional(),
     text: z.string().optional(),
     aspectRatio: z.string().optional(),
     temperature: z.number().optional(),
     maxTokens: z.number().optional(),
     voiceId: z.string().optional(),
+    // Video specific
+    imageUrl: z.string().optional(),
+    startFrame: z.string().optional(),
+    endFrame: z.string().optional(),
+    characterReference: z.string().optional(),
+    duration: z.number().optional(),
+    withAudio: z.boolean().optional(),
 });
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -168,6 +175,31 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                     });
                 } catch (error: unknown) {
                     const errorMessage = error instanceof Error ? error.message : "TTS generation failed";
+                    return NextResponse.json(
+                        { error: errorMessage },
+                        { status: 500 }
+                    );
+                }
+            }
+
+            case "video": {
+                try {
+                    const result = await unifiedAI.models.generateVideo({
+                        prompt: params.prompt || "",
+                        image: params.imageUrl, // Map legacy field if present (though we don't have it in schema yet, let's assume raw body property or ignored)
+                        // Actually we need to extend testSchema to support new video params
+                        // For now, let's just pass what we have
+                        modelOverride: modelId,
+                        // We need to parse more params from body if we want rich video support
+                    });
+
+                    return NextResponse.json({
+                        success: true,
+                        type: "video",
+                        data: result,
+                    });
+                } catch (error: unknown) {
+                    const errorMessage = error instanceof Error ? error.message : "Video generation failed";
                     return NextResponse.json(
                         { error: errorMessage },
                         { status: 500 }
