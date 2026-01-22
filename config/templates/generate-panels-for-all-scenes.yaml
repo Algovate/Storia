@@ -19,7 +19,6 @@ template: |
         {
           "action": "分镜1：... (Duration <= 10s)",
           "estimatedDuration": 5,
-          "shotTimeline": [ { "duration": 5, "action": "...", "cameraMovement": "..." } ],
           "charactersOnScreen": ["角色名"],
           "dialogue": "对话内容（可选）",
           "narration": "旁白内容（可选）",
@@ -77,8 +76,7 @@ template: |
      - **允许超出**：为了保证每个分镜的质量（10s时长 + 丰富细节），**完全允许超出此预算**。
      - **优先级**：优先保证分镜的叙事完整性和视觉丰富度，**不要**为了凑时长而强制压缩。
   12. **Total Duration**: Must be **<= 10.0 seconds** (Hard Max) per panel.
-  13. **Phase Density**: Please maximize the number of phases to tell a rich story, but **do not exceed 9 phases** per panel.
-  14. 保持分镜之间的连贯性和一致性，考虑整体叙事节奏。
-  15. 只输出 JSON，不要其他解释。
+  13. 保持分镜之间的连贯性和一致性，考虑整体叙事节奏。
+  14. 只输出 JSON，不要其他解释。
 
   重要：必须返回有效的JSON格式，包含所有场景的分镜结果。每个场景的键名必须与输入中的场景编号完全匹配（scene_1, scene_2, ...）。

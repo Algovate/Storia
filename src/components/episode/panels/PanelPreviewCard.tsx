@@ -359,18 +359,18 @@ export function PanelPreviewCard({
                     )}
                 </div>
             ) : (
-                <div className="flex flex-col items-center gap-4">
-                    <div className="h-[320px] aspect-[3/4] rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-3 bg-muted/20">
+                <div className="flex flex-col items-center gap-3">
+                    <div className="h-[240px] aspect-[3/4] rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-2 bg-muted/20">
                         {regeneratingPanel === panel.id || isGenerating ? (
                             <>
-                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                                <p className="text-sm text-muted-foreground animate-pulse">正在生成画面...</p>
+                                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                                <p className="text-xs text-muted-foreground animate-pulse">正在生成画面...</p>
                             </>
                         ) : (
                             <>
-                                <div className="flex flex-col items-center gap-2">
-                                    <LayoutGrid className="h-10 w-10 text-muted-foreground/30" />
-                                    <p className="text-sm text-muted-foreground">待生成</p>
+                                <div className="flex flex-col items-center gap-1.5">
+                                    <LayoutGrid className="h-8 w-8 text-muted-foreground/30" />
+                                    <p className="text-xs text-muted-foreground">待生成</p>
                                 </div>
                                 {onRegenerateImage && (
                                     <Button
@@ -381,34 +381,34 @@ export function PanelPreviewCard({
                                             handleDryRun('image');
                                         }}
                                         disabled={isRegeneratingImage || isGenerating}
-                                        className="gap-1.5 mt-2"
+                                        className="gap-1.5 mt-1.5 text-xs h-7"
                                         title="立即生成 (右键预览)"
                                     >
-                                        <Wand2 className="h-3.5 w-3.5" />
+                                        <Wand2 className="h-3 w-3" />
                                         立即生成
                                     </Button>
                                 )}
                             </>
                         )}
                     </div>
-                    <div className="w-[min(520px,90vw)] rounded-xl border border-border/60 bg-background/80 backdrop-blur px-4 py-3 shadow-sm">
-                        <div className="flex items-center justify-between mb-2">
-                            <div className="text-xs text-muted-foreground">剧本预览</div>
+                    <div className="w-[min(480px,90vw)] rounded-xl border border-border/60 bg-background/80 backdrop-blur px-3 py-2 shadow-sm">
+                        <div className="flex items-center justify-between mb-1.5">
+                            <div className="text-[11px] text-muted-foreground">剧本预览</div>
                             <div className="flex items-center gap-2">
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="h-6 px-2 text-[11px]"
+                                    className="h-5 px-1.5 text-[10px]"
                                     onClick={() => setIsSummaryVisible((prev) => !prev)}
                                 >
                                     {isSummaryVisible ? (
                                         <>
-                                            <EyeOff className="h-3 w-3 mr-1" />
+                                            <EyeOff className="h-2.5 w-2.5 mr-0.5" />
                                             隐藏
                                         </>
                                     ) : (
                                         <>
-                                            <Eye className="h-3 w-3 mr-1" />
+                                            <Eye className="h-2.5 w-2.5 mr-0.5" />
                                             显示
                                         </>
                                     )}
@@ -417,16 +417,16 @@ export function PanelPreviewCard({
                         </div>
                         {isSummaryVisible ? (
                             scriptRows.length > 0 ? (
-                                <div className="space-y-2 text-sm">
+                                <div className="space-y-1.5 text-xs">
                                     {scriptRows.map((row) => (
-                                        <div key={row.label} className="flex items-start gap-2">
-                                            <span className="text-xs text-muted-foreground shrink-0 w-8">{row.label}</span>
-                                            <span className="leading-relaxed text-foreground/90">{row.value}</span>
+                                        <div key={row.label} className="flex items-start gap-1.5">
+                                            <span className="text-[10px] text-muted-foreground shrink-0 w-7">{row.label}</span>
+                                            <span className="leading-relaxed text-foreground/90 text-xs">{row.value}</span>
                                         </div>
                                     ))}
                                 </div>
                             ) : (
-                                <div className="text-sm text-muted-foreground">暂无剧本内容</div>
+                                <div className="text-xs text-muted-foreground">暂无剧本内容</div>
                             )
                         ) : (
                             <div className="text-sm text-muted-foreground">剧本摘要已隐藏</div>

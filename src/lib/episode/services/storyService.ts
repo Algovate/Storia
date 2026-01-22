@@ -2,12 +2,10 @@ import prisma from "@/lib/infra/db";
 import { Prisma, Character, EpisodeItem } from "@prisma/client";
 import { transformCharacters } from "@/lib/characters/utils";
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
-import { ParsedStoryData, ParsedCharacter, ParsedScene, ParsedItem, ParsedPanel } from "@/lib/types/story";
+import type { ParsedStoryData, ParsedCharacter, ParsedScene } from "@/lib/types/story";
 import { SeriesService } from "@/lib/episode/services/seriesService";
 import type { ScriptResult } from "@/types/script";
 import { logger } from "@/lib/infra/logger";
-import { formatShotTimeline } from "@/lib/video/shotTimelineFormatter";
-import { normalizePhasesFromParsedPanel } from "@/lib/video/utils/phaseNormalizer";
 import { mergeProgress, createProgressCollector } from "./utils/progressTracker";
 import { cleanupCreatedResources, type CreatedResources } from "./utils/resourceCleanup";
 import { createCharacters } from "./resourceCreators/characterCreator";
@@ -15,6 +13,19 @@ import { createItems } from "./resourceCreators/itemCreator";
 import { createScenes } from "./resourceCreators/sceneCreator";
 import { getSceneLocationSetting } from "@/lib/scene/utils";
 import { createPanels } from "./resourceCreators/panelCreator";
+import {
+    generateShotTimelinesForPanels,
+    saveShotTimelinesToPanels,
+    filterPanelsForTimelineGeneration,
+    convertPanelToTimelineInput,
+    type PanelTimelineInput,
+    type PanelForTimelineGeneration,
+} from "./resourceCreators/timelineGenerator";
+
+/**
+ * Default concurrency for shot timeline generation
+ */
+const DEFAULT_CONCURRENCY = 3;
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 /**
@@ -77,7 +88,7 @@ export class StoryService {
         // Progress callback wrapper that accumulates data and calls external callback
         const progressCallback = async (progress: SaveProgress) => {
             mergeProgress(saveProgress, progress);
-            
+
             // Call external progress callback if provided (after transaction completes)
             if (onProgress) {
                 await onProgress(saveProgress);
@@ -104,7 +115,7 @@ export class StoryService {
                 await tx.panel.deleteMany({ where: { episodeId } });
                 await tx.episodeLocation.deleteMany({ where: { episodeId } });
                 await tx.episodeItem.deleteMany({ where: { episodeId } });
-                
+
                 // Clear characters only if clearExisting is true (default behavior)
                 // When clearExisting is false, existing characters are preserved for updates
                 if (clearExisting) {
@@ -126,7 +137,7 @@ export class StoryService {
             // Transaction 3: Create characters and items (they are independent)
             const characterProgress: SaveProgress = {};
             const itemProgress: SaveProgress = {};
-            
+
             const { savedChars, createdItems } = await prisma.$transaction(async (tx) => {
                 // Create characters (collect progress internally, don't call external callback in transaction)
                 const chars = await createCharacters(
@@ -151,7 +162,7 @@ export class StoryService {
 
                 return { savedChars: chars, createdItems: items };
             }, TRANSACTION_TIMEOUTS.MEDIUM);
-            
+
             savedCharacters = savedChars;
             createdEpisodeItems = createdItems;
             createdResources.characterIds = savedCharacters.map(c => c.id);
@@ -167,7 +178,7 @@ export class StoryService {
 
             // Transaction 4: Create scenes (and episode locations)
             const sceneProgress: SaveProgress = {};
-            
+
             const { createdScenes, panelsData } = await prisma.$transaction(async (tx) => {
                 return await createScenes(
                     tx,
@@ -179,7 +190,7 @@ export class StoryService {
                     createProgressCollector(sceneProgress)
                 );
             }, TRANSACTION_TIMEOUTS.SCENES);
-            
+
             sceneCount = createdScenes.length;
             createdResources.sceneIds = createdScenes.map(s => s.id);
 
@@ -189,7 +200,7 @@ export class StoryService {
             }
 
             // Transaction 5: Create panels (batch operation)
-            panelCount = await prisma.$transaction(async (tx) => {
+            const { count: createdPanelCount, panels: createdPanels } = await prisma.$transaction(async (tx) => {
                 return await createPanels(
                     tx,
                     episodeId,
@@ -197,6 +208,108 @@ export class StoryService {
                     narrationPreference
                 );
             }, TRANSACTION_TIMEOUTS.PANELS);
+
+            panelCount = createdPanelCount;
+
+            // Generate shot timelines for all created panels (outside transaction for better error handling)
+            if (createdPanels.length > 0) {
+                try {
+                    logger.info(`[StoryService] Generating shot timelines for ${createdPanels.length} panels...`);
+
+                    // Filter and validate panels
+                    const {
+                        validPanels,
+                        panelsWithoutSceneId,
+                        missingSceneIds,
+                        totalCount,
+                    } = await filterPanelsForTimelineGeneration(createdPanels as PanelForTimelineGeneration[]);
+
+                    // Log diagnostic information
+                    if (panelsWithoutSceneId.length > 0) {
+                        logger.warn(
+                            `[StoryService] Found ${panelsWithoutSceneId.length}/${totalCount} panels without sceneId. ` +
+                            `Panel IDs: ${panelsWithoutSceneId.map(p => p.id).join(', ')}. ` +
+                            `These panels will be skipped for shot timeline generation.`
+                        );
+                    }
+
+                    if (missingSceneIds.length > 0) {
+                        logger.warn(
+                            `[StoryService] Found ${missingSceneIds.length} panels referencing non-existent scenes: ${missingSceneIds.join(', ')}. ` +
+                            `These panels will be skipped.`
+                        );
+                    }
+
+                    // Early return if no valid panels
+                    if (validPanels.length === 0) {
+                        logger.error(
+                            `[StoryService] Cannot generate shot timelines: no valid panels found after filtering. ` +
+                            `Total panels: ${totalCount}, ` +
+                            `Without sceneId: ${panelsWithoutSceneId.length}, ` +
+                            `With missing scenes: ${missingSceneIds.length}`
+                        );
+                        // Don't throw - allow story save to complete, but log the issue clearly
+                        return;
+                    }
+
+                    // Fetch scenes for context (needed for convertPanelToTimelineInput)
+                    const sceneIds = [...new Set(validPanels.map(p => p.sceneId))];
+                    const scenesWithLocation = await prisma.scene.findMany({
+                        where: { id: { in: sceneIds } },
+                        include: {
+                            episodeLocation: {
+                                select: { setting: true },
+                            }
+                        }
+                    });
+                    const sceneMap = new Map(scenesWithLocation.map(s => [s.id, s]));
+
+                    logger.info(
+                        `[StoryService] Processing ${validPanels.length}/${totalCount} panels for shot timeline generation ` +
+                        `(${panelsWithoutSceneId.length} skipped due to null sceneId, ` +
+                        `${missingSceneIds.length} skipped due to missing scenes)`
+                    );
+
+                    // Convert to timeline input format
+                    const panelTimelineInputs: PanelTimelineInput[] = validPanels.map(panel =>
+                        convertPanelToTimelineInput(panel, sceneMap.get(panel.sceneId))
+                    );
+
+                    // Generate timelines (previous panel context is handled internally)
+                    const timelines = await generateShotTimelinesForPanels(
+                        panelTimelineInputs,
+                        {
+                            concurrency: DEFAULT_CONCURRENCY,
+                            onProgress: (completed, total) => {
+                                logger.debug(`[StoryService] Shot timeline progress: ${completed}/${total}`);
+                            }
+                        }
+                    );
+
+                    // Save timelines to database
+                    if (timelines.size > 0) {
+                        await prisma.$transaction(async (tx) => {
+                            await saveShotTimelinesToPanels(tx, timelines);
+                        }, TRANSACTION_TIMEOUTS.MEDIUM);
+
+                        const skippedCount = totalCount - timelines.size;
+                        logger.info(
+                            `[StoryService] Successfully generated and saved shot timelines for ${timelines.size}/${totalCount} panels` +
+                            (skippedCount > 0 ? ` (${skippedCount} skipped)` : '')
+                        );
+                    } else {
+                        logger.error(
+                            `[StoryService] No shot timelines were generated for ${totalCount} panels. ` +
+                            `This may indicate AI generation failures. Check logs above for detailed error messages.`
+                        );
+                    }
+                } catch (error) {
+                    // Log error but don't fail the entire story save
+                    // Users can regenerate shot timelines manually later
+                    logger.error(`[StoryService] Failed to generate shot timelines:`, error as Error);
+                    logger.warn(`[StoryService] Continuing without shot timelines - they can be generated manually later`);
+                }
+            }
 
             // Transaction 6: Update episode status
             await prisma.$transaction(async (tx) => {
@@ -220,15 +333,15 @@ export class StoryService {
                 itemCount: createdResources.itemIds.length,
                 sceneCount: createdResources.sceneIds.length,
             });
-            
+
             // Attempt to clean up partially created resources
             // This helps prevent orphaned data, but the caller should still handle the error
-            if (createdResources.storyId || createdResources.characterIds.length > 0 || 
+            if (createdResources.storyId || createdResources.characterIds.length > 0 ||
                 createdResources.itemIds.length > 0 || createdResources.sceneIds.length > 0) {
                 logger.info(`[StoryService] Attempting to clean up partially created resources...`);
                 await cleanupCreatedResources(episodeId, createdResources);
             }
-            
+
             // Re-throw to let caller handle (they may want to retry or show error to user)
             throw error;
         }

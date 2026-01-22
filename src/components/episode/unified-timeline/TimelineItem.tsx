@@ -108,7 +108,7 @@ export function TimelineItem({
             {/* Main Card Container */}
             <div
                 className={cn(
-                    "relative w-full h-28 rounded-xl overflow-hidden transition-all duration-300",
+                    "relative w-full h-20 rounded-xl overflow-hidden transition-all duration-300",
                     "border shadow-sm",
                     // Selection State
                     isSelected
@@ -122,16 +122,16 @@ export function TimelineItem({
                     !isSelected && isRejected && "border-red-500/70 ring-1 ring-red-500/40"
                 )}
             >
-                <div className="absolute right-1 top-1 z-10 flex flex-col items-end gap-0.5">
+                <div className="absolute right-0.5 top-0.5 z-10 flex flex-col items-end gap-0.5">
                     <div
-                        className="px-1 py-0.5 rounded text-[9px] font-semibold font-mono bg-black/50 text-white/90 backdrop-blur-sm"
+                        className="px-0.5 py-0.5 rounded text-[8px] font-semibold font-mono bg-black/50 text-white/90 backdrop-blur-sm"
                         title="目标时长"
                     >
                         T {formatDuration(targetDuration, "auto")}
                     </div>
                     <div
                         className={cn(
-                            "px-1 py-0.5 rounded text-[9px] font-semibold font-mono backdrop-blur-sm",
+                            "px-0.5 py-0.5 rounded text-[8px] font-semibold font-mono backdrop-blur-sm",
                             actualBadgeTone
                         )}
                         title="实际时长"
@@ -140,7 +140,7 @@ export function TimelineItem({
                     </div>
                     {showDelta && (
                         <div
-                            className="px-1 py-0.5 rounded text-[9px] font-semibold font-mono bg-black/60 text-white/90 backdrop-blur-sm"
+                            className="px-0.5 py-0.5 rounded text-[8px] font-semibold font-mono bg-black/60 text-white/90 backdrop-blur-sm"
                             title="实际 - 目标"
                         >
                             Δ {durationDelta > 0 ? "+" : ""}{durationDelta.toFixed(1)}s
@@ -172,11 +172,11 @@ export function TimelineItem({
                     <div className="absolute inset-0 flex items-center justify-center bg-muted/20">
                         {isRegenerating || (isGenerating && isPending) ? (
                             <div className="flex flex-col items-center gap-0.5">
-                                <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                                <span className="text-[9px] text-muted-foreground scale-90">生成中...</span>
+                                <Loader2 className="h-3 w-3 animate-spin text-primary" />
+                                <span className="text-[8px] text-muted-foreground">生成中...</span>
                             </div>
                         ) : (
-                            <AlertCircle className="h-4 w-4 text-muted-foreground/30" />
+                            <AlertCircle className="h-3 w-3 text-muted-foreground/30" />
                         )}
                     </div>
                 )}
@@ -185,15 +185,15 @@ export function TimelineItem({
                 {isBatchMode && (
                     <div className="absolute inset-0 bg-black/10 backdrop-blur-[1px] z-20 flex items-center justify-center group-hover:bg-black/20 transition-colors">
                         <div className={cn(
-                            "h-6 w-6 rounded-full flex items-center justify-center transition-all transform duration-200",
+                            "h-5 w-5 rounded-full flex items-center justify-center transition-all transform duration-200",
                             isBatchSelected
                                 ? "bg-primary text-primary-foreground scale-110 shadow-lg"
                                 : "bg-white/90 text-muted-foreground hover:scale-110"
                         )}>
                             {isBatchSelected ? (
-                                <CheckSquare className="h-3 w-3" />
+                                <CheckSquare className="h-2.5 w-2.5" />
                             ) : (
-                                <Square className="h-3 w-3" />
+                                <Square className="h-2.5 w-2.5" />
                             )}
                         </div>
                     </div>
@@ -201,65 +201,65 @@ export function TimelineItem({
 
                 {/* Hover Hint for dragging */}
                 {draggable && !isSelected && (
-                    <div className="pointer-events-none absolute left-1 top-1 px-1.5 py-0.5 rounded-full bg-black/50 text-white text-[10px] font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="pointer-events-none absolute left-0.5 top-0.5 px-1 py-0.5 rounded-full bg-black/50 text-white text-[8px] font-medium opacity-0 group-hover:opacity-100 transition-opacity">
                         拖动调整
                     </div>
                 )}
 
                 {/* Bottom Compact Meta Row */}
-                <div className="absolute bottom-1 left-1 right-1 flex items-end justify-between gap-1">
+                <div className="absolute bottom-0.5 left-0.5 right-0.5 flex items-end justify-between gap-0.5">
                     <div className="flex items-center gap-0.5">
                         <div className={cn(
-                            "px-1 py-0.5 rounded text-[9px] font-bold font-mono shadow-sm backdrop-blur-md transition-colors leading-none",
+                            "px-0.5 py-0.5 rounded text-[8px] font-bold font-mono shadow-sm backdrop-blur-md transition-colors leading-none",
                             isSelected ? "bg-primary text-primary-foreground" : "bg-black/40 text-white/90"
                         )}>
                             #{panel.order + 1}
                         </div>
                         {willChain && (
                             <div
-                                className="h-3.5 w-3.5 rounded-full bg-cyan-600/90 flex items-center justify-center shadow-sm border border-white/20"
+                                className="h-3 w-3 rounded-full bg-cyan-600/90 flex items-center justify-center shadow-sm border border-white/20"
                                 title={videoModel ? getChainGenerationTooltip(panel, videoModel) : "分段生成链"}
                             >
-                                <Link className="h-2 w-2 text-white" />
+                                <Link className="h-1.5 w-1.5 text-white" />
                             </div>
                         )}
                     </div>
 
-                    <div className="flex flex-col items-center gap-1">
+                    <div className="flex flex-col items-center gap-0.5">
                         {isRejected && (
-                            <div className="px-1 py-0.5 rounded bg-destructive/90 text-[9px] font-bold text-white shadow-sm" title="生成失败">
+                            <div className="px-0.5 py-0.5 rounded bg-destructive/90 text-[8px] font-bold text-white shadow-sm" title="生成失败">
                                 失败
                             </div>
                         )}
                         {isProcessing && (
-                            <div className="h-3.5 w-3.5 rounded-full bg-blue-500/90 flex items-center justify-center shadow-sm animate-pulse border border-white/20" title="正在处理中...">
-                                <Loader2 className="h-2 w-2 text-white animate-spin" />
+                            <div className="h-3 w-3 rounded-full bg-blue-500/90 flex items-center justify-center shadow-sm animate-pulse border border-white/20" title="正在处理中...">
+                                <Loader2 className="h-1.5 w-1.5 text-white animate-spin" />
                             </div>
                         )}
 
                         {(hasAudio || hasVideo) && (
                             <div className="flex flex-col items-center gap-0.5 bg-black/40 backdrop-blur-md rounded-full p-[1px] border border-white/10">
                                 {hasAudio && (
-                                    <div className="h-3 w-3 rounded-full bg-purple-500/80 flex items-center justify-center" title="已生成配音">
-                                        <Music className="h-1.5 w-1.5 text-white" />
+                                    <div className="h-2.5 w-2.5 rounded-full bg-purple-500/80 flex items-center justify-center" title="已生成配音">
+                                        <Music className="h-1 w-1 text-white" />
                                     </div>
                                 )}
                                 {hasVideo && (
-                                    <div className="h-3 w-3 rounded-full bg-emerald-500/80 flex items-center justify-center" title="已生成视频">
-                                        <Video className="h-1.5 w-1.5 text-white" />
+                                    <div className="h-2.5 w-2.5 rounded-full bg-emerald-500/80 flex items-center justify-center" title="已生成视频">
+                                        <Video className="h-1 w-1 text-white" />
                                     </div>
                                 )}
                             </div>
                         )}
 
                         {isCompleted && !isProcessing && (
-                            <div className="h-3.5 w-3.5 rounded-full bg-green-500 flex items-center justify-center shadow-sm border border-white/20" title="已完成">
-                                <Check className="h-2 w-2 text-white" />
+                            <div className="h-3 w-3 rounded-full bg-green-500 flex items-center justify-center shadow-sm border border-white/20" title="已完成">
+                                <Check className="h-1.5 w-1.5 text-white" />
                             </div>
                         )}
                         {isRejected && (
-                            <div className="h-3.5 w-3.5 rounded-full bg-destructive flex items-center justify-center shadow-sm border border-white/20" title="生成失败">
-                                <XCircle className="h-2 w-2 text-white" />
+                            <div className="h-3 w-3 rounded-full bg-destructive flex items-center justify-center shadow-sm border border-white/20" title="生成失败">
+                                <XCircle className="h-1.5 w-1.5 text-white" />
                             </div>
                         )}
                     </div>

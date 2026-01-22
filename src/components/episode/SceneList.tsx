@@ -4,7 +4,7 @@ import { useState } from "react";
 import { MapPin, Wand2 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import { SceneCard, type SceneCardProps } from "./scene/SceneCard";
-import type { Scene, EpisodeLocation } from "@/types/episode";
+import type { Scene, EpisodeLocation, Character, EpisodeItem } from "@/types/episode";
 
 // ============================================================================
 // Types
@@ -25,8 +25,13 @@ interface SceneListProps {
     onConfirmRef?: (sceneId: string) => void;
     onImageClick?: (sceneId: string) => void;
     onInspectLocation?: (locationId: string) => void;
+    onInspectCharacter?: (characterId: string) => void;
+    onInspectItem?: (itemId: string) => void;
     locations?: EpisodeLocation[];
     episodeId?: string;
+    characters?: Character[];
+    items?: EpisodeItem[];
+    seriesId?: string | null;
 }
 
 // ============================================================================
@@ -48,8 +53,13 @@ export function SceneList({
     onConfirmRef,
     onImageClick,
     onInspectLocation,
+    onInspectCharacter,
+    onInspectItem,
     locations = [],
     episodeId,
+    characters = [],
+    items = [],
+    seriesId,
 }: SceneListProps) {
     const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -109,6 +119,11 @@ export function SceneList({
                         locations={locations}
                         episodeId={episodeId}
                         onInspectLocation={onInspectLocation}
+                        onInspectCharacter={onInspectCharacter}
+                        onInspectItem={onInspectItem}
+                        characters={characters}
+                        items={items}
+                        seriesId={seriesId}
                     />
                 ))}
             </div>

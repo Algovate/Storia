@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Settings, Palette, ShieldCheck, AlertTriangle } from "lucide-react";
+import { Settings, Palette, ShieldCheck, AlertTriangle, Clapperboard } from "lucide-react";
 import type { SeriesFormState } from "@/types/series";
 import type { Series } from "@/types/episode";
 import { SeriesGeneralSettings } from "./SeriesGeneralSettings";
 import { SeriesStyleSettings } from "../SeriesStyleSettings";
+import { SeriesProductionSettings } from "../SeriesProductionSettings";
 import { ConsistencyPanel } from "../ConsistencyPanel";
 import { SeriesDangerZone } from "../SeriesDangerZone";
 
@@ -15,21 +16,29 @@ interface SeriesSettingsGroupProps {
     seriesId: string;
     series: Series | null;
     onRefreshSeries: () => Promise<void>;
+    onDeleteSeries: () => void;
 }
 
 const TABS = [
     { id: "general", label: "常规设置", icon: Settings },
-    { id: "style", label: "生产规范与风格", icon: Palette },
+    { id: "production", label: "生产规范", icon: Clapperboard },
+    { id: "style", label: "风格设置", icon: Palette },
     { id: "consistency", label: "一致性检查", icon: ShieldCheck },
     { id: "danger", label: "危险区域", icon: AlertTriangle },
 ];
 
-export function SeriesSettingsGroup({ formState, updateField, seriesId, series, onRefreshSeries }: SeriesSettingsGroupProps) {
+export function SeriesSettingsGroup({ formState, updateField, seriesId, series, onRefreshSeries, onDeleteSeries }: SeriesSettingsGroupProps) {
     const [activeTab, setActiveTab] = useState("general");
 
     return (
         <div className="space-y-6">
-            {/* Header is handled by inner components or can be unified here if preferred, but inner components have their own headers currently */}
+            <div>
+                <h3 className="text-lg font-semibold flex items-center gap-2">
+                    <Settings className="h-5 w-5" />
+                    系列设置
+                </h3>
+                <p className="text-sm text-muted-foreground">配置系列名称、生产规范、风格设定与一致性</p>
+            </div>
 
             {/* Inner Tab Navigation */}
             <div className="flex border-b overflow-x-auto">
@@ -41,8 +50,8 @@ export function SeriesSettingsGroup({ formState, updateField, seriesId, series, 
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id)}
                             className={`flex items-center gap-2 px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${isActive
-                                    ? "border-primary text-primary"
-                                    : "border-transparent text-muted-foreground hover:text-foreground hover:border-slate-300"
+                                ? "border-primary text-primary"
+                                : "border-transparent text-muted-foreground hover:text-foreground hover:border-slate-300"
                                 }`}
                         >
                             <Icon className="h-4 w-4" />
@@ -56,6 +65,15 @@ export function SeriesSettingsGroup({ formState, updateField, seriesId, series, 
             <div className="min-h-[500px]">
                 {activeTab === "general" && (
                     <SeriesGeneralSettings formState={formState} updateField={updateField} />
+                )}
+                {activeTab === "production" && (
+                    <SeriesProductionSettings
+                        formState={formState}
+                        updateField={updateField}
+                        seriesId={seriesId}
+                        series={series}
+                        onRefreshSeries={onRefreshSeries}
+                    />
                 )}
                 {activeTab === "style" && (
                     <SeriesStyleSettings
@@ -78,7 +96,7 @@ export function SeriesSettingsGroup({ formState, updateField, seriesId, series, 
                             </h3>
                             <p className="text-sm text-muted-foreground">删除或重置系列（不可恢复）</p>
                         </div>
-                        <SeriesDangerZone seriesId={seriesId} />
+                        <SeriesDangerZone onDelete={onDeleteSeries} />
                     </div>
                 )}
             </div>

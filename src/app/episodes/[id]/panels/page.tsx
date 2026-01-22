@@ -30,7 +30,7 @@ import {
 } from "@/hooks/panels";
 import { useActionExpansion } from "@/hooks/panels/useActionExpansion";
 import { useVideoConfig } from "@/hooks/panels/useVideoConfig";
-import { PanelPreviewCard } from "@/components/episode/panels";
+import { PanelPreviewCard, PanelListView, PanelCardView } from "@/components/episode/panels";
 import { calculatePanelStatistics } from "@/lib/panels/utils";
 import { useLocations } from "@/hooks/useLocations";
 import { useItems } from "@/hooks/useItems";
@@ -57,6 +57,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const [isDetailPanelOpen, setIsDetailPanelOpen] = useState(true);
     const [isPlanDrawerOpen, setIsPlanDrawerOpen] = useState(false);
     const [isResourceLibraryOpen, setIsResourceLibraryOpen] = useState(false);
+    const [viewMode, setViewMode] = useState<"focus" | "list" | "card">("focus");
+    const [highlightCharacterId, setHighlightCharacterId] = useState<string | null>(null);
+    const [highlightItemId, setHighlightItemId] = useState<string | null>(null);
 
     // Refs
     const toast = useToast();
@@ -742,6 +745,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onVideoModelChange={handleVideoModelChange}
                         onImageModelChange={handleImageModelChange}
                         onBatchEnhanceDetails={handleBatchEnhanceDetails}
+                        viewMode={viewMode}
+                        onViewModeChange={setViewMode}
                     />
 
                     {/* Main content area */}
@@ -762,95 +767,133 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         </div>
                     ) : (
                         <div className="flex-1 flex overflow-hidden min-h-0">
-                            {/* Left: Preview + Timeline */}
-                            <div className="flex-1 flex flex-col min-w-0 bg-muted/5 min-h-0">
-                                {/* Timeline & Duration section */}
-                                {selectedPanel && (
-                                    <PanelTimelineSection
-                                        panel={selectedPanel}
-                                        videoConfig={selectedVideoConfig}
-                                        videoModel={episode?.videoModel}
-                                        onVideoConfigChange={handleVideoConfigChange}
-                                        singleClipMode={episode?.videoGenerationConfig?.singleClipMode}
-                                    />
-                                )}
-
-                                {/* Main preview */}
-                                <div className="flex-1 relative flex items-center justify-center p-0 overflow-hidden min-h-0">
-                                    <PanelPreviewCard
-                                        panel={selectedPanel}
-                                        panelIndex={selectedPanelIndex}
-                                        totalPanels={panels.length}
-                                        aspectRatio={episode?.aspectRatio}
-                                        previewImageUrl={previewImageUrl}
-                                        isGenerating={isGenerating}
-                                        regeneratingPanel={regeneratingPanel}
-                                        isVideoPlaying={isVideoPlaying}
-                                        generatingAudioPanel={generatingAudioPanel}
-                                        generatingVideoPanel={generatingVideoPanel}
-                                        selectedGenerationModel={episode?.videoModel || DEFAULT_VIDEO_MODEL}
-                                        onPrevPanel={() => {
-                                            if (selectedPanelIndex > 0) {
-                                                setSelectedPanelIndex(Math.max(0, selectedPanelIndex - 1));
-                                                setIsVideoPlaying(false);
-                                            }
-                                        }}
-                                        onNextPanel={() => {
-                                            if (selectedPanelIndex < panels.length - 1) {
-                                                setSelectedPanelIndex(Math.min(panels.length - 1, selectedPanelIndex + 1));
-                                                setIsVideoPlaying(false);
-                                            }
-                                        }}
-                                        onSetVideoPlaying={setIsVideoPlaying}
-                                        onGenerateAudio={handleGenerateAudio}
-                                        onGenerateVideo={(model) => handleGenerateVideo(model)}
-                                        generationProgress={selectedPanel ? taskProgressMap[selectedPanel.id] : undefined}
-                                        onPlayAudio={() => {
-                                            if (!selectedPanel?.audioUrl) return;
-                                            const audio = new Audio(selectedPanel.audioUrl);
-                                            audio.play();
-                                            toastRef.current.info("播放配音");
-                                        }}
-                                        onRegenerateImage={handleRegeneratePanel}
-                                        isRegeneratingImage={regeneratingPanel === selectedPanel?.id}
-                                        onDeletePanel={handleDeletePanel}
-                                        isDeletingPanel={deletingPanel === selectedPanel?.id}
-                                        onPanelChange={handlePanelChange}
-                                        onSavePanel={handleSavePanel}
-                                        hasUnsavedChanges={selectedPanelHasUnsavedChanges}
-                                        isSaving={isSavingSelectedPanel}
-                                        onEnhanceAction={handleEnhanceAction}
-                                        isEnhancingAction={isEnhancingAction}
-
-                                    />
-                                </div>
-
-                                {/* Timeline */}
-                                <div className="shrink-0 border-t bg-background">
-                                    <UnifiedTimeline
+                            {/* Left: Preview + Timeline OR List View OR Card View */}
+                            <div className="flex-1 flex flex-col min-w-0 bg-muted/5 min-h-0 relative">
+                                {viewMode === "list" ? (
+                                    <PanelListView
                                         panels={panels}
                                         selectedIndex={selectedPanelIndex}
                                         onSelect={setSelectedPanelIndex}
-                                        isGenerating={isGenerating}
-                                        regeneratingPanelId={regeneratingPanel}
-                                        onReorder={handleReorderPanels}
-                                        isBatchMode={isBatchMode}
-                                        selectedPanelIds={selectedPanelIds}
-                                        audioDirectorPlan={episode?.audioDirectorPlan}
-                                        videoModel={episode?.videoModel || DEFAULT_VIDEO_MODEL}
-                                        onToggleSelect={(panelId: string) => {
-                                            setSelectedPanelIds((prev) => {
-                                                const newSet = new Set(prev);
-                                                if (newSet.has(panelId)) {
-                                                    newSet.delete(panelId);
-                                                } else {
-                                                    newSet.add(panelId);
-                                                }
-                                                return newSet;
-                                            });
+                                        aspectRatio={episode?.aspectRatio}
+                                        characters={characters.characters}
+                                        items={items.items}
+                                        onInspectCharacter={(id) => {
+                                            setHighlightCharacterId(id);
+                                            setIsResourceLibraryOpen(true);
+                                        }}
+                                        onInspectItem={(id) => {
+                                            setHighlightItemId(id);
+                                            setIsResourceLibraryOpen(true);
                                         }}
                                     />
-                                </div>
+                                ) : viewMode === "card" ? (
+                                    <PanelCardView
+                                        panels={panels}
+                                        selectedIndex={selectedPanelIndex}
+                                        onSelect={setSelectedPanelIndex}
+                                        aspectRatio={episode?.aspectRatio}
+                                        characters={characters.characters}
+                                        items={items.items}
+                                        onInspectCharacter={(id) => {
+                                            setHighlightCharacterId(id);
+                                            setIsResourceLibraryOpen(true);
+                                        }}
+                                        onInspectItem={(id) => {
+                                            setHighlightItemId(id);
+                                            setIsResourceLibraryOpen(true);
+                                        }}
+                                    />
+                                ) : (
+                                    <>
+                                        {/* Timeline & Duration section */}
+                                        {selectedPanel && (
+                                            <PanelTimelineSection
+                                                panel={selectedPanel}
+                                                videoConfig={selectedVideoConfig}
+                                                videoModel={episode?.videoModel}
+                                                onVideoConfigChange={handleVideoConfigChange}
+                                                singleClipMode={episode?.videoGenerationConfig?.singleClipMode}
+                                            />
+                                        )}
+
+                                        {/* Main preview */}
+                                        <div className="flex-1 relative flex items-center justify-center p-0 overflow-hidden min-h-0">
+                                            <PanelPreviewCard
+                                                panel={selectedPanel}
+                                                panelIndex={selectedPanelIndex}
+                                                totalPanels={panels.length}
+                                                aspectRatio={episode?.aspectRatio}
+                                                previewImageUrl={previewImageUrl}
+                                                isGenerating={isGenerating}
+                                                regeneratingPanel={regeneratingPanel}
+                                                isVideoPlaying={isVideoPlaying}
+                                                generatingAudioPanel={generatingAudioPanel}
+                                                generatingVideoPanel={generatingVideoPanel}
+                                                selectedGenerationModel={episode?.videoModel || DEFAULT_VIDEO_MODEL}
+                                                onPrevPanel={() => {
+                                                    if (selectedPanelIndex > 0) {
+                                                        setSelectedPanelIndex(Math.max(0, selectedPanelIndex - 1));
+                                                        setIsVideoPlaying(false);
+                                                    }
+                                                }}
+                                                onNextPanel={() => {
+                                                    if (selectedPanelIndex < panels.length - 1) {
+                                                        setSelectedPanelIndex(Math.min(panels.length - 1, selectedPanelIndex + 1));
+                                                        setIsVideoPlaying(false);
+                                                    }
+                                                }}
+                                                onSetVideoPlaying={setIsVideoPlaying}
+                                                onGenerateAudio={handleGenerateAudio}
+                                                onGenerateVideo={(model) => handleGenerateVideo(model)}
+                                                generationProgress={selectedPanel ? taskProgressMap[selectedPanel.id] : undefined}
+                                                onPlayAudio={() => {
+                                                    if (!selectedPanel?.audioUrl) return;
+                                                    const audio = new Audio(selectedPanel.audioUrl);
+                                                    audio.play();
+                                                    toastRef.current.info("播放配音");
+                                                }}
+                                                onRegenerateImage={handleRegeneratePanel}
+                                                isRegeneratingImage={regeneratingPanel === selectedPanel?.id}
+                                                onDeletePanel={handleDeletePanel}
+                                                isDeletingPanel={deletingPanel === selectedPanel?.id}
+                                                onPanelChange={handlePanelChange}
+                                                onSavePanel={handleSavePanel}
+                                                hasUnsavedChanges={selectedPanelHasUnsavedChanges}
+                                                isSaving={isSavingSelectedPanel}
+                                                onEnhanceAction={handleEnhanceAction}
+                                                isEnhancingAction={isEnhancingAction}
+
+                                            />
+                                        </div>
+
+                                        {/* Timeline */}
+                                        <div className="shrink-0 border-t bg-background">
+                                            <UnifiedTimeline
+                                                panels={panels}
+                                                selectedIndex={selectedPanelIndex}
+                                                onSelect={setSelectedPanelIndex}
+                                                isGenerating={isGenerating}
+                                                regeneratingPanelId={regeneratingPanel}
+                                                onReorder={handleReorderPanels}
+                                                isBatchMode={isBatchMode}
+                                                selectedPanelIds={selectedPanelIds}
+                                                audioDirectorPlan={episode?.audioDirectorPlan}
+                                                videoModel={episode?.videoModel || DEFAULT_VIDEO_MODEL}
+                                                onToggleSelect={(panelId: string) => {
+                                                    setSelectedPanelIds((prev) => {
+                                                        const newSet = new Set(prev);
+                                                        if (newSet.has(panelId)) {
+                                                            newSet.delete(panelId);
+                                                        } else {
+                                                            newSet.add(panelId);
+                                                        }
+                                                        return newSet;
+                                                    });
+                                                }}
+                                            />
+                                        </div>
+                                    </>
+                                )}
                             </div>
 
                             {/* Right: Detail panel */}
@@ -954,9 +997,15 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                     {/* Resource Library Dialog */}
                     <ResourceLibraryDialog
                         isOpen={isResourceLibraryOpen}
-                        onOpenChange={setIsResourceLibraryOpen}
+                        onOpenChange={(open) => {
+                            setIsResourceLibraryOpen(open);
+                            if (!open) {
+                                setHighlightCharacterId(null);
+                                setHighlightItemId(null);
+                            }
+                        }}
                         episodeId={episodeId}
-                        seriesId={episode?.seriesId || null}
+                        seriesId={episode?.series?.id || null}
                         locations={locations.locations}
                         items={items.items}
                         characters={characters}
@@ -966,6 +1015,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onUpdateItem={items.handleUpdateItem}
                         onDeleteLocation={locations.handleDeleteLocation}
                         onDeleteItem={items.handleDeleteItem}
+                        highlightCharacterId={highlightCharacterId}
+                        highlightItemId={highlightItemId}
                     />
 
                     {/* Plan Drawer */}

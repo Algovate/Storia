@@ -68,9 +68,27 @@ export default function StoryPage({ params }: StoryPageProps) {
 
     const [isResourceLibraryOpen, setIsResourceLibraryOpen] = useState(false);
     const [inspectLocationId, setInspectLocationId] = useState<string | null>(null);
+    const [inspectCharacterId, setInspectCharacterId] = useState<string | null>(null);
+    const [inspectItemId, setInspectItemId] = useState<string | null>(null);
 
     const handleInspectLocation = (locationId: string) => {
         setInspectLocationId(locationId);
+        setInspectCharacterId(null);
+        setInspectItemId(null);
+        setIsResourceLibraryOpen(true);
+    };
+
+    const handleInspectCharacter = (characterId: string) => {
+        setInspectCharacterId(characterId);
+        setInspectLocationId(null);
+        setInspectItemId(null);
+        setIsResourceLibraryOpen(true);
+    };
+
+    const handleInspectItem = (itemId: string) => {
+        setInspectItemId(itemId);
+        setInspectLocationId(null);
+        setInspectCharacterId(null);
         setIsResourceLibraryOpen(true);
     };
 
@@ -216,6 +234,11 @@ export default function StoryPage({ params }: StoryPageProps) {
                     scenes={scenes}
                     locations={locations.locations}
                     onInspectLocation={handleInspectLocation}
+                    onInspectCharacter={handleInspectCharacter}
+                    onInspectItem={handleInspectItem}
+                    characters={characters.characters}
+                    items={items.items}
+                    seriesId={episode?.seriesId || null}
                 />
             </main>
 
@@ -223,7 +246,11 @@ export default function StoryPage({ params }: StoryPageProps) {
                 isOpen={isResourceLibraryOpen}
                 onOpenChange={(open) => {
                     setIsResourceLibraryOpen(open);
-                    if (!open) setInspectLocationId(null);
+                    if (!open) {
+                        setInspectLocationId(null);
+                        setInspectCharacterId(null);
+                        setInspectItemId(null);
+                    }
                 }}
                 episodeId={episodeId}
                 seriesId={episode?.seriesId || null}
@@ -239,6 +266,8 @@ export default function StoryPage({ params }: StoryPageProps) {
                 onDeleteItem={items.handleDeleteItem}
                 onRefreshItems={items.fetchItems}
                 highlightId={inspectLocationId}
+                highlightCharacterId={inspectCharacterId}
+                highlightItemId={inspectItemId}
             />
 
             <CharacterImageModal

@@ -125,8 +125,8 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                 body: JSON.stringify({ voiceId, ttsEngine: "volcengine", text: "你好，这是旁白试听效果。" }),
             });
             if (res.ok) {
-                const data = await res.json();
-                const audio = new Audio(`data:audio/${data.format === "mp3" ? "mpeg" : data.format};base64,${data.audio}`);
+                const blob = await res.blob();
+                const audio = new Audio(URL.createObjectURL(blob));
                 await audio.play();
             } else {
                 toast.error("试听失败");

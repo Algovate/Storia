@@ -38,6 +38,8 @@ interface ResourceLibraryDialogProps {
     onDeleteLocation: (locationId: string) => Promise<void>;
     onDeleteItem: (itemId: string) => Promise<void>;
     highlightId?: string | null;
+    highlightCharacterId?: string | null;
+    highlightItemId?: string | null;
 }
 
 export function ResourceLibraryDialog({
@@ -56,7 +58,9 @@ export function ResourceLibraryDialog({
     onRefreshItems,
     onDeleteLocation,
     onDeleteItem,
-    highlightId
+    highlightId,
+    highlightCharacterId,
+    highlightItemId
 }: ResourceLibraryDialogProps) {
     const { seriesLocations, isLoading: isSeriesLoading, refresh: refreshSeries } = useSeriesLocations({ seriesId: seriesId || "" });
     const { seriesItems, isLoading: isSeriesItemsLoading, refresh: refreshSeriesItems } = useSeriesItems({ seriesId: seriesId || "" });
@@ -75,8 +79,20 @@ export function ResourceLibraryDialog({
                 setSelectedCategory("episode-locations");
                 setSelectedItem({ ...loc, type: "episode-location" });
             }
+        } else if (highlightCharacterId) {
+            const char = characters.characters.find(c => c.id === highlightCharacterId);
+            if (char) {
+                setSelectedCategory("episode-characters");
+                setSelectedItem({ ...char, type: "episode-character" });
+            }
+        } else if (highlightItemId) {
+            const item = items.find(i => i.id === highlightItemId);
+            if (item) {
+                setSelectedCategory("episode-items");
+                setSelectedItem({ ...item, type: "episode-item" });
+            }
         }
-    }, [highlightId, locations]);
+    }, [highlightId, highlightCharacterId, highlightItemId, locations, characters.characters, items]);
     const [editingResource, setEditingResource] = useState<InspectableItem | null>(null);
 
     // Confirmation State

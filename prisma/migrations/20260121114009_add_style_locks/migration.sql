@@ -8,6 +8,7 @@ CREATE TABLE "new_Scene" (
     "name" TEXT,
     "description" TEXT NOT NULL,
     "mood" TEXT,
+    "setting" TEXT,
     "evidenceRefs" TEXT,
     "evidenceNote" TEXT,
     "sceneReason" TEXT,
@@ -21,7 +22,7 @@ CREATE TABLE "new_Scene" (
     CONSTRAINT "Scene_episodeLocationId_fkey" FOREIGN KEY ("episodeLocationId") REFERENCES "EpisodeLocation" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT "Scene_seriesItemId_fkey" FOREIGN KEY ("seriesItemId") REFERENCES "SeriesItem" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
-INSERT INTO "new_Scene" ("createdAt", "description", "episodeLocationId", "evidenceNote", "evidenceRefs", "id", "lastSyncDirection", "lastSyncedAt", "mood", "name", "order", "sceneReason", "seriesItemId", "storyId", "updatedAt") SELECT "createdAt", "description", "episodeLocationId", "evidenceNote", "evidenceRefs", "id", "lastSyncDirection", "lastSyncedAt", "mood", "name", "order", "sceneReason", "seriesItemId", "storyId", "updatedAt" FROM "Scene";
+INSERT INTO "new_Scene" ("createdAt", "description", "episodeLocationId", "evidenceNote", "evidenceRefs", "id", "lastSyncDirection", "lastSyncedAt", "mood", "name", "order", "sceneReason", "seriesItemId", "setting", "storyId", "updatedAt") SELECT "createdAt", "description", "episodeLocationId", "evidenceNote", "evidenceRefs", "id", "lastSyncDirection", "lastSyncedAt", "mood", "name", "order", "sceneReason", "seriesItemId", "setting", "storyId", "updatedAt" FROM "Scene";
 DROP TABLE "Scene";
 ALTER TABLE "new_Scene" RENAME TO "Scene";
 CREATE INDEX "Scene_storyId_order_idx" ON "Scene"("storyId", "order");

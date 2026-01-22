@@ -8,6 +8,7 @@ import { SeriesItemLibrary } from "../SeriesItemLibrary";
 import { SeriesTemplates } from "../SeriesTemplates";
 import { UsedElementsPanel } from "../UsedElementsPanel";
 import { useSeriesResources } from "@/hooks/useSeriesResources";
+import { useSeriesTemplates } from "@/hooks/useSeriesTemplates";
 import type { Series } from "@/types/episode";
 
 interface SeriesAssetLibraryProps {
@@ -39,6 +40,14 @@ export function SeriesAssetLibrary({ seriesId, series, onRefreshSeries }: Series
         handleDeleteItem,
         DeleteResourceDialog,
     } = useSeriesResources({ seriesId, onRefresh: onRefreshSeries });
+
+    const {
+        templates,
+        isAdding: isAddingTemplate,
+        isDeletingId: isDeletingTemplateId,
+        addTemplate,
+        deleteTemplate,
+    } = useSeriesTemplates({ seriesId });
 
     return (
         <div className="space-y-6">
@@ -100,7 +109,15 @@ export function SeriesAssetLibrary({ seriesId, series, onRefreshSeries }: Series
                         onDeleteItem={handleDeleteItem}
                     />
                 )}
-                {activeTab === "templates" && <SeriesTemplates seriesId={seriesId} />}
+                {activeTab === "templates" && (
+                    <SeriesTemplates
+                        templates={templates}
+                        onAddTemplate={addTemplate}
+                        onDeleteTemplate={deleteTemplate}
+                        isAdding={isAddingTemplate}
+                        isDeletingId={isDeletingTemplateId}
+                    />
+                )}
                 {activeTab === "used" && <UsedElementsPanel seriesId={seriesId} />}
             </div>
 

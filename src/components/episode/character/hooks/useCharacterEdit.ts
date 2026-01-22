@@ -92,13 +92,8 @@ export function useCharacterEdit({ editData, onEditDataChange }: UseCharacterEdi
                 throw new Error(error.error || "语音生成失败");
             }
 
-            const data = await response.json();
-
             // Create audio element and play
-            const audioBlob = new Blob(
-                [Uint8Array.from(atob(data.audio), c => c.charCodeAt(0))],
-                { type: `audio/${data.format}` }
-            );
+            const audioBlob = await response.blob();
             const audioUrl = URL.createObjectURL(audioBlob);
 
             // Stop any existing audio

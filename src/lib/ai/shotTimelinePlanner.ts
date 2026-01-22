@@ -7,7 +7,7 @@ import { getEffectiveModel } from "@/lib/config/server";
 import { unifiedAI } from "./unifiedClient";
 import { parseAIResponse } from "./aiResponseParser";
 import { normalizePhase } from "@/lib/video/utils/phaseNormalizer";
-import type { ShotTimelinePlan, ShotTimelinePhase } from "@/types/keyframes";
+import type { ShotTimelinePlan } from "@/types/keyframes";
 
 export interface ShotTimelineInput {
     action: string;
@@ -65,18 +65,62 @@ export async function generateShotTimelinePlan(
         });
 
         const text = response.text || "";
-        const parsed = parseAIResponse<ShotTimelinePlan>(
-            text,
-            { phaseCount: 0, phases: [] },
-            (val): val is ShotTimelinePlan => {
-                return (
-                    typeof val === "object" &&
-                    val !== null &&
-                    typeof (val as ShotTimelinePlan).phaseCount === "number" &&
-                    Array.isArray((val as ShotTimelinePlan).phases)
-                );
-            }
-        );
+        
+        // Log raw response for debugging (truncated if too long)
+        if (!text.trim()) {
+            console.error("[ShotTimeline] AI returned empty response text");
+            throw new Error("AI returned empty response text");
+        }
+        
+        // Try to parse and validate
+        let parsed: ShotTimelinePlan;
+        try {
+            parsed = parseAIResponse<ShotTimelinePlan>(
+                text,
+                { phaseCount: 0, phases: [] },
+                (val): val is ShotTimelinePlan => {
+                    return (
+                        typeof val === "object" &&
+                        val !== null &&
+                        typeof (val as ShotTimelinePlan).phaseCount === "number" &&
+                        Array.isArray((val as ShotTimelinePlan).phases)
+                    );
+                }
+            );
+        } catch (parseError) {
+            console.error("[ShotTimeline] Failed to parse AI response:", {
+                error: parseError,
+                responsePreview: text.substring(0, 500),
+                actionPreview: input.action.substring(0, 100)
+            });
+            throw new Error(
+                `Failed to parse AI response: ${parseError instanceof Error ? parseError.message : String(parseError)}. ` +
+                `Response preview: ${text.substring(0, 200)}...`
+            );
+        }
+
+        // Validate phases - must not be empty
+        if (!parsed.phases || parsed.phases.length === 0) {
+            // Log detailed diagnostic information
+            console.error("[ShotTimeline] AI returned empty phases array", {
+                action: input.action.substring(0, 200),
+                sceneDescription: input.sceneDescription,
+                duration: input.duration,
+                parsedPhaseCount: parsed.phaseCount,
+                parsedPhasesLength: parsed.phases?.length || 0,
+                rawResponsePreview: text.substring(0, 1000),
+                hasPhasesField: 'phases' in parsed,
+                phasesType: typeof parsed.phases,
+                parsedKeys: Object.keys(parsed)
+            });
+            
+            throw new Error(
+                `AI returned empty phases array for action: "${input.action.substring(0, 100)}...". ` +
+                `Parsed phaseCount: ${parsed.phaseCount}, phases length: ${parsed.phases?.length || 0}. ` +
+                `This indicates the AI model failed to generate a valid shot timeline plan. ` +
+                `Raw response preview: ${text.substring(0, 300)}...`
+            );
+        }
 
         // Validate and normalize phases
         if (parsed.phases.length > 9) {
@@ -244,58 +288,3 @@ function buildShotTimelinePrompt(input: ShotTimelineInput): string {
 }
 
 
-/**
- * Create a fallback plan when AI generation fails
- * Reserved for future use as error recovery mechanism
- * @internal Reserved for future error recovery
- */
-// biome-ignore lint/correctness/noUnusedVariables: Reserved for future error recovery
-function createFallbackPlan(input: ShotTimelineInput): ShotTimelinePlan {
-    const duration = input.duration;
-    const midPoint = duration / 2;
-
-    return {
-        phaseCount: 2,
-        phases: [
-            {
-                startTime: 0,
-                endTime: Number(midPoint.toFixed(2)),
-                label: "C01 - 开场",
-                sceneDescription: input.sceneDescription || input.action,
-                action: input.action,
-                dialogue: input.dialogue || null,
-                narration: input.narration || null,
-                description: input.action,
-                cameraInfo: input.cameraMotion ? `${input.focalLength || "35mm"}, ${translateCameraMotion(input.cameraMotion)}` : "35mm, 固定镜头",
-                purpose: "确立场景和基调",
-            },
-            {
-                startTime: Number(midPoint.toFixed(2)),
-                endTime: Number(duration.toFixed(2)),
-                label: "C02 - 动作延续",
-                sceneDescription: input.sceneDescription || input.action,
-                action: input.action,
-                dialogue: null,
-                narration: null,
-                description: input.action,
-                cameraInfo: input.cameraMotion ? `${input.focalLength || "35mm"}, ${translateCameraMotion(input.cameraMotion)}` : "35mm, 固定镜头",
-                purpose: "完成动作序列",
-            },
-        ],
-        reasoning: "Fallback plan: simple two-phase timeline",
-    };
-}
-
-function translateCameraMotion(motion: string): string {
-    const map: Record<string, string> = {
-        "static": "固定",
-        "pan": "摇摄",
-        "tilt": "倾斜",
-        "zoom in": "推镜头",
-        "zoom out": "拉镜头",
-        "dolly": "移动摄影",
-        "truck": "平移",
-        "pedestal": "升降",
-    };
-    return map[motion.toLowerCase()] || motion;
-}

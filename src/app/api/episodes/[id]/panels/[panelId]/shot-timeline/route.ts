@@ -245,11 +245,9 @@ export async function POST(
                 // Continue without saving - user can try again
             }
         }
-
         return successResponse({
             plan,
             formattedTimeline,
-            gridImage,
             gridImageUrl,
             saved: savedPlan || savedGrid,
             savedPlan,

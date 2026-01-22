@@ -1,12 +1,13 @@
 import { Film, MapPin } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import { ResourceCard } from "../resources/ResourceCard";
-import type { Scene, EpisodeLocation } from "@/types/episode";
+import type { Scene, EpisodeLocation, Character, EpisodeItem } from "@/types/episode";
 import { Badge, Button } from "@/components/ui";
 import { SceneLocationCard } from "./SceneLocationCard";
 import { SceneScriptSection } from "./SceneScriptSection";
 import { ScenePanelsPreview } from "./ScenePanelsPreview";
 import { getSceneLocationSetting, getSceneLocationName } from "@/lib/scene/utils";
+import Image from "next/image";
 
 export interface SceneCardProps {
     scene: Scene;
@@ -26,8 +27,13 @@ export interface SceneCardProps {
     onConfirmRef?: () => void;
     onImageClick?: () => void;
     onInspectLocation?: (locationId: string) => void;
+    onInspectCharacter?: (characterId: string) => void;
+    onInspectItem?: (itemId: string) => void;
     locations?: EpisodeLocation[];
     episodeId?: string;
+    characters?: Character[];
+    items?: EpisodeItem[];
+    seriesId?: string | null;
 }
 
 const CAMERA_OPTIONS = [
@@ -61,8 +67,13 @@ export function SceneCard({
     onConfirmRef,
     onImageClick,
     onInspectLocation,
+    onInspectCharacter,
+    onInspectItem,
     locations = [],
     episodeId,
+    characters = [],
+    items = [],
+    seriesId,
 }: SceneCardProps) {
     const hasRef = !!scene.referenceImage?.imageUrl;
     const refConfirmed = scene.referenceImage?.isConfirmed ?? false;
@@ -142,16 +153,60 @@ export function SceneCard({
                         </div>
 
                         {/* Meta Row - Only show if has content and distinct from title */}
-                        {resource.mood && (
-                            <div className="flex flex-wrap items-center gap-2 text-[10px]">
-                                {resource.mood && (
-                                    <div className="flex items-center text-muted-foreground">
-                                        <span className="opacity-70 mr-1">氛围:</span>
-                                        <span>{resource.mood}</span>
-                                    </div>
-                                )}
-                            </div>
-                        )}
+                        <div className="flex flex-wrap items-center gap-2 text-[10px]">
+                            {resource.mood && (
+                                <div className="flex items-center text-muted-foreground">
+                                    <span className="opacity-70 mr-1">氛围:</span>
+                                    <span>{resource.mood}</span>
+                                </div>
+                            )}
+                            {/* Location in header with thumbnail and status */}
+                            {resource.episodeLocationId && locations.length > 0 && (() => {
+                                const location = locations.find(l => l.id === resource.episodeLocationId);
+                                if (location) {
+                                    const hasImage = !!location.imageUrl;
+                                    const isConfirmed = location.isConfirmed ?? false;
+                                    const statusText = isConfirmed ? "已确认" : hasImage ? "有图片" : "无图片";
+                                    
+                                    return (
+                                        <div 
+                                            className="flex items-center gap-1.5 text-muted-foreground cursor-pointer hover:text-foreground transition-colors group/location"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                if (onInspectLocation) {
+                                                    onInspectLocation(location.id);
+                                                }
+                                            }}
+                                            title={`${location.name} - ${statusText}`}
+                                        >
+                                            {/* Location thumbnail */}
+                                            <div className="relative h-4 w-4 rounded overflow-hidden border border-border/30 group-hover/location:border-primary/40 transition-colors shrink-0">
+                                                {hasImage ? (
+                                                    <Image 
+                                                        src={location.imageUrl!} 
+                                                        alt={location.name} 
+                                                        fill 
+                                                        className="object-cover" 
+                                                        sizes="16px"
+                                                    />
+                                                ) : (
+                                                    <div className="absolute inset-0 flex items-center justify-center bg-muted/30">
+                                                        <MapPin className="h-2 w-2 text-muted-foreground/40" />
+                                                    </div>
+                                                )}
+                                                {/* Status indicator */}
+                                                <div className={cn(
+                                                    "absolute -bottom-0.5 -right-0.5 w-1.5 h-1.5 rounded-full border border-background",
+                                                    isConfirmed ? "bg-green-500" : hasImage ? "bg-amber-500" : "bg-red-500"
+                                                )} />
+                                            </div>
+                                            <span className="text-[10px]">{location.name}</span>
+                                        </div>
+                                    );
+                                }
+                                return null;
+                            })()}
+                        </div>
 
                         {/* Description Preview (Collapsed only) */}
                         {!isExpanded && resource.description && !resource.description.startsWith("From scene setting") && resource.description !== resource.name && (
@@ -175,26 +230,33 @@ export function SceneCard({
                             onDescriptionChange={(val) => onChange("description", val)}
                         />
 
-                        {/* SECTION 2: STAGE (Location & Atmosphere) */}
-                        <SceneLocationCard
-                            isEditing={isEditing}
-                            locationId={resource.episodeLocationId}
-                            setting={resource.setting}
-                            mood={resource.mood}
-                            locations={locations}
-                            onLocationChange={(val) => onChange("episodeLocationId", val)}
-                            onSettingChange={(val) => onChange("setting", val)}
-                            onMoodChange={(val) => onChange("mood", val)}
-                            onInspectLocation={onInspectLocation}
-                        />
-
-                        {/* SECTION 3: PANELS PREVIEW */}
+                        {/* SECTION 2: PANELS PREVIEW */}
                         {!isEditing && panelCount > 0 && (
                             <ScenePanelsPreview
                                 panels={scene.panels || []}
                                 episodeId={episodeId}
                                 sceneId={scene.id}
                                 maxVisible={9}
+                                characters={characters}
+                                items={items}
+                                seriesId={seriesId}
+                                onInspectCharacter={onInspectCharacter}
+                                onInspectItem={onInspectItem}
+                            />
+                        )}
+
+                        {/* SECTION 3: STAGE (Location & Atmosphere) - Only show in edit mode */}
+                        {isEditing && (
+                            <SceneLocationCard
+                                isEditing={isEditing}
+                                locationId={resource.episodeLocationId}
+                                setting={resource.setting}
+                                mood={resource.mood}
+                                locations={locations}
+                                onLocationChange={(val) => onChange("episodeLocationId", val)}
+                                onSettingChange={(val) => onChange("setting", val)}
+                                onMoodChange={(val) => onChange("mood", val)}
+                                onInspectLocation={onInspectLocation}
                             />
                         )}
 

@@ -6,81 +6,56 @@ import Link from "next/link";
 import {
     Button, useToast
 } from "@/components/ui";
+import { SeriesDashboard } from "@/components/series/settings/groups/SeriesDashboard";
+import { SeriesStoryEngine } from "@/components/series/settings/groups/SeriesStoryEngine";
+import { SeriesAssetLibrary } from "@/components/series/settings/groups/SeriesAssetLibrary";
+import { SeriesSettingsGroup } from "@/components/series/settings/groups/SeriesSettingsGroup";
+import { SeriesHeader } from "@/components/series/SeriesHeader";
 import { DeleteSeriesDialog } from "@/components/series/DeleteSeriesDialog";
-import { SeriesOverview } from "@/components/series/settings/SeriesOverview";
-import { SeriesStyleSettings } from "@/components/series/settings/SeriesStyleSettings";
-import { SeriesCharacterLibrary } from "@/components/series/settings/SeriesCharacterLibrary";
-import { SeriesLocationLibrary } from "@/components/series/settings/SeriesLocationLibrary";
-import { SeriesItemLibrary } from "@/components/series/settings/SeriesItemLibrary";
-import { SeriesTemplates } from "@/components/series/settings/SeriesTemplates";
-import { SeriesDangerZone } from "@/components/series/settings/SeriesDangerZone";
-import { PlotThreadPanel } from "@/components/series/settings/PlotThreadPanel";
-import { SeriesBiblePanel } from "@/components/series/settings/SeriesBiblePanel";
-import { SeriesPlanningTab } from "@/components/series/planning/SeriesPlanningTab";
-import { ProductionDashboard } from "@/components/series/planning/ProductionDashboard";
-import { TimelinePanel } from "@/components/series/settings/TimelinePanel";
-import { UsedElementsPanel } from "@/components/series/settings/UsedElementsPanel";
-import { ConsistencyPanel } from "@/components/series/settings/ConsistencyPanel";
-import { SeriesHeader, SeriesMode } from "@/components/series/SeriesHeader";
+
 import {
-    Loader2, Save, Palette, Users, MapPin, Package,
-    ArrowLeft, AlertTriangle, Lock, FileText,
-    LayoutDashboard, BookOpen, GitBranch, Clock, Copy, ShieldCheck,
-    Clapperboard
+    Loader2, Save, Users,
+    ArrowLeft, Settings,
+    LayoutDashboard, BookOpen
 } from "lucide-react";
-import type { SeriesCharacter, SeriesLocation, SeriesItem } from "@/types/episode";
 import { useSeriesData } from "@/hooks/useSeriesData";
-import { useSeriesTemplates } from "@/hooks/useSeriesTemplates";
-import { useSeriesPlotThreads } from "@/hooks/useSeriesPlotThreads";
-import { useSeriesResources } from "@/hooks/useSeriesResources";
+// Removed missing useShortcuts import
+
+// Define modes as strict string union
+type SeriesMode = "dashboard" | "story" | "assets" | "settings";
+
+// Simplified Nav Items for the Sidebar
+const NAV_ITEMS_MAP = {
+    dashboard: { label: "工作台", icon: LayoutDashboard, description: "生产概览与控制" },
+    story: { label: "故事引擎", icon: BookOpen, description: "大纲与剧情规划" },
+    assets: { label: "视觉资产", icon: Users, description: "角色、地点与物品" },
+    settings: { label: "系列设置", icon: Settings, description: "配置与管理" },
+};
 
 interface SeriesPageProps {
     params: Promise<{ id: string }>;
 }
 
-type SettingsTab = "overview" | "style" | "production" | "characters" | "locations" | "items" | "plotthreads" | "bible" | "outline" | "timeline" | "used-elements" | "consistency" | "templates" | "danger" | "production-tools";
-
-// ... (SeriesPageProps interface and SettingsTab type remain same)
-
-// Nav Items Grouped by Mode
-const NAV_GROUPS: Record<SeriesMode, string[]> = {
-    planning: ["outline", "production-tools", "plotthreads", "bible", "timeline", "consistency"],
-    assets: ["characters", "locations", "items", "used-elements", "templates"],
-    settings: ["overview", "style", "danger"],
-};
-
-const NAV_ITEMS_MAP = {
-    overview: { label: "系列概览", icon: LayoutDashboard, description: "基本信息与统计" },
-    style: { label: "生产规范与风格", icon: Palette, description: "系列视觉基调与技术参数" },
-    characters: { label: "角色库", icon: Users, description: "管理系列常驻角色" },
-    locations: { label: "地点库", icon: MapPin, description: "管理系列常用地点" },
-    items: { label: "物品库", icon: Package, description: "管理系列常用物品" },
-    plotthreads: { label: "剧情线", icon: GitBranch, description: "跟踪主线、支线和角色弧" },
-    bible: { label: "系列圣经", icon: BookOpen, description: "世界观、主题与叙事规则" },
-    outline: { label: "大纲规划", icon: FileText, description: "系列大纲与剧集规划" },
-    timeline: { label: "时间线", icon: Clock, description: "故事内事件时间线" },
-    "used-elements": { label: "已用元素", icon: Copy, description: "追踪重复元素与变奏" },
-    consistency: { label: "一致性检查", icon: ShieldCheck, description: "自动检测漏洞与冲突" },
-    templates: { label: "故事模板", icon: FileText, description: "剧本结构与基调模板" },
-    danger: { label: "危险区域", icon: AlertTriangle, description: "删除系列" },
-    "production-tools": { label: "生产控制台", icon: Clapperboard, description: "批量生产与导出" },
-};
-
 export default function SeriesPage({ params }: SeriesPageProps) {
     const { id: seriesId } = use(params);
     const router = useRouter();
+    const [currentMode, setCurrentMode] = useState<SeriesMode>("dashboard");
     const toast = useToast();
 
-    // Mode & Tab state
-    const [currentMode, setCurrentMode] = useState<SeriesMode>("planning");
-    const [activeTab, setActiveTab] = useState<SettingsTab>("outline"); // Default to outline for planning
+    // We treat the mode as the tab now
+    const activeTab = currentMode;
 
-    // Handle mode change
-    function handleModeChange(mode: SeriesMode) {
-        setCurrentMode(mode);
-        // Switch to first tab of new mode
-        setActiveTab(NAV_GROUPS[mode][0] as SettingsTab);
-    }
+    const {
+        formState,
+        series,
+        isLoading,
+        isSaving,
+        updateField,
+        save, // used to be saveSeries
+        refreshSeries,
+        deleteSeries,
+    } = useSeriesData({ seriesId }); // Changed from useSeriesForm to useSeriesData
+
     const [deleteDialogState, setDeleteDialogState] = useState<{
         isOpen: boolean;
         requiresForce: boolean;
@@ -91,59 +66,8 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         isDeleting: false,
     });
 
-    const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-
-    // Character/Location/Item state (kept inline as quick operations)
-
-
-    // Use extracted hooks
-    const {
-        series,
-        isLoading,
-        isSaving,
-        hasChanges,
-        formState,
-        updateField,
-        save,
-        deleteSeries,
-        discardChanges,
-        refreshSeries,
-    } = useSeriesData({ seriesId });
-
-    const {
-        templates,
-        isAdding: isAddingTemplate,
-        isDeletingId: isDeletingTemplateId,
-        addTemplate,
-        deleteTemplate,
-    } = useSeriesTemplates({ seriesId });
-
-    const {
-        plotThreads,
-        isCreating: isCreatingThread,
-        isUpdatingId: isUpdatingThreadId,
-        isDeletingId: isDeletingThreadId,
-        createThread,
-        updateThread,
-        deleteThread,
-    } = useSeriesPlotThreads({ seriesId });
-
-    const {
-        isAddingCharacter,
-        isAddingLocation,
-        isAddingItem,
-        handleAddCharacter,
-        handleAddLocation,
-        handleAddItem,
-        handleDeleteCharacter,
-        handleDeleteLocation,
-        handleDeleteItem,
-        DeleteResourceDialog,
-    } = useSeriesResources({ seriesId, onRefresh: refreshSeries });
-
-    async function handleDelete(force = false) {
+    const handleDeleteSeries = async (force: boolean = false) => {
         setDeleteDialogState(prev => ({ ...prev, isDeleting: true }));
-
         const result = await deleteSeries(force);
 
         if (result.success) {
@@ -151,14 +75,13 @@ export default function SeriesPage({ params }: SeriesPageProps) {
             // Router push is handled in useSeriesData
         } else {
             setDeleteDialogState(prev => ({ ...prev, isDeleting: false }));
-
             if (result.status === 400 && !force) {
                 setDeleteDialogState(prev => ({ ...prev, requiresForce: true }));
             } else {
-                toast.error(result.message || "删除失败");
+                // toast error handled in useSeriesData
             }
         }
-    }
+    };
 
     const handleSave = async () => {
         const result = await save();
@@ -171,234 +94,181 @@ export default function SeriesPage({ params }: SeriesPageProps) {
 
     if (isLoading) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-background">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <div className="h-screen w-full flex items-center justify-center bg-background">
+                <div className="flex flex-col items-center gap-4">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <p className="text-muted-foreground animate-pulse">正在加载系列数据...</p>
+                </div>
             </div>
         );
     }
 
-    const characters = (series?.characters || []) as SeriesCharacter[];
-    const locations = (series?.locations || []) as SeriesLocation[];
-    const items = (series?.items || []) as SeriesItem[];
+    if (!series) {
+        return (
+            <div className="h-screen w-full flex items-center justify-center bg-background">
+                <div className="text-center space-y-4">
+                    <h2 className="text-xl font-semibold">未找到系列</h2>
+                    <Button onClick={() => router.push("/series")}>返回列表</Button>
+                </div>
+            </div>
+        );
+    }
 
-    const currentNavItems = NAV_GROUPS[currentMode];
+    const navKeys = Object.keys(NAV_ITEMS_MAP) as SeriesMode[];
 
     return (
         <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
             <SeriesHeader
-                seriesName={series?.name || "加载中..."}
-                currentMode={currentMode}
-                onModeChange={handleModeChange}
+                seriesName={series.name}
+                series={series}
+                onRefresh={refreshSeries}
+                breadcrumbs={[
+                    { label: "系列列表", href: "/series" },
+                    { label: series.name, href: `/series/${series.id}` },
+                    { label: NAV_ITEMS_MAP[activeTab].label }
+                ]}
             />
 
             <div className="flex-1 flex overflow-hidden">
                 {/* Sidebar Navigation */}
-                <aside
-                    className={`border-r bg-muted/10 flex flex-col overflow-y-auto hidden md:flex transition-all duration-300 ease-in-out ${isSidebarCollapsed ? "w-[70px]" : "w-64"
-                        }`}
-                >
-                    <nav className="flex-1 px-4 space-y-1 py-6">
-                        {NAV_GROUPS[currentMode].map((key) => {
-                            const item = NAV_ITEMS_MAP[key as keyof typeof NAV_ITEMS_MAP];
+                <aside className="w-64 border-r bg-muted/10 flex flex-col">
+                    <div className="p-4">
+                        <Link href="/series">
+                            <Button variant="ghost" size="sm" className="w-full justify-start text-muted-foreground hover:text-foreground">
+                                <ArrowLeft className="mr-2 h-4 w-4" />
+                                返回首页
+                            </Button>
+                        </Link>
+                    </div>
+
+                    <nav className="flex-1 px-4 space-y-1">
+                        {navKeys.map((key) => {
+                            const item = NAV_ITEMS_MAP[key];
                             const isActive = activeTab === key;
+                            const Icon = item.icon;
 
                             return (
                                 <button
                                     key={key}
-                                    type="button"
-                                    onClick={() => setActiveTab(key as SettingsTab)}
-                                    title={isSidebarCollapsed ? item.label : undefined}
-                                    className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all group ${isActive
-                                        ? "bg-primary text-primary-foreground shadow-md"
+                                    onClick={() => setCurrentMode(key)}
+                                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${isActive
+                                        ? "bg-primary/10 text-primary shadow-sm"
                                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                                        } ${isSidebarCollapsed ? "justify-center px-0" : ""}`}
+                                        }`}
                                 >
-                                    <item.icon className="h-4 w-4 shrink-0" />
-                                    {!isSidebarCollapsed && (
-                                        <span className="whitespace-nowrap overflow-hidden transition-all duration-300 animate-in fade-in">
-                                            {item.label}
-                                        </span>
-                                    )}
+                                    <Icon className={`h-4 w-4 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
+                                    <div className="flex flex-col items-start gap-0.5">
+                                        <span>{item.label}</span>
+                                        <span className="text-[10px] opacity-70 font-normal">{item.description}</span>
+                                    </div>
                                 </button>
                             );
                         })}
                     </nav>
 
-                    {/* Toggle Button */}
-                    <div className={`p-4 border-t flex ${isSidebarCollapsed ? "justify-center" : "justify-end"}`}>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0"
-                            onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-                        >
-                            {isSidebarCollapsed ? (
-                                <ArrowLeft className="h-4 w-4 rotate-180 transition-transform" />
-                            ) : (
-                                <ArrowLeft className="h-4 w-4 transition-transform" />
-                            )}
-                        </Button>
+                    <div className="p-4 border-t bg-muted/5">
+                        <div className="rounded-lg bg-blue-50/50 border border-blue-100 p-3">
+                            <div className="flex items-start gap-2">
+                                <Users className="h-4 w-4 text-blue-600 mt-0.5" />
+                                <div className="space-y-1">
+                                    <p className="text-xs font-medium text-blue-900">协作提示</p>
+                                    <p className="text-[10px] text-blue-700 leading-relaxed">
+                                        多人协作时，请留意&quot;一致性检查&quot;报告，确保角色设定统一。
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </aside>
 
                 {/* Main Content Area */}
                 <main className="flex-1 overflow-y-auto min-w-0 bg-background">
                     <div className="w-full max-w-[1920px] mx-auto p-6 lg:p-10 space-y-8 pb-32">
-                        <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
-                            {/* Overview Tab */}
-                            {activeTab === "overview" && (
-                                <SeriesOverview
-                                    series={series}
-                                    formState={formState}
-                                    updateField={updateField}
-                                    characters={characters}
-                                    locations={locations}
-                                />
-                            )}
+                        {activeTab === "dashboard" && (
+                            <SeriesDashboard
+                                seriesId={seriesId}
+                                characterCount={series.characters?.length || 0}
+                                locationCount={series.locations?.length || 0}
+                            />
+                        )}
 
-                            {/* Style Tab */}
-                            {activeTab === "style" && (
-                                <SeriesStyleSettings
-                                    formState={formState}
-                                    updateField={updateField}
-                                    seriesId={seriesId}
-                                    series={series}
-                                    onRefreshSeries={refreshSeries}
-                                />
-                            )}
+                        {activeTab === "story" && (
+                            <SeriesStoryEngine seriesId={seriesId} />
+                        )}
 
-                            {/* Characters Tab */}
-                            {activeTab === "characters" && (
-                                <SeriesCharacterLibrary
-                                    characters={characters}
-                                    seriesId={seriesId}
-                                    onAddCharacter={handleAddCharacter}
-                                    isAdding={isAddingCharacter}
-                                    onDeleteCharacter={handleDeleteCharacter}
-                                />
-                            )}
+                        {activeTab === "assets" && (
+                            <SeriesAssetLibrary
+                                seriesId={seriesId}
+                                series={series}
+                                onRefreshSeries={refreshSeries}
+                            />
+                        )}
 
-                            {/* Locations Tab */}
-                            {activeTab === "locations" && (
-                                <SeriesLocationLibrary
-                                    locations={locations}
-                                    seriesId={seriesId}
-                                    onAddLocation={handleAddLocation}
-                                    isAdding={isAddingLocation}
-                                    onDeleteLocation={handleDeleteLocation}
-                                />
-                            )}
-
-                            {/* Items Tab */}
-                            {activeTab === "items" && (
-                                <SeriesItemLibrary
-                                    items={items}
-                                    seriesId={seriesId}
-                                    onAddItem={handleAddItem}
-                                    isAdding={isAddingItem}
-                                    onDeleteItem={handleDeleteItem}
-                                />
-                            )}
-
-                            {/* Plot Threads Tab */}
-                            {activeTab === "plotthreads" && (
-                                <PlotThreadPanel
-                                    threads={plotThreads}
-                                    onCreateThread={createThread}
-                                    onUpdateThread={updateThread}
-                                    onDeleteThread={deleteThread}
-                                    isCreating={isCreatingThread}
-                                    isUpdating={isUpdatingThreadId}
-                                    isDeleting={isDeletingThreadId}
-                                />
-                            )}
-
-                            {/* Series Bible Tab */}
-                            {activeTab === "bible" && (
-                                <SeriesBiblePanel seriesId={seriesId} />
-                            )}
-
-                            {/* Outline Tab */}
-                            {activeTab === "outline" && (
-                                <SeriesPlanningTab seriesId={seriesId} />
-                            )}
-
-                            {/* Timeline Tab */}
-                            {activeTab === "timeline" && (
-                                <TimelinePanel seriesId={seriesId} />
-                            )}
-
-                            {/* Production Tools Tab */}
-                            {activeTab === "production-tools" && (
-                                <ProductionDashboard seriesId={seriesId} />
-                            )}
-
-                            {/* Used Elements Tab */}
-                            {activeTab === "used-elements" && (
-                                <UsedElementsPanel seriesId={seriesId} />
-                            )}
-
-                            {/* Consistency Tab */}
-                            {activeTab === "consistency" && (
-                                <ConsistencyPanel seriesId={seriesId} />
-                            )}
-
-                            {/* Templates Tab */}
-                            {activeTab === "templates" && (
-                                <SeriesTemplates
-                                    templates={templates}
-                                    onAddTemplate={addTemplate}
-                                    onDeleteTemplate={deleteTemplate}
-                                    isAdding={isAddingTemplate}
-                                    isDeletingId={isDeletingTemplateId}
-                                />
-                            )}
-
-                            {/* Danger Zone */}
-                            {activeTab === "danger" && (
-                                <SeriesDangerZone onDelete={() => setDeleteDialogState({
-                                    isOpen: true,
-                                    requiresForce: false,
-                                    isDeleting: false
-                                })} />
-                            )}
-                        </div>
+                        {activeTab === "settings" && (
+                            <SeriesSettingsGroup
+                                formState={formState}
+                                updateField={updateField}
+                                seriesId={seriesId}
+                                series={series}
+                                onRefreshSeries={refreshSeries}
+                                onDeleteSeries={() => setDeleteDialogState(prev => ({ ...prev, isOpen: true }))}
+                            />
+                        )}
                     </div>
                 </main>
             </div>
 
-            {/* Floating Save Bar */}
-            <div className="fixed bottom-6 right-8 z-50">
-                <div className={`flex items-center gap-3 p-2 pl-4 rounded-full shadow-lg border backdrop-blur-md transition-all duration-300 ${hasChanges ? "bg-background/90 translate-y-0 opacity-100" : "bg-transparent border-transparent translate-y-10 opacity-0 pointer-events-none"}`}>
-                    <span className="text-xs font-medium text-amber-600 flex items-center gap-1.5 whitespace-nowrap">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                        未保存更改
-                    </span>
-                    <div className="h-4 w-px bg-border mx-1" />
-                    <Button variant="ghost" size="sm" onClick={discardChanges} className="h-8 text-muted-foreground hover:text-foreground rounded-full px-3">
-                        放弃
-                    </Button>
-                    <Button onClick={handleSave} disabled={isSaving} size="sm" className="h-8 rounded-full px-4 shadow-sm">
-                        {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Save className="h-3.5 w-3.5 mr-1" />保存</>}
-                    </Button>
+            {/* Bottom Action Bar */}
+            <div className="border-t bg-background/80 backdrop-blur-md p-4 sticky bottom-0 z-50">
+                <div className="max-w-[1920px] mx-auto flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                        <div className="flex items-center gap-1.5">
+                            <div className={`w-2 h-2 rounded-full ${formState.name ? "bg-green-500" : "bg-amber-500"}`} />
+                            {formState.name ? "就绪" : "草稿"}
+                        </div>
+                        <span className="text-slate-300">|</span>
+                        <span>上次更新: {(series.updatedAt ? new Date(series.updatedAt) : new Date()).toLocaleString()}</span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                        <Button
+                            variant="outline"
+                            onClick={() => refreshSeries()}
+                            disabled={isLoading || isSaving}
+                            className="hidden sm:flex"
+                        >
+                            重置更改
+                        </Button>
+                        <Button
+                            onClick={handleSave}
+                            disabled={isLoading || isSaving}
+                            className="min-w-[120px] shadow-lg shadow-primary/20"
+                        >
+                            {isSaving ? (
+                                <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    保存中...
+                                </>
+                            ) : (
+                                <>
+                                    <Save className="mr-2 h-4 w-4" />
+                                    保存更改
+                                </>
+                            )}
+                        </Button>
+                    </div>
                 </div>
             </div>
 
             <DeleteSeriesDialog
                 isOpen={deleteDialogState.isOpen}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setDeleteDialogState(prev => ({ ...prev, isOpen: false }));
-                    }
-                }}
-                seriesName={series?.name || "此系列"}
-                onDelete={() => handleDelete(false)}
-                onForceDelete={() => handleDelete(true)}
+                onOpenChange={(open) => setDeleteDialogState(prev => ({ ...prev, isOpen: open }))}
+                seriesName={series.name}
+                onDelete={() => handleDeleteSeries(false)}
+                onForceDelete={() => handleDeleteSeries(true)}
                 isDeleting={deleteDialogState.isDeleting}
                 requiresForceDelete={deleteDialogState.requiresForce}
             />
-
-            <DeleteResourceDialog />
-        </div >
+        </div>
     );
 }

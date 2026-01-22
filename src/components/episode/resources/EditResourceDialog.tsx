@@ -13,6 +13,7 @@ import type {
     InspectableItem
 } from "@/types/episode";
 import type { useCharacters } from "@/hooks/useCharacters";
+import { useResourceImage } from "@/hooks/resources/useResourceImage";
 
 interface EditResourceDialogProps {
     isOpen: boolean;
@@ -42,211 +43,265 @@ export function EditResourceDialog({
     // Form State
     const [editName, setEditName] = useState("");
     const [editDesc, setEditDesc] = useState("");
-    const [editImageUrl, setEditImageUrl] = useState("");
     const [editChar, setEditChar] = useState<Character | null>(null);
 
-    // UI State
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [isUploadingImage, setIsUploadingImage] = useState(false);
-    const [isDeletingImage, setIsDeletingImage] = useState(false);
-    const [isGenerating, setIsGenerating] = useState(false);
-    const [generationType, setGenerationType] = useState<"single" | "sheet">("single");
-
-    const fileInputRef = useRef<HTMLInputElement>(null);
-
-    // Initial Data Population
+    // Initial Data Population for form
     useEffect(() => {
         if (editingResource && isOpen) {
             if (editingResource.type === "episode-character") {
                 const char = editingResource as Character;
                 setEditChar(char);
-                // Character image handling matches generic logic or specific hook?
-                // Using existing logic: find confirmed or first image
-                const displayImage = char.referenceImages?.find(img => img.isConfirmed) || char.referenceImages?.[0];
-                setEditImageUrl(displayImage?.imageUrl || "");
             } else {
                 setEditName(editingResource.name);
                 setEditDesc(editingResource.description || "");
-                setEditImageUrl((editingResource as any).imageUrl || "");
             }
         }
     }, [editingResource, isOpen]);
 
-    if (!editingResource) return null;
+    // Image Hook
+    const currentImageUrl = editingResource && (
+        editingResource.type === "episode-character"
+            ? ((editingResource as Character).referenceImages?.find(img => img.isConfirmed) || (editingResource as Character).referenceImages?.[0])?.imageUrl
+            : (editingResource as any).imageUrl
+    );
 
-    const hasImageUrl = (item: InspectableItem | null) => {
-        if (!item) return false;
-        if (item.type === "episode-character") {
-            const char = item as Character;
-            return !!(char.referenceImages?.length && char.referenceImages.length > 0);
+    const {
+        imageUrl: editImageUrl,
+        setImageUrl: setEditImageUrl,
+        isUploading: isUploadingImage,
+        isDeleting: isDeletingImage,
+        isGenerating,
+        generationType,
+        setGenerationType,
+        handleImageUpload: onImageUpload,
+        handleDeleteImage,
+        handleImageUrlChange: onImageUrlChange,
+        handleGenerateImage
+    } = useResourceImage({
+        episodeId,
+        resourceId: editingResource?.id || "",
+        resourceType: editingResource?.type || "",
+        initialImageUrl: currentImageUrl || "",
+        onImageUpdated: (newUrl, thumbnailUrl) => {
+            if (!editingResource) return;
+
+            // Parent updates
+            // Using IIFE to handle async in callback
+            (async () => {
+                if (editingResource.type === "episode-location") {
+                    await onUpdateLocation(editingResource.id, {
+                        imageUrl: newUrl,
+                        thumbnailUrl: thumbnailUrl
+                    });
+                } else if (editingResource.type === "episode-item" && onUpdateItem) {
+                    await onUpdateItem(editingResource.id, {
+                        imageUrl: newUrl,
+                        thumbnailUrl: thumbnailUrl
+                    });
+                }
+
+                if (onResourceUpdated) {
+                    onResourceUpdated({ ...editingResource, imageUrl: newUrl } as InspectableItem);
+                }
+            })();
         }
-        return !!(item as any).imageUrl;
-    };
+    });
+
+    // Update internal image state when resource changes
+    useEffect(() => {
+        if (isOpen) {
+            setEditImageUrl(currentImageUrl || "");
+        }
+    }, [currentImageUrl, isOpen, setEditImageUrl]);
+
+    // Async task waiter (still needed for other async operations if any, or if useResourceImage uses it internally)
+    // const { waitForTask } = useAsyncTaskWaiter({ episodeId }); // useResourceImage now handles its own task waiting
+
+    // UI State
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    // const [isUploadingImage, setIsUploadingImage] = useState(false); // Managed by hook
+    // const [isDeletingImage, setIsDeletingImage] = useState(false); // Managed by hook
+    // const [isGenerating, setIsGenerating] = useState(false); // Managed by hook
+    // const [generationType, setGenerationType] = useState<"single" | "sheet">("single"); // Managed by hook
+
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    if (!editingResource) return null;
 
     // --- Actions ---
 
-    const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleImageUploadWrapper = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (!file || !editingResource) return;
-
-        setIsUploadingImage(true);
-        const formData = new FormData();
-        formData.append("file", file);
-
-        try {
-            let apiUrl = "";
-            let method = "POST";
-
-            if (editingResource.type === "episode-location") {
-                apiUrl = `/api/episodes/${episodeId}/locations/${editingResource.id}/image`;
-            } else if (editingResource.type === "episode-item") {
-                apiUrl = `/api/episodes/${episodeId}/items/${editingResource.id}/image`;
-            } else if (editingResource.type === "episode-character") {
-                toast.error("暂不支持在此处上传角色图片");
-                return;
-            } else {
-                toast.error("不支持的资源类型");
-                return;
-            }
-
-            const res = await fetch(apiUrl, {
-                method: method,
-                body: formData,
-            });
-
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || "上传失败");
-            }
-
-            const result = await res.json();
-
-            // Update local state and notify parent
-            setEditImageUrl(result.imageUrl);
-
-            // Trigger parent update to refresh lists
-            if (editingResource.type === "episode-location") {
-                await onUpdateLocation(editingResource.id, {
-                    imageUrl: result.imageUrl,
-                    thumbnailUrl: result.thumbnailUrl,
-                });
-            } else if (editingResource.type === "episode-item" && onUpdateItem) {
-                await onUpdateItem(editingResource.id, {
-                    imageUrl: result.imageUrl,
-                    thumbnailUrl: result.thumbnailUrl,
-                });
-            }
-
-            if (onResourceUpdated) {
-                onResourceUpdated({ ...editingResource, imageUrl: result.imageUrl } as InspectableItem);
-            }
-
-            toast.success("图片上传成功");
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "上传失败");
-        } finally {
-            setIsUploadingImage(false);
-            if (fileInputRef.current) {
-                fileInputRef.current.value = "";
-            }
+        if (file) {
+            onImageUpload(file);
+            if (fileInputRef.current) fileInputRef.current.value = "";
         }
     };
 
-    const handleImageUrlChange = async (imageUrl: string) => {
-        setEditImageUrl(imageUrl);
+    // const handleImageUrlChange = async (imageUrl: string) => { // Managed by hook
+    //     setEditImageUrl(imageUrl);
+    //
+    //     if (!imageUrl.trim()) return;
+    //     const currentImageUrl = (editingResource as any).imageUrl;
+    //     if (imageUrl !== currentImageUrl) {
+    //         try {
+    //             let apiUrl = "";
+    //             if (editingResource.type === "episode-location") {
+    //                 apiUrl = `/api/episodes/${episodeId}/locations/${editingResource.id}/image`;
+    //             } else if (editingResource.type === "episode-item") {
+    //                 apiUrl = `/api/episodes/${episodeId}/items/${editingResource.id}/image`;
+    //             } else {
+    //                 return; // Character not supported here
+    //             }
+    //
+    //             const res = await fetch(apiUrl, {
+    //                 method: "PATCH",
+    //                 headers: { "Content-Type": "application/json" },
+    //                 body: JSON.stringify({ imageUrl }),
+    //             });
+    //
+    //             if (!res.ok) throw new Error("更新失败");
+    //             const result = await res.json();
+    //
+    //             if (onResourceUpdated) {
+    //                 onResourceUpdated({ ...editingResource, imageUrl: result.imageUrl } as InspectableItem);
+    //             }
+    //             // Parent updates
+    //             if (editingResource.type === "episode-location") {
+    //                 await onUpdateLocation(editingResource.id, { imageUrl: result.imageUrl, thumbnailUrl: result.thumbnailUrl });
+    //             } else if (editingResource.type === "episode-item" && onUpdateItem) {
+    //                 await onUpdateItem(editingResource.id, { imageUrl: result.imageUrl, thumbnailUrl: result.thumbnailUrl });
+    //             }
+    //
+    //         } catch (err) {
+    //             console.error(err);
+    //             // Revert is complex without keeping prev state, skipping for now
+    //         }
+    //     }
+    // };
 
-        if (!imageUrl.trim()) return;
-        const currentImageUrl = (editingResource as any).imageUrl;
-        if (imageUrl !== currentImageUrl) {
-            try {
-                let apiUrl = "";
-                if (editingResource.type === "episode-location") {
-                    apiUrl = `/api/episodes/${episodeId}/locations/${editingResource.id}/image`;
-                } else if (editingResource.type === "episode-item") {
-                    apiUrl = `/api/episodes/${episodeId}/items/${editingResource.id}/image`;
-                } else {
-                    return; // Character not supported here
-                }
+    // const handleDeleteImage = async () => { // Managed by hook
+    //     if (!confirm("确定要删除这张图片吗？")) return;
+    //     setIsDeletingImage(true);
+    //     try {
+    //         let apiUrl = "";
+    //         if (editingResource.type === "episode-location") {
+    //             apiUrl = `/api/episodes/${episodeId}/locations/${editingResource.id}/image`;
+    //         } else if (editingResource.type === "episode-item") {
+    //             apiUrl = `/api/episodes/${episodeId}/items/${editingResource.id}/image`;
+    //         } else {
+    //             return;
+    //         }
+    //
+    //         const res = await fetch(apiUrl, { method: "DELETE" });
+    //         if (!res.ok) throw new Error("删除失败");
+    //
+    //         setEditImageUrl("");
+    //         if (onResourceUpdated) {
+    //             onResourceUpdated({ ...editingResource, imageUrl: null } as any);
+    //         }
+    //         if (editingResource.type === "episode-location") {
+    //             await onUpdateLocation(editingResource.id, { imageUrl: null, thumbnailUrl: null });
+    //         } else if (editingResource.type === "episode-item" && onUpdateItem) {
+    //             await onUpdateItem(editingResource.id, { imageUrl: null, thumbnailUrl: null });
+    //         }
+    //         toast.success("图片已删除");
+    //     } catch (err) {
+    //         toast.error("删除失败");
+    //     } finally {
+    //         setIsDeletingImage(false);
+    //     }
+    // };
 
-                const res = await fetch(apiUrl, {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ imageUrl }),
-                });
-
-                if (!res.ok) throw new Error("更新失败");
-                const result = await res.json();
-
-                if (onResourceUpdated) {
-                    onResourceUpdated({ ...editingResource, imageUrl: result.imageUrl } as InspectableItem);
-                }
-                // Parent updates
-                if (editingResource.type === "episode-location") {
-                    await onUpdateLocation(editingResource.id, { imageUrl: result.imageUrl, thumbnailUrl: result.thumbnailUrl });
-                } else if (editingResource.type === "episode-item" && onUpdateItem) {
-                    await onUpdateItem(editingResource.id, { imageUrl: result.imageUrl, thumbnailUrl: result.thumbnailUrl });
-                }
-
-            } catch (err) {
-                console.error(err);
-                // Revert is complex without keeping prev state, skipping for now
-            }
-        }
-    };
-
-    const handleDeleteImage = async () => {
-        if (!confirm("确定要删除这张图片吗？")) return;
-        setIsDeletingImage(true);
-        try {
-            let apiUrl = "";
-            if (editingResource.type === "episode-location") {
-                apiUrl = `/api/episodes/${episodeId}/locations/${editingResource.id}/image`;
-            } else if (editingResource.type === "episode-item") {
-                apiUrl = `/api/episodes/${episodeId}/items/${editingResource.id}/image`;
-            } else {
-                return;
-            }
-
-            const res = await fetch(apiUrl, { method: "DELETE" });
-            if (!res.ok) throw new Error("删除失败");
-
-            setEditImageUrl("");
-            if (onResourceUpdated) {
-                onResourceUpdated({ ...editingResource, imageUrl: null } as any);
-            }
-            if (editingResource.type === "episode-location") {
-                await onUpdateLocation(editingResource.id, { imageUrl: null, thumbnailUrl: null });
-            } else if (editingResource.type === "episode-item" && onUpdateItem) {
-                await onUpdateItem(editingResource.id, { imageUrl: null, thumbnailUrl: null });
-            }
-            toast.success("图片已删除");
-        } catch (err) {
-            toast.error("删除失败");
-        } finally {
-            setIsDeletingImage(false);
-        }
-    };
-
-    const handleGenerateImage = async () => {
-        if (editingResource.type !== "episode-item") {
-            toast.error("暂不支持此类型生成");
-            return;
-        }
-        setIsGenerating(true);
-        try {
-            const res = await fetch(`/api/episodes/${episodeId}/items/${editingResource.id}/generate`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ generationType })
-            });
-            if (!res.ok) throw new Error("提交失败");
-            toast.success("生成任务已提交");
-        } catch (err) {
-            toast.error("生成失败");
-        } finally {
-            setIsGenerating(false);
-        }
-    };
+    // const handleGenerateImage = async () => { // Managed by hook
+    //     if (editingResource.type !== "episode-item" && editingResource.type !== "episode-location") {
+    //         toast.error("暂不支持此类型生成");
+    //         return;
+    //     }
+    //     setIsGenerating(true);
+    //     try {
+    //         const apiPath = editingResource.type === "episode-item"
+    //             ? `/api/episodes/${episodeId}/items/${editingResource.id}/generate`
+    //             : `/api/episodes/${episodeId}/locations/${editingResource.id}/generate`;
+    //
+    //         const body: any = {};
+    //         if (editingResource.type === "episode-item") {
+    //             body.generationType = generationType;
+    //         }
+    //
+    //         const res = await fetch(apiPath, {
+    //             method: "POST",
+    //             headers: { "Content-Type": "application/json" },
+    //             body: JSON.stringify(body)
+    //         });
+    //
+    //         if (!res.ok) throw new Error("提交失败");
+    //
+    //         const data = await res.json();
+    //
+    //         if (data.taskId) {
+    //             toast.info("正在生成图片，请稍候...");
+    //             await waitForTask(data.taskId);
+    //
+    //             // Fetch updated resource to get the new image URL
+    //             // We assume there are endpoints to get single resources.
+    //             // If not, we might need another way, but usually there are.
+    //             // Or we can rely on the task completion payload if strictly wired,
+    //             // but fetching the fresh resource is safer for consistent state.
+    //             const resourcePath = editingResource.type === "episode-item"
+    //                 ? `/api/episodes/${episodeId}/items/${editingResource.id}`
+    //                 : `/api/episodes/${episodeId}/locations/${editingResource.id}`;
+    //
+    //             const refreshRes = await fetch(resourcePath);
+    //             if (refreshRes.ok) {
+    //                 const freshData = await refreshRes.json();
+    //
+    //                 // The returned data structure depends on the API.
+    //                 // Usually it returns the object directly or { data: object }.
+    //                 // Let's inspect typical API implementation or try to be robust.
+    //                 // Based on generate schemas, it seems standard.
+    //                 // Let's assume the root or data property.
+    //                 const freshItem = freshData.data || freshData;
+    //
+    //                 if (freshItem && freshItem.imageUrl) {
+    //                     setEditImageUrl(freshItem.imageUrl);
+    //
+    //                     // Notify parents
+    //                     if (editingResource.type === "episode-location") {
+    //                         await onUpdateLocation(editingResource.id, {
+    //                             imageUrl: freshItem.imageUrl,
+    //                             thumbnailUrl: freshItem.thumbnailUrl
+    //                         });
+    //                     } else if (editingResource.type === "episode-item" && onUpdateItem) {
+    //                         await onUpdateItem(editingResource.id, {
+    //                             imageUrl: freshItem.imageUrl,
+    //                             thumbnailUrl: freshItem.thumbnailUrl
+    //                         });
+    //                     }
+    //
+    //                     if (onResourceUpdated) {
+    //                         onResourceUpdated({ ...editingResource, imageUrl: freshItem.imageUrl } as InspectableItem);
+    //                     }
+    //                     toast.success("图片生成成功");
+    //                 } else {
+    //                     // Task succeeded but maybe no image?
+    //                     toast.success("生成完成，但在更新视图时未找到图片");
+    //                 }
+    //             } else {
+    //                 toast.success("生成完成 (刷新失败)");
+    //             }
+    //
+    //         } else {
+    //             toast.success("生成任务已提交");
+    //         }
+    //
+    //     } catch (err) {
+    //         console.error(err);
+    //         toast.error("生成失败");
+    //     } finally {
+    //         setIsGenerating(false);
+    //     }
+    // };
 
     const handleSubmit = async () => {
         setIsSubmitting(true);
@@ -329,7 +384,7 @@ export function EditResourceDialog({
                                         ref={fileInputRef}
                                         type="file"
                                         accept="image/*"
-                                        onChange={handleImageUpload}
+                                        onChange={handleImageUploadWrapper}
                                         className="hidden"
                                     />
                                     <Button
@@ -381,12 +436,26 @@ export function EditResourceDialog({
                                             </div>
                                         </div>
                                     )}
+                                    {/* Enable generation for locations too if needed, based on previous fix, it should be enabled for location if type matches */}
+                                    {editingResource.type === "episode-location" && (
+                                        <div className="flex items-end">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={handleGenerateImage}
+                                                disabled={isGenerating || isUploadingImage}
+                                            >
+                                                {isGenerating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : "AI 生成"}
+                                            </Button>
+                                        </div>
+                                    )}
                                 </div>
                                 <div className="space-y-1">
                                     <label className="text-xs text-muted-foreground">或输入图片 URL</label>
                                     <Input
-                                        value={editImageUrl}
-                                        onChange={(e) => handleImageUrlChange(e.target.value)}
+                                        value={editImageUrl || ""}
+                                        onChange={(e) => onImageUrlChange(e.target.value)}
                                         placeholder="https://example.com/image.png"
                                         className="h-9 text-sm font-mono"
                                         disabled={isUploadingImage || isDeletingImage}

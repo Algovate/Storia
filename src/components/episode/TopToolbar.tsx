@@ -1,11 +1,11 @@
-
 "use client";
 
 import { ToolbarStats, ToolbarActions, ModelSelectors } from "@/components/episode/toolbar";
 import type { Episode, Panel, BatchProgress } from "@/types/episode";
 import type { ExportFormat } from "@/lib/config/constants";
-import { Square, CheckSquare } from "lucide-react";
+import { Square, CheckSquare, LayoutGrid, List, Grid3x3 } from "lucide-react";
 import { getSingleClipModeFromEpisode } from "@/lib/video/utils/videoConfigUtils";
+import { Button } from "@/components/ui/Button";
 
 interface TopToolbarProps {
     episode: Episode | null;
@@ -43,6 +43,10 @@ interface TopToolbarProps {
     onVideoModelChange: (model: string) => Promise<void>;
     onImageModelChange: (model: string) => Promise<void>;
     onBatchEnhanceDetails: () => void;
+
+    // View Mode
+    viewMode: "focus" | "list" | "card";
+    onViewModeChange: (mode: "focus" | "list" | "card") => void;
 }
 
 export function TopToolbar({
@@ -73,6 +77,8 @@ export function TopToolbar({
     onVideoModelChange,
     onImageModelChange,
     onBatchEnhanceDetails,
+    viewMode,
+    onViewModeChange,
 }: TopToolbarProps) {
     const rejectedPanelsCount = panels.filter(p => p.status === "REJECTED").length;
     const hasRejectedPanels = rejectedPanelsCount > 0;
@@ -103,6 +109,39 @@ export function TopToolbar({
                         panelsWithSfx={panelsWithSfx}
                         panelsWithVideo={panelsWithVideo}
                     />
+
+                    {/* View Mode Toggle */}
+                    <div className="flex items-center border rounded-md p-0.5 bg-muted/20">
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => onViewModeChange("focus")}
+                            className={`h-7 px-2.5 rounded-sm ${viewMode === "focus" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:bg-transparent"}`}
+                            title="专注视图"
+                        >
+                            <LayoutGrid className="h-4 w-4" />
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => onViewModeChange("list")}
+                            className={`h-7 px-2.5 rounded-sm ${viewMode === "list" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:bg-transparent"}`}
+                            title="列表视图"
+                        >
+                            <List className="h-4 w-4" />
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => onViewModeChange("card")}
+                            className={`h-7 px-2.5 rounded-sm ${viewMode === "card" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:bg-transparent"}`}
+                            title="卡片视图"
+                        >
+                            <Grid3x3 className="h-4 w-4" />
+                        </Button>
+                    </div>
+
+                    <div className="h-6 w-px bg-border/50 mx-1" />
 
                     {/* Model Selectors */}
                     <ModelSelectors

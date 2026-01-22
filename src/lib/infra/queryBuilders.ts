@@ -151,12 +151,14 @@ export const panelSelect = {
     transitionType: true,
     // Sound Design
     soundDesignSpec: true,
-    // ShotSpec Layer - exclude large fields: shotSpecJson, shotTimeline, shotTimelinePlanJson
-    // Note: keyframes is included as it may be needed for frontend display
+    // ShotSpec Layer - exclude large field: shotSpecJson
+    // Note: shotTimeline and shotTimelinePlanJson are included for timeline display
     keyframes: true,
     motionPrompt: true,
     negativePrompt: true,
     videoModel: true,
+    shotTimeline: true,
+    shotTimelinePlanJson: true,
     shotTimelineGridImageUrl: true,
     shotTimelineUpdatedAt: true,
     shotTimelineGridUpdatedAt: true,

@@ -22,7 +22,6 @@ template: |
       {
         "action": "分镜1：关羽且听且行... (Duration <= 10s)",
         "estimatedDuration": 5,
-        "shotTimeline": [ { "duration": 5, "action": "...", "cameraMovement": "..." } ],
         "charactersOnScreen": ["角色名"],
         "dialogue": "对话内容（可选）",
         "narration": "旁白内容（可选）",
@@ -37,7 +36,6 @@ template: |
       {
         "action": "分镜2：接上个镜头，关羽猛然... (Duration <= 10s)",
         "estimatedDuration": 4,
-        "shotTimeline": [ { "duration": 4, "action": "...", "cameraMovement": "..." } ],
         "charactersOnScreen": ["角色名"],
         "dialogue": "对话内容（可选）",
         "narration": "旁白内容（可选）",
@@ -91,8 +89,4 @@ template: |
       - **优先级**：优先保证分镜的叙事完整性和视觉丰富度，**不要**为了凑时长而强制压缩。
       - **Guideline**: 如果需要更多分镜来讲清楚故事，请自由发挥。
       - **Total Duration**: Must be **<= 10.0 seconds** (Hard Max).
-      - **Phase Density**: Please maximize the number of phases to tell a rich story, but **do not exceed 9 phases**. (Aim for high density, e.g., 5-9 phases).
-      - **Pacing**: Use multiple fast cuts to pack information into the 10s limit.
-      - **Structure**: `shotTimeline` should have multiple small phases summing to the Total Duration.
-      - **Target**: Defaults to **10 seconds** per panel.
   12. 只输出 JSON，不要其他解释。

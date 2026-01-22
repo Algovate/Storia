@@ -17,7 +17,7 @@ const MIN_PX_PER_SECOND = 12;
 const MAX_PX_PER_SECOND = 48;
 const TARGET_WIDTH = 960;
 const DEFAULT_PX_PER_SECOND = 24;
-const CARD_HEIGHT = 112; // h-28
+const CARD_HEIGHT = 80; // h-20 (缩小了)
 const CONNECTOR_Y = CARD_HEIGHT + 6;
 const LANE_HEIGHT = CONNECTOR_Y + 12;
 

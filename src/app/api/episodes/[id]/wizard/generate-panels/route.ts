@@ -78,6 +78,10 @@ export async function POST(
             scriptResult
         );
 
+        if (!result) {
+            return successResponse({ error: "保存故事失败" }, 500);
+        }
+
         return successResponse({
             success: true,
             story: result.story,

@@ -2,13 +2,12 @@
  * Panel Creation Module
  * 
  * Handles batch creation of panels during story parsing.
+ * Note: Shot timelines are now generated separately using the unified generateShotTimelinePlan function.
  */
 
-import { Prisma } from "@prisma/client";
-import { ParsedPanel } from "@/lib/types/story";
+import type { Prisma } from "@prisma/client";
+import type { ParsedPanel } from "@/lib/types/story";
 import { serializeList } from "../utils/serialization";
-import { formatShotTimeline } from "@/lib/video/shotTimelineFormatter";
-import { normalizePhasesFromParsedPanel } from "@/lib/video/utils/phaseNormalizer";
 
 export interface PanelCreationData {
     sceneId: string;
@@ -16,17 +15,32 @@ export interface PanelCreationData {
     order: number;
 }
 
+export interface CreatedPanel {
+    id: string;
+    order: number;
+    sceneId: string | null;
+    action: string;
+    emotion?: string | null;
+    cameraMotion?: string | null;
+    cameraType?: string | null;
+    focalLength?: string | null;
+    dialogue?: string | null;
+    targetVideoDuration?: number | null;
+}
+
 /**
  * Create panels in batch (after scenes have been created)
+ * 
+ * @returns Array of created panel IDs and their data (for shot timeline generation)
  */
 export async function createPanels(
     tx: Prisma.TransactionClient,
     episodeId: string,
     panelsData: PanelCreationData[],
     narrationPreference: "auto" | "low" | "none"
-): Promise<number> {
+): Promise<{ count: number; panels: CreatedPanel[] }> {
     if (panelsData.length === 0) {
-        return 0;
+        return { count: 0, panels: [] };
     }
 
     const batchPanelsData: Prisma.PanelCreateManyInput[] = panelsData.map(({ sceneId, panelData, order }) => {
@@ -59,17 +73,9 @@ export async function createPanels(
             promptConstraints: panelData.promptConstraints
                 ? JSON.stringify(panelData.promptConstraints)
                 : null,
-            // Map structured shot timeline to both fields
-            shotTimeline: panelData.shotTimeline && panelData.shotTimeline.length > 0
-                ? formatShotTimeline(normalizePhasesFromParsedPanel(panelData.shotTimeline))
-                : null,
-            shotTimelinePlanJson: panelData.shotTimeline
-                ? JSON.stringify({
-                    phases: normalizePhasesFromParsedPanel(panelData.shotTimeline),
-                    phaseCount: panelData.shotTimeline.length,
-                    reasoning: "Generated during story parsing"
-                })
-                : null,
+            // Shot timeline fields are now null - will be generated separately
+            shotTimeline: null,
+            shotTimelinePlanJson: null,
             status: "PENDING"
         };
     });
@@ -78,5 +84,51 @@ export async function createPanels(
         data: batchPanelsData
     });
 
-    return panelsData.length;
+    // Fetch created panels to return their IDs and data
+    const createdPanels = await tx.panel.findMany({
+        where: {
+            episodeId,
+            order: { in: panelsData.map(p => p.order) }
+        },
+        select: {
+            id: true,
+            order: true,
+            sceneId: true,
+            action: true,
+            emotion: true,
+            cameraMotion: true,
+            cameraType: true,
+            focalLength: true,
+            dialogue: true,
+            targetVideoDuration: true,
+        },
+        orderBy: { order: "asc" }
+    });
+
+    // Validate that all created panels have sceneId (data consistency check)
+    const panelsWithoutSceneId = createdPanels.filter(p => p.sceneId === null);
+    if (panelsWithoutSceneId.length > 0) {
+        const { logger } = await import("@/lib/infra/logger");
+        logger.warn(
+            `[PanelCreator] Created ${panelsWithoutSceneId.length}/${createdPanels.length} panels without sceneId. ` +
+            `Panel IDs: ${panelsWithoutSceneId.map(p => p.id).join(', ')}. ` +
+            `This may indicate a data consistency issue. Expected sceneId from panelsData.`
+        );
+    }
+
+    return {
+        count: panelsData.length,
+        panels: createdPanels.map((p): CreatedPanel => ({
+            id: p.id,
+            order: p.order,
+            sceneId: p.sceneId,
+            action: p.action,
+            emotion: p.emotion,
+            cameraMotion: p.cameraMotion,
+            cameraType: p.cameraType,
+            focalLength: p.focalLength,
+            dialogue: p.dialogue,
+            targetVideoDuration: p.targetVideoDuration,
+        }))
+    };
 }

@@ -158,39 +158,13 @@ export async function generatePanelsForScene(
 
         // Post-processing: Enforce Duration Limits
         const validatedPanels = (parsed.panels || []).map(p => {
-            // 1. Clamp estimatedDuration to max 10s
+            // Clamp estimatedDuration to max 10s
             const originalDuration = p.estimatedDuration || 5;
             let finalDuration = originalDuration;
 
             if (finalDuration > 10) {
                 logger.warn(`[generatePanelsForScene] Clamping panel duration from ${finalDuration}s to 10s. Action: ${p.action.slice(0, 20)}...`);
                 finalDuration = 10;
-            }
-
-            // 2. Validate/Scale Shot Timeline
-            if (p.shotTimeline && p.shotTimeline.length > 0) {
-                const totalPhaseDuration = p.shotTimeline.reduce((sum, ph) => sum + ph.duration, 0);
-
-                // If timeline exceeds 10s, scale it down
-                if (totalPhaseDuration > 10) {
-                    const scaleFactor = 10 / totalPhaseDuration;
-                    logger.warn(`[generatePanelsForScene] Scaling shotTimeline by ${scaleFactor.toFixed(2)} (Total: ${totalPhaseDuration}s -> 10s)`);
-
-                    p.shotTimeline = p.shotTimeline.map(ph => ({
-                        ...ph,
-                        duration: Number((ph.duration * scaleFactor).toFixed(1))
-                    }));
-
-                    // Re-sum to ensure precision (optional, but good for consistency)
-                    finalDuration = 10;
-                } else {
-                    // If timeline is valid, ensure estimatedDuration matches timeline sum if it was clamped
-                    // Or simply trust timeline sum if it's different from estimatedDuration
-                    if (Math.abs(totalPhaseDuration - finalDuration) > 1.0) {
-                        // If gap is large, prefer timeline sum (unless it exceeds 10)
-                        finalDuration = Math.min(10, totalPhaseDuration);
-                    }
-                }
             }
 
             return {
@@ -379,22 +353,6 @@ export async function generatePanelsForAllScenes(
 
                     if (finalDuration > 10) {
                         finalDuration = 10;
-                    }
-
-                    // Validate/Scale Shot Timeline
-                    if (p.shotTimeline && Array.isArray(p.shotTimeline) && p.shotTimeline.length > 0) {
-                        const totalPhaseDuration = p.shotTimeline.reduce((sum: number, ph: { duration?: number }) => sum + (ph.duration || 0), 0);
-
-                        if (totalPhaseDuration > 10) {
-                            const scaleFactor = 10 / totalPhaseDuration;
-                            p.shotTimeline = p.shotTimeline.map(ph => ({
-                                ...ph,
-                                duration: Number(((ph.duration || 0) * scaleFactor).toFixed(1))
-                            } as { duration: number; action: string; cameraMovement: string }));
-                            finalDuration = 10;
-                        } else if (Math.abs(totalPhaseDuration - finalDuration) > 1.0) {
-                            finalDuration = Math.min(10, totalPhaseDuration);
-                        }
                     }
 
                     return {

@@ -135,6 +135,8 @@ export interface Series {
     items?: SeriesItem[];
     episodes?: Episode[];
     _count?: { episodes: number } | null;
+    createdAt?: Date | string;
+    updatedAt?: Date | string;
 }
 
 export interface SeriesCharacter {

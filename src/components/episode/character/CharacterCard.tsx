@@ -63,8 +63,8 @@ export function CharacterCard({
 
             if (!response.ok) throw new Error("Failed to generate preview");
 
-            const data = await response.json();
-            const audio = new Audio(`data:audio/mp3;base64,${data.audio}`);
+            const blob = await response.blob();
+            const audio = new Audio(URL.createObjectURL(blob));
 
             audio.onended = () => {
                 setIsPlayingPreview(false);

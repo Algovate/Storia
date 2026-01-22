@@ -6,7 +6,7 @@ import { SmartAssistant } from "./SmartAssistant";
 import { cn } from "@/lib/infra/utils";
 import { STORY_EDITOR_PLACEHOLDER } from "@/constants/storyEditor";
 import type { useStoryEditor } from "@/hooks/useStoryEditor";
-import type { EpisodeLocation } from "@/types/episode";
+import type { EpisodeLocation, Character, EpisodeItem } from "@/types/episode";
 import type { useScenes } from "@/hooks/useScenes";
 import { SceneList } from "@/components/episode/SceneList";
 import { ChevronLeft, ChevronRight, Eye, Wand2 } from "lucide-react";
@@ -22,6 +22,11 @@ interface StoryEditorProps {
     scenes: ReturnType<typeof useScenes>;
     locations?: EpisodeLocation[];
     onInspectLocation?: (locationId: string) => void;
+    onInspectCharacter?: (characterId: string) => void;
+    onInspectItem?: (itemId: string) => void;
+    characters?: Character[];
+    items?: EpisodeItem[];
+    seriesId?: string | null;
 }
 
 export type StoryViewMode = "text" | "enhanced";
@@ -35,6 +40,11 @@ export function StoryEditor({
     scenes,
     locations = [],
     onInspectLocation,
+    onInspectCharacter,
+    onInspectItem,
+    characters = [],
+    items = [],
+    seriesId,
 }: StoryEditorProps) {
     // Simplified: Always use workbench mode, no toggle needed
     const [viewMode, setViewMode] = useState<StoryViewMode>("enhanced");
@@ -143,7 +153,7 @@ export function StoryEditor({
 
                 {/* Right: Scene List Panel */}
                 {!isRightPanelCollapsed ? (
-                    <div className="w-96 lg:w-[520px] flex flex-col border-l bg-background">
+                    <div className="w-[560px] lg:w-[720px] flex flex-col border-l bg-background">
                         {/* Panel Header */}
                         <div className="h-12 px-4 flex items-center justify-between border-b bg-muted/5">
                             <div className="flex items-center gap-2">
@@ -197,6 +207,11 @@ export function StoryEditor({
                                     locations={locations}
                                     episodeId={episodeId}
                                     onInspectLocation={onInspectLocation}
+                                    onInspectCharacter={onInspectCharacter}
+                                    onInspectItem={onInspectItem}
+                                    characters={characters}
+                                    items={items}
+                                    seriesId={seriesId}
                                 />
                             )}
                         </div>

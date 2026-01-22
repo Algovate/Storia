@@ -90,7 +90,6 @@ function useShotTimelineControls({
         ): Promise<{
             plan: unknown;
             formattedTimeline: string | null;
-            gridImage?: { imageData: string; mimeType: string; prompt: string } | null;
             gridImageUrl?: string | null;
             saved?: boolean;
             savedPlan?: boolean;
@@ -152,7 +151,7 @@ function useShotTimelineControls({
                     }
                 }
 
-                const { plan, formattedTimeline, gridImage, gridImageUrl, saved, savedPlan, savedGrid } = data;
+                const { plan, formattedTimeline, gridImageUrl, saved, savedPlan, savedGrid } = data;
 
                 // Only set plan if it's a real plan (has phaseCount), not a mock plan
                 if (plan && typeof plan.phaseCount === 'number') {
@@ -175,7 +174,7 @@ function useShotTimelineControls({
                     toastRef.current.success(`Shot Timeline 生成成功（${plan?.phaseCount || 0} 个 Phase）`);
                 }
 
-                return { plan, formattedTimeline, gridImage, gridImageUrl, saved, savedPlan, savedGrid };
+                return { plan, formattedTimeline, gridImageUrl, saved, savedPlan, savedGrid };
             } catch (error) {
                 const errorMessage = error instanceof Error ? error.message : "生成失败";
                 toastRef.current.error(`生成失败: ${errorMessage}`);
@@ -193,7 +192,6 @@ function useShotTimelineControls({
         ): Promise<{
             plan: unknown;
             formattedTimeline: string | null;
-            gridImage?: { imageData: string; mimeType: string; prompt: string } | null;
             gridImageUrl?: string | null;
             saved?: boolean;
             savedPlan?: boolean;
@@ -245,15 +243,13 @@ function useShotTimelineControls({
                 }
 
                 const data = await res.json();
-                const { plan, formattedTimeline, gridImage, gridImageUrl, saved, savedPlan, savedGrid } = data;
+                const { plan, formattedTimeline, gridImageUrl, saved, savedPlan, savedGrid } = data;
 
                 if (plan) {
                     setShotTimelinePlan(plan);
                 }
 
-                if (gridImage) {
-                    setShotTimelineGridImage(gridImage.imageData);
-                } else if (gridImageUrl) {
+                if (gridImageUrl) {
                     setShotTimelineGridImage(gridImageUrl);
                 }
 
@@ -286,7 +282,7 @@ function useShotTimelineControls({
                     }
                 }
 
-                return { plan, formattedTimeline, gridImage, gridImageUrl, saved, savedPlan, savedGrid };
+                return { plan, formattedTimeline, gridImageUrl, saved, savedPlan, savedGrid };
             } catch (error) {
                 const errorMessage = error instanceof Error ? error.message : "生成失败";
                 toastRef.current.error(`生成失败: ${errorMessage}`);

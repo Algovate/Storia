@@ -1,14 +1,13 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { z } from "zod";
-import { AsyncTaskType } from "@prisma/client";
+import { AsyncTaskType, Prisma } from "@prisma/client";
 import {
     getRouteParams,
     handleApiError,
     successResponse,
     notFoundResponse,
     errorResponse,
-    badRequestResponse,
 } from "@/lib/api/utils";
 import { getStyleContext } from "@/lib/style/composer";
 import type { RepresentationType } from "@/lib/style/profiles";
@@ -23,6 +22,46 @@ const generateLocationSchema = z.object({
     dryRun: z.boolean().optional(),
 });
 
+// Type definition for the query result with safe patch for styleLocks
+// We define the select object to reuse it for both runtime query and compile-time type inference
+const episodeStyleSelect = {
+    representationType: true,
+    stylePreset: true,
+    styleDetail: true,
+    globalNegativePrompt: true,
+    colorPalette: true,
+    lightingStyle: true,
+    textureStyle: true,
+    cinematicStyle: true,
+    toneGuideline: true,
+    styleReferenceImages: true,
+    imageGenModel: true,
+    aspectRatio: true,
+    series: {
+        select: {
+            representationType: true,
+            stylePreset: true,
+            styleDetail: true,
+            globalNegativePrompt: true,
+            colorPalette: true,
+            lightingStyle: true,
+            textureStyle: true,
+            cinematicStyle: true,
+            toneGuideline: true,
+            styleReferenceImages: true,
+            styleLocks: true
+        }
+    }
+};
+
+type EpisodeWithStyleContext = Prisma.EpisodeGetPayload<{
+    select: typeof episodeStyleSelect
+}> & {
+    series: {
+        styleLocks?: string | null
+    } | null
+};
+
 // POST /api/episodes/[id]/locations/[locationId]/generate - Generate location image (async)
 export async function POST(
     request: NextRequest,
@@ -34,61 +73,12 @@ export async function POST(
         const body = await request.json().catch(() => ({}));
         const requestData = generateLocationSchema.parse(body);
 
-        const location = await prisma.episodeLocation.findFirst({
-            where: { id: locationId, episodeId },
-        });
-
-        if (!location) {
-            // Check if location exists but belongs to a different episode
-            const locationAnywhere = await prisma.episodeLocation.findUnique({
-                where: { id: locationId },
-                select: { id: true, episodeId: true, name: true },
-            });
-
-            if (locationAnywhere) {
-                console.log(`[generate-location] Location exists but belongs to different episode: locationId=${locationId}, belongsTo=${locationAnywhere.episodeId}, requestedFor=${episodeId}`);
-                return errorResponse(`Location "${locationAnywhere.name}" belongs to a different episode`, 400);
-            }
-
-            // Check if it's a series location that needs to be promoted
-            const seriesLocation = await prisma.seriesLocation.findUnique({
-                where: { id: locationId },
-                select: { id: true, name: true },
-            });
-
-            if (seriesLocation) {
-                console.log(`[generate-location] Location ID is a series location, not an episode location: locationId=${locationId}`);
-                return errorResponse(`Location "${seriesLocation.name}" is a series location. Please use it in this episode first to create an episode location.`, 400);
-            }
-
-            // Check if it's a scene ID (common mistake - scene IDs being passed instead of location IDs)
-            const scene = await prisma.scene.findFirst({
-                where: { id: locationId },
-                include: {
-                    story: {
-                        select: { episodeId: true }
-                    }
-                }
-            });
-
-            if (scene) {
-                const sceneEpisodeId = scene.story?.episodeId;
-                if (sceneEpisodeId === episodeId) {
-                    console.log(`[generate-location] Location ID is actually a scene ID: locationId=${locationId}, sceneId=${locationId}, episodeId=${episodeId}`);
-                    return errorResponse(
-                        `The provided ID is a scene ID, not a location ID. Scenes cannot generate location images directly. ` +
-                        `Please use the scene's linked location (episodeLocationId) or create a location first.`,
-                        400
-                    );
-                } else {
-                    console.log(`[generate-location] Scene ID belongs to different episode: locationId=${locationId}, sceneEpisodeId=${sceneEpisodeId}, requestedFor=${episodeId}`);
-                    return errorResponse(`Scene belongs to a different episode`, 400);
-                }
-            }
-
-            console.log(`[generate-location] Location not found anywhere: locationId=${locationId}, episodeId=${episodeId}`);
-            return notFoundResponse("EpisodeLocation");
+        // 1. Validate and fetch location
+        const validationResult = await validateAndFetchLocation(episodeId, locationId);
+        if (validationResult.response) {
+            return validationResult.response;
         }
+        const location = validationResult.location!; // Safe assertion due to check above
 
         console.log(`[generate-location] Location found: ${location.name}`);
 
@@ -101,7 +91,7 @@ export async function POST(
             return notFoundResponse("Episode");
         }
 
-        // Use update data if provided
+        // Resolve generic fields with fallbacks
         const description = requestData.description ?? location.description;
         const setting = requestData.setting ?? location.setting;
         const mood = requestData.mood ?? location.mood;
@@ -109,110 +99,23 @@ export async function POST(
 
         // --- DRY RUN LOGIC START ---
         if (requestData.dryRun) {
-            // Load episode with series for style context
-            const episodeWithSeries = await prisma.episode.findUnique({
-                where: { id: episodeId },
-                include: {
-                    series: {
-                        select: {
-                            colorPalette: true,
-                            lightingStyle: true,
-                            textureStyle: true,
-                            globalNegativePrompt: true,
-                            styleReferenceImages: true,
-                            styleLocks: true,
-                            stylePreset: true,
-                            styleDetail: true,
-                            cinematicStyle: true,
-                            toneGuideline: true,
-                        }
-                    }
-                }
-            });
-
-            if (!episodeWithSeries) {
-                return notFoundResponse("Episode");
-            }
-
-            // 1. Resolve Style Context
-            const styleContext = getStyleContext({
-                ...episodeWithSeries,
-                representationType: episodeWithSeries.representationType as RepresentationType,
-                series: episodeWithSeries.series
-            });
-
-            // 2. Load style reference images
-            const styleReferenceImageDataArray = await loadStyleReferenceImages(
-                episodeWithSeries.styleReferenceImages,
-                episodeWithSeries.series?.styleReferenceImages,
-                undefined,
-                undefined,
-                "location-dry-run"
-            );
-
-            // Fix: Prepend Data URI scheme to raw base64 data to prevent 431 Request Header Fields Too Large errors
-            const processedStyleReferenceImages = styleReferenceImageDataArray.map(img =>
-                img.startsWith("data:") ? img : `data:image/png;base64,${img}`
-            );
-
-            // 3. Prepare generation context
-            const { prepareLocationGenerationContext } = await import("@/lib/ai/imageGenerator");
-            const context = await prepareLocationGenerationContext(
-                locationName,
-                description || undefined,
-                setting || undefined,
-                mood || undefined,
-                styleContext,
-                processedStyleReferenceImages.length > 0 ? processedStyleReferenceImages : undefined,
-                (episodeWithSeries as { imageGenModel?: string } | null)?.imageGenModel,
-                (episodeWithSeries as { aspectRatio?: string } | null)?.aspectRatio
-            );
-
-            return successResponse({
-                dryRun: true,
-                prompt: context.prompt,
-                referenceImages: context.referenceImages,
-                inputs: context.inputs,
-            });
+            return await handleDryRun(episodeId, locationName, description, setting, mood);
         }
         // --- DRY RUN LOGIC END ---
 
-        // If data updated, save to DB
-        // Note: We check against undefined in requestData to know if we should update.
-        // But here we are just checking if provided.
-        // Actually, if we use ?? above, we have the "final" values.
-        // We can just update if any of requestData fields were provided (undefined check).
-        if (requestData.description !== undefined || requestData.setting !== undefined ||
-            requestData.mood !== undefined || requestData.locationName !== undefined) {
-            await prisma.episodeLocation.update({
-                where: { id: locationId },
-                data: {
-                    name: locationName,
-                    description: description || undefined,
-                    setting: setting || undefined,
-                    mood: mood || undefined,
-                }
-            });
-        }
+        // 2. Update location details if provided
+        await updateLocationDetails(locationId, requestData);
 
-        // Create async task
-        const task = await prisma.asyncTask.create({
-            data: {
-                episodeId,
-                type: AsyncTaskType.IMAGE_GENERATION,
-                status: "PENDING",
-                metadata: JSON.stringify({
-                    subType: "LOCATION_REF",
-                    locationId,
-                    locationName,
-                    description: description || "",
-                    setting: setting || "",
-                    mood: mood || "",
-                    imageGenModel: (episode as { imageGenModel?: string } | null)?.imageGenModel,
-                    aspectRatio: (episode as { aspectRatio?: string } | null)?.aspectRatio,
-                }),
-            },
-        });
+        // 3. Create async task
+        const task = await createGenerationTask(
+            episodeId,
+            locationId,
+            locationName,
+            description,
+            setting,
+            mood,
+            episode
+        );
 
         return successResponse({
             taskId: task.id,
@@ -223,4 +126,185 @@ export async function POST(
         console.error(`[generate-location] Error:`, error);
         return handleApiError(error, "generate location image");
     }
+}
+
+/**
+ * Validates existence of location and returns it. 
+ * If validation fails (not found, wrong episode, etc), returns an error response.
+ */
+async function validateAndFetchLocation(episodeId: string, locationId: string) {
+    const location = await prisma.episodeLocation.findFirst({
+        where: { id: locationId, episodeId },
+    });
+
+    if (location) {
+        return { location };
+    }
+
+    // Error handling logic for missing location
+    // Check if location exists but belongs to a different episode
+    const locationAnywhere = await prisma.episodeLocation.findUnique({
+        where: { id: locationId },
+        select: { id: true, episodeId: true, name: true },
+    });
+
+    if (locationAnywhere) {
+        console.log(`[generate-location] Location exists but belongs to different episode: locationId=${locationId}, belongsTo=${locationAnywhere.episodeId}, requestedFor=${episodeId}`);
+        return { response: errorResponse(`Location "${locationAnywhere.name}" belongs to a different episode`, 400) };
+    }
+
+    // Check if it's a series location that needs to be promoted
+    const seriesLocation = await prisma.seriesLocation.findUnique({
+        where: { id: locationId },
+        select: { id: true, name: true },
+    });
+
+    if (seriesLocation) {
+        console.log(`[generate-location] Location ID is a series location, not an episode location: locationId=${locationId}`);
+        return { response: errorResponse(`Location "${seriesLocation.name}" is a series location. Please use it in this episode first to create an episode location.`, 400) };
+    }
+
+    // Check if it's a scene ID (common mistake - scene IDs being passed instead of location IDs)
+    const scene = await prisma.scene.findFirst({
+        where: { id: locationId },
+        include: {
+            story: {
+                select: { episodeId: true }
+            }
+        }
+    });
+
+    if (scene) {
+        const sceneEpisodeId = scene.story?.episodeId;
+        if (sceneEpisodeId === episodeId) {
+            console.log(`[generate-location] Location ID is actually a scene ID: locationId=${locationId}, sceneId=${locationId}, episodeId=${episodeId}`);
+            return {
+                response: errorResponse(
+                    `The provided ID is a scene ID, not a location ID. Scenes cannot generate location images directly. ` +
+                    `Please use the scene's linked location (episodeLocationId) or create a location first.`,
+                    400
+                )
+            };
+        } else {
+            console.log(`[generate-location] Scene ID belongs to different episode: locationId=${locationId}, sceneEpisodeId=${sceneEpisodeId}, requestedFor=${episodeId}`);
+            return { response: errorResponse(`Scene belongs to a different episode`, 400) };
+        }
+    }
+
+    console.log(`[generate-location] Location not found anywhere: locationId=${locationId}, episodeId=${episodeId}`);
+    return { response: notFoundResponse("EpisodeLocation") };
+}
+
+/**
+ * Updates location details in DB if request fields are provided
+ */
+async function updateLocationDetails(
+    locationId: string,
+    requestData: z.infer<typeof generateLocationSchema>
+) {
+    if (requestData.description !== undefined || requestData.setting !== undefined ||
+        requestData.mood !== undefined || requestData.locationName !== undefined) {
+        await prisma.episodeLocation.update({
+            where: { id: locationId },
+            data: {
+                name: requestData.locationName || undefined,
+                description: requestData.description || undefined,
+                setting: requestData.setting || undefined,
+                mood: requestData.mood || undefined,
+            }
+        });
+    }
+}
+
+/**
+ * Create the async generation task
+ */
+async function createGenerationTask(
+    episodeId: string,
+    locationId: string,
+    locationName: string | null,
+    description: string | null | undefined,
+    setting: string | null | undefined,
+    mood: string | null | undefined,
+    episode: { imageGenModel?: string, aspectRatio?: string }
+) {
+    return await prisma.asyncTask.create({
+        data: {
+            episodeId,
+            type: AsyncTaskType.IMAGE_GENERATION,
+            status: "PENDING",
+            metadata: JSON.stringify({
+                subType: "LOCATION_REF",
+                locationId,
+                locationName,
+                description: description || "",
+                setting: setting || "",
+                mood: mood || "",
+                imageGenModel: episode.imageGenModel,
+                aspectRatio: episode.aspectRatio,
+            }),
+        },
+    });
+}
+
+async function handleDryRun(
+    episodeId: string,
+    locationName: string | null,  // Updated to match potential null from request types
+    description: string | null | undefined,
+    setting: string | null | undefined,
+    mood: string | null | undefined
+) {
+    // Load episode with series for style context
+    // We cast to EpisodeWithStyleContext to support styleLocks while keeping type safety for other fields
+    // We also explicitly include 'styleLocks: true' in the query via any cast to bypass strict Prisma type check
+    // This allows the query to run correctly if the field exists in the DB, even if the client type is stale
+    const episodeWithSeries = await prisma.episode.findUnique({
+        where: { id: episodeId },
+        select: episodeStyleSelect as any
+    }) as unknown as EpisodeWithStyleContext | null;
+
+    if (!episodeWithSeries) {
+        return notFoundResponse("Episode");
+    }
+
+    // 1. Resolve Style Context
+    const styleContext = getStyleContext({
+        ...episodeWithSeries,
+        representationType: episodeWithSeries.representationType as RepresentationType,
+        series: episodeWithSeries.series
+    });
+
+    // 2. Load style reference images
+    const styleReferenceImageDataArray = await loadStyleReferenceImages(
+        episodeWithSeries.styleReferenceImages,
+        episodeWithSeries.series?.styleReferenceImages,
+        undefined,
+        undefined,
+        "location-dry-run"
+    );
+
+    // Fix: Prepend Data URI scheme to raw base64 data to prevent 431 Request Header Fields Too Large errors
+    const processedStyleReferenceImages = styleReferenceImageDataArray.map(img =>
+        img.startsWith("data:") ? img : `data:image/png;base64,${img}`
+    );
+
+    // 3. Prepare generation context
+    const { prepareLocationGenerationContext } = await import("@/lib/ai/imageGenerator");
+    const context = await prepareLocationGenerationContext(
+        locationName || "", // Handle null locationName
+        description || undefined,
+        setting || undefined,
+        mood || undefined,
+        styleContext,
+        processedStyleReferenceImages.length > 0 ? processedStyleReferenceImages : undefined,
+        episodeWithSeries.imageGenModel,
+        episodeWithSeries.aspectRatio
+    );
+
+    return successResponse({
+        dryRun: true,
+        prompt: context.prompt,
+        referenceImages: context.referenceImages,
+        inputs: context.inputs,
+    });
 }

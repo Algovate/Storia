@@ -973,6 +973,10 @@ export async function processStoryParsingSync(
 
         metrics.saveToDbTime = Date.now() - saveStartTime;
 
+        if (!result) {
+            throw new Error("保存故事失败：未返回结果");
+        }
+
         // Send final save progress state after save is complete
         // Only show final result, not intermediate steps
         if (onProgress) {

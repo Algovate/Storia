@@ -62,13 +62,16 @@ export async function POST(request: NextRequest) {
             voiceId: resolvedVoiceId,
         });
 
-        // Return audio as base64
-        return NextResponse.json({
-            audio: result.audioData.toString("base64"),
-            format: result.format,
-            duration: result.duration,
-            voiceId: resolvedVoiceId,
-            previewText,
+        // Map format to MIME type
+        const mimeType = result.format === 'mp3' ? 'audio/mpeg' : `audio/${result.format}`;
+
+        // Return audio as stream
+        return new NextResponse(new Uint8Array(result.audioData), {
+            headers: {
+                "Content-Type": mimeType,
+                "X-Audio-Duration": (result.duration || 0).toString(),
+                "X-Voice-Id": resolvedVoiceId,
+            }
         });
 
     } catch (error) {

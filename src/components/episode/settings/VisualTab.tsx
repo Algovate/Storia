@@ -246,7 +246,7 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
                     />
                     {isStyleFieldLocked("styleDetail") && getSeriesValue("styleDetail") && (
                         <p className="text-[11px] text-muted-foreground">
-                            已锁定：系列值 "{getSeriesValue("styleDetail")}"
+                            已锁定：系列值 &quot;{getSeriesValue("styleDetail")}&quot;
                         </p>
                     )}
                     {!isStyleFieldLocked("styleDetail") && (
