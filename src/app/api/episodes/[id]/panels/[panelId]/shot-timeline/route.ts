@@ -248,6 +248,7 @@ export async function POST(
         return successResponse({
             plan,
             formattedTimeline,
+            gridImage,
             gridImageUrl,
             saved: savedPlan || savedGrid,
             savedPlan,

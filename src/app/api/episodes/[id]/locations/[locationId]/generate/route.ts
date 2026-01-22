@@ -197,6 +197,7 @@ async function validateAndFetchLocation(episodeId: string, locationId: string) {
 
 /**
  * Updates location details in DB if request fields are provided
+ * Allows explicit null values to clear fields (unlike || undefined which converts null to undefined)
  */
 async function updateLocationDetails(
     locationId: string,
@@ -204,14 +205,30 @@ async function updateLocationDetails(
 ) {
     if (requestData.description !== undefined || requestData.setting !== undefined ||
         requestData.mood !== undefined || requestData.locationName !== undefined) {
+        // Build update data object, only including fields that are explicitly provided (not undefined)
+        // This allows null values to be set explicitly to clear nullable fields
+        // Note: name is required (String), so we only update it if a non-null value is provided
+        const updateData: Prisma.EpisodeLocationUpdateInput = {};
+        
+        if (requestData.locationName !== undefined) {
+            // name is required, so only update if not null
+            if (requestData.locationName !== null) {
+                updateData.name = requestData.locationName;
+            }
+        }
+        if (requestData.description !== undefined) {
+            updateData.description = requestData.description; // Can be null to clear
+        }
+        if (requestData.setting !== undefined) {
+            updateData.setting = requestData.setting; // Can be null to clear
+        }
+        if (requestData.mood !== undefined) {
+            updateData.mood = requestData.mood; // Can be null to clear
+        }
+        
         await prisma.episodeLocation.update({
             where: { id: locationId },
-            data: {
-                name: requestData.locationName || undefined,
-                description: requestData.description || undefined,
-                setting: requestData.setting || undefined,
-                mood: requestData.mood || undefined,
-            }
+            data: updateData,
         });
     }
 }
@@ -249,7 +266,7 @@ async function createGenerationTask(
 
 async function handleDryRun(
     episodeId: string,
-    locationName: string | null,  // Updated to match potential null from request types
+    locationName: string | null,  // Can be null from request, will be converted to empty string for API
     description: string | null | undefined,
     setting: string | null | undefined,
     mood: string | null | undefined
@@ -289,12 +306,13 @@ async function handleDryRun(
     );
 
     // 3. Prepare generation context
+    // Note: prepareLocationGenerationContext requires a non-null string, so we convert null to empty string
     const { prepareLocationGenerationContext } = await import("@/lib/ai/imageGenerator");
     const context = await prepareLocationGenerationContext(
-        locationName || "", // Handle null locationName
-        description || undefined,
-        setting || undefined,
-        mood || undefined,
+        locationName ?? "", // Convert null to empty string (required by API)
+        description ?? undefined,
+        setting ?? undefined,
+        mood ?? undefined,
         styleContext,
         processedStyleReferenceImages.length > 0 ? processedStyleReferenceImages : undefined,
         episodeWithSeries.imageGenModel,
