@@ -21,7 +21,7 @@ export default function AdminLayout({
                         <>
                             <div className="flex items-center gap-2">
                                 <ShieldAlert className="h-5 w-5 text-primary" />
-                                <span>System Admin</span>
+                                <span>系统管理</span>
                             </div>
                         </>
                     )}
@@ -42,64 +42,64 @@ export default function AdminLayout({
                     <Link
                         href="/admin"
                         className="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted transition-colors text-foreground/80 hover:text-foreground"
-                        title={isCollapsed ? "Dashboard" : ""}
+                        title={isCollapsed ? "仪表盘" : ""}
                     >
                         <LayoutDashboard className="h-4 w-4 shrink-0" />
-                        {!isCollapsed && <span>Dashboard</span>}
+                        {!isCollapsed && <span>仪表盘</span>}
                     </Link>
                     <Link
                         href="/admin/tasks"
                         className="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted transition-colors text-foreground/80 hover:text-foreground"
-                        title={isCollapsed ? "Task Queue" : ""}
+                        title={isCollapsed ? "任务队列" : ""}
                     >
                         <ListCheck className="h-4 w-4 shrink-0" />
-                        {!isCollapsed && <span>Task Queue</span>}
+                        {!isCollapsed && <span>任务队列</span>}
                     </Link>
                     <Link
                         href="/admin/settings"
                         className="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted transition-colors text-foreground/80 hover:text-foreground"
-                        title={isCollapsed ? "Settings" : ""}
+                        title={isCollapsed ? "设置" : ""}
                     >
                         <Settings className="h-4 w-4 shrink-0" />
-                        {!isCollapsed && <span>Settings</span>}
+                        {!isCollapsed && <span>设置</span>}
                     </Link>
                     <Link
                         href="/admin/models"
                         className="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted transition-colors text-foreground/80 hover:text-foreground"
-                        title={isCollapsed ? "Model Management" : ""}
+                        title={isCollapsed ? "模型管理" : ""}
                     >
                         <Database className="h-4 w-4 shrink-0" />
-                        {!isCollapsed && <span>Model Management</span>}
+                        {!isCollapsed && <span>模型管理</span>}
                     </Link>
                     <Link
                         href="/admin/playground"
                         className="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted transition-colors text-foreground/80 hover:text-foreground"
-                        title={isCollapsed ? "Model Playground" : ""}
+                        title={isCollapsed ? "模型试验场" : ""}
                     >
                         <Play className="h-4 w-4 shrink-0" />
-                        {!isCollapsed && <span>Model Playground</span>}
+                        {!isCollapsed && <span>模型试验场</span>}
                     </Link>
                     <Link
                         href="/admin/audit"
                         className="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted transition-colors text-foreground/80 hover:text-foreground"
-                        title={isCollapsed ? "AI Audit Log" : ""}
+                        title={isCollapsed ? "AI 审计日志" : ""}
                     >
                         <ShieldAlert className="h-4 w-4 shrink-0" />
-                        {!isCollapsed && <span>AI Audit Log</span>}
+                        {!isCollapsed && <span>AI 审计日志</span>}
                     </Link>
                     <Link
                         href="/admin/users"
                         className="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted transition-colors text-foreground/80 hover:text-foreground"
-                        title={isCollapsed ? "User Management" : ""}
+                        title={isCollapsed ? "用户管理" : ""}
                     >
                         <Users className="h-4 w-4 shrink-0" />
-                        {!isCollapsed && <span>User Management</span>}
+                        {!isCollapsed && <span>用户管理</span>}
                     </Link>
                 </nav>
 
                 {!isCollapsed && (
                     <div className="p-4 border-t text-xs text-muted-foreground text-center">
-                        Storia Admin v0.1
+                        Storia 管理台 v0.1
                     </div>
                 )}
             </aside>

@@ -41,15 +41,15 @@ export default async function DirectorAuditPage(props: {
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
                         <LayoutDashboard className="h-6 w-6 text-primary" />
-                        Generation Audit
+                        生成审计
                     </h1>
                     <p className="text-muted-foreground text-sm mt-1">
-                        System-wide AI generation trace and performance monitoring.
+                        全局 AI 生成链路与性能监控。
                     </p>
                 </div>
                 <div className="flex items-center bg-muted/50 px-3 py-1 rounded-full text-xs text-muted-foreground border">
                     <Activity className="h-3.5 w-3.5 mr-2 text-green-500" />
-                    Last {formattedLogs.length} Events
+                    最近 {formattedLogs.length} 条事件
                 </div>
             </div>
 

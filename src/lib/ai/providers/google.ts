@@ -43,16 +43,21 @@ export class GoogleProvider implements AIProvider {
     private extractTextFromResponse(response: GenerateContentResponse): string {
         // The Google GenAI SDK may have a .text() method or .text property
         // Check for method first (newer SDK versions)
-        const responseWithMethod = response as GenerateContentResponse & { text?: (() => string) | string };
-        if (responseWithMethod.text && typeof responseWithMethod.text === 'function') {
-            try {
-                return responseWithMethod.text();
-            } catch (e) {
-                // Fallback or ignore if text() throws (e.g. safety blocks)
-                console.warn("[GoogleProvider] response.text() failed", e);
+        // Use 'any' to bypass type conflicts between SDK versions
+        const responseWithMethod = response as any;
+        const textProperty = responseWithMethod.text;
+        
+        if (textProperty) {
+            if (typeof textProperty === 'function') {
+                try {
+                    return textProperty() as string;
+                } catch (e) {
+                    // Fallback or ignore if text() throws (e.g. safety blocks)
+                    console.warn("[GoogleProvider] response.text() failed", e);
+                }
+            } else if (typeof textProperty === 'string') {
+                return textProperty;
             }
-        } else if (typeof responseWithMethod.text === 'string') {
-            return responseWithMethod.text;
         }
         
         // Fallback to nested structure (older SDK versions or when method/property unavailable)

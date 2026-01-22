@@ -92,9 +92,10 @@ function ConfigSection({ title, data, icon: Icon }: ConfigSectionProps) {
                             </CardDescription>
                         </div>
                     </div>
-                    <Badge variant="outline" className="text-xs">
-                        Read-only
-                    </Badge>
+                        <Badge variant="outline" className="text-xs">
+                            只读
+                        </Badge>
+
                 </div>
             </CardHeader>
             <CardContent>
@@ -123,7 +124,7 @@ export default function AdminSettingsPage() {
     if (isLoading) {
         return (
             <div className="flex items-center justify-center h-full">
-                <LoadingSpinner size="lg" text="Loading configuration..." />
+                <LoadingSpinner size="lg" text="正在加载配置..." />
             </div>
         );
     }
@@ -135,7 +136,7 @@ export default function AdminSettingsPage() {
                     <CardContent className="pt-6">
                         <div className="flex items-start gap-3">
                             <div className="text-destructive font-semibold">
-                                Failed to load configuration
+                                加载配置失败
                             </div>
                         </div>
                         {error && (
@@ -159,7 +160,7 @@ export default function AdminSettingsPage() {
                         <div className="p-2 rounded-xl bg-primary/10">
                             <Settings2 className="h-6 w-6 text-primary" />
                         </div>
-                        System Settings
+                        系统设置
                     </h1>
                     <p className="text-muted-foreground text-sm mt-2 ml-1">
                         查看和管理系统配置信息
@@ -167,7 +168,7 @@ export default function AdminSettingsPage() {
                 </div>
                 <Badge variant="success" className="flex items-center gap-2 px-3 py-1.5">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Configuration Active
+                    配置已生效
                 </Badge>
             </div>
 
@@ -185,22 +186,20 @@ export default function AdminSettingsPage() {
                         className="data-[state=active]:bg-background data-[state=active]:shadow-sm px-4"
                     >
                         <Code className="h-4 w-4 mr-2" />
-                        App Config
+                        应用配置
                     </TabsTrigger>
                     <TabsTrigger
                         value="ai"
                         className="data-[state=active]:bg-background data-[state=active]:shadow-sm px-4"
                     >
                         <Server className="h-4 w-4 mr-2" />
-                        AI Models
-                    </TabsTrigger>
+                        AI 模型                    </TabsTrigger>
                     <TabsTrigger
                         value="providers"
                         className="data-[state=active]:bg-background data-[state=active]:shadow-sm px-4"
                     >
                         <Cloud className="h-4 w-4 mr-2" />
-                        Providers
-                    </TabsTrigger>
+                        服务商                    </TabsTrigger>
                 </TabsList>
 
                 {/* Overview Tab */}
@@ -214,16 +213,17 @@ export default function AdminSettingsPage() {
                                         <GitBranch className="h-5 w-5 text-primary" />
                                     </div>
                                     <div>
-                                        <CardTitle>Version Information</CardTitle>
-                                        <CardDescription className="text-xs mt-0.5">
-                                            Git revision information for code version tracking
-                                        </CardDescription>
+                        <CardTitle>版本信息</CardTitle>
+                        <CardDescription className="text-xs mt-0.5">
+                            用于代码版本追踪的 Git 版本信息
+                        </CardDescription>
+
                                     </div>
                                 </div>
                                 {isGitInfoAvailable ? (
-                                    <Badge variant="success">Active</Badge>
+                                    <Badge variant="success">已启用</Badge>
                                 ) : (
-                                    <Badge variant="warning">Unknown</Badge>
+                                    <Badge variant="warning">未知</Badge>
                                 )}
                             </div>
                         </CardHeader>
@@ -231,19 +231,19 @@ export default function AdminSettingsPage() {
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                                 <InfoItem
                                     icon={Hash}
-                                    label="Commit Hash"
+                                    label="提交哈希"
                                     value={gitInfo.commitHash}
                                     copyable
                                 />
                                 <InfoItem
                                     icon={GitBranch}
-                                    label="Branch"
+                                    label="分支"
                                     value={gitInfo.branch}
                                     copyable
                                 />
                                 <InfoItem
                                     icon={Calendar}
-                                    label="Commit Date"
+                                    label="提交时间"
                                     value={formatCommitDate(gitInfo.commitDate)}
                                 />
                             </div>
@@ -256,27 +256,27 @@ export default function AdminSettingsPage() {
                             <CardHeader className="pb-3">
                                 <div className="flex items-center gap-2">
                                     <Database className="h-4 w-4 text-muted-foreground" />
-                                    <CardTitle className="text-base">Configuration Status</CardTitle>
+                                    <CardTitle className="text-base">配置状态</CardTitle>
                                 </div>
                             </CardHeader>
                             <CardContent>
                                 <div className="space-y-2">
                                     <div className="flex items-center justify-between p-2 rounded bg-muted/30">
-                                        <span className="text-sm text-muted-foreground">App Config</span>
+                                        <span className="text-sm text-muted-foreground">应用配置</span>
                                         <Badge variant="success" className="text-xs">
-                                            Loaded
+                                            已加载
                                         </Badge>
                                     </div>
                                     <div className="flex items-center justify-between p-2 rounded bg-muted/30">
-                                        <span className="text-sm text-muted-foreground">AI Config</span>
+                                        <span className="text-sm text-muted-foreground">AI 配置</span>
                                         <Badge variant="success" className="text-xs">
-                                            Loaded
+                                            已加载
                                         </Badge>
                                     </div>
                                     <div className="flex items-center justify-between p-2 rounded bg-muted/30">
-                                        <span className="text-sm text-muted-foreground">Providers</span>
+                                        <span className="text-sm text-muted-foreground">服务商配置</span>
                                         <Badge variant="success" className="text-xs">
-                                            Loaded
+                                            已加载
                                         </Badge>
                                     </div>
                                 </div>
@@ -287,20 +287,20 @@ export default function AdminSettingsPage() {
                             <CardHeader className="pb-3">
                                 <div className="flex items-center gap-2">
                                     <Info className="h-4 w-4 text-muted-foreground" />
-                                    <CardTitle className="text-base">Quick Info</CardTitle>
+                                    <CardTitle className="text-base">快速信息</CardTitle>
                                 </div>
                             </CardHeader>
                             <CardContent>
                                 <div className="space-y-2 text-sm">
                                     <div className="flex justify-between">
-                                        <span className="text-muted-foreground">Environment</span>
+                                        <span className="text-muted-foreground">环境</span>
                                         <span className="font-medium">
                                             {process.env.NODE_ENV || "development"}
                                         </span>
                                     </div>
                                     <Separator />
                                     <div className="flex justify-between">
-                                        <span className="text-muted-foreground">Package Version</span>
+                                        <span className="text-muted-foreground">版本号</span>
                                         <span className="font-medium">
                                             {process.env.npm_package_version || "0.1.0"}
                                         </span>
@@ -313,17 +313,17 @@ export default function AdminSettingsPage() {
 
                 {/* App Config Tab */}
                 <TabsContent value="app" className="mt-6 space-y-4">
-                    <ConfigSection title="Application Configuration" data={appConfig} icon={Code} />
+                    <ConfigSection title="应用配置" data={appConfig} icon={Code} />
                 </TabsContent>
 
                 {/* AI Config Tab */}
                 <TabsContent value="ai" className="mt-6 space-y-4">
-                    <ConfigSection title="AI Configuration" data={aiConfig} icon={Server} />
+                    <ConfigSection title="AI 配置" data={aiConfig} icon={Server} />
                 </TabsContent>
 
                 {/* Providers Tab */}
                 <TabsContent value="providers" className="mt-6 space-y-4">
-                    <ConfigSection title="Providers Configuration" data={providersConfig} icon={Cloud} />
+                    <ConfigSection title="服务商配置" data={providersConfig} icon={Cloud} />
                 </TabsContent>
             </Tabs>
         </div>

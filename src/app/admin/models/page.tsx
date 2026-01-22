@@ -28,12 +28,12 @@ export default function ModelsAdminPage() {
     const fetchModels = async () => {
         setIsLoading(true);
         try {
-            // Fetch all models including disabled ones with detailed capabilities
+            // 获取包含禁用项的全部模型与能力信息
             const res = await fetch("/api/models?admin=true&capabilities=true");
             const data = await res.json();
             setModels(data.models);
         } catch (error) {
-            console.error("Failed to fetch models:", error);
+            console.error("获取模型失败:", error);
         } finally {
             setIsLoading(false);
         }
@@ -47,7 +47,7 @@ export default function ModelsAdminPage() {
         setTestingModel(model.id);
         // TODO: Implement actual test endpoint
         await new Promise(resolve => setTimeout(resolve, 1000));
-        alert(`Test for ${model.name} completed (Simulated)`);
+        alert(`${model.name} 测试完成（模拟）`);
         setTestingModel(null);
     };
 
@@ -60,7 +60,8 @@ export default function ModelsAdminPage() {
                 body: JSON.stringify({ id: model.id, enabled: newState }),
             });
 
-            if (!res.ok) throw new Error("Failed to update status");
+            if (!res.ok)                 throw new Error("更新状态失败");
+
 
             // Optimistic update
             setModels(models.map(m =>
@@ -68,7 +69,7 @@ export default function ModelsAdminPage() {
             ));
         } catch (error) {
             console.error("Error toggling model:", error);
-            alert("Failed to update model status");
+            alert("更新模型状态失败");
         }
     };
 
@@ -87,9 +88,9 @@ export default function ModelsAdminPage() {
     };
 
     const renderCapabilityValue = (value: unknown): string => {
-        if (value === null || value === undefined) return "N/A";
+        if (value === null || value === undefined) return "无";
         if (typeof value === "boolean") return value ? "✓" : "✗";
-        if (Array.isArray(value)) return value.join(", ") || "None";
+        if (Array.isArray(value)) return value.join(", ") || "无";
         if (typeof value === "object") {
             const obj = value as Record<string, unknown>;
             if (obj.min !== undefined && obj.max !== undefined) {
@@ -141,7 +142,7 @@ export default function ModelsAdminPage() {
 
     const renderModelList = (type: string) => {
         const filtered = models.filter(m => m.type === type);
-        if (filtered.length === 0) return <div className="text-muted-foreground p-4">No models found.</div>;
+        if (filtered.length === 0) return <div className="text-muted-foreground p-4">暂无模型。</div>;
 
         return (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -162,7 +163,7 @@ export default function ModelsAdminPage() {
                         <CardContent>
                             <div className="space-y-3">
                                 <p className="text-xs text-muted-foreground min-h-[2.5em]">
-                                    {model.description || "No description provided."}
+                                    {model.description || "暂无描述"}
                                 </p>
                                 <div className="flex flex-wrap gap-1">
                                     {model.badge && <Badge variant="outline" className="text-[10px] h-5">{model.badge}</Badge>}
@@ -184,7 +185,7 @@ export default function ModelsAdminPage() {
                                         ) : (
                                             <RefreshCw className="h-3.5 w-3.5 mr-1" />
                                         )}
-                                        Test
+                                        测试
                                     </Button>
                                 </div>
                             </div>
@@ -202,19 +203,19 @@ export default function ModelsAdminPage() {
     return (
         <div className="container mx-auto py-6 space-y-6">
             <div className="flex justify-between items-center">
-                <h1 className="text-2xl font-bold tracking-tight">Model Management</h1>
+                <h1 className="text-2xl font-bold tracking-tight">模型管理</h1>
                 <Button variant="outline" onClick={fetchModels}>
                     <RefreshCw className="h-4 w-4 mr-2" />
-                    Refresh
+                    刷新
                 </Button>
             </div>
 
             <Tabs defaultValue="image" className="space-y-4">
                 <TabsList>
-                    <TabsTrigger value="image">Image</TabsTrigger>
-                    <TabsTrigger value="video">Video</TabsTrigger>
-                    <TabsTrigger value="tts">TTS</TabsTrigger>
-                    <TabsTrigger value="text">LLM</TabsTrigger>
+                    <TabsTrigger value="image">图像</TabsTrigger>
+                    <TabsTrigger value="video">视频</TabsTrigger>
+                    <TabsTrigger value="tts">语音</TabsTrigger>
+                    <TabsTrigger value="text">大模型</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="image" className="space-y-4">

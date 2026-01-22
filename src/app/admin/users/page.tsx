@@ -82,12 +82,12 @@ export default function UserManagementPage() {
                 search: debouncedSearch,
             });
             const res = await fetch(`/api/users?${params}`);
-            if (!res.ok) throw new Error("Failed to fetch users");
+            if (!res.ok) throw new Error("获取用户失败");
             const data = await res.json();
             setUsers(data.users);
             setPagination(data.pagination);
         } catch (_error) {
-            showError("Failed to load users");
+            showError("加载用户失败");
         } finally {
             setIsLoading(false);
         }
@@ -108,10 +108,10 @@ export default function UserManagementPage() {
 
             if (!res.ok) {
                 const err = await res.json();
-                throw new Error(err.error || "Failed to update role");
+                throw new Error(err.error || "更新角色失败");
             }
 
-            toast.success(`User role updated to ${newRole}`);
+            toast.success(`已更新用户角色：${newRole}`);
             fetchUsers(); // Refresh list
         } catch (error) {
             toast.error((error as Error).message);
@@ -126,10 +126,10 @@ export default function UserManagementPage() {
 
             if (!res.ok) {
                 const err = await res.json();
-                throw new Error(err.error || "Failed to delete user");
+                throw new Error(err.error || "删除用户失败");
             }
 
-            toast.success("User deleted successfully");
+            toast.success("用户已删除");
             fetchUsers(); // Refresh list
         } catch (error) {
             toast.error((error as Error).message);
@@ -142,21 +142,22 @@ export default function UserManagementPage() {
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-3xl font-bold tracking-tight">User Management</h2>
+                <h2 className="text-3xl font-bold tracking-tight">用户管理</h2>
                 <p className="text-muted-foreground">
-                    Manage system users, roles, and permissions.
+                    管理系统用户、角色与权限。
                 </p>
             </div>
 
             <Card>
                 <CardHeader>
                     <div className="flex items-center justify-between">
-                        <CardTitle>Users</CardTitle>
+                        <CardTitle>用户列表</CardTitle>
                         <div className="flex items-center gap-2">
                             <div className="relative w-64">
                                 <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    placeholder="Search users..."
+                                    <Input
+                                        placeholder="搜索用户..."
+
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
                                     className="pl-8"
@@ -170,11 +171,11 @@ export default function UserManagementPage() {
                         <table className="w-full text-sm text-left">
                             <thead className="bg-muted/50 text-muted-foreground font-medium">
                                 <tr>
-                                    <th className="px-4 py-3">User</th>
-                                    <th className="px-4 py-3">Role</th>
-                                    <th className="px-4 py-3">Stats</th>
-                                    <th className="px-4 py-3">Joined</th>
-                                    <th className="px-4 py-3 text-right">Actions</th>
+                                    <th className="px-4 py-3">用户</th>
+                                    <th className="px-4 py-3">角色</th>
+                                    <th className="px-4 py-3">统计</th>
+                                    <th className="px-4 py-3">加入时间</th>
+                                    <th className="px-4 py-3 text-right">操作</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
@@ -182,13 +183,13 @@ export default function UserManagementPage() {
                                     <tr>
                                         <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
                                             <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />
-                                            Loading users...
+                                            正在加载用户...
                                         </td>
                                     </tr>
                                 ) : users.length === 0 ? (
                                     <tr>
                                         <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                                            No users found.
+                                            未找到用户。
                                         </td>
                                     </tr>
                                 ) : (
@@ -201,7 +202,7 @@ export default function UserManagementPage() {
                                                             <div className="relative w-full h-full">
                                                                 <Image
                                                                     src={user.image}
-                                                                    alt={user.name || "User"}
+                                                                    alt={user.name || "用户"}
                                                                     fill
                                                                     className="object-cover"
                                                                     unoptimized
@@ -212,7 +213,7 @@ export default function UserManagementPage() {
                                                         )}
                                                     </div>
                                                     <div>
-                                                        <div className="font-medium text-foreground">{user.name || "Unnamed User"}</div>
+                                                        <div className="font-medium text-foreground">{user.name || "未命名用户"}</div>
                                                         <div className="text-xs text-muted-foreground">{user.email}</div>
                                                     </div>
                                                 </div>
@@ -224,8 +225,8 @@ export default function UserManagementPage() {
                                             </td>
                                             <td className="px-4 py-3 text-muted-foreground">
                                                 <div className="flex gap-3 text-xs">
-                                                    <span title="Series created">S: {user._count.series}</span>
-                                                    <span title="Episodes created">E: {user._count.episodes}</span>
+                                                    <span title="创建的系列">S: {user._count.series}</span>
+                                                    <span title="创建的剧集">E: {user._count.episodes}</span>
                                                 </div>
                                             </td>
                                             <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
@@ -239,17 +240,17 @@ export default function UserManagementPage() {
                                                         </Button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
-                                                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                                        <DropdownMenuLabel>操作</DropdownMenuLabel>
                                                         <DropdownMenuSeparator />
                                                         {user.role !== "admin" ? (
                                                             <DropdownMenuItem onClick={() => handleUpdateRole(user.id, "admin")}>
                                                                 <ShieldAlert className="mr-2 h-4 w-4" />
-                                                                Promote to Admin
+                                                                提升为管理员
                                                             </DropdownMenuItem>
                                                         ) : (
                                                             <DropdownMenuItem onClick={() => handleUpdateRole(user.id, "user")}>
                                                                 <Shield className="mr-2 h-4 w-4" />
-                                                                Demote to User
+                                                                降级为用户
                                                             </DropdownMenuItem>
                                                         )}
                                                         <DropdownMenuSeparator />
@@ -258,7 +259,7 @@ export default function UserManagementPage() {
                                                             className="text-destructive focus:text-destructive"
                                                         >
                                                             <Trash2 className="mr-2 h-4 w-4" />
-                                                            Delete User
+                                                            删除用户
                                                         </DropdownMenuItem>
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
@@ -279,19 +280,16 @@ export default function UserManagementPage() {
                                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                                 disabled={page === 1 || isLoading}
                             >
-                                Previous
-                            </Button>
+                                上一页                            </Button>
                             <div className="text-sm text-muted-foreground">
-                                Page {page} of {pagination.totalPages}
-                            </div>
+                                第 {page} / {pagination.totalPages} 页                            </div>
                             <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
                                 disabled={page === pagination.totalPages || isLoading}
                             >
-                                Next
-                            </Button>
+                                下一页                            </Button>
                         </div>
                     )}
                 </CardContent>
@@ -300,15 +298,15 @@ export default function UserManagementPage() {
             <ConfirmDialog
                 open={!!deleteId}
                 onClose={() => setDeleteId(null)}
-                title="Delete User"
-                message="Are you sure you want to delete this user? This action cannot be undone and will delete all their data."
+                title="删除用户"
+                message="确定要删除该用户吗？此操作无法撤销，并会删除其所有数据。"
                 onConfirm={() => {
                     if (deleteId) {
                         handleDeleteUser(deleteId);
                         setDeleteId(null);
                     }
                 }}
-                confirmText="Delete User"
+                confirmText="删除用户"
                 variant="destructive"
             />
         </div>

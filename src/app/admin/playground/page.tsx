@@ -8,8 +8,8 @@ export default function PlaygroundLandingPage() {
     const categories = [
         {
             id: "image",
-            title: "Image Generation",
-            description: "Test text-to-image models like Gemini, Doubao, and Flux.",
+            title: "图像生成",
+            description: "测试 Gemini、豆包、Flux 等文生图模型。",
             icon: ImageIcon,
             href: "/admin/playground/image",
             color: "text-blue-500",
@@ -17,8 +17,8 @@ export default function PlaygroundLandingPage() {
         },
         {
             id: "video",
-            title: "Video Generation",
-            description: "Test text-to-video and image-to-video capabilities.",
+            title: "视频生成",
+            description: "测试文生视频与图生视频能力。",
             icon: Video,
             href: "/admin/playground/video",
             color: "text-purple-500",
@@ -26,8 +26,8 @@ export default function PlaygroundLandingPage() {
         },
         {
             id: "tts",
-            title: "Text to Speech",
-            description: "Evaluate voice synthesis models and voice cloning.",
+            title: "语音合成",
+            description: "评估语音合成模型与声音克隆。",
             icon: Mic,
             href: "/admin/playground/tts",
             color: "text-amber-500",
@@ -35,8 +35,8 @@ export default function PlaygroundLandingPage() {
         },
         {
             id: "text",
-            title: "Text / LLM",
-            description: "Experiment with prompt engineering and LLM responses.",
+            title: "文本 / 大模型",
+            description: "实验提示词工程与大模型响应。",
             icon: MessageSquare,
             href: "/admin/playground/text",
             color: "text-green-500",
@@ -48,9 +48,9 @@ export default function PlaygroundLandingPage() {
         <div className="min-h-screen bg-background p-8">
             <div className="max-w-5xl mx-auto space-y-8">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">Model Playground</h1>
+                    <h1 className="text-3xl font-bold tracking-tight">模型试验场</h1>
                     <p className="text-muted-foreground mt-2 text-lg">
-                        Select a category to test and evaluate different AI models.
+                        选择类别来测试与评估不同的 AI 模型。
                     </p>
                 </div>
 

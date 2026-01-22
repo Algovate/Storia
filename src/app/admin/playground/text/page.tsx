@@ -7,15 +7,15 @@ import { ModelDefinition } from "../types";
 import { Button } from "@/components/ui/Button";
 
 export default function TextPlaygroundPage() {
-    // Shared State
+    // 公共状态
     const [models, setModels] = useState<ModelDefinition[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [selectedModel, setSelectedModel] = useState<ModelDefinition | null>(null);
     const [isGenerating, setIsGenerating] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    // Text Specific State
-    const [prompt, setPrompt] = useState("Explain the concept of quantum computing to a 5-year-old.");
+    // 文本生成状态
+    const [prompt, setPrompt] = useState("用 5 岁孩子能理解的方式解释量子计算的概念。");
     const [temperature, setTemperature] = useState(0.7);
     const [maxTokens, setMaxTokens] = useState(1024);
     const [textResult, setTextResult] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export default function TextPlaygroundPage() {
                 }
             } catch (error) {
                 console.error("Failed to fetch models:", error);
-                setError("Failed to load models");
+                setError("加载模型失败");
             } finally {
                 setIsLoading(false);
             }
@@ -43,7 +43,7 @@ export default function TextPlaygroundPage() {
         fetchModels();
     }, []);
 
-    // Update defaults
+    // 更新默认参数
     useEffect(() => {
         if (selectedModel?.detailedCapabilities) {
             const caps = selectedModel.detailedCapabilities;
@@ -81,14 +81,14 @@ export default function TextPlaygroundPage() {
             const data = await res.json();
 
             if (!res.ok) {
-                throw new Error(data.error || "Generation failed");
+                throw new Error(data.error || "生成失败");
             }
 
             if (data.type === "text" && data.data) {
                 setTextResult(data.data.text);
             }
         } catch (error: unknown) {
-            const errorMessage = error instanceof Error ? error.message : "An error occurred";
+            const errorMessage = error instanceof Error ? error.message : "发生错误";
             setError(errorMessage);
         } finally {
             setIsGenerating(false);
@@ -113,11 +113,11 @@ export default function TextPlaygroundPage() {
                             <ArrowLeft className="h-4 w-4" />
                         </Button>
                     </Link>
-                    <h1 className="font-semibold text-lg">LLM / Text Generator</h1>
+                    <h1 className="font-semibold text-lg">大模型 / 文本生成</h1>
                 </div>
 
                 <div className="flex items-center gap-2">
-                    <span className="text-sm text-muted-foreground mr-2">Model:</span>
+                    <span className="text-sm text-muted-foreground mr-2">模型：</span>
                     <select
                         className="h-8 rounded-md border border-input bg-background px-3 text-xs min-w-[200px]"
                         value={selectedModel?.id || ""}
@@ -136,10 +136,10 @@ export default function TextPlaygroundPage() {
                 <div className="w-[400px] border-r bg-muted/5 flex flex-col overflow-y-auto p-4 gap-6 shrink-0">
                     <div className="space-y-4">
                         <div className="space-y-2">
-                            <label className="text-sm font-medium">System / User Prompt</label>
+                            <label className="text-sm font-medium">系统/用户提示词</label>
                             <textarea
                                 className="w-full min-h-[200px] rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring font-mono"
-                                placeholder="Enter prompt..."
+                                placeholder="输入提示词..."
                                 value={prompt}
                                 onChange={(e) => setPrompt(e.target.value)}
                             />
@@ -147,7 +147,7 @@ export default function TextPlaygroundPage() {
 
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
-                                <label className="text-sm font-medium">Temperature</label>
+                                <label className="text-sm font-medium">温度</label>
                                 <input
                                     type="number"
                                     step="0.1"
@@ -159,7 +159,7 @@ export default function TextPlaygroundPage() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-sm font-medium">Max Tokens</label>
+                                <label className="text-sm font-medium">最大 Token</label>
                                 <input
                                     type="number"
                                     step="1"
@@ -180,12 +180,12 @@ export default function TextPlaygroundPage() {
                             {isGenerating ? (
                                 <>
                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    Generating...
+                                    正在生成...
                                 </>
                             ) : (
                                 <>
                                     <Send className="mr-2 h-4 w-4" />
-                                    Send Request
+                                    发送请求
                                 </>
                             )}
                         </Button>
@@ -209,7 +209,7 @@ export default function TextPlaygroundPage() {
                             <div className="w-24 h-24 bg-muted rounded-xl mx-auto mb-4 flex items-center justify-center">
                                 <MessageSquare className="w-10 h-10 opacity-20" />
                             </div>
-                            <p>Response will appear here</p>
+                            <p>返回内容会显示在此处</p>
                         </div>
                     )}
                 </div>

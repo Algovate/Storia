@@ -37,20 +37,20 @@ export default async function AdminTasksPage({
                 <div>
                     <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
                         <LayoutList className="h-6 w-6 text-primary" />
-                        Global Task Queue
+                        全局任务队列
                     </h1>
                     <p className="text-muted-foreground text-sm mt-1">
-                        View and manage tasks across all episodes.
+                        查看并管理所有剧集的任务。
                     </p>
                 </div>
                 <div className="flex items-center gap-3">
                     <div className="flex items-center bg-muted/50 px-3 py-1 rounded-full text-xs text-muted-foreground border">
                         <Activity className="h-3.5 w-3.5 mr-2 text-green-500" />
-                        {total} Total Tasks
+                        {total} 个任务
                     </div>
                     <Button variant="outline" size="sm" href={`/admin/tasks?page=${page}`}>
                         <RefreshCw className="mr-2 h-4 w-4" />
-                        Refresh
+                        刷新
                     </Button>
                 </div>
             </div>
@@ -64,7 +64,7 @@ export default async function AdminTasksPage({
                 {totalPages > 1 && (
                     <div className="flex items-center justify-between px-2">
                         <div className="text-sm text-muted-foreground">
-                            Page {page} of {totalPages} • {total} total tasks
+                            第 {page} / {totalPages} 页 • 共 {total} 个任务
                         </div>
                         <div className="flex items-center gap-2">
                             <Button
@@ -74,7 +74,7 @@ export default async function AdminTasksPage({
                                 href={page > 1 ? `/admin/tasks?page=${page - 1}` : undefined}
                             >
                                 <ChevronLeft className="h-4 w-4 mr-1" />
-                                Previous
+                                上一页
                             </Button>
                             <Button
                                 variant="outline"
@@ -82,7 +82,7 @@ export default async function AdminTasksPage({
                                 disabled={page >= totalPages}
                                 href={page < totalPages ? `/admin/tasks?page=${page + 1}` : undefined}
                             >
-                                Next
+                                下一页
                                 <ChevronRight className="h-4 w-4 ml-1" />
                             </Button>
                         </div>

@@ -68,7 +68,7 @@ function ImageUploader({ label, value, onChange, onDelete }: {
                             unoptimized
                         />
                         <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>Change</Button>
+                            <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>更换</Button>
                         </div>
                     </div>
                 ) : (
@@ -77,7 +77,7 @@ function ImageUploader({ label, value, onChange, onDelete }: {
                         onClick={() => fileInputRef.current?.click()}
                     >
                         <Upload className="h-8 w-8 text-muted-foreground mb-2 opacity-50" />
-                        <p className="text-xs text-muted-foreground text-center">Click to upload</p>
+                        <p className="text-xs text-muted-foreground text-center">点击上传</p>
                     </div>
                 )}
                 <input
@@ -152,7 +152,7 @@ export default function ImagePlaygroundPage() {
     const [error, setError] = useState<string | null>(null);
 
     // Image Specific State
-    const [prompt, setPrompt] = useState("A cyberpunk cityscape with neon lights, realistic, detailed");
+    const [prompt, setPrompt] = useState("霓虹灯下的赛博朋克城市，写实、细节丰富");
     const [negativePrompt, setNegativePrompt] = useState("");
     const [aspectRatio, setAspectRatio] = useState("16:9");
     const [referenceImages, setReferenceImages] = useState<(string | null)[]>([null]);
@@ -177,7 +177,7 @@ export default function ImagePlaygroundPage() {
                 }
             } catch (error) {
                 console.error("Failed to fetch models:", error);
-                setError("Failed to load models");
+                setError("加载模型失败");
             } finally {
                 setIsLoading(false);
             }
@@ -248,14 +248,14 @@ export default function ImagePlaygroundPage() {
             const data = await res.json();
 
             if (!res.ok) {
-                throw new Error(data.error || "Generation failed");
+                throw new Error(data.error || "生成失败");
             }
 
             if (data.type === "image" && data.data) {
                 setImageResult(data.data);
             }
         } catch (error: unknown) {
-            const errorMessage = error instanceof Error ? error.message : "An error occurred";
+            const errorMessage = error instanceof Error ? error.message : "发生错误";
             setError(errorMessage);
         } finally {
             setIsGenerating(false);
@@ -288,11 +288,11 @@ export default function ImagePlaygroundPage() {
                             <ArrowLeft className="h-4 w-4" />
                         </Button>
                     </Link>
-                    <h1 className="font-semibold text-lg">Image Generator</h1>
+                    <h1 className="font-semibold text-lg">图像生成器</h1>
                 </div>
 
                 <div className="flex items-center gap-2">
-                    <span className="text-sm text-muted-foreground mr-2">Model:</span>
+                    <span className="text-sm text-muted-foreground mr-2">模型：</span>
                     <select
                         className="h-8 rounded-md border border-input bg-background px-3 text-xs min-w-[200px]"
                         value={selectedModel?.id || ""}
@@ -311,20 +311,20 @@ export default function ImagePlaygroundPage() {
                 <div className="w-[400px] border-r bg-muted/5 flex flex-col overflow-y-auto p-4 gap-6 shrink-0">
                     <div className="space-y-4">
                         <div className="space-y-2">
-                            <label className="text-sm font-medium">Prompt</label>
+                            <label className="text-sm font-medium">提示词</label>
                             <textarea
                                 className="w-full min-h-[120px] rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                placeholder="Describe the image you want to generate..."
+                                placeholder="描述你要生成的图像..."
                                 value={prompt}
                                 onChange={(e) => setPrompt(e.target.value)}
                             />
                         </div>
 
                         <div className="space-y-2">
-                            <label className="text-sm font-medium">Negative Prompt</label>
+                            <label className="text-sm font-medium">负向提示词</label>
                             <textarea
                                 className="w-full min-h-[80px] rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                placeholder="Items to exclude..."
+                                placeholder="不希望出现的内容..."
                                 value={negativePrompt}
                                 onChange={(e) => setNegativePrompt(e.target.value)}
                             />
@@ -335,9 +335,9 @@ export default function ImagePlaygroundPage() {
                             <div className="space-y-2">
                                 <label className="text-sm font-medium flex items-center gap-2">
                                     <ImageIcon className="w-3.5 h-3.5" />
-                                    Reference Images
+                                    参考图像
                                     <span className="text-xs text-muted-foreground font-normal">
-                                        (max {maxRefs})
+                                        (最多 {maxRefs})
                                     </span>
                                 </label>
                                 <div className="flex flex-wrap gap-2">
@@ -356,7 +356,7 @@ export default function ImagePlaygroundPage() {
 
                         {/* Aspect Ratio - Dynamic based on model */}
                         <div className="space-y-2">
-                            <label className="text-sm font-medium">Aspect Ratio</label>
+                            <label className="text-sm font-medium">画面比例</label>
                             <div className="grid grid-cols-3 gap-2">
                                 {supportedAspectRatios.map((ratio) => (
                                     <button
@@ -382,10 +382,10 @@ export default function ImagePlaygroundPage() {
                             {isGenerating ? (
                                 <>
                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    Generating...
+                                    正在生成...
                                 </>
                             ) : (
-                                "Generate Image"
+                                "生成图像"
                             )}
                         </Button>
 
@@ -403,14 +403,15 @@ export default function ImagePlaygroundPage() {
                     {imageResult ? (
                         <div className="relative max-w-full max-h-full shadow-lg rounded-lg overflow-hidden group">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                                src={`data:${imageResult.mimeType};base64,${imageResult.imageData}`}
-                                alt="Generated result"
-                                className="max-w-full max-h-[80vh] object-contain"
-                            />
+                                <img
+                                    src={`data:${imageResult.mimeType};base64,${imageResult.imageData}`}
+                                    alt="生成结果"
+                                    className="max-w-full max-h-[80vh] object-contain"
+                                />
+
                             <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                 <Button onClick={downloadImage} variant="secondary">
-                                    Download Image
+                                    下载图像
                                 </Button>
                             </div>
                         </div>
@@ -419,7 +420,7 @@ export default function ImagePlaygroundPage() {
                             <div className="w-24 h-24 bg-muted rounded-xl mx-auto mb-4 flex items-center justify-center">
                                 <ImageIcon className="w-10 h-10 opacity-20" />
                             </div>
-                            <p>Enter a prompt and click Generate</p>
+                            <p>输入提示词并点击生成</p>
                         </div>
                     )}
                 </div>

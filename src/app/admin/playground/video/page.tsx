@@ -71,7 +71,7 @@ function ImageUploader({ label, value, onChange, onDelete }: {
                             unoptimized
                         />
                         <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>Change</Button>
+                            <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>更换</Button>
                         </div>
                     </div>
                 ) : (
@@ -80,7 +80,7 @@ function ImageUploader({ label, value, onChange, onDelete }: {
                         onClick={() => fileInputRef.current?.click()}
                     >
                         <Upload className="h-8 w-8 text-muted-foreground mb-2 opacity-50" />
-                        <p className="text-xs text-muted-foreground text-center">Click to upload</p>
+                        <p className="text-xs text-muted-foreground text-center">点击上传</p>
                     </div>
                 )}
                 <input
@@ -104,7 +104,7 @@ export default function VideoPlaygroundPage() {
     const [error, setError] = useState<string | null>(null);
 
     // Video Specific State
-    const [prompt, setPrompt] = useState("A cinematic drone shot of a futuristic city illuminated by neon lights");
+    const [prompt, setPrompt] = useState("霓虹灯照亮的未来城市航拍电影镜头");
     const [startFrame, setStartFrame] = useState<string | null>(null);
     const [endFrame, setEndFrame] = useState<string | null>(null);
     const [characterRef, setCharacterRef] = useState<string | null>(null);
@@ -146,7 +146,7 @@ export default function VideoPlaygroundPage() {
                 }
             } catch (error) {
                 console.error("Failed to fetch models:", error);
-                setError("Failed to load models");
+                setError("加载模型失败");
             } finally {
                 setIsLoading(false);
             }
@@ -211,7 +211,7 @@ export default function VideoPlaygroundPage() {
             const data = await res.json();
 
             if (!res.ok) {
-                throw new Error(data.error || "Generation failed");
+                throw new Error(data.error || "生成失败");
             }
 
             if (data.type === "video" && data.data) {
@@ -220,7 +220,7 @@ export default function VideoPlaygroundPage() {
                 console.log("Response:", data);
             }
         } catch (error: unknown) {
-            const errorMessage = error instanceof Error ? error.message : "An error occurred";
+            const errorMessage = error instanceof Error ? error.message : "发生错误";
             setError(errorMessage);
         } finally {
             setIsGenerating(false);
@@ -245,11 +245,11 @@ export default function VideoPlaygroundPage() {
                             <ArrowLeft className="h-4 w-4" />
                         </Button>
                     </Link>
-                    <h1 className="font-semibold text-lg">Video Generator</h1>
+                    <h1 className="font-semibold text-lg">视频生成器</h1>
                 </div>
 
                 <div className="flex items-center gap-2">
-                    <span className="text-sm text-muted-foreground mr-2">Model:</span>
+                    <span className="text-sm text-muted-foreground mr-2">模型：</span>
                     <select
                         className="h-8 rounded-md border border-input bg-background px-3 text-xs min-w-[200px]"
                         value={selectedModel?.id || ""}
@@ -268,10 +268,10 @@ export default function VideoPlaygroundPage() {
                 <div className="w-[400px] border-r bg-muted/5 flex flex-col overflow-y-auto p-4 gap-6 shrink-0 z-10">
                     <div className="space-y-4">
                         <div className="space-y-2">
-                            <label className="text-sm font-medium">Text Prompt</label>
+                            <label className="text-sm font-medium">文本提示</label>
                             <textarea
                                 className="w-full min-h-[120px] rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                placeholder="Describe the video..."
+                                placeholder="描述你要生成的视频..."
                                 value={prompt}
                                 onChange={(e) => setPrompt(e.target.value)}
                             />
@@ -280,7 +280,7 @@ export default function VideoPlaygroundPage() {
                         {/* Model Specific Controls */}
                         {caps.supportsStartFrame && (
                             <ImageUploader
-                                label="Start Frame (Keyframe)"
+                                label="起始帧（关键帧）"
                                 value={startFrame}
                                 onChange={setStartFrame}
                                 onDelete={() => setStartFrame(null)}
@@ -289,7 +289,7 @@ export default function VideoPlaygroundPage() {
 
                         {caps.supportsEndFrame && (
                             <ImageUploader
-                                label="End Frame"
+                                label="结束帧"
                                 value={endFrame}
                                 onChange={setEndFrame}
                                 onDelete={() => setEndFrame(null)}
@@ -298,7 +298,7 @@ export default function VideoPlaygroundPage() {
 
                         {caps.supportsCharacterRef && (
                             <ImageUploader
-                                label="Character Reference"
+                                label="角色参考"
                                 value={characterRef}
                                 onChange={setCharacterRef}
                                 onDelete={() => setCharacterRef(null)}
@@ -308,7 +308,7 @@ export default function VideoPlaygroundPage() {
                         {/* Aspect Ratio Selector */}
                         <div className="space-y-2">
                             <label className="text-sm font-medium flex items-center gap-2">
-                                <Maximize2 className="w-3.5 h-3.5" /> Aspect Ratio
+                                <Maximize2 className="w-3.5 h-3.5" /> 画面比例
                             </label>
                             <div className="flex flex-wrap gap-2">
                                 {supportedAspectRatios.map((ratio) => (
@@ -330,7 +330,7 @@ export default function VideoPlaygroundPage() {
                         {resolutions.length > 1 && (
                             <div className="space-y-2">
                                 <label className="text-sm font-medium flex items-center gap-2">
-                                    <Monitor className="w-3.5 h-3.5" /> Resolution
+                                    <Monitor className="w-3.5 h-3.5" /> 分辨率
                                 </label>
                                 <div className="flex flex-wrap gap-2">
                                     {resolutions.map((res) => (
@@ -352,8 +352,7 @@ export default function VideoPlaygroundPage() {
                         {/* Duration Selector */}
                         <div className="space-y-2">
                             <label className="text-sm font-medium flex items-center gap-2">
-                                <Clock className="w-3.5 h-3.5" /> Duration
-                            </label>
+                                <Clock className="w-3.5 h-3.5" /> 时长                            </label>
                             {caps.supportedDurations ? (
                                 <div className="flex flex-wrap gap-2">
                                     {caps.supportedDurations.map((d) => (
@@ -391,26 +390,29 @@ export default function VideoPlaygroundPage() {
                                     className="h-4 w-4"
                                 />
                                 <label htmlFor="audio-check" className="text-sm cursor-pointer select-none flex items-center gap-2">
-                                    <Music className="w-4 h-4 text-muted-foreground" /> Generate Audio
+                                    <Music className="w-4 h-4 text-muted-foreground" /> 生成音频
                                 </label>
                             </div>
                         )}
 
-                        <Button
-                            className="w-full"
-                            size="lg"
-                            onClick={handleGenerate}
-                            disabled={isGenerating || !prompt}
-                        >
-                            {isGenerating ? (
-                                <>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    Generating...
-                                </>
-                            ) : (
-                                "Generate Video"
-                            )}
-                        </Button>
+                    <Button
+                        onClick={handleGenerate}
+                        disabled={isGenerating}
+                        className="w-full"
+                    >
+                        {isGenerating ? (
+                            <>
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                正在生成...
+                            </>
+                        ) : (
+                            <>
+                                <Video className="h-4 w-4 mr-2" />
+                                生成视频
+                            </>
+                        )}
+                    </Button>
+
 
                         {error && (
                             <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex gap-2 items-start">
@@ -448,10 +450,10 @@ export default function VideoPlaygroundPage() {
                             ) : videoResult.taskId ? (
                                 <div className="text-center p-8 bg-card border rounded-xl shadow-sm">
                                     <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4 text-primary" />
-                                    <h3 className="font-semibold">Generation Queued</h3>
-                                    <p className="text-sm text-muted-foreground mt-2">Task ID: {videoResult.taskId}</p>
-                                    <p className="text-xs text-muted-foreground mt-4">This usually takes 2-5 minutes.</p>
-                                    <Button variant="outline" size="sm" className="mt-4" onClick={() => setVideoResult(null)}>Clear</Button>
+                                    <h3 className="font-semibold">已加入队列</h3>
+                                    <p className="text-sm text-muted-foreground mt-2">任务 ID：{videoResult.taskId}</p>
+                                    <p className="text-xs text-muted-foreground mt-4">通常需要 2-5 分钟。</p>
+                                    <Button variant="outline" size="sm" className="mt-4" onClick={() => setVideoResult(null)}>清除</Button>
                                 </div>
                             ) : null}
                         </div>
@@ -460,7 +462,8 @@ export default function VideoPlaygroundPage() {
                             <div className="w-24 h-24 bg-muted rounded-xl mx-auto mb-4 flex items-center justify-center">
                                 <Video className="w-10 h-10 opacity-20" />
                             </div>
-                            <p>Enter a prompt and click Generate</p>
+                            <p>生成后可在此预览视频</p>
+                            <p>输入提示词并点击生成</p>
                         </div>
                     )}
                 </div>
