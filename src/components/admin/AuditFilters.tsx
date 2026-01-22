@@ -4,10 +4,23 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Trash2 } from "lucide-react";
+import { CalendarClock, Trash2 } from "lucide-react";
 import { useState } from "react";
 
-export function AuditFilters({ currentType }: { currentType?: string }) {
+const RANGE_OPTIONS = [
+    { value: "1d", label: "24 小时" },
+    { value: "7d", label: "近 7 天" },
+    { value: "30d", label: "近 30 天" },
+    { value: "all", label: "全部" },
+];
+
+export function AuditFilters({
+    currentType,
+    currentRange,
+}: {
+    currentType?: string;
+    currentRange?: string;
+}) {
     const router = useRouter();
     const searchParams = useSearchParams();
 
@@ -21,24 +34,55 @@ export function AuditFilters({ currentType }: { currentType?: string }) {
         router.push(`/admin/audit?${params.toString()}`);
     }
 
+    function handleRangeChange(value: string) {
+        const params = new URLSearchParams(searchParams.toString());
+        if (value === "all") {
+            params.delete("range");
+        } else {
+            params.set("range", value);
+        }
+        router.push(`/admin/audit?${params.toString()}`);
+    }
+
     const value = currentType || "all";
+    const rangeValue = currentRange || "7d";
 
     return (
-        <div className="flex items-center justify-between gap-4">
-            <Tabs value={value} onValueChange={handleTabChange} className="w-auto">
-                <TabsList>
-                    <TabsTrigger value="all">All Events</TabsTrigger>
-                    <TabsTrigger value="story_director">Story</TabsTrigger>
-                    <TabsTrigger value="image_director">Image</TabsTrigger>
-                    <TabsTrigger value="video_director">Video</TabsTrigger>
-                    <TabsTrigger value="audio_director">Audio</TabsTrigger>
-                    <TabsTrigger value="voice_director">Voice</TabsTrigger>
-                </TabsList>
-            </Tabs>
+        <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <Tabs value={value} onValueChange={handleTabChange} className="w-auto">
+                    <TabsList>
+                        <TabsTrigger value="all">全部</TabsTrigger>
+                        <TabsTrigger value="story_director">故事</TabsTrigger>
+                        <TabsTrigger value="image_director">图像</TabsTrigger>
+                        <TabsTrigger value="video_director">视频</TabsTrigger>
+                        <TabsTrigger value="audio_director">音频</TabsTrigger>
+                        <TabsTrigger value="voice_director">配音</TabsTrigger>
+                    </TabsList>
+                </Tabs>
 
-            <div className="flex items-center gap-2">
-                {/* Only show clear button if there are logs (optional, but for now always show) */}
                 <ClearLogsButton currentType={currentType} />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                    <CalendarClock className="h-4 w-4" />
+                    时间范围
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    {RANGE_OPTIONS.map(option => (
+                        <Button
+                            key={option.value}
+                            type="button"
+                            variant={rangeValue === option.value ? "default" : "outline"}
+                            size="sm"
+                            className="h-8"
+                            onClick={() => handleRangeChange(option.value)}
+                        >
+                            {option.label}
+                        </Button>
+                    ))}
+                </div>
             </div>
         </div>
     );
@@ -70,7 +114,7 @@ function ClearLogsButton({ currentType }: { currentType?: string }) {
             router.refresh();
         } catch (error) {
             console.error(error);
-            alert("Failed to clear logs");
+            alert("清理日志失败");
         } finally {
             setIsLoading(false);
         }
@@ -78,7 +122,7 @@ function ClearLogsButton({ currentType }: { currentType?: string }) {
 
     const typeLabel = currentType && currentType !== "all"
         ? currentType.replace("_director", "").toUpperCase()
-        : "ALL";
+        : "全部";
 
     return (
         <>
@@ -89,17 +133,17 @@ function ClearLogsButton({ currentType }: { currentType?: string }) {
                 onClick={() => setOpen(true)}
             >
                 <Trash2 className="h-4 w-4 mr-2" />
-                Clear {typeLabel !== "ALL" ? typeLabel : ""} Logs
+                清理 {typeLabel} 日志
             </Button>
 
             <ConfirmDialog
                 open={open}
                 onClose={() => setOpen(false)}
                 onConfirm={handleClear}
-                title={`Clear ${typeLabel} Logs?`}
-                message={`Are you sure you want to delete ${typeLabel === "ALL" ? "all audit logs" : `all ${typeLabel} logs`}? This action cannot be undone.`}
-                confirmText="Delete Logs"
-                cancelText="Cancel"
+                title={`清理${typeLabel}日志？`}
+                message={`确认删除${typeLabel === "全部" ? "所有" : typeLabel}日志？此操作无法撤销。`}
+                confirmText="删除日志"
+                cancelText="取消"
                 variant="destructive"
                 isLoading={isLoading}
             />

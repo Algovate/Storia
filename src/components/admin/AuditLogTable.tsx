@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { format } from "date-fns";
-import { Copy, Clock, Database, ChevronRight, Loader2 } from "lucide-react";
+import { CheckCircle2, ChevronRight, Clock, Copy, Database, HelpCircle, Loader2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import {
     Sheet,
@@ -38,35 +38,81 @@ interface AuditLogTableProps {
 
 export function AuditLogTable({ logs }: AuditLogTableProps) {
     const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
+    const [statusFilter, setStatusFilter] = useState<"all" | "succeeded" | "failed">("all");
+
+    const filteredLogs = useMemo(() => {
+        if (statusFilter === "all") return logs;
+        return logs.filter((log) => {
+            const status = getStatusLabel(log.metadata);
+            return statusFilter === "succeeded" ? status === "SUCCEEDED" : status === "FAILED";
+        });
+    }, [logs, statusFilter]);
 
     return (
         <>
-            <div className="rounded-md border bg-card">
+            <div className="rounded-2xl border bg-card">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-2">
+                        <span className="font-medium text-foreground">状态筛选</span>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={statusFilter === "all" ? "default" : "outline"}
+                            className="h-7 px-3"
+                            onClick={() => setStatusFilter("all")}
+                        >
+                            全部
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={statusFilter === "succeeded" ? "default" : "outline"}
+                            className="h-7 px-3"
+                            onClick={() => setStatusFilter("succeeded")}
+                        >
+                            成功
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={statusFilter === "failed" ? "default" : "outline"}
+                            className="h-7 px-3"
+                            onClick={() => setStatusFilter("failed")}
+                        >
+                            失败
+                        </Button>
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                        当前显示 {filteredLogs.length} / {logs.length}
+                    </div>
+                </div>
+
                 <table className="w-full text-sm text-left">
                     <thead className="bg-muted/40 text-muted-foreground font-medium text-xs uppercase tracking-wider">
                         <tr>
-                            <th className="h-9 px-4 align-middle w-[160px]">Time</th>
-                            <th className="h-9 px-4 align-middle w-[100px]">Duration</th>
-                            <th className="h-9 px-4 align-middle w-[180px]">Model</th>
-                            <th className="h-9 px-4 align-middle w-[140px]">Type</th>
-                            <th className="h-9 px-4 align-middle">Action</th>
-                            <th className="h-9 px-4 align-middle w-[80px]">Panel</th>
-                            <th className="h-9 px-4 align-middle hidden md:table-cell">Episode</th>
+                            <th className="h-9 px-4 align-middle w-[160px]">时间</th>
+                            <th className="h-9 px-4 align-middle w-[100px]">耗时</th>
+                            <th className="h-9 px-4 align-middle w-[180px]">模型</th>
+                            <th className="h-9 px-4 align-middle w-[120px]">类型</th>
+                            <th className="h-9 px-4 align-middle w-[120px]">状态</th>
+                            <th className="h-9 px-4 align-middle">动作</th>
+                            <th className="h-9 px-4 align-middle w-[80px]">分镜</th>
+                            <th className="h-9 px-4 align-middle hidden md:table-cell">剧集</th>
                             <th className="h-9 px-4 align-middle text-right w-[80px]"></th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-border/50">
-                        {logs.length === 0 ? (
+                        {filteredLogs.length === 0 ? (
                             <tr>
-                                <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                                <td colSpan={9} className="p-8 text-center text-muted-foreground">
                                     <div className="flex flex-col items-center gap-2">
                                         <Database className="h-8 w-8 opacity-20" />
-                                        <p>No audit logs found matching criteria.</p>
+                                        <p>暂无符合条件的审计日志</p>
                                     </div>
                                 </td>
                             </tr>
                         ) : (
-                            logs.map((log) => (
+                            filteredLogs.map((log) => (
                                 <tr
                                     key={log.id}
                                     className={cn(
@@ -86,6 +132,9 @@ export function AuditLogTable({ logs }: AuditLogTableProps) {
                                     </td>
                                     <td className="p-2 px-4 align-middle">
                                         <TypeBadge type={log.type} />
+                                    </td>
+                                    <td className="p-2 px-4 align-middle">
+                                        <StatusBadge metadata={log.metadata} />
                                     </td>
                                     <td className="p-2 px-4 align-middle font-medium text-sm">
                                         {log.action}
@@ -135,6 +184,7 @@ function LogDetailsPanel({ log, onClose }: { log: AuditLog; onClose: () => void 
             <SheetHeader className="p-6 border-b shrink-0">
                 <div className="flex items-center gap-2 mb-2">
                     <TypeBadge type={log.type} />
+                    <StatusBadge metadata={log.metadata} />
                     <span className="text-xs text-muted-foreground font-mono">{log.id}</span>
                 </div>
                 <SheetTitle className="text-xl flex items-center gap-2">
@@ -187,7 +237,7 @@ function LogDetailsPanel({ log, onClose }: { log: AuditLog; onClose: () => void 
             </ScrollArea>
 
             <div className="p-4 border-t bg-muted/20 shrink-0 flex justify-end gap-2">
-                <Button variant="outline" size="sm" onClick={onClose}>Close</Button>
+                <Button variant="outline" size="sm" type="button" onClick={onClose}>Close</Button>
             </div>
         </div>
     );
@@ -288,14 +338,41 @@ function TypeBadge({ type }: { type: string }) {
     let className = "border-muted-foreground text-muted-foreground";
 
     if (type.includes("video")) className = "border-blue-500/30 text-blue-600 bg-blue-50 dark:bg-blue-950/20";
-    if (type.includes("audio")) className = "border-purple-500/30 text-purple-600 bg-purple-50 dark:bg-purple-950/20";
+    if (type.includes("audio")) className = "border-emerald-500/30 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20";
     if (type.includes("voice")) className = "border-pink-500/30 text-pink-600 bg-pink-50 dark:bg-pink-950/20";
-    if (type.includes("image")) className = "border-green-500/30 text-green-600 bg-green-50 dark:bg-green-950/20";
-    if (type.includes("story")) className = "border-amber-500/30 text-amber-600 bg-amber-50 dark:bg-amber-950/20";
+    if (type.includes("image")) className = "border-amber-500/30 text-amber-600 bg-amber-50 dark:bg-amber-950/20";
+    if (type.includes("story")) className = "border-slate-500/30 text-slate-600 bg-slate-50 dark:bg-slate-950/20";
 
     return (
         <Badge variant="outline" className={cn("text-[10px] font-bold px-1.5 py-0 h-5", className)}>
             {formatted}
+        </Badge>
+    );
+}
+
+function getStatusLabel(metadata: any) {
+    const meta = safeParse(metadata);
+    const statusRaw = typeof meta?.status === "string" ? meta.status.toUpperCase() : "UNKNOWN";
+    return statusRaw.includes("FAIL")
+        ? "FAILED"
+        : statusRaw.includes("SUCCESS")
+            ? "SUCCEEDED"
+            : "UNKNOWN";
+}
+
+function StatusBadge({ metadata }: { metadata: any }) {
+    const label = getStatusLabel(metadata);
+    const className = label === "FAILED"
+        ? "border-rose-500/30 text-rose-600 bg-rose-50 dark:bg-rose-950/20"
+        : label === "SUCCEEDED"
+            ? "border-emerald-500/30 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20"
+            : "border-muted-foreground/30 text-muted-foreground bg-muted/30";
+    const Icon = label === "FAILED" ? XCircle : label === "SUCCEEDED" ? CheckCircle2 : HelpCircle;
+
+    return (
+        <Badge variant="outline" className={cn("text-[10px] font-bold px-1.5 py-0 h-5 inline-flex items-center gap-1", className)}>
+            <Icon className="h-3 w-3" />
+            {label}
         </Badge>
     );
 }

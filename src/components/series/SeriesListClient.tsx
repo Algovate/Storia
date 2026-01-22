@@ -1,13 +1,20 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-    Button, useToast, Card, CardContent,
-    Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter
+    Button,
+    Card,
+    CardContent,
+    Dialog,
+    DialogContent,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    RelativeTime,
+    useToast,
 } from "@/components/ui";
-import { Loader2, Plus, Layers, ChevronRight, ChevronLeft } from "lucide-react";
-import { SeriesCard } from "@/components/dashboard";
+import { CalendarDays, ChevronRight, Layers, LineChart, ListFilter, Loader2, Plus, Sparkles } from "lucide-react";import { SeriesCard } from "@/components/dashboard";
 import { DeleteSeriesDialog } from "./DeleteSeriesDialog";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 
@@ -15,6 +22,7 @@ interface Series {
     id: string;
     name: string;
     description: string | null;
+    updatedAt?: Date | string;
     _count?: {
         episodes?: number;
         characters?: number;
@@ -24,15 +32,21 @@ interface Series {
 
 interface SeriesListClientProps {
     initialSeries: Series[];
-    viewMode?: "carousel" | "list" | "grid";
+    viewMode?: "list" | "grid";
     selectedId?: string | null;
     onSelect?: (id: string | null) => void;
+    hideCreateAction?: boolean;
 }
 
-export function SeriesListClient({ initialSeries, viewMode = "carousel", selectedId, onSelect }: SeriesListClientProps) {
+export function SeriesListClient({
+    initialSeries,
+    viewMode = "grid",
+    selectedId,
+    onSelect,
+    hideCreateAction = false,
+}: SeriesListClientProps) {
     const router = useRouter();
     const toast = useToast();
-    const scrollContainerRef = useRef<HTMLDivElement>(null);
 
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [isCreating, setIsCreating] = useState(false);
@@ -56,6 +70,37 @@ export function SeriesListClient({ initialSeries, viewMode = "carousel", selecte
     });
 
     const series = initialSeries;
+    const seriesCount = series.length;
+    const totalEpisodes = series.reduce((sum, item) => sum + (item._count?.episodes || 0), 0);
+    const totalCharacters = series.reduce((sum, item) => sum + (item._count?.characters || 0), 0);
+    const totalLocations = series.reduce((sum, item) => sum + (item._count?.locations || 0), 0);
+    const mostRecentSeries = series[0];
+
+    const statusCards = useMemo(() => (
+        [
+            {
+                label: "系列规模",
+                value: seriesCount,
+                helper: `${totalEpisodes} 部剧集`,
+                icon: Layers,
+                tone: "text-sky-600 bg-sky-500/10",
+            },
+            {
+                label: "角色库",
+                value: totalCharacters,
+                helper: "已沉淀角色",
+                icon: LineChart,
+                tone: "text-emerald-600 bg-emerald-500/10",
+            },
+            {
+                label: "地点库",
+                value: totalLocations,
+                helper: "沉淀世界设定",
+                icon: CalendarDays,
+                tone: "text-amber-600 bg-amber-500/10",
+            },
+        ]
+    ), [seriesCount, totalCharacters, totalEpisodes, totalLocations]);
 
     async function handleCreateSeries() {
         if (!newSeriesName.trim()) {
@@ -117,15 +162,13 @@ export function SeriesListClient({ initialSeries, viewMode = "carousel", selecte
                 return;
             }
 
-            // Handle errors
             const data = await res.json();
 
-            // If 400 and we weren't forcing, it might be a dependency error
             if (res.status === 400 && !force) {
                 setDeleteDialogState(prev => ({
                     ...prev,
                     isDeleting: false,
-                    requiresForce: true
+                    requiresForce: true,
                 }));
             } else {
                 throw new Error(data.error || "删除失败");
@@ -137,49 +180,168 @@ export function SeriesListClient({ initialSeries, viewMode = "carousel", selecte
         }
     }
 
-    function openDeleteDialog(series: Series) {
+    function openDeleteDialog(seriesItem: Series) {
         setDeleteDialogState({
             isOpen: true,
-            seriesId: series.id,
-            seriesName: series.name,
+            seriesId: seriesItem.id,
+            seriesName: seriesItem.name,
             requiresForce: false,
             isDeleting: false,
         });
     }
 
-    const scrollLeft = () => {
-        scrollContainerRef.current?.scrollBy({ left: -300, behavior: 'smooth' });
-    };
-
-    const scrollRight = () => {
-        scrollContainerRef.current?.scrollBy({ left: 300, behavior: 'smooth' });
-    };
-
     return (
         <>
-            <SeriesSectionHeader
-                count={series.length}
-                showScrollControls={viewMode === "carousel" && series.length > 3}
-                onScrollLeft={scrollLeft}
-                onScrollRight={scrollRight}
-            />
+            <section className="relative overflow-hidden rounded-3xl border bg-card/70 p-6 shadow-sm">
+                <div className="pointer-events-none absolute -left-16 top-6 h-32 w-32 rounded-full bg-[radial-gradient(circle,_rgba(14,165,233,0.18),_transparent_70%)] blur-2xl" />
+                <div className="pointer-events-none absolute -right-12 bottom-6 h-32 w-32 rounded-full bg-[radial-gradient(circle,_rgba(16,185,129,0.16),_transparent_70%)] blur-2xl" />
 
-            {series.length === 0 ? (
-                <EmptySeriesState onCreateClick={() => setIsCreateDialogOpen(true)} />
-            ) : (
-                <SeriesView
-                    series={series}
-                    viewMode={viewMode}
-                    scrollContainerRef={scrollContainerRef}
-                    onCreateClick={() => setIsCreateDialogOpen(true)}
-                    selectedId={selectedId}
-                    onSelect={onSelect}
-                    onDelete={(id) => {
-                        const s = series.find(s => s.id === id);
-                        if (s) openDeleteDialog(s);
-                    }}
-                />
-            )}
+                <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="space-y-3">
+                        <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+                            <Sparkles className="h-4 w-4" />
+                            系列总控
+                        </div>
+                        <div className="space-y-2">
+                            <h2 className="text-2xl font-semibold tracking-tight font-serif">系列管理工作台</h2>
+                            <p className="text-sm text-muted-foreground max-w-xl">
+                                以系列为单位统筹世界观与角色资产，快速定位高优先级项目。
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap gap-3">
+                            {!hideCreateAction && (
+                                <Button onClick={() => setIsCreateDialogOpen(true)} className="gap-2 shadow-lg shadow-primary/20">
+                                    <Plus className="h-4 w-4" />
+                                    创建系列
+                                </Button>
+                            )}
+                            {mostRecentSeries && (
+                                <Button variant="outline" onClick={() => router.push(`/series/${mostRecentSeries.id}`)} className="gap-2">
+                                    <ChevronRight className="h-4 w-4" />
+                                    最近更新: {mostRecentSeries.name}
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="grid w-full gap-4 sm:grid-cols-2 xl:max-w-xl">
+                        {statusCards.map((item) => (
+                            <div key={item.label} className="rounded-2xl border bg-background/80 p-4">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">{item.label}</p>
+                                        <p className="text-2xl font-semibold mt-2 font-serif">{item.value}</p>
+                                    </div>
+                                    <div className={`h-10 w-10 rounded-2xl flex items-center justify-center ${item.tone}`}>
+                                        <item.icon className="h-5 w-5" />
+                                    </div>
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-2">{item.helper}</p>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </section>
+
+            <section className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+                <div className="rounded-3xl border bg-card/70 p-6 shadow-sm space-y-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 className="text-lg font-semibold">系列清单</h3>
+                            <p className="text-xs text-muted-foreground">按最新更新时间排序，优先查看高活跃项目</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-background px-3 py-1 text-xs text-muted-foreground">
+                                <ListFilter className="h-3.5 w-3.5" />
+                                共 {seriesCount} 个系列
+                            </div>
+                        </div>
+                    </div>
+
+                    {series.length === 0 ? (
+                        <EmptySeriesState onCreateClick={() => setIsCreateDialogOpen(true)} />
+                    ) : (
+                        <SeriesView
+                            series={series}
+                            viewMode={viewMode}
+                            onCreateClick={() => setIsCreateDialogOpen(true)}
+                            selectedId={selectedId}
+                            onSelect={onSelect}
+                            onDelete={(id) => {
+                                const seriesItem = series.find(item => item.id === id);
+                                if (seriesItem) openDeleteDialog(seriesItem);
+                            }}
+                        />
+                    )}
+                </div>
+
+                <div className="space-y-4">
+                    <div className="rounded-3xl border bg-card/70 p-6 shadow-sm space-y-4">
+                        <h3 className="text-lg font-semibold">最新动态</h3>
+                        {mostRecentSeries ? (
+                            <div className="space-y-4">
+                                <div className="rounded-2xl border bg-background/80 p-4">
+                                    <p className="text-xs text-muted-foreground">最近更新系列</p>
+                                    <p className="text-lg font-semibold mt-2">{mostRecentSeries.name}</p>
+                                    <p className="text-xs text-muted-foreground mt-1">
+                                        {mostRecentSeries.description || "暂无描述"}
+                                    </p>
+                                    <div className="flex items-center gap-2 text-xs text-muted-foreground mt-3">
+                                        <RelativeTime date={mostRecentSeries.updatedAt ?? new Date()} showIcon />
+                                        <span>·</span>
+                                        <span>{mostRecentSeries._count?.episodes || 0} 个剧集</span>
+                                    </div>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="mt-4 w-full"
+                                        onClick={() => router.push(`/series/${mostRecentSeries.id}`)}
+                                    >
+                                        进入系列
+                                    </Button>
+                                </div>
+                                <div className="rounded-2xl border border-dashed bg-background/60 p-4 text-xs text-muted-foreground">
+                                    建议在更新系列后，检查角色与场景库，保持一致性。
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="text-sm text-muted-foreground">暂无系列动态</div>
+                        )}
+                    </div>
+
+                    <div className="rounded-3xl border bg-card/70 p-6 shadow-sm space-y-3">
+                        <h3 className="text-lg font-semibold">效率入口</h3>
+                        <div className="space-y-2 text-sm">
+                            <button
+                                type="button"
+                                className="w-full rounded-xl border bg-background/80 p-3 text-left transition hover:border-primary/40"
+                                onClick={() => setIsCreateDialogOpen(true)}
+                            >
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="font-medium">创建新系列</p>
+                                        <p className="text-xs text-muted-foreground">快速启动新世界观</p>
+                                    </div>
+                                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                                </div>
+                            </button>
+                            <button
+                                type="button"
+                                className="w-full rounded-xl border bg-background/80 p-3 text-left transition hover:border-primary/40"
+                                onClick={() => router.push("/episodes/new")}
+                            >
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="font-medium">创建剧集</p>
+                                        <p className="text-xs text-muted-foreground">从系列快速进入分镜</p>
+                                    </div>
+                                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
 
             <CreateSeriesDialog
                 isOpen={isCreateDialogOpen}
@@ -213,50 +375,6 @@ export function SeriesListClient({ initialSeries, viewMode = "carousel", selecte
     );
 }
 
-// --- Sub-components ---
-
-interface SeriesSectionHeaderProps {
-    count: number;
-    showScrollControls: boolean;
-    onScrollLeft: () => void;
-    onScrollRight: () => void;
-}
-
-function SeriesSectionHeader({
-    count,
-    showScrollControls,
-    onScrollLeft,
-    onScrollRight,
-}: SeriesSectionHeaderProps) {
-    return (
-        <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-                {/* Removed icon to keep it cleaner in new dashboard */}
-                <div>
-                    {/* <h2 className="text-lg font-semibold">我的系列</h2> */}
-                    <span className="text-xs text-muted-foreground">{count} 个系列</span>
-                </div>
-            </div>
-            <div className="flex items-center gap-2">
-                {showScrollControls && (
-                    <div className="hidden sm:flex items-center gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full" onClick={onScrollLeft}>
-                            <ChevronLeft className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full" onClick={onScrollRight}>
-                            <ChevronRight className="h-4 w-4" />
-                        </Button>
-                    </div>
-                )}
-                {/* <Button onClick={onCreateClick} size="sm" className="gradient-primary text-white hover:opacity-90 transition-opacity">
-                    <Plus className="h-4 w-4 mr-1" />
-                    创建系列
-                </Button> */}
-            </div>
-        </div>
-    );
-}
-
 interface EmptySeriesStateProps {
     onCreateClick: () => void;
 }
@@ -282,15 +400,14 @@ function EmptySeriesState({ onCreateClick }: EmptySeriesStateProps) {
 
 interface SeriesViewProps {
     series: Series[];
-    viewMode: "carousel" | "list" | "grid";
-    scrollContainerRef: React.RefObject<HTMLDivElement | null>;
+    viewMode: "list" | "grid";
     onCreateClick: () => void;
     selectedId?: string | null;
     onSelect?: (id: string | null) => void;
     onDelete: (id: string) => void;
 }
 
-function SeriesView({ series, viewMode, scrollContainerRef, onCreateClick, selectedId, onSelect, onDelete }: SeriesViewProps) {
+function SeriesView({ series, viewMode, onCreateClick, selectedId, onSelect, onDelete }: SeriesViewProps) {
     if (viewMode === "list") {
         return (
             <div className="space-y-3">
@@ -309,19 +426,19 @@ function SeriesView({ series, viewMode, scrollContainerRef, onCreateClick, selec
                     </div>
                 )}
 
-                {series.map((s, index) => (
+                {series.map((item, index) => (
                     <SeriesCard
-                        key={s.id}
-                        id={s.id}
-                        name={s.name}
-                        description={s.description}
-                        episodeCount={s._count?.episodes || 0}
-                        characterCount={s._count?.characters || 0}
-                        locationCount={s._count?.locations || 0}
+                        key={item.id}
+                        id={item.id}
+                        name={item.name}
+                        description={item.description}
+                        episodeCount={item._count?.episodes || 0}
+                        characterCount={item._count?.characters || 0}
+                        locationCount={item._count?.locations || 0}
                         animationDelay={index * 50}
                         className="w-full"
-                        isSelected={selectedId === s.id}
-                        onSelect={onSelect ? () => onSelect(s.id) : undefined}
+                        isSelected={selectedId === item.id}
+                        onSelect={onSelect ? () => onSelect(item.id) : undefined}
                         onDelete={onDelete}
                     />
                 ))}
@@ -337,60 +454,28 @@ function SeriesView({ series, viewMode, scrollContainerRef, onCreateClick, selec
         );
     }
 
-    if (viewMode === "grid") {
-        return (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-                <AddSeriesCard
-                    onClick={onCreateClick}
-                    animationDelay={0}
-                    className="w-full"
-                />
-
-                {series.map((s, index) => (
-                    <SeriesCard
-                        key={s.id}
-                        id={s.id}
-                        name={s.name}
-                        description={s.description}
-                        episodeCount={s._count?.episodes || 0}
-                        characterCount={s._count?.characters || 0}
-                        locationCount={s._count?.locations || 0}
-                        animationDelay={(index + 1) * 50}
-                        className="w-full"
-                        onDelete={onDelete}
-                    />
-                ))}
-            </div>
-        );
-    }
-
-    // Carousel view (default)
     return (
-        <div className="relative">
-            <div
-                ref={scrollContainerRef}
-                className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide series-carousel -mx-4 px-4"
-            >
-                {series.map((s, index) => (
-                    <SeriesCard
-                        key={s.id}
-                        id={s.id}
-                        name={s.name}
-                        description={s.description}
-                        episodeCount={s._count?.episodes || 0}
-                        characterCount={s._count?.characters || 0}
-                        locationCount={s._count?.locations || 0}
-                        animationDelay={index * 100}
-                        onDelete={onDelete}
-                    />
-                ))}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <AddSeriesCard
+                onClick={onCreateClick}
+                animationDelay={0}
+                className="w-full"
+            />
 
-                {/* Add new series card */}
-                <AddSeriesCard
-                    onClick={onCreateClick}
-                    animationDelay={series.length * 100}
+            {series.map((item, index) => (
+                <SeriesCard
+                    key={item.id}
+                    id={item.id}
+                    name={item.name}
+                    description={item.description}
+                    episodeCount={item._count?.episodes || 0}
+                    characterCount={item._count?.characters || 0}
+                    locationCount={item._count?.locations || 0}
+                    animationDelay={(index + 1) * 50}
+                    className="w-full"
+                    onDelete={onDelete}
                 />
-            </div>
+            ))}
         </div>
     );
 }
@@ -404,7 +489,7 @@ interface AddSeriesCardProps {
 function AddSeriesCard({ onClick, animationDelay, className }: AddSeriesCardProps) {
     return (
         <div
-            className={`flex-shrink-0 w-[200px] sm:w-[240px] cursor-pointer animate-in-up ${className || ""}`}
+            className={`cursor-pointer animate-in-up ${className || "w-full"}`}
             style={{ animationDelay: `${animationDelay}ms` }}
             onClick={onClick}
         >
@@ -469,8 +554,6 @@ function CreateSeriesDialog({
                                 onChange={(e) => {
                                     const newType = e.target.value as RepresentationType;
                                     onTypeChange(newType);
-                                    // Reset style to first option of new type or keep if compatible? 
-                                    // Better to reset to safe default or first item
                                     const catalog = STYLE_PRESET_CATALOG[newType];
                                     if (catalog && catalog.length > 0) {
                                         onStyleChange(catalog[0].id);

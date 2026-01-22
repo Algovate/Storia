@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { format } from "date-fns";
-import { Eye, Copy, AlertCircle, Clock, Database, ChevronRight, CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { Copy, Clock, Database, ChevronRight, CheckCircle2, XCircle, Loader2, Timer, Layers } from "lucide-react";
 import {
     Sheet,
     SheetContent,
@@ -25,66 +26,76 @@ export function TasksTable({ tasks }: TasksTableProps) {
 
     return (
         <>
-            <div className="rounded-md border bg-card">
-                <table className="w-full text-sm text-left">
-                    <thead className="bg-muted/40 text-muted-foreground font-medium text-xs uppercase tracking-wider">
+            <table className="w-full text-sm text-left">
+                <thead className="bg-muted/30 text-muted-foreground font-medium text-[11px] uppercase tracking-wider">
+                    <tr>
+                        <th className="h-10 px-4 align-middle w-[160px]">Created</th>
+                        <th className="h-10 px-4 align-middle w-[140px]">Type</th>
+                        <th className="h-10 px-4 align-middle w-[110px]">Status</th>
+                        <th className="h-10 px-4 align-middle">Episode ID</th>
+                        <th className="h-10 px-4 align-middle hidden xl:table-cell w-[140px]">来源</th>
+                        <th className="h-10 px-4 align-middle hidden xl:table-cell w-[160px]">Action</th>
+                        <th className="h-10 px-4 align-middle hidden xl:table-cell w-[200px]">Task ID</th>
+                        <th className="h-10 px-4 align-middle w-[160px]">Updated</th>
+                        <th className="h-10 px-4 align-middle w-[120px]">耗时</th>
+                        <th className="h-10 px-4 align-middle text-right w-[80px]"></th>
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-border/50">
+                    {tasks.length === 0 ? (
                         <tr>
-                            <th className="h-9 px-4 align-middle w-[160px]">Created</th>
-                            <th className="h-9 px-4 align-middle w-[140px]">Type</th>
-                            <th className="h-9 px-4 align-middle w-[100px]">Status</th>
-                            <th className="h-9 px-4 align-middle">Episode ID</th>
-                            <th className="h-9 px-4 align-middle hidden xl:table-cell w-[200px]">Task ID</th>
-                            <th className="h-9 px-4 align-middle w-[160px]">Updated</th>
-                            <th className="h-9 px-4 align-middle text-right w-[80px]"></th>
+                            <td colSpan={10} className="p-8 text-center text-muted-foreground">
+                                <div className="flex flex-col items-center gap-2">
+                                    <Database className="h-8 w-8 opacity-20" />
+                                    <p>No tasks found.</p>
+                                </div>
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/50">
-                        {tasks.length === 0 ? (
-                            <tr>
-                                <td colSpan={7} className="p-8 text-center text-muted-foreground">
-                                    <div className="flex flex-col items-center gap-2">
-                                        <Database className="h-8 w-8 opacity-20" />
-                                        <p>No tasks found.</p>
-                                    </div>
+                    ) : (
+                        tasks.map((task) => (
+                            <tr
+                                key={task.id}
+                                className={cn(
+                                    "hover:bg-muted/40 transition-colors cursor-pointer group",
+                                    selectedTask?.id === task.id && "bg-muted/60"
+                                )}
+                                onClick={() => setSelectedTask(task)}
+                            >
+                                <td className="p-2 px-4 align-middle text-muted-foreground whitespace-nowrap font-mono text-xs">
+                                    {format(new Date(task.createdAt), "MM-dd HH:mm:ss")}
+                                </td>
+                                <td className="p-2 px-4 align-middle">
+                                    <TaskTypeBadge type={task.type} />
+                                </td>
+                                <td className="p-2 px-4 align-middle">
+                                    <TaskStatusBadge status={task.status} />
+                                </td>
+                                <td className="p-2 px-4 align-middle font-mono text-xs text-muted-foreground truncate max-w-[200px]">
+                                    {task.episodeId?.slice(0, 12) || "-"}
+                                </td>
+                                <td className="p-2 px-4 align-middle hidden xl:table-cell">
+                                    <TaskSourceBadge task={task} />
+                                </td>
+                                <td className="p-2 px-4 align-middle hidden xl:table-cell">
+                                    <TaskActionTag task={task} />
+                                </td>
+                                <td className="p-2 px-4 align-middle font-mono text-xs text-muted-foreground/60 truncate hidden xl:table-cell">
+                                    {task.id.slice(0, 24)}...
+                                </td>
+                                <td className="p-2 px-4 align-middle text-muted-foreground whitespace-nowrap font-mono text-xs">
+                                    {format(new Date(task.updatedAt), "MM-dd HH:mm:ss")}
+                                </td>
+                                <td className="p-2 px-4 align-middle">
+                                    <TaskDuration task={task} />
+                                </td>
+                                <td className="p-2 px-4 align-middle text-right">
+                                    <ChevronRight className="h-4 w-4 text-muted-foreground/30 group-hover:text-muted-foreground transition-colors ml-auto" />
                                 </td>
                             </tr>
-                        ) : (
-                            tasks.map((task) => (
-                                <tr
-                                    key={task.id}
-                                    className={cn(
-                                        "hover:bg-muted/50 transition-colors cursor-pointer group",
-                                        selectedTask?.id === task.id && "bg-muted/80"
-                                    )}
-                                    onClick={() => setSelectedTask(task)}
-                                >
-                                    <td className="p-2 px-4 align-middle text-muted-foreground whitespace-nowrap font-mono text-xs">
-                                        {format(new Date(task.createdAt), "MM-dd HH:mm:ss")}
-                                    </td>
-                                    <td className="p-2 px-4 align-middle">
-                                        <TaskTypeBadge type={task.type} />
-                                    </td>
-                                    <td className="p-2 px-4 align-middle">
-                                        <TaskStatusBadge status={task.status} />
-                                    </td>
-                                    <td className="p-2 px-4 align-middle font-mono text-xs text-muted-foreground truncate max-w-[200px]">
-                                        {task.episodeId?.slice(0, 12) || "-"}
-                                    </td>
-                                    <td className="p-2 px-4 align-middle font-mono text-xs text-muted-foreground/60 truncate hidden xl:table-cell">
-                                        {task.id.slice(0, 24)}...
-                                    </td>
-                                    <td className="p-2 px-4 align-middle text-muted-foreground whitespace-nowrap font-mono text-xs">
-                                        {format(new Date(task.updatedAt), "MM-dd HH:mm:ss")}
-                                    </td>
-                                    <td className="p-2 px-4 align-middle text-right">
-                                        <ChevronRight className="h-4 w-4 text-muted-foreground/30 group-hover:text-muted-foreground transition-colors ml-auto" />
-                                    </td>
-                                </tr>
-                            ))
-                        )}
-                    </tbody>
-                </table>
-            </div>
+                        ))
+                    )}
+                </tbody>
+            </table>
 
             <Sheet open={!!selectedTask} onOpenChange={(open) => !open && setSelectedTask(null)}>
                 <SheetContent className="w-full sm:max-w-xl md:max-w-2xl p-0 flex flex-col gap-0 bg-background" side="right">
@@ -134,6 +145,18 @@ function TaskDetailsPanel({ task, onClose }: { task: AsyncTask; onClose: () => v
                             <div className="font-mono text-xs">{new Date(task.updatedAt).toLocaleString()}</div>
                         </div>
                     </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="p-3 bg-muted/40 rounded border">
+                            <label className="text-[10px] uppercase font-semibold text-muted-foreground mb-1 block">Duration</label>
+                            <div className="text-xs">
+                                <TaskDuration task={task} />
+                            </div>
+                        </div>
+                        <div className="p-3 bg-muted/40 rounded border">
+                            <label className="text-[10px] uppercase font-semibold text-muted-foreground mb-1 block">Model</label>
+                            <div className="font-mono text-xs truncate">{task.model || "-"}</div>
+                        </div>
+                    </div>
 
                     <div className="space-y-4">
                         <div>
@@ -142,6 +165,7 @@ function TaskDetailsPanel({ task, onClose }: { task: AsyncTask; onClose: () => v
                                 <Button
                                     variant="ghost"
                                     size="icon"
+                                    type="button"
                                     className="h-6 w-6"
                                     onClick={() => copyToClipboard(task.id)}
                                 >
@@ -160,6 +184,7 @@ function TaskDetailsPanel({ task, onClose }: { task: AsyncTask; onClose: () => v
                                     <Button
                                         variant="ghost"
                                         size="icon"
+                                        type="button"
                                         className="h-6 w-6"
                                         onClick={() => copyToClipboard(JSON.stringify(task.metadata, null, 2))}
                                     >
@@ -179,6 +204,7 @@ function TaskDetailsPanel({ task, onClose }: { task: AsyncTask; onClose: () => v
                                     <Button
                                         variant="ghost"
                                         size="icon"
+                                        type="button"
                                         className="h-6 w-6"
                                         onClick={() => copyToClipboard(task.resultUrl!)}
                                     >
@@ -209,7 +235,7 @@ function TaskDetailsPanel({ task, onClose }: { task: AsyncTask; onClose: () => v
             </ScrollArea>
 
             <div className="p-4 border-t bg-muted/20 shrink-0 flex justify-end gap-2">
-                <Button variant="outline" size="sm" onClick={onClose}>Close</Button>
+                <Button variant="outline" size="sm" type="button" onClick={onClose}>Close</Button>
             </div>
         </div>
     );
@@ -218,6 +244,117 @@ function TaskDetailsPanel({ task, onClose }: { task: AsyncTask; onClose: () => v
 // ---------------------------------------------------------------------------
 // Badges & Formatters
 // ---------------------------------------------------------------------------
+
+function TaskActionTag({ task }: { task: AsyncTask }) {
+    const type = task.type.toLowerCase();
+
+    if (type.includes("image")) {
+        return (
+            <div className="inline-flex items-center gap-1 rounded-full border border-emerald-200/70 bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">
+                <Layers className="h-3 w-3" />
+                图像生成
+            </div>
+        );
+    }
+
+    if (type.includes("video")) {
+        return (
+            <div className="inline-flex items-center gap-1 rounded-full border border-blue-200/70 bg-blue-50 px-2 py-0.5 text-[11px] text-blue-700">
+                <Layers className="h-3 w-3" />
+                视频合成
+            </div>
+        );
+    }
+
+    if (type.includes("audio") || type.includes("bgm")) {
+        return (
+            <div className="inline-flex items-center gap-1 rounded-full border border-purple-200/70 bg-purple-50 px-2 py-0.5 text-[11px] text-purple-700">
+                <Layers className="h-3 w-3" />
+                音频处理
+            </div>
+        );
+    }
+
+    if (type.includes("tts") || type.includes("voice")) {
+        return (
+            <div className="inline-flex items-center gap-1 rounded-full border border-pink-200/70 bg-pink-50 px-2 py-0.5 text-[11px] text-pink-700">
+                <Layers className="h-3 w-3" />
+                配音生成
+            </div>
+        );
+    }
+
+    if (type.includes("ai") || type.includes("analysis")) {
+        return (
+            <div className="inline-flex items-center gap-1 rounded-full border border-amber-200/70 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700">
+                <Layers className="h-3 w-3" />
+                AI 解析
+            </div>
+        );
+    }
+
+    return (
+        <div className="inline-flex items-center gap-1 rounded-full border border-slate-200/70 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600">
+            <Layers className="h-3 w-3" />
+            任务执行
+        </div>
+    );
+}
+
+function TaskSourceBadge({ task }: { task: AsyncTask }) {
+    const panelId = task.panel?.id;
+    const episodeId = task.episodeId;
+
+    if (panelId) {
+        return (
+            <Link
+                href={`/episodes/${episodeId}/panels?panelId=${panelId}`}
+                className="inline-flex items-center gap-1 rounded-full border border-slate-200/70 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600 transition hover:border-slate-300 hover:text-slate-700"
+                onClick={(event) => event.stopPropagation()}
+                title={panelId}
+            >
+                面板 {panelId.slice(0, 8)}
+            </Link>
+        );
+    }
+
+    return (
+        <Link
+            href={`/episodes/${episodeId}`}
+            className="inline-flex items-center gap-1 rounded-full border border-slate-200/70 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600 transition hover:border-slate-300 hover:text-slate-700"
+            onClick={(event) => event.stopPropagation()}
+            title={episodeId}
+        >
+            剧集 {episodeId.slice(0, 8)}
+        </Link>
+    );
+}
+
+function TaskDuration({ task }: { task: AsyncTask }) {
+    const created = new Date(task.createdAt).getTime();
+    const updated = new Date(task.updatedAt).getTime();
+
+    if (Number.isNaN(created) || Number.isNaN(updated)) {
+        return <span className="text-xs text-muted-foreground">-</span>;
+    }
+
+    const diffSeconds = Math.max(0, Math.round((updated - created) / 1000));
+
+    if (diffSeconds < 1) {
+        return <span className="text-xs text-muted-foreground">-</span>;
+    }
+
+    const minutes = Math.floor(diffSeconds / 60);
+    const seconds = diffSeconds % 60;
+    const formatted = minutes > 0 ? `${minutes}m ${String(seconds).padStart(2, "0")}s` : `${seconds}s`;
+
+    return (
+        <div className="inline-flex items-center gap-1 rounded-full border border-slate-200/60 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600">
+            <Timer className="h-3 w-3" />
+            {formatted}
+        </div>
+    );
+}
 
 function TaskStatusBadge({ status }: { status: string }) {
     let className = "border-muted-foreground text-muted-foreground";
