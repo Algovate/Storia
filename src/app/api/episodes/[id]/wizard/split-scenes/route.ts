@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { getEpisodeId, handleApiError, successResponse } from "@/lib/api/utils";
 import { splitScenes as splitScenesAI } from "@/lib/ai/story/sceneSegmentation";
 import type { AnalyzedCharacter } from "@/lib/ai/story/types";
@@ -25,9 +25,12 @@ export async function POST(
             characters as AnalyzedCharacter[]
         );
 
-        const scenes = await splitScenesAI(storyText, options);
+        const result = await splitScenesAI(storyText, options);
 
-        return successResponse({ scenes });
+        return successResponse({ 
+            scenes: result.scenes,
+            scriptText: result.scriptText 
+        });
     } catch (error) {
         if (error instanceof Error && error.message === "Episode not found") {
             return successResponse({ error: "Episode not found" }, 404);

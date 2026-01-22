@@ -126,7 +126,7 @@ export async function parseStory(
 
   logger.info(`[parseStory] Analyzed ${characters.length} characters and ${items.length} items.`);
 
-  // Step 3: Split Scenes
+  // Step 3: Split Scenes (now also generates scriptText)
   // Use scriptText as input context if available, but splitScenes primary input is "storyText".
   // Note: legacy parseStory used storyText input.
   const splitOptions = buildSplitScenesOptions(
@@ -137,8 +137,14 @@ export async function parseStory(
     characters
   );
 
-  const scenes = await splitScenes(storyText, splitOptions);
+  const splitResult = await splitScenes(storyText, splitOptions);
+  const scenes = splitResult.scenes;
+  // Use generated scriptText if available, otherwise fallback to provided scriptText or storyText
+  const effectiveScriptText = splitResult.scriptText || options?.scriptText;
   logger.info(`[parseStory] Split into ${scenes.length} scenes. Target Duration: ${options?.targetDuration}`); // Added Log
+  if (effectiveScriptText) {
+    logger.info(`[parseStory] Using scriptText from scene splitting (length: ${effectiveScriptText.length})`);
+  }
 
   // Step 4: Generate Panels for all scenes in a single batch call
   const sceneCount = scenes.length;
@@ -148,7 +154,7 @@ export async function parseStory(
     narrationPreference: options?.narrationPreference,
     targetDuration: options?.targetDuration,
     sceneCount: sceneCount,
-    scriptText: options?.scriptText,
+    scriptText: effectiveScriptText,
     storyText: storyText,
     editingBuffer: options?.editingBuffer,
   };

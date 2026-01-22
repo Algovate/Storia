@@ -1,57 +1,11 @@
-import { getEffectiveModel, getAnalysisConfig } from "@/lib/config/server";
+import { getEffectiveModel } from "@/lib/config/server";
 import { getTemplate, buildPrompt } from "./story/templateUtils";
 import { parseJsonFromText } from "./jsonUtils";
 import { safeGenerateContent } from "./safeGenerator";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
 import type { ScriptDetailLevel, ScriptResult } from "@/types/script";
 import { logger } from "@/lib/infra/logger";
-
-/**
- * Get detail level guidance from configuration
- * Falls back to default values if not configured
- */
-function getDetailGuidance(detailLevel: ScriptDetailLevel): { minWords: number; maxWords: number; description: string; } {
-  const analysisConfig = getAnalysisConfig();
-  const configLevels = analysisConfig.ai_analysis.script_detail_levels;
-  
-  // Default fallback values
-  const defaults: Record<ScriptDetailLevel, { minWords: number; maxWords: number; description: string; }> = {
-    low: {
-      minWords: 40,
-      maxWords: 60,
-      description: "只保留核心节奏与高阶目标（节奏缓慢，便于快速审阅）。",
-    },
-    medium: {
-      minWords: 60,
-      maxWords: 80,
-      description: "在节奏与细节之间保持平衡，包含关键动作、情绪和少量对话。",
-    },
-    high: {
-      minWords: 90,
-      maxWords: 120,
-      description: "细化到镜头动作、肢体与表情，带有画面构图建议，适用于动作/情绪高潮。",
-    },
-  };
-
-  if (configLevels?.[detailLevel]) {
-    const config = configLevels[detailLevel];
-    return {
-      minWords: config.min_words,
-      maxWords: config.max_words,
-      description: config.description,
-    };
-  }
-
-  logger.warn(`[getDetailGuidance] Configuration not found for detailLevel "${detailLevel}", using defaults`);
-  return defaults[detailLevel];
-}
-
-/**
- * Validate that a detail level is valid
- */
-function validateDetailLevel(detailLevel: string): detailLevel is ScriptDetailLevel {
-  return detailLevel === "low" || detailLevel === "medium" || detailLevel === "high";
-}
+import { getDetailGuidance, validateDetailLevel, buildToneLine } from "./story/scriptUtils";
 
 async function buildScriptPrompt(
   storyText: string,
@@ -59,8 +13,8 @@ async function buildScriptPrompt(
   representationLabel: string,
   tone?: string
 ) {
-  const detail = getDetailGuidance(detailLevel);
-  const toneLine = tone ? `语气：${tone}` : "语气：保持原始故事氛围。";
+  const detail = getDetailGuidance(detailLevel, "[buildScriptPrompt]");
+  const toneLine = buildToneLine(tone);
 
   const template = await getTemplate('generateScript');
 
@@ -76,14 +30,23 @@ async function buildScriptPrompt(
 }
 
 
-function normalizeScriptResult(parsed: unknown, detailLevel: ScriptDetailLevel): ScriptResult {
+/**
+ * Normalize and validate script result from AI response
+ * 
+ * @param parsed - Parsed JSON response from AI
+ * @param defaultDetailLevel - Default detail level to use if not provided in response
+ * @returns Normalized ScriptResult
+ */
+function normalizeScriptResult(parsed: unknown, defaultDetailLevel: ScriptDetailLevel): ScriptResult {
   const raw = parsed as { scriptText?: unknown; detailLevel?: unknown };
   const scriptText = typeof raw?.scriptText === "string"
     ? raw.scriptText.trim()
     : "";
-  const outputDetailLevel = raw?.detailLevel === "low" || raw?.detailLevel === "medium" || raw?.detailLevel === "high"
+  
+  // Validate detail level from response, fallback to default
+  const outputDetailLevel = raw?.detailLevel && validateDetailLevel(String(raw.detailLevel))
     ? (raw.detailLevel as ScriptDetailLevel)
-    : detailLevel;
+    : defaultDetailLevel;
 
   return { scriptText, detailLevel: outputDetailLevel };
 }
@@ -107,8 +70,9 @@ export async function generateScript(
   
   // Validate detail level
   if (!validateDetailLevel(requestedDetailLevel)) {
-    logger.error(`[generateScript] Invalid detailLevel: "${requestedDetailLevel}", falling back to "medium"`);
-    throw new Error(`Invalid detailLevel: "${requestedDetailLevel}". Must be one of: low, medium, high`);
+    const errorMessage = `Invalid detailLevel: "${requestedDetailLevel}". Must be one of: low, medium, high`;
+    logger.error(`[generateScript] ${errorMessage}`);
+    throw new Error(errorMessage);
   }
   
   const detailLevel = requestedDetailLevel;

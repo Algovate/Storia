@@ -13,6 +13,7 @@ export type WizardStep = 1 | 2 | 3;
 export interface WizardState {
     currentStep: WizardStep;
     storyText: string;
+    scriptText?: string; // Generated script text from scene splitting
     // Resource states
     characters: AnalyzedCharacter[];
     locations: AnalyzedLocation[];
@@ -29,6 +30,7 @@ export interface WizardState {
 const initialState: WizardState = {
     currentStep: 1,
     storyText: "",
+    scriptText: undefined,
     characters: [],
     locations: [],
     items: [],
@@ -169,19 +171,20 @@ export function useStoryWizard(episodeId: string) {
 
     /**
      * Splits the story into scenes based on current context
-     * Updates the scenes state on success
+     * Updates the scenes state on success, also saves scriptText if generated
      */
     const splitScenes = useCallback(async () => {
         setState((prev) => ({ ...prev, isSplittingScenes: true, error: null }));
         try {
-            const scenes = await wizardApi.splitScenes(
+            const result = await wizardApi.splitScenesWithScript(
                 episodeId,
                 state.storyText,
                 state.characters.length > 0 ? state.characters : undefined
             );
             setState((prev) => ({
                 ...prev,
-                scenes,
+                scenes: result.scenes,
+                scriptText: result.scriptText,
                 isSplittingScenes: false,
             }));
         } catch (error) {
@@ -209,6 +212,7 @@ export function useStoryWizard(episodeId: string) {
 
             const success = await wizardApi.generatePanels(episodeId, {
                 storyText: state.storyText,
+                scriptText: state.scriptText, // Use generated scriptText if available
                 characters: state.characters,
                 scenes: scenesToGenerate,
             });
@@ -223,7 +227,7 @@ export function useStoryWizard(episodeId: string) {
             }));
             return false;
         }
-    }, [episodeId, state.storyText, state.characters, state.scenes]);
+    }, [episodeId, state.storyText, state.scriptText, state.characters, state.scenes]);
 
     return {
         ...state,
