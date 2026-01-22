@@ -60,6 +60,11 @@ export default function UserManagementPage() {
     const [page, setPage] = useState(1);
     const [debouncedSearch, setDebouncedSearch] = useState("");
     const toast = useToast();
+    const roleLabelMap: Record<string, string> = {
+        admin: "管理员",
+        editor: "编辑",
+        user: "用户",
+    };
     // Extract stable error method to avoid recreating fetchUsers on every toast event
     const showError = toast.error;
 
@@ -111,7 +116,7 @@ export default function UserManagementPage() {
                 throw new Error(err.error || "更新角色失败");
             }
 
-            toast.success(`已更新用户角色：${newRole}`);
+            toast.success(`已更新用户角色：${roleLabelMap[newRole] ?? newRole}`);
             fetchUsers(); // Refresh list
         } catch (error) {
             toast.error((error as Error).message);
@@ -220,7 +225,7 @@ export default function UserManagementPage() {
                                             </td>
                                             <td className="px-4 py-3">
                                                 <Badge variant={user.role === "admin" ? "default" : "secondary"}>
-                                                    {user.role}
+                                                    {roleLabelMap[user.role] ?? user.role}
                                                 </Badge>
                                             </td>
                                             <td className="px-4 py-3 text-muted-foreground">

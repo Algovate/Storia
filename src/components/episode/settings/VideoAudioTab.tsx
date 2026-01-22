@@ -102,15 +102,15 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                     const top = data.recommendations[0];
                     updateField("narratorVoiceId", top.voiceId);
                     setNarratorRecommendReason(top.reason || data.analysis || "");
-                    toast.success(`AI推荐: ${top.voiceName}`);
+                    toast.success(`智能推荐：${top.voiceName}`);
                 } else {
                     toast.error("暂无推荐结果");
                 }
             } else {
-                toast.error("AI推荐失败");
+                toast.error("智能推荐失败");
             }
         } catch {
-            toast.error("AI推荐失败");
+            toast.error("智能推荐失败");
         } finally {
             setIsRecommendingNarrator(false);
         }
@@ -142,7 +142,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
         <div className="space-y-6">
             <div>
                 <h3 className="text-lg font-semibold">视听体验</h3>
-                <p className="text-sm text-muted-foreground">视频生成参数与语音/音效配置</p>
+                <p className="text-sm text-muted-foreground">视频生成参数与语音、音效配置</p>
             </div>
 
             <div className="grid gap-6">
@@ -150,9 +150,9 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                     <div className="flex items-center justify-between">
                         <div>
                             <p className="text-sm font-medium">剧本细节等级</p>
-                            <p className="text-xs text-muted-foreground">控制 scriptGenerator 与 parseStory 的细节量</p>
+                            <p className="text-xs text-muted-foreground">控制剧本生成与解析的细节量</p>
                         </div>
-                        <span className="text-[10px] text-muted-foreground">越高解析越详细</span>
+                        <span className="text-[10px] text-muted-foreground">等级越高解析越详细</span>
                     </div>
 
                     <ProductionStrategySelector
@@ -246,9 +246,10 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                             onChange={(v) => updateField("targetDuration", parseInt(v, 10))}
                             disabled={!!seriesLocks.targetDuration || isVideoDisabled}
                         />
-                        <p className="text-xs text-muted-foreground">
-                            {seriesLocks.targetDuration && <LockedBadge />} AI 导演将尝试把内容控制在该时长内。
-                        </p>
+                            <p className="text-xs text-muted-foreground">
+                                {seriesLocks.targetDuration && <LockedBadge />} 智能导演将尝试把内容控制在该时长内。
+                            </p>
+
                     </div>
 
                     <SwitchRow
@@ -267,8 +268,8 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                             label=""
                             value={formState.referenceStrategy}
                             options={[
-                                { value: "SINGLE_FRAME", label: "单张起始帧", description: "仅使用Start Frame，其他参考图转为文字提示" },
-                                { value: "SMART_GRID", label: "智能拼图 (Smart Grid)", description: "将所有参考图拼接为一张网格图作为视觉输入" }
+                                { value: "SINGLE_FRAME", label: "单张起始帧", description: "仅使用起始帧，其余参考图转为文字提示" },
+                                { value: "SMART_GRID", label: "智能拼图", description: "将所有参考图拼接为一张网格图作为视觉输入" }
                             ]}
                             onChange={(v) => updateField("referenceStrategy", v)}
                             disabled={isVideoDisabled}
@@ -282,7 +283,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                         <SwitchRow
                             icon={Volume2}
                             label="生成环境音效"
-                            description="由 Seedance 模型在生成视频时一同生成音效"
+                            description="由 Seedance 模型在生成视频时一并生成音效"
                             checked={formState.enableModelAudio}
                             onCheckedChange={(v) => updateField("enableModelAudio", v)}
                         />
@@ -314,14 +315,14 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                     <div className="space-y-4">
                         <h4 className="font-medium flex items-center gap-2 text-sm"><Mic className="h-4 w-4" /> 配音与旁白</h4>
 
-                        <CompactSelect label="语音底模" value={formState.ttsModel} options={ttsOptions} onChange={() => { }} disabled badge="创建后不可改" />
+                        <CompactSelect label="语音模型" value={formState.ttsModel} options={ttsOptions} onChange={() => { }} disabled badge="创建后不可改" />
                         <ChipSelector label="旁白密度" options={NARRATION_PREFERENCES} value={formState.narrationPreference} onChange={(v) => updateField("narrationPreference", v as "auto" | "low" | "none")} />
 
                         <div className="space-y-3 pt-2">
                             <div className="flex items-center justify-between">
                                 <label className="text-sm font-medium">旁白音色</label>
                                 <button onClick={handleRecommendNarrator} disabled={isRecommendingNarrator} className="flex items-center gap-1.5 text-xs text-primary hover:underline disabled:opacity-50 transition-colors">
-                                    {isRecommendingNarrator ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />} AI 智能推荐
+                                    {isRecommendingNarrator ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />} 智能推荐
                                 </button>
                             </div>
 
@@ -367,7 +368,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
 
                             {NARRATOR_VOICES.length > 4 && (
                                 <Button variant="ghost" size="sm" onClick={() => setShowAllVoices(!showAllVoices)} className="w-full text-xs h-8">
-                                    {showAllVoices ? "收起列表" : `显示全部 ${NARRATOR_VOICES.length} 个音色`}
+                                    {showAllVoices ? "收起列表" : `显示全部 ${NARRATOR_VOICES.length} 种音色`}
                                 </Button>
                             )}
                         </div>
@@ -397,15 +398,15 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                     headers: { "Content-Type": "application/json" },
                                     body: JSON.stringify({ sanitizationConfig: config }),
                                 });
-                                if (!res.ok) throw new Error("Failed to update sanitization config");
-                                toast.success("Sanitize 配置已保存");
+                                if (!res.ok) throw new Error("保存内容净化配置失败");
+                                toast.success("内容净化配置已保存");
                                 // Refresh episode data
                                 if (onRefreshEpisode) {
                                     await onRefreshEpisode();
                                 }
                             } catch (error) {
-                                console.error("Failed to update sanitization config:", error);
-                                toast.error("保存配置失败");
+                                console.error("更新内容净化配置失败:", error);
+                                toast.error("保存内容净化配置失败");
                             } finally {
                                 setIsUpdatingSanitization(false);
                             }

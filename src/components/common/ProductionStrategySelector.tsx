@@ -38,9 +38,9 @@ export function ProductionStrategySelector({
     };
 
     const targetResOptions = [
-        { value: "720p", label: "720p (Web/Mobile)" },
-        { value: "1080p", label: "1080p (HD)" },
-        { value: "4k", label: "4K (Ultra HD)" },
+        { value: "720p", label: "720p（网页/移动端）" },
+        { value: "1080p", label: "1080p（高清）" },
+        { value: "4k", label: "4K（超高清）" },
     ];
 
     const strategyOptions = [
@@ -54,7 +54,7 @@ export function ProductionStrategySelector({
             }`}>
             <div className="flex items-center gap-2">
                 <Wand2 className="h-4 w-4 text-primary" />
-                <span className="text-sm font-medium">一键优化配置 (Auto-Optimize)</span>
+                <span className="text-sm font-medium">一键优化配置</span>
                 {disabled && <LockedBadge />}
             </div>
 
@@ -78,7 +78,7 @@ export function ProductionStrategySelector({
 
                 <div className="flex items-center justify-between">
                     <p className="text-[10px] text-muted-foreground">
-                        {targetRes === "720p" && value === "cost-saving" ? "推荐使用 1K 图片并减少分辨率以降低成本。" :
+                        {targetRes === "720p" && value === "cost-saving" ? "推荐使用 1K 图片并降低分辨率以节省成本。" :
                             targetRes === "1080p" ? "标准高清产出配置。" :
                                 "根据选择自动计算最优参数。"}
                     </p>

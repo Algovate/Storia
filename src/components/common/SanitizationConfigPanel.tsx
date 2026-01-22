@@ -143,11 +143,12 @@ export function SanitizationConfigPanel({
                         自定义
                     </button>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                    <strong>高性能</strong>：禁用 sanitize，减少 API 调用，适合内容安全的项目
-                    <br />
-                    <strong>高安全性</strong>：启用预先 sanitize，提高内容安全，适合敏感内容
-                </p>
+                    <p className="text-xs text-muted-foreground">
+                        <strong>高性能</strong>：禁用内容净化，减少 API 调用，适合内容安全风险较低的项目
+                        <br />
+                        <strong>高安全性</strong>：启用预先净化，提高内容安全，适合敏感内容
+                    </p>
+
             </div>
 
             <Separator />
@@ -156,8 +157,8 @@ export function SanitizationConfigPanel({
             <div className="space-y-3">
                 <SwitchRow
                     icon={Shield}
-                    label="启用 Sanitize"
-                    description="启用后，系统会在需要时调用 sanitize 函数来改写可能被拦截的内容"
+                    label="启用内容净化"
+                    description="启用后，系统会在需要时调用内容净化来改写可能被拦截的文本"
                     checked={config.enabled ?? false}
                     onCheckedChange={(checked) => updateConfig({ enabled: checked })}
                 />
@@ -166,8 +167,8 @@ export function SanitizationConfigPanel({
                     <>
                         <SwitchRow
                             icon={Zap}
-                            label="延迟 Sanitize（推荐）"
-                            description="启用后只在 API 调用失败时 sanitize，减少不必要的 API 调用。关闭则预先 sanitize 所有输入"
+                            label="延迟净化（推荐）"
+                            description="启用后仅在 API 调用失败时执行净化，减少不必要的请求。关闭则预先净化所有输入"
                             checked={config.enableLazySanitize ?? true}
                             onCheckedChange={(checked) => updateConfig({ enableLazySanitize: checked })}
                         />
@@ -189,17 +190,18 @@ export function SanitizationConfigPanel({
                                 className="w-full"
                             />
                             <p className="text-xs text-muted-foreground">
-                                只 sanitize 长度 {'>='} 此值的文本（短文本风险低，跳过可节省 API 成本）
+                                仅对长度 {'>='} 此值的文本进行净化（短文本风险低，跳过可节省 API 成本）
                             </p>
                         </div>
 
-                        <SwitchRow
-                            icon={Shield}
-                            label="启用白名单"
-                            description="跳过明显安全的内容模式，减少不必要的 sanitize 调用"
-                            checked={config.whitelistEnabled ?? true}
-                            onCheckedChange={(checked) => updateConfig({ whitelistEnabled: checked })}
-                        />
+                <SwitchRow
+                    icon={Shield}
+                    label="启用白名单"
+                    description="跳过明显安全的内容模式，减少不必要的净化调用"
+                    checked={config.whitelistEnabled ?? true}
+                    onCheckedChange={(checked) => updateConfig({ whitelistEnabled: checked })}
+                />
+
                     </>
                 )}
             </div>
@@ -217,7 +219,7 @@ export function SanitizationConfigPanel({
                             </p>
                             <ul className="list-disc list-inside ml-2 space-y-0.5">
                                 <li>启用：{effectiveConfig.enabled ? "是" : "否"}</li>
-                                <li>延迟模式：{effectiveConfig.enableLazySanitize ? "是" : "否"}</li>
+                                <li>延迟净化：{effectiveConfig.enableLazySanitize ? "是" : "否"}</li>
                                 <li>最小长度：{effectiveConfig.minLength}</li>
                                 <li>白名单：{effectiveConfig.whitelistEnabled ? "启用" : "禁用"}</li>
                             </ul>

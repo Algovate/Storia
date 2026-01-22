@@ -6,6 +6,7 @@ import { Series } from "@/types/episode";
 import type { Episode } from "@/types/episode";
 import { ExternalLink, Loader2, RefreshCw, ChevronDown, Layers } from "lucide-react";
 import Link from "next/link";
+import { EPISODE_STATUS_CONFIG } from "@/lib/config/constants";
 
 interface GeneralTabProps {
     episode: Episode | null;
@@ -48,10 +49,11 @@ export function GeneralTab({
                 : episode.status === EpisodeStatus.INIT
                     ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
                     : "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300";
+        const statusLabel = EPISODE_STATUS_CONFIG[episode.status]?.label ?? episode.status;
 
         return (
             <span className={`inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold ${statusColor}`}>
-                {episode.status}
+                {statusLabel}
             </span>
         );
     };

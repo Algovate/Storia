@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { UnifiedAIClient } from "@/lib/ai/unifiedClient";
 import { getTTSAdapter } from "@/lib/adapters/tts";
+import type { ImageGenerationInput } from "@/lib/ai/providers/types";
 import { z } from "zod";
 
 const unifiedAI = new UnifiedAIClient();
@@ -16,6 +17,9 @@ const testSchema = z.object({
     temperature: z.number().optional(),
     maxTokens: z.number().optional(),
     voiceId: z.string().optional(),
+    // Text specific
+    systemInstruction: z.string().optional(),
+    responseMimeType: z.string().optional(),
     // Image specific
     referenceImages: z.array(z.object({
         data: z.string(),
@@ -56,12 +60,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                         label: ref.label,
                     }));
 
-                    const result = await unifiedAI.models.generateImage({
+                    const imageInput: ImageGenerationInput = {
                         prompt: params.prompt,
                         aspectRatio: params.aspectRatio || "1:1",
                         modelOverride: modelId,
-                        referenceImages,
-                    });
+                    };
+
+                    if (referenceImages && referenceImages.length > 0) {
+                        imageInput.referenceImages = referenceImages;
+                    }
+
+                    // Add resolution if provided
+                    if (params.resolution) {
+                        imageInput.resolution = params.resolution as "1K" | "2K" | "4K";
+                    }
+
+                    const result = await unifiedAI.models.generateImage(imageInput);
 
                     return NextResponse.json({
                         success: true,
@@ -85,21 +99,46 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             }
 
             case "text": {
-                if (!params.prompt && !params.text) {
+                if (!params.prompt && !params.text && !params.systemInstruction) {
                     return NextResponse.json(
-                        { error: "Prompt or text is required for text generation" },
+                        { error: "Prompt, text, or system instruction is required for text generation" },
                         { status: 400 }
                     );
                 }
 
                 try {
+                    // Build contents array
+                    const contents: Array<{ role?: string; parts: Array<{ text: string }> }> = [];
+                    
+                    // Add user prompt if provided
+                    const userText = params.prompt || params.text || "";
+                    if (userText) {
+                        contents.push({
+                            role: "user",
+                            parts: [{ text: userText }]
+                        });
+                    }
+
+                    // Build config with optional parameters
+                    const config: Record<string, unknown> = {
+                        temperature: params.temperature ?? 0.7,
+                        maxOutputTokens: params.maxTokens ?? 1024,
+                    };
+
+                    // Add system instruction if provided
+                    if (params.systemInstruction) {
+                        config.systemInstruction = params.systemInstruction;
+                    }
+
+                    // Add response MIME type if provided (for JSON mode)
+                    if (params.responseMimeType) {
+                        config.responseMimeType = params.responseMimeType;
+                    }
+
                     const result = await unifiedAI.models.generateContent({
                         model: modelId,
-                        contents: [{ role: "user", parts: [{ text: params.prompt || params.text || "" }] }],
-                        config: {
-                            temperature: params.temperature ?? 0.7,
-                            maxOutputTokens: params.maxTokens ?? 1024,
-                        },
+                        contents: contents.length > 0 ? contents : [{ role: "user", parts: [{ text: "" }] }],
+                        config,
                     });
 
                     const text = result.text || "No response";

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, use } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { Button, useToast } from "@/components/ui";
 
 import {
@@ -57,7 +57,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const [isDetailPanelOpen, setIsDetailPanelOpen] = useState(true);
     const [isPlanDrawerOpen, setIsPlanDrawerOpen] = useState(false);
     const [isResourceLibraryOpen, setIsResourceLibraryOpen] = useState(false);
-    const [viewMode, setViewMode] = useState<"focus" | "list" | "card">("focus");
+    const [viewMode, setViewMode] = useState<"focus" | "list" | "card">("card");
+    const router = useRouter();
+    const pathname = usePathname();
     const [highlightCharacterId, setHighlightCharacterId] = useState<string | null>(null);
     const [highlightItemId, setHighlightItemId] = useState<string | null>(null);
 
@@ -376,6 +378,14 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     // Get URL search params for scene highlighting
     const searchParams = useSearchParams();
     const highlightSceneId = searchParams.get('highlightScene');
+    const viewParam = searchParams.get('view');
+
+    useEffect(() => {
+        if (!viewParam) return;
+        if (viewParam === "focus" || viewParam === "list" || viewParam === "card") {
+            setViewMode(viewParam);
+        }
+    }, [viewParam]);
 
     // Handle scene highlighting from URL parameter
     useEffect(() => {
@@ -677,77 +687,83 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             <div className="flex flex-1 overflow-hidden min-h-0">
                 <main className="flex-1 flex flex-col h-full min-h-0 overflow-hidden">
                     {/* Page header (Redesigned Toolbar) */}
-                    <TopToolbar
-                        episode={episode}
-                        panels={panels}
-                        generatedCount={generatedCount}
-                        panelsWithAudio={panelsWithAudio}
-                        panelsWithSfx={panelsWithSfx}
-                        panelsWithVideo={panelsWithVideo}
-                        isGenerating={isGenerating}
-                        currentGeneratingPanelOrder={currentGeneratingPanelOrder}
-                        isBatchOperating={isBatchOperating}
-                        batchProgress={batchProgress}
-                        isAnalyzingVideo={isAnalyzingVideo}
-                        isExporting={isExporting}
-                        isBatchMode={isBatchMode}
-                        selectedPanelIds={selectedPanelIds}
-                        onToggleBatchMode={() => {
-                            if (!isBatchMode) {
-                                setIsBatchMode(true);
-                                setSelectedPanelIds(new Set(panels.map(p => p.id)));
-                            } else {
-                                setIsBatchMode(false);
-                                setSelectedPanelIds(new Set());
-                            }
-                        }}
-                        onSelectAll={() => {
-                            if (selectedPanelIds.size === panels.length) {
-                                setSelectedPanelIds(new Set());
-                            } else {
-                                setSelectedPanelIds(new Set(panels.map(p => p.id)));
-                            }
-                        }}
-                        onRetryRejected={handleRetryRejectedPanels}
-                        handleBatchGenerate={handleBatchGenerate}
-                        onSmartVideoAdjust={handleSmartVideoAdjust}
-                        perceptionCompressionEnabled={perceptionCompressionEnabled}
-                        onPerceptionCompressionChange={setPerceptionCompressionEnabled}
-                        onOpenPlan={() => setIsPlanDrawerOpen(true)}
-                        onDeleteSelected={async () => {
-                            if (!confirm(`确定要删除 ${selectedPanelIds.size} 个分镜吗？此操作无法撤销。`)) return;
-                            try {
-                                const res = await fetch(`/api/episodes/${episodeId}/panels/batch-delete`, {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({ panelIds: Array.from(selectedPanelIds) }),
-                                });
-                                if (!res.ok) {
-                                    throw new Error("批量删除分镜失败");
+                        <TopToolbar
+                            episode={episode}
+                            panels={panels}
+                            generatedCount={generatedCount}
+                            panelsWithAudio={panelsWithAudio}
+                            panelsWithSfx={panelsWithSfx}
+                            panelsWithVideo={panelsWithVideo}
+                            isGenerating={isGenerating}
+                            currentGeneratingPanelOrder={currentGeneratingPanelOrder}
+                            isBatchOperating={isBatchOperating}
+                            batchProgress={batchProgress}
+                            isAnalyzingVideo={isAnalyzingVideo}
+                            isExporting={isExporting}
+                            isBatchMode={isBatchMode}
+                            selectedPanelIds={selectedPanelIds}
+                            onToggleBatchMode={() => {
+                                if (!isBatchMode) {
+                                    setIsBatchMode(true);
+                                    setSelectedPanelIds(new Set(panels.map(p => p.id)));
+                                } else {
+                                    setIsBatchMode(false);
+                                    setSelectedPanelIds(new Set());
                                 }
-                            } catch (error) {
-                                console.error("Failed to batch delete panels:", error);
-                                toastRef.current.error("批量删除分镜失败");
-                                return;
-                            }
-                            toastRef.current.success(`已删除 ${selectedPanelIds.size} 个分镜`);
-                            setSelectedPanelIds(new Set());
-                            const episodeRes = await fetch(`/api/episodes/${episodeId}`);
-                            if (episodeRes.ok) {
-                                const episodeData = await episodeRes.json();
-                                setEpisode(episodeData);
-                                const updatedPanels = episodeData.panels || [];
-                                setPanels(updatedPanels);
-                                setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
-                            }
-                        }}
-                        onExport={handleExport}
-                        onVideoModelChange={handleVideoModelChange}
-                        onImageModelChange={handleImageModelChange}
-                        onBatchEnhanceDetails={handleBatchEnhanceDetails}
-                        viewMode={viewMode}
-                        onViewModeChange={setViewMode}
-                    />
+                            }}
+                            onSelectAll={() => {
+                                if (selectedPanelIds.size === panels.length) {
+                                    setSelectedPanelIds(new Set());
+                                } else {
+                                    setSelectedPanelIds(new Set(panels.map(p => p.id)));
+                                }
+                            }}
+                            onRetryRejected={handleRetryRejectedPanels}
+                            handleBatchGenerate={handleBatchGenerate}
+                            onSmartVideoAdjust={handleSmartVideoAdjust}
+                            perceptionCompressionEnabled={perceptionCompressionEnabled}
+                            onPerceptionCompressionChange={setPerceptionCompressionEnabled}
+                            onOpenPlan={() => setIsPlanDrawerOpen(true)}
+                            onDeleteSelected={async () => {
+                                if (!confirm(`确定要删除 ${selectedPanelIds.size} 个分镜吗？此操作无法撤销。`)) return;
+                                try {
+                                    const res = await fetch(`/api/episodes/${episodeId}/panels/batch-delete`, {
+                                        method: "POST",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({ panelIds: Array.from(selectedPanelIds) }),
+                                    });
+                                    if (!res.ok) {
+                                        throw new Error("批量删除分镜失败");
+                                    }
+                                } catch (error) {
+                                    console.error("Failed to batch delete panels:", error);
+                                    toastRef.current.error("批量删除分镜失败");
+                                    return;
+                                }
+                                toastRef.current.success(`已删除 ${selectedPanelIds.size} 个分镜`);
+                                setSelectedPanelIds(new Set());
+                                const episodeRes = await fetch(`/api/episodes/${episodeId}`);
+                                if (episodeRes.ok) {
+                                    const episodeData = await episodeRes.json();
+                                    setEpisode(episodeData);
+                                    const updatedPanels = episodeData.panels || [];
+                                    setPanels(updatedPanels);
+                                    setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
+                                }
+                            }}
+                            onExport={handleExport}
+                            onVideoModelChange={handleVideoModelChange}
+                            onImageModelChange={handleImageModelChange}
+                            onBatchEnhanceDetails={handleBatchEnhanceDetails}
+                            viewMode={viewMode}
+                            onViewModeChange={(mode) => {
+                                setViewMode(mode);
+                                const params = new URLSearchParams(searchParams.toString());
+                                params.set("view", mode);
+                                router.replace(`${pathname}?${params.toString()}`);
+                            }}
+                        />
+
 
                     {/* Main content area */}
                     {panels.length === 0 ? (

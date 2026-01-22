@@ -149,7 +149,7 @@ export default function AdminSettingsPage() {
     }
 
     const { aiConfig, providersConfig, appConfig, gitInfo } = data;
-    const isGitInfoAvailable = gitInfo.commitHash !== "unknown";
+    const isGitInfoAvailable = gitInfo.commitHash !== "unknown" && gitInfo.commitHash !== "未知";
 
     return (
         <div className="flex flex-col h-full space-y-6">

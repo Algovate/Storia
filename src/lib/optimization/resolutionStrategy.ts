@@ -1,4 +1,3 @@
-import { ASPECT_RATIOS } from "@/lib/config/constants";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 export type ProductionStrategy = "cost-saving" | "balanced" | "quality";
@@ -19,55 +18,39 @@ export interface CurrentSettings {
 }
 
 /**
- * Calculates optimized production parameters based on strategy and target resolution.
+ * 根据策略和目标分辨率计算优化配置。
  */
 export function calculateOptimizedSpecs(
     strategy: ProductionStrategy,
     targetRes: TargetResolution,
     currentSettings: CurrentSettings
 ): OptimizationResult {
-    // Default fallback
     const result: OptimizationResult = {
         imageResolution: "1K",
         aspectRatio: currentSettings.aspectRatio || "16:9",
-        videoModel: currentSettings.videoModel || "seedance-1-5-pro", // reasonable default
+        videoModel: currentSettings.videoModel || "seedance-1-5-pro",
         targetDuration: currentSettings.targetDuration || EPISODE_DEFAULTS.targetDuration,
-        description: "Standard configuration"
+        description: "标准配置",
     };
 
-    // Strategy Logic
     switch (strategy) {
         case "cost-saving":
-            // Focus on speed and low cost options
-            // 720p works well with 1024x576 inputs (16:9)
-            result.imageResolution = "1K"; // Maps to standard/low cost tiers
-
-            // For video model, prefer faster/cheaper models if available
-            // Note: specific model IDs should ideally come from constants or active models, 
-            // but here we set semantic defaults that the UI can map to real IDs.
-            // Using a known "fast" or standard model is better here.
-            // result.videoModel = "doubao-seedance-1-0-pro-fast-251015"; // Example fast model
-
-            result.description = "Optimized for speed and minimal cost. Perfect for drafts and social media (720p).";
+            result.imageResolution = "1K";
+            result.description = "为速度与成本优化，适合草稿与社媒发布（720p）。";
             break;
 
         case "balanced":
-            // Standard production
-            result.imageResolution = "1K"; // Still 1K but maybe higher quality config if available
-            result.description = "Balance between quality and generation speed. Suitable for most content (1080p).";
+            result.imageResolution = "1K";
+            result.description = "在质量与生成速度间保持平衡，适合大多数内容（1080p）。";
             break;
 
         case "quality":
-            // Max fidelity
-            result.imageResolution = "2K"; // Request higher res source images if supported
-            result.description = "Maximum fidelity. Uses highest resolution source images and best video models.";
+            result.imageResolution = "2K";
+            result.description = "画质优先，使用更高分辨率素材和更优模型。";
             break;
     }
 
-    // Adjust for target resolution if specifically requested
     if (targetRes === "720p") {
-        // Ensure ratio is appropriate? (User usually sets ratio, so we respect currentSettings.aspectRatio)
-        // If imageResolution is "2K" but target is 720p, we might downgrade to save money
         if (strategy !== "quality") {
             result.imageResolution = "1K";
         }
@@ -77,12 +60,15 @@ export function calculateOptimizedSpecs(
 }
 
 /**
- * Helper to get readable label for strategy
+ * 获取优化策略的展示名称。
  */
 export function getStrategyLabel(strategy: ProductionStrategy): string {
     switch (strategy) {
-        case "cost-saving": return "成本优先 (Cost Saving)";
-        case "balanced": return "均衡模式 (Balanced)";
-        case "quality": return "画质优先 (High Quality)";
+        case "cost-saving":
+            return "成本优先";
+        case "balanced":
+            return "均衡模式";
+        case "quality":
+            return "画质优先";
     }
 }

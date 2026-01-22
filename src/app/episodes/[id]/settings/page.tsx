@@ -43,7 +43,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         setIsResetting(true);
         try {
             const res = await fetch(`/api/episodes/${episodeId}/reset`, { method: "POST" });
-            if (!res.ok) throw new Error("Failed to reset episode");
+            if (!res.ok) throw new Error("清空剧集失败");
             toast.success("剧集已清空");
             setIsResetDialogOpen(false);
             router.refresh();

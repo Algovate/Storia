@@ -1,10 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, ArrowLeft, Mic, Play } from "lucide-react";
+import { Loader2, ArrowLeft, Mic, Info, CheckCircle2, Download, Volume2, Zap, AlertCircle } from "lucide-react";
 import Link from "next/link";
-import { ModelDefinition } from "../types";
+import type { ModelDefinition } from "../types";
 import { Button } from "@/components/ui/Button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CompactSelect } from "@/components/ui/CompactSelect";
+import { ChipSelector } from "@/components/ui/ChipSelector";
+
+interface TTSCapabilities {
+    maxTextLength?: number;
+    supportedLanguages?: string[];
+    supportedFormats?: string[];
+    defaultFormat?: string;
+    supportsStreaming?: boolean;
+    supportsVoiceCloning?: boolean;
+    maxVoices?: number;
+    defaultSampleRate?: number;
+    lowLatency?: boolean;
+    controllableParameters?: string[];
+}
 
 export default function TtsPlaygroundPage() {
     // 公共状态
@@ -17,15 +33,12 @@ export default function TtsPlaygroundPage() {
     // 语音合成状态
     const [text, setText] = useState("你好，这是一次文本转语音能力测试。");
     const [voiceId, setVoiceId] = useState("vc_cancan");
+    const [format, setFormat] = useState<string>("");
+    const [language, setLanguage] = useState<string>("");
     const [audioResult, setAudioResult] = useState<{ audioData: string; mimeType: string } | null>(null);
 
-    // 模拟音色列表（理想情况从 API 获取）
-    const voices = [
-        { id: "vc_cancan", name: "灿灿（默认）" },
-        { id: "en_us_1", name: "英文男声 1" },
-        { id: "en_us_2", name: "英文女声 1" },
-        // 可根据服务商补充
-    ];
+    // 获取模型能力
+    const capabilities = (selectedModel?.detailedCapabilities as TTSCapabilities) || {};
 
     useEffect(() => {
         const fetchModels = async () => {
@@ -49,6 +62,20 @@ export default function TtsPlaygroundPage() {
 
         fetchModels();
     }, []);
+
+    // 重置参数当模型改变时
+    useEffect(() => {
+        if (selectedModel && capabilities) {
+            if (capabilities.defaultFormat) {
+                setFormat(capabilities.defaultFormat);
+            } else if (capabilities.supportedFormats && capabilities.supportedFormats.length > 0) {
+                setFormat(capabilities.supportedFormats[0]);
+            }
+            if (capabilities.supportedLanguages && capabilities.supportedLanguages.length > 0) {
+                setLanguage(capabilities.supportedLanguages[0]);
+            }
+        }
+    }, [selectedModel, capabilities]);
 
     const handleGenerate = async () => {
         if (!selectedModel) return;
@@ -104,6 +131,12 @@ export default function TtsPlaygroundPage() {
         );
     }
 
+    const formatTextLength = (length?: number) => {
+        if (!length) return "未知";
+        if (length >= 1000) return `${(length / 1000).toFixed(0)}K`;
+        return length.toString();
+    };
+
     return (
         <div className="min-h-screen bg-background flex flex-col h-screen overflow-hidden">
             {/* Header */}
@@ -114,35 +147,102 @@ export default function TtsPlaygroundPage() {
                             <ArrowLeft className="h-4 w-4" />
                         </Button>
                     </Link>
-                    <h1 className="font-semibold text-lg">文本转语音</h1>
+                    <h1 className="font-semibold text-lg">模型试验场 / 文本转语音</h1>
                 </div>
 
-                <div className="flex items-center gap-2">
-                    <span className="text-sm text-muted-foreground mr-2">模型：</span>
-                    <select
-                        className="h-8 rounded-md border border-input bg-background px-3 text-xs min-w-[200px]"
+                <div className="flex items-center gap-3">
+                    <CompactSelect
+                        label="模型"
                         value={selectedModel?.id || ""}
-                        onChange={(e) => setSelectedModel(models.find(m => m.id === e.target.value) || null)}
-                    >
-                        {models.map(m => (
-                            <option key={m.id} value={m.id}>{m.name}</option>
-                        ))}
-                    </select>
+                        options={models.map(m => ({
+                            value: m.id,
+                            label: m.name,
+                            description: m.provider,
+                            badge: m.provider
+                        }))}
+                        onChange={(value) => setSelectedModel(models.find(m => m.id === value) || null)}
+                    />
                 </div>
             </div>
 
             {/* Main Content */}
             <div className="flex-1 flex overflow-hidden">
                 {/* Left: Controls */}
-                <div className="w-[400px] border-r bg-muted/5 flex flex-col overflow-y-auto p-4 gap-6 shrink-0">
-                    <div className="space-y-4">
+                <div className="w-[420px] border-r bg-muted/5 flex flex-col overflow-y-auto shrink-0">
+                    {/* Model Capabilities Card */}
+                    {selectedModel && (
+                        <div className="p-4 border-b bg-card/50">
+                            <div className="flex items-center justify-between mb-3">
+                                <h3 className="text-sm font-semibold">模型能力</h3>
+                            </div>
+                            <div className="space-y-2">
+                                <div className="grid grid-cols-2 gap-2 text-xs">
+                                    {capabilities.maxTextLength && (
+                                        <div className="flex items-center gap-1.5">
+                                            <Info className="h-3 w-3 text-muted-foreground" />
+                                            <span className="text-muted-foreground">最大长度:</span>
+                                            <span className="font-medium">{formatTextLength(capabilities.maxTextLength)}</span>
+                                        </div>
+                                    )}
+                                    {capabilities.defaultSampleRate && (
+                                        <div className="flex items-center gap-1.5">
+                                            <Volume2 className="h-3 w-3 text-muted-foreground" />
+                                            <span className="text-muted-foreground">采样率:</span>
+                                            <span className="font-medium">{capabilities.defaultSampleRate}Hz</span>
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {capabilities.supportsStreaming && (
+                                        <span className="inline-flex items-center gap-1 text-[10px] bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded">
+                                            <Zap className="h-3 w-3" />
+                                            流式输出
+                                        </span>
+                                    )}
+                                    {capabilities.supportsVoiceCloning && (
+                                        <span className="inline-flex items-center gap-1 text-[10px] bg-purple-500/10 text-purple-600 dark:text-purple-400 px-2 py-0.5 rounded">
+                                            <CheckCircle2 className="h-3 w-3" />
+                                            音色克隆
+                                        </span>
+                                    )}
+                                    {capabilities.lowLatency && (
+                                        <span className="inline-flex items-center gap-1 text-[10px] bg-green-500/10 text-green-600 dark:text-green-400 px-2 py-0.5 rounded">
+                                            <Zap className="h-3 w-3" />
+                                            低延迟
+                                        </span>
+                                    )}
+                                    {capabilities.maxVoices && (
+                                        <span className="inline-flex items-center gap-1 text-[10px] bg-orange-500/10 text-orange-600 dark:text-orange-400 px-2 py-0.5 rounded">
+                                            <Mic className="h-3 w-3" />
+                                            {capabilities.maxVoices} 音色
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="p-4 space-y-4">
                         <div className="space-y-2">
-                            <label className="text-sm font-medium">文本</label>
+                            <div className="flex items-center justify-between">
+                                <label className="text-sm font-medium">文本</label>
+                                {capabilities.maxTextLength && (
+                                    <span className="text-xs text-muted-foreground">
+                                        {text.length} / {formatTextLength(capabilities.maxTextLength)}
+                                    </span>
+                                )}
+                            </div>
                             <textarea
-                                className="w-full min-h-[120px] rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                className="w-full min-h-[120px] rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-none"
                                 placeholder="输入要朗读的文本..."
                                 value={text}
-                                onChange={(e) => setText(e.target.value)}
+                                onChange={(e) => {
+                                    const newText = e.target.value;
+                                    if (!capabilities.maxTextLength || newText.length <= capabilities.maxTextLength) {
+                                        setText(newText);
+                                    }
+                                }}
+                                maxLength={capabilities.maxTextLength}
                             />
                         </div>
 
@@ -155,14 +255,68 @@ export default function TtsPlaygroundPage() {
                                 value={voiceId}
                                 onChange={(e) => setVoiceId(e.target.value)}
                             />
-                            {/* 实际实现中应使用服务端返回的音色列表 */}
+                            {capabilities.maxVoices && (
+                                <p className="text-xs text-muted-foreground">
+                                    该模型提供 {capabilities.maxVoices} 种音色可选
+                                </p>
+                            )}
                         </div>
+
+                        {/* Language Selector */}
+                        {capabilities.supportedLanguages && capabilities.supportedLanguages.length > 0 && (
+                            <ChipSelector
+                                label="语言"
+                                value={language}
+                                onChange={(value) => value !== null && setLanguage(value)}
+                                options={capabilities.supportedLanguages.map(lang => ({
+                                    value: lang,
+                                    label: lang
+                                }))}
+                            />
+                        )}
+
+                        {/* Format Selector */}
+                        {capabilities.supportedFormats && capabilities.supportedFormats.length > 0 && (
+                            <ChipSelector
+                                label="音频格式"
+                                value={format}
+                                onChange={(value) => value !== null && setFormat(value)}
+                                options={capabilities.supportedFormats.map(fmt => ({
+                                    value: fmt,
+                                    label: fmt.toUpperCase()
+                                }))}
+                                note={capabilities.defaultFormat ? `默认: ${capabilities.defaultFormat.toUpperCase()}` : undefined}
+                            />
+                        )}
+
+                        {/* Controllable Parameters */}
+                        {capabilities.controllableParameters && capabilities.controllableParameters.length > 0 && (
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">可控参数</label>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {capabilities.controllableParameters.map(param => (
+                                        <span
+                                            key={param}
+                                            className="inline-flex items-center gap-1 text-[10px] bg-muted text-muted-foreground px-2 py-1 rounded"
+                                        >
+                                            {param === "speed" && "语速"}
+                                            {param === "pitch" && "音高"}
+                                            {param === "volume" && "音量"}
+                                            {param === "emotion" && "情感"}
+                                        </span>
+                                    ))}
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    该模型支持以上参数控制（当前 playground 暂未实现）
+                                </p>
+                            </div>
+                        )}
 
                         <Button
                             className="w-full"
                             size="lg"
                             onClick={handleGenerate}
-                            disabled={isGenerating || !text}
+                            disabled={isGenerating || !text || !voiceId}
                         >
                             {isGenerating ? (
                                 <>
@@ -170,44 +324,72 @@ export default function TtsPlaygroundPage() {
                                     正在合成...
                                 </>
                             ) : (
-                                "生成音频"
+                                <>
+                                    <Mic className="mr-2 h-4 w-4" />
+                                    生成音频
+                                </>
                             )}
                         </Button>
 
                         {error && (
-                            <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm">
-                                {error}
+                            <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex gap-2 items-start">
+                                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                                <span>{error}</span>
                             </div>
                         )}
                     </div>
                 </div>
 
-                {/* Middle: Result */}
-                <div className="flex-1 bg-muted/20 flex flex-col items-center justify-center p-8 overflow-hidden relative">
+                {/* Right: Result */}
+                <div className="flex-1 bg-muted/20 flex flex-col overflow-hidden relative">
                     {audioResult ? (
-                        <div className="w-full max-w-md bg-card p-6 rounded-xl shadow-lg border space-y-4 animate-in fade-in zoom-in-95 duration-200">
-                            <div className="flex items-center justify-center h-24 bg-muted rounded-lg mb-4 text-primary">
-                                <Mic className="w-10 h-10" />
-                            </div>
+                        <div className="flex-1 flex flex-col items-center justify-center p-8 overflow-auto">
+                            <Card className="max-w-md w-full shadow-lg">
+                                <CardHeader>
+                                    <div className="flex items-center justify-between">
+                                        <CardTitle className="text-base">生成结果</CardTitle>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="gap-2"
+                                            onClick={downloadAudio}
+                                        >
+                                            <Download className="h-4 w-4" />
+                                            下载
+                                        </Button>
+                                    </div>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    <div className="flex items-center justify-center h-32 bg-muted rounded-lg text-primary">
+                                        <Mic className="w-12 h-12" />
+                                    </div>
 
-                            <audio
-                                controls
-                                className="w-full"
-                                src={`data:${audioResult.mimeType};base64,${audioResult.audioData}`}
-                            />
+                                    <audio
+                                        controls
+                                        className="w-full"
+                                        src={`data:${audioResult.mimeType};base64,${audioResult.audioData}`}
+                                    />
 
-                            <div className="pt-2 flex justify-end">
-                                <Button variant="outline" size="sm" onClick={downloadAudio}>
-                                    下载
-                                </Button>
-                            </div>
+                                    <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t">
+                                        <span>格式: {audioResult.mimeType.split('/')[1].toUpperCase()}</span>
+                                        {capabilities.defaultSampleRate && (
+                                            <span>采样率: {capabilities.defaultSampleRate}Hz</span>
+                                        )}
+                                    </div>
+                                </CardContent>
+                            </Card>
                         </div>
                     ) : (
-                        <div className="text-center text-muted-foreground">
+                        <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-6">
                             <div className="w-24 h-24 bg-muted rounded-xl mx-auto mb-4 flex items-center justify-center">
                                 <Mic className="w-10 h-10 opacity-20" />
                             </div>
-                            <p>输入文本并点击生成</p>
+                            <p className="text-sm">输入文本并点击生成</p>
+                            {selectedModel && (
+                                <p className="text-xs mt-2 text-muted-foreground">
+                                    使用 {selectedModel.name} 进行语音合成
+                                </p>
+                            )}
                         </div>
                     )}
                 </div>

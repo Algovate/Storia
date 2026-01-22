@@ -128,7 +128,7 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
                 )}
 
                 <ChipSelector
-                    label="表现形式 (Representation)"
+                    label="表现形式"
                     options={REPRESENTATION_TYPES.map(t => ({ value: t.value, label: t.label }))}
                     value={formState.representationType}
                     onChange={(v) => { updateField("representationType", v as RepresentationType); updateField("stylePreset", null); }}
@@ -137,7 +137,7 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
 
                 <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                        <span className="text-sm font-medium">风格预设 (Style Preset)</span>
+                        <span className="text-sm font-medium">风格预设</span>
                         {isStyleFieldLocked("stylePreset") && <LockedBadge />}
                     </div>
                     <ChipSelector
@@ -164,10 +164,11 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
                     {formState.stylePreset === 'use_reference' && !isStyleFieldLocked("stylePreset") && (
                         <div className="mt-4 border-t pt-4">
                             <div className="mb-4">
-                                <h4 className="text-sm font-medium mb-1">剧集风格参考图</h4>
-                                <p className="text-xs text-muted-foreground mb-3">
-                                    上传剧集专属的参考图。如未上传，将自动使用系列的参考图。
-                                </p>
+                                    <h4 className="text-sm font-medium mb-1">剧集风格参考图</h4>
+                                    <p className="text-xs text-muted-foreground mb-3">
+                                        上传剧集专属的参考图。如未上传，将自动使用系列参考图。
+                                    </p>
+
 
                                 {linkedSeries && (linkedSeries as any).styleReferenceImages && (
                                     <div className="mb-3 p-3 bg-muted/50 rounded-lg text-xs flex items-start gap-2">
@@ -183,43 +184,44 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
                                 )}
                             </div>
 
-                            <StyleReferenceUploader
-                                images={tryParseImages(formState.styleReferenceImages) || []}
-                                onUpload={async (file) => {
-                                    setIsUploadingRef(true);
-                                    try {
-                                        const formData = new FormData();
-                                        formData.append("file", file);
-                                        const res = await fetch(`/api/episodes/${episodeId}/style-reference/image`, {
-                                            method: "POST",
-                                            body: formData
-                                        });
-                                        if (!res.ok) throw new Error("Upload failed");
-                                        const data = await res.json();
-                                        updateField("styleReferenceImages", JSON.stringify(data.images));
-                                    } catch (e) {
-                                        toast.error("上传失败");
-                                    } finally {
-                                        setIsUploadingRef(false);
-                                    }
-                                }}
-                                onDelete={async (index) => {
-                                    try {
-                                        const res = await fetch(`/api/episodes/${episodeId}/style-reference/image`, {
-                                            method: "DELETE",
-                                            body: JSON.stringify({ index }),
-                                            headers: { "Content-Type": "application/json" }
-                                        });
-                                        if (!res.ok) throw new Error("Delete failed");
-                                        const data = await res.json();
-                                        updateField("styleReferenceImages", JSON.stringify(data.images));
-                                    } catch (e) {
-                                        toast.error("删除失败");
-                                    }
-                                }}
-                                isUploading={isUploadingRef}
-                                description="上传剧集参考图 (优先级 > 系列参考图)"
-                            />
+                                <StyleReferenceUploader
+                                    images={tryParseImages(formState.styleReferenceImages) || []}
+                                    onUpload={async (file) => {
+                                        setIsUploadingRef(true);
+                                        try {
+                                            const formData = new FormData();
+                                            formData.append("file", file);
+                                            const res = await fetch(`/api/episodes/${episodeId}/style-reference/image`, {
+                                                method: "POST",
+                                                body: formData
+                                            });
+                                            if (!res.ok) throw new Error("上传失败");
+                                            const data = await res.json();
+                                            updateField("styleReferenceImages", JSON.stringify(data.images));
+                                        } catch (e) {
+                                            toast.error("上传失败");
+                                        } finally {
+                                            setIsUploadingRef(false);
+                                        }
+                                    }}
+                                    onDelete={async (index) => {
+                                        try {
+                                            const res = await fetch(`/api/episodes/${episodeId}/style-reference/image`, {
+                                                method: "DELETE",
+                                                body: JSON.stringify({ index }),
+                                                headers: { "Content-Type": "application/json" }
+                                            });
+                                            if (!res.ok) throw new Error("删除失败");
+                                            const data = await res.json();
+                                            updateField("styleReferenceImages", JSON.stringify(data.images));
+                                        } catch (e) {
+                                            toast.error("删除失败");
+                                        }
+                                    }}
+                                    isUploading={isUploadingRef}
+                                    description="上传剧集参考图（优先级高于系列参考图）"
+                                />
+
                         </div>
                     )}
                 </div>
@@ -228,13 +230,13 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                             <Wand2 className="h-3.5 w-3.5 text-primary" />
-                            <label className="text-sm font-medium">风格微调 (Prompt Detail)</label>
+                            <label className="text-sm font-medium">风格微调</label>
                         </div>
                         {isStyleFieldLocked("styleDetail") && <LockedBadge />}
                     </div>
                     <input
                         type="text"
-                        placeholder="输入额外的风格描述词，如: noir lighting, cinematic composition, gritty texture..."
+                        placeholder="输入额外的风格描述词，例如：noir lighting、cinematic composition、gritty texture…"
                         value={formState.styleDetail}
                         onChange={(e) => {
                             if (!isStyleFieldLocked("styleDetail")) {
@@ -258,12 +260,12 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
 
                 <div className="space-y-3">
                     <ChipSelector
-                        label="Sora 导演风格 (Sora Director Style)"
+                        label="Sora 导演风格"
                         options={Object.entries(SORA_STYLES).map(([k, v]) => ({ value: k, label: v }))}
                         value={formState.soraGenerationStyle || null}
                         onChange={(v) => updateField("soraGenerationStyle", v || null)}
                         allowNull
-                        note="强制指定 Sora 生成视频时的导演风格，覆盖 AI 自动选择"
+                        note="强制指定 Sora 生成视频时的导演风格，覆盖自动选择"
                     />
                 </div>
 
@@ -281,7 +283,7 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
                         onChange={(v) => updateField("imageGenModel", v)}
                         disabled={!!seriesLocks.imageGenModel}
                     />
-                    <p className="text-[11px] text-muted-foreground">用于从零生成角色、场景等图像 (Text-to-Image)</p>
+                    <p className="text-[11px] text-muted-foreground">用于从零生成角色、场景等图像</p>
                 </div>
 
                 <div className="space-y-3">
@@ -296,24 +298,24 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
                         onChange={(v) => updateField("imageEditModel", v)}
                         disabled={!!seriesLocks.imageEditModel}
                     />
-                    <p className="text-[11px] text-muted-foreground">用于&quot;快速调整&quot;功能，在现有图像基础上定向编辑 (Image-to-Image)</p>
+                    <p className="text-[11px] text-muted-foreground">用于“快速调整”功能，在现有图像基础上定向编辑</p>
                 </div>
 
                 <div className="space-y-3 pt-2">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                            <label className="text-sm font-medium text-muted-foreground">全局负向提示词 (Negative Prompt)</label>
+                            <label className="text-sm font-medium text-muted-foreground">全局负向提示词</label>
                             {isStyleFieldLocked("globalNegativePrompt") && <LockedBadge />}
                         </div>
                         {!isStyleFieldLocked("globalNegativePrompt") && (
                             <button
-                                onClick={() => updateField("globalNegativePrompt", "text, speech bubbles, watermark, blurry, low quality, distorted, ugly, extra limbs, bad anatomy")}
+                                onClick={() => updateField("globalNegativePrompt", "文字、水印、气泡、模糊、低质量、扭曲、畸形、多余肢体、错误解剖")}
                                 className="text-xs text-primary hover:underline font-medium"
                             >填入通用推荐</button>
                         )}
                     </div>
                     <textarea
-                        placeholder="输入不需要出现在画面中的元素..."
+                        placeholder="输入不希望出现在画面中的元素..."
                         value={formState.globalNegativePrompt}
                         onChange={(e) => {
                             if (!isStyleFieldLocked("globalNegativePrompt")) {

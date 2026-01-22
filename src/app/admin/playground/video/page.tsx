@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { Loader2, ArrowLeft, Video, Upload, AlertCircle, X, Music, Clock, Monitor, Maximize2 } from "lucide-react";
+import { Loader2, ArrowLeft, Video, Upload, AlertCircle, X, Music, Clock, Monitor, Info, CheckCircle2, Download } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
-import { ModelDefinition } from "../types";
+import type { ModelDefinition } from "../types";
 import { Button } from "@/components/ui/Button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CompactSelect } from "@/components/ui/CompactSelect";
+import { ChipSelector } from "@/components/ui/ChipSelector";
 
 interface CapabilityProps {
     supportsStartFrame?: boolean;
@@ -17,6 +20,7 @@ interface CapabilityProps {
     supportedDurations?: number[];
     supportedAspectRatios?: string[];
     resolutions?: string[];
+    asyncGeneration?: boolean;
 }
 
 // Simple Image Uploader Component
@@ -116,7 +120,9 @@ export default function VideoPlaygroundPage() {
 
     // Get capabilities from selected model
     const caps = (selectedModel?.detailedCapabilities as CapabilityProps) || {};
-    const supportedAspectRatios = caps.supportedAspectRatios?.length ? caps.supportedAspectRatios : ["16:9", "9:16", "1:1"];
+    const supportedAspectRatios = caps.supportedAspectRatios?.length 
+        ? caps.supportedAspectRatios 
+        : ["16:9", "9:16", "1:1", "4:3", "3:4"];
     const resolutions = caps.resolutions?.length ? caps.resolutions : ["720p"];
 
     // Polling
@@ -245,32 +251,96 @@ export default function VideoPlaygroundPage() {
                             <ArrowLeft className="h-4 w-4" />
                         </Button>
                     </Link>
-                    <h1 className="font-semibold text-lg">视频生成器</h1>
+                    <h1 className="font-semibold text-lg">模型试验场 / 视频生成器</h1>
                 </div>
 
-                <div className="flex items-center gap-2">
-                    <span className="text-sm text-muted-foreground mr-2">模型：</span>
-                    <select
-                        className="h-8 rounded-md border border-input bg-background px-3 text-xs min-w-[200px]"
+                <div className="flex items-center gap-3">
+                    <CompactSelect
+                        label="模型"
                         value={selectedModel?.id || ""}
-                        onChange={(e) => setSelectedModel(models.find(m => m.id === e.target.value) || null)}
-                    >
-                        {models.map(m => (
-                            <option key={m.id} value={m.id}>{m.name}</option>
-                        ))}
-                    </select>
+                        options={models.map(m => ({
+                            value: m.id,
+                            label: m.name,
+                            description: m.provider,
+                            badge: m.provider
+                        }))}
+                        onChange={(value) => setSelectedModel(models.find(m => m.id === value) || null)}
+                    />
                 </div>
             </div>
 
             {/* Main Content */}
             <div className="flex-1 flex overflow-hidden">
                 {/* Left: Controls */}
-                <div className="w-[400px] border-r bg-muted/5 flex flex-col overflow-y-auto p-4 gap-6 shrink-0 z-10">
-                    <div className="space-y-4">
+                <div className="w-[420px] border-r bg-muted/5 flex flex-col overflow-y-auto shrink-0">
+                    {/* Model Capabilities Card */}
+                    {selectedModel && (
+                        <div className="p-4 border-b bg-card/50">
+                            <div className="flex items-center justify-between mb-3">
+                                <h3 className="text-sm font-semibold">模型能力</h3>
+                            </div>
+                            <div className="space-y-2">
+                                <div className="grid grid-cols-2 gap-2 text-xs">
+                                    {caps.minDuration !== undefined && caps.maxDuration !== undefined && (
+                                        <div className="flex items-center gap-1.5">
+                                            <Clock className="h-3 w-3 text-muted-foreground" />
+                                            <span className="text-muted-foreground">时长:</span>
+                                            <span className="font-medium">
+                                                {caps.supportedDurations 
+                                                    ? `${caps.supportedDurations.join(', ')}s`
+                                                    : `${caps.minDuration}-${caps.maxDuration}s`}
+                                            </span>
+                                        </div>
+                                    )}
+                                    {caps.resolutions && caps.resolutions.length > 0 && (
+                                        <div className="flex items-center gap-1.5">
+                                            <Monitor className="h-3 w-3 text-muted-foreground" />
+                                            <span className="text-muted-foreground">分辨率:</span>
+                                            <span className="font-medium">{caps.resolutions.join(', ')}</span>
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {caps.supportsStartFrame && (
+                                        <span className="inline-flex items-center gap-1 text-[10px] bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded">
+                                            <CheckCircle2 className="h-3 w-3" />
+                                            起始帧
+                                        </span>
+                                    )}
+                                    {caps.supportsEndFrame && (
+                                        <span className="inline-flex items-center gap-1 text-[10px] bg-purple-500/10 text-purple-600 dark:text-purple-400 px-2 py-0.5 rounded">
+                                            <CheckCircle2 className="h-3 w-3" />
+                                            结束帧
+                                        </span>
+                                    )}
+                                    {caps.supportsCharacterRef && (
+                                        <span className="inline-flex items-center gap-1 text-[10px] bg-green-500/10 text-green-600 dark:text-green-400 px-2 py-0.5 rounded">
+                                            <CheckCircle2 className="h-3 w-3" />
+                                            角色参考
+                                        </span>
+                                    )}
+                                    {caps.supportsAudio && (
+                                        <span className="inline-flex items-center gap-1 text-[10px] bg-orange-500/10 text-orange-600 dark:text-orange-400 px-2 py-0.5 rounded">
+                                            <Music className="h-3 w-3" />
+                                            音频
+                                        </span>
+                                    )}
+                                    {caps.asyncGeneration && (
+                                        <span className="inline-flex items-center gap-1 text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded">
+                                            <Info className="h-3 w-3" />
+                                            异步生成
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="p-4 space-y-4">
                         <div className="space-y-2">
                             <label className="text-sm font-medium">文本提示</label>
                             <textarea
-                                className="w-full min-h-[120px] rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                className="w-full min-h-[120px] rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-none"
                                 placeholder="描述你要生成的视频..."
                                 value={prompt}
                                 onChange={(e) => setPrompt(e.target.value)}
@@ -306,113 +376,105 @@ export default function VideoPlaygroundPage() {
                         )}
 
                         {/* Aspect Ratio Selector */}
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium flex items-center gap-2">
-                                <Maximize2 className="w-3.5 h-3.5" /> 画面比例
-                            </label>
-                            <div className="flex flex-wrap gap-2">
-                                {supportedAspectRatios.map((ratio) => (
-                                    <button
-                                        key={ratio}
-                                        onClick={() => setAspectRatio(ratio)}
-                                        className={`px-3 py-1.5 rounded-md text-xs border transition-colors ${aspectRatio === ratio
-                                            ? "bg-primary text-primary-foreground border-primary"
-                                            : "bg-background hover:bg-muted"
-                                            }`}
-                                    >
-                                        {ratio}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
+                        <ChipSelector
+                            label="画面比例"
+                            value={aspectRatio}
+                            onChange={(value) => value !== null && setAspectRatio(value)}
+                            options={supportedAspectRatios.map(ratio => ({
+                                value: ratio,
+                                label: ratio
+                            }))}
+                        />
 
-                        {/* Resolution Selector - Only show if multiple resolutions */}
-                        {resolutions.length > 1 && (
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium flex items-center gap-2">
-                                    <Monitor className="w-3.5 h-3.5" /> 分辨率
-                                </label>
-                                <div className="flex flex-wrap gap-2">
-                                    {resolutions.map((res) => (
-                                        <button
-                                            key={res}
-                                            onClick={() => setResolution(res)}
-                                            className={`px-3 py-1.5 rounded-md text-xs border transition-colors ${resolution === res
-                                                ? "bg-primary text-primary-foreground border-primary"
-                                                : "bg-background hover:bg-muted"
-                                                }`}
-                                        >
-                                            {res}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
+                        {/* Resolution Selector */}
+                        {resolutions.length > 0 && (
+                            <ChipSelector
+                                label="分辨率"
+                                value={resolution}
+                                onChange={(value) => value !== null && setResolution(value)}
+                                options={resolutions.map(res => ({
+                                    value: res,
+                                    label: res
+                                }))}
+                            />
                         )}
 
                         {/* Duration Selector */}
                         <div className="space-y-2">
                             <label className="text-sm font-medium flex items-center gap-2">
-                                <Clock className="w-3.5 h-3.5" /> 时长                            </label>
+                                <Clock className="w-3.5 h-3.5" />
+                                时长
+                            </label>
                             {caps.supportedDurations ? (
-                                <div className="flex flex-wrap gap-2">
-                                    {caps.supportedDurations.map((d) => (
-                                        <button
-                                            key={d}
-                                            onClick={() => setDuration(d)}
-                                            className={`px-3 py-1.5 rounded-md text-xs border transition-colors ${duration === d
-                                                ? "bg-primary text-primary-foreground border-primary"
-                                                : "bg-background hover:bg-muted"
-                                                }`}
-                                        >
-                                            {d}s
-                                        </button>
-                                    ))}
-                                </div>
-                            ) : (
-                                <input
-                                    type="number"
-                                    min={caps.minDuration || 1}
-                                    max={caps.maxDuration || 10}
-                                    value={duration}
-                                    onChange={(e) => setDuration(Number(e.target.value))}
-                                    className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                                <ChipSelector
+                                    label=""
+                                    value={duration.toString()}
+                                    onChange={(val) => setDuration(Number(val))}
+                                    options={caps.supportedDurations.map(d => ({
+                                        value: d.toString(),
+                                        label: `${d}秒`
+                                    }))}
                                 />
+                            ) : (
+                                <div className="space-y-1">
+                                    <input
+                                        type="number"
+                                        min={caps.minDuration || 1}
+                                        max={caps.maxDuration || 10}
+                                        step="0.5"
+                                        value={duration}
+                                        onChange={(e) => setDuration(Number(e.target.value))}
+                                        className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                                    />
+                                    <p className="text-xs text-muted-foreground">
+                                        {caps.minDuration && caps.maxDuration 
+                                            ? `范围: ${caps.minDuration}-${caps.maxDuration}秒`
+                                            : ''}
+                                    </p>
+                                </div>
                             )}
                         </div>
 
                         {caps.supportsAudio && (
-                            <div className="flex items-center gap-2 border p-3 rounded-md">
-                                <input
-                                    type="checkbox"
-                                    id="audio-check"
-                                    checked={withAudio}
-                                    onChange={(e) => setWithAudio(e.target.checked)}
-                                    className="h-4 w-4"
-                                />
+                            <div className="flex items-center justify-between border p-3 rounded-md bg-card/50">
                                 <label htmlFor="audio-check" className="text-sm cursor-pointer select-none flex items-center gap-2">
-                                    <Music className="w-4 h-4 text-muted-foreground" /> 生成音频
+                                    <Music className="w-4 h-4 text-muted-foreground" />
+                                    生成音频
                                 </label>
+                                <button
+                                    type="button"
+                                    onClick={() => setWithAudio(!withAudio)}
+                                    className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                                        withAudio ? "bg-primary" : "bg-muted"
+                                    }`}
+                                >
+                                    <span
+                                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                                            withAudio ? "translate-x-5" : "translate-x-0.5"
+                                        }`}
+                                    />
+                                </button>
                             </div>
                         )}
 
-                    <Button
-                        onClick={handleGenerate}
-                        disabled={isGenerating}
-                        className="w-full"
-                    >
-                        {isGenerating ? (
-                            <>
-                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                正在生成...
-                            </>
-                        ) : (
-                            <>
-                                <Video className="h-4 w-4 mr-2" />
-                                生成视频
-                            </>
-                        )}
-                    </Button>
-
+                        <Button
+                            onClick={handleGenerate}
+                            disabled={isGenerating || !prompt}
+                            className="w-full"
+                            size="lg"
+                        >
+                            {isGenerating ? (
+                                <>
+                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    正在生成...
+                                </>
+                            ) : (
+                                <>
+                                    <Video className="h-4 w-4 mr-2" />
+                                    生成视频
+                                </>
+                            )}
+                        </Button>
 
                         {error && (
                             <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex gap-2 items-start">
@@ -423,47 +485,100 @@ export default function VideoPlaygroundPage() {
                     </div>
                 </div>
 
-                {/* Middle: Result */}
-                <div className="flex-1 bg-muted/20 flex flex-col items-center justify-center p-8 overflow-hidden relative">
+                {/* Right: Result */}
+                <div className="flex-1 bg-muted/20 flex flex-col overflow-hidden relative">
                     {videoResult ? (
-                        <div className="flex flex-col items-center gap-4 max-w-full">
+                        <div className="flex-1 flex flex-col items-center justify-center p-8 overflow-auto">
                             {videoResult.videoData ? (
-                                <div className="relative max-w-full max-h-[80vh] shadow-lg rounded-lg overflow-hidden group border bg-black">
-                                    {videoResult.videoData.startsWith('http') ? (
-                                        <video
-                                            controls
-                                            loop
-                                            autoPlay
-                                            className="max-w-full max-h-[80vh]"
-                                            src={videoResult.videoData}
-                                        />
-                                    ) : (
-                                        <video
-                                            controls
-                                            loop
-                                            autoPlay
-                                            className="max-w-full max-h-[80vh]"
-                                            src={`data:${videoResult.mimeType || 'video/mp4'};base64,${videoResult.videoData}`}
-                                        />
-                                    )}
-                                </div>
+                                <Card className="max-w-full max-h-full shadow-lg">
+                                    <CardHeader className="pb-3">
+                                        <div className="flex items-center justify-between">
+                                            <CardTitle className="text-base">生成结果</CardTitle>
+                                            {videoResult.videoData && (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="gap-2"
+                                                    onClick={() => {
+                                                        const link = document.createElement("a");
+                                                        if (videoResult.videoData?.startsWith('http')) {
+                                                            link.href = videoResult.videoData;
+                                                        } else {
+                                                            link.href = `data:${videoResult.mimeType || 'video/mp4'};base64,${videoResult.videoData}`;
+                                                        }
+                                                        link.download = `generated-video.${videoResult.mimeType?.split('/')[1] || 'mp4'}`;
+                                                        link.click();
+                                                    }}
+                                                >
+                                                    <Download className="h-4 w-4" />
+                                                    下载
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </CardHeader>
+                                    <CardContent className="p-0">
+                                        <div className="relative bg-black rounded-b-lg overflow-hidden">
+                                            {videoResult.videoData.startsWith('http') ? (
+                                                <video
+                                                    controls
+                                                    loop
+                                                    autoPlay
+                                                    className="max-w-full max-h-[70vh] w-full"
+                                                    src={videoResult.videoData}
+                                                />
+                                            ) : (
+                                                <video
+                                                    controls
+                                                    loop
+                                                    autoPlay
+                                                    className="max-w-full max-h-[70vh] w-full"
+                                                    src={`data:${videoResult.mimeType || 'video/mp4'};base64,${videoResult.videoData}`}
+                                                />
+                                            )}
+                                        </div>
+                                    </CardContent>
+                                </Card>
                             ) : videoResult.taskId ? (
-                                <div className="text-center p-8 bg-card border rounded-xl shadow-sm">
-                                    <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4 text-primary" />
-                                    <h3 className="font-semibold">已加入队列</h3>
-                                    <p className="text-sm text-muted-foreground mt-2">任务 ID：{videoResult.taskId}</p>
-                                    <p className="text-xs text-muted-foreground mt-4">通常需要 2-5 分钟。</p>
-                                    <Button variant="outline" size="sm" className="mt-4" onClick={() => setVideoResult(null)}>清除</Button>
-                                </div>
+                                <Card className="max-w-md">
+                                    <CardHeader>
+                                        <CardTitle className="text-base flex items-center gap-2">
+                                            <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                                            已加入队列
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-4">
+                                        <div className="space-y-2">
+                                            <p className="text-sm text-muted-foreground">任务 ID：</p>
+                                            <code className="text-xs bg-muted px-2 py-1 rounded block break-all">
+                                                {videoResult.taskId}
+                                            </code>
+                                        </div>
+                                        <p className="text-xs text-muted-foreground">
+                                            视频生成通常需要 2-5 分钟，请稍候...
+                                        </p>
+                                        <Button 
+                                            variant="outline" 
+                                            size="sm" 
+                                            className="w-full" 
+                                            onClick={() => setVideoResult(null)}
+                                        >
+                                            清除任务
+                                        </Button>
+                                    </CardContent>
+                                </Card>
                             ) : null}
                         </div>
                     ) : (
-                        <div className="text-center text-muted-foreground">
+                        <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-6">
                             <div className="w-24 h-24 bg-muted rounded-xl mx-auto mb-4 flex items-center justify-center">
                                 <Video className="w-10 h-10 opacity-20" />
                             </div>
-                            <p>生成后可在此预览视频</p>
-                            <p>输入提示词并点击生成</p>
+                            <p className="text-sm">输入提示词并点击生成</p>
+                            {selectedModel && (
+                                <p className="text-xs mt-2 text-muted-foreground">
+                                    使用 {selectedModel.name} 进行视频生成
+                                </p>
+                            )}
                         </div>
                     )}
                 </div>

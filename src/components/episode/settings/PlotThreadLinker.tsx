@@ -69,10 +69,12 @@ export function PlotThreadLinker({ episodeId, seriesId }: PlotThreadLinkerProps)
             }
         } catch (error) {
             console.error("Failed to fetch plot threads:", error);
+            toast.error("加载剧情线失败");
         } finally {
             setIsLoading(false);
         }
-    }, [episodeId]);
+    }, [episodeId, toast]);
+
 
     useEffect(() => {
         if (!seriesId) {
@@ -91,7 +93,7 @@ export function PlotThreadLinker({ episodeId, seriesId }: PlotThreadLinkerProps)
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(linkForm),
             });
-            if (!res.ok) throw new Error("Failed to link");
+            if (!res.ok) throw new Error("关联失败");
             await fetchThreads();
             setShowLinkForm(false);
             setLinkForm({ threadId: "", touchType: "advance", significance: "moderate" });
@@ -109,7 +111,7 @@ export function PlotThreadLinker({ episodeId, seriesId }: PlotThreadLinkerProps)
             const res = await fetch(`/api/episodes/${episodeId}/plot-threads?threadId=${threadId}`, {
                 method: "DELETE",
             });
-            if (!res.ok) throw new Error("Failed to unlink");
+            if (!res.ok) throw new Error("取消关联失败");
             await fetchThreads();
             toast.success("已取消关联");
         } catch {
@@ -170,7 +172,7 @@ export function PlotThreadLinker({ episodeId, seriesId }: PlotThreadLinkerProps)
                             onChange={(e) => setLinkForm((p) => ({ ...p, threadId: e.target.value }))}
                             className="col-span-3 h-9 px-3 rounded-md border border-input bg-background text-sm"
                         >
-                            <option value="">选择剧情线...</option>
+                            <option value="">选择剧情线…</option>
                             {availableThreads.map((t) => (
                                 <option key={t.id} value={t.id}>
                                     [{THREAD_TYPES[t.threadType]?.label}] {t.name}

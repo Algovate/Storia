@@ -32,7 +32,7 @@ export function getGitInfo(): GitInfo {
  */
 export function formatCommitDate(commitDate: string): string {
     if (commitDate === "unknown") {
-        return "unknown";
+        return "未知";
     }
     try {
         const date = new Date(commitDate);

@@ -18,9 +18,9 @@ export default function SettingsPage() {
     return (
         <div className="space-y-6 max-w-4xl mx-auto pb-10">
             <div>
-                <h2 className="text-3xl font-bold tracking-tight">Settings</h2>
+                <h2 className="text-3xl font-bold tracking-tight">设置</h2>
                 <p className="text-muted-foreground">
-                    Manage your application preferences and appearance.
+                    管理应用偏好与外观。
                 </p>
             </div>
 
@@ -28,14 +28,14 @@ export default function SettingsPage() {
                 {/* Appearance Settings */}
                 <Card>
                     <CardHeader>
-                        <CardTitle>Appearance</CardTitle>
+                        <CardTitle>外观</CardTitle>
                         <CardDescription>
-                            Customize how the application looks on your device.
+                            自定义应用在设备上的显示效果。
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="space-y-2">
-                            <Label>Theme</Label>
+                            <Label>主题</Label>
                             <div className="grid grid-cols-3 gap-4 max-w-md">
                                 <Button
                                     variant={theme === "light" ? "default" : "outline"}
@@ -43,7 +43,7 @@ export default function SettingsPage() {
                                     onClick={() => setTheme("light")}
                                 >
                                     <Sun className="h-6 w-6" />
-                                    <span>Light</span>
+                                    <span>浅色</span>
                                 </Button>
                                 <Button
                                     variant={theme === "dark" ? "default" : "outline"}
@@ -51,7 +51,7 @@ export default function SettingsPage() {
                                     onClick={() => setTheme("dark")}
                                 >
                                     <Moon className="h-6 w-6" />
-                                    <span>Dark</span>
+                                    <span>深色</span>
                                 </Button>
                                 <Button
                                     variant={theme === "system" ? "default" : "outline"}
@@ -59,11 +59,11 @@ export default function SettingsPage() {
                                     onClick={() => setTheme("system")}
                                 >
                                     <Laptop className="h-6 w-6" />
-                                    <span>System</span>
+                                    <span>系统</span>
                                 </Button>
                             </div>
                             <p className="text-xs text-muted-foreground pt-2">
-                                Select your preferred theme. System will match your device settings.
+                                选择你偏好的主题。系统模式将跟随设备设置。
                             </p>
                         </div>
                     </CardContent>
@@ -72,21 +72,21 @@ export default function SettingsPage() {
                 {/* Language Settings (Future) */}
                 <Card className="opacity-60">
                     <CardHeader>
-                        <CardTitle>Language</CardTitle>
+                        <CardTitle>语言</CardTitle>
                         <CardDescription>
-                            Select your preferred language for the interface.
+                            选择界面显示语言。
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="flex items-center justify-between p-4 border rounded-lg bg-muted/50">
                             <div className="space-y-0.5">
-                                <Label className="text-base">System Language</Label>
+                                <Label className="text-base">系统语言</Label>
                                 <p className="text-sm text-muted-foreground">
-                                    Currently supported: English, Chinese (Simplified)
+                                    目前支持：英文、简体中文
                                 </p>
                             </div>
                             <Button variant="outline" disabled>
-                                Detect: English
+                                自动检测：英文
                             </Button>
                         </div>
                     </CardContent>

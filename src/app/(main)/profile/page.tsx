@@ -50,12 +50,18 @@ export default function ProfilePage() {
     const [error, setError] = useState<string | null>(null);
     const toast = useToast();
 
+    const roleLabelMap: Record<string, string> = {
+        admin: "管理员",
+        editor: "编辑",
+        user: "用户",
+    };
+
     const fetchProfile = useCallback(async () => {
         // Don't fetch if session is still loading or user is not authenticated
         if (status === "loading") return;
         if (status === "unauthenticated" || !session?.user) {
             setLoading(false);
-            setError("Please log in to view your profile");
+            setError("请先登录以查看个人资料");
             router.push("/login?callbackUrl=/profile");
             return;
         }
@@ -65,21 +71,21 @@ export default function ProfilePage() {
             if (res.status === 401) {
                 // Unauthorized - redirect to login
                 setLoading(false);
-                setError("Your session has expired. Please log in again.");
+                setError("登录已过期，请重新登录。");
                 router.push("/login?callbackUrl=/profile");
                 return;
             }
             
             if (!res.ok) {
                 const data = await res.json().catch(() => ({}));
-                throw new Error(data.error || "Failed to load profile");
+                throw new Error(data.error || "加载个人资料失败");
             }
             
             const data = await res.json();
             setProfile(data);
             setError(null);
         } catch (error) {
-            const errorMessage = (error as Error).message || "Failed to load profile information";
+            const errorMessage = (error as Error).message || "加载个人资料信息失败";
             setError(errorMessage);
             toast.error(errorMessage);
         } finally {
@@ -106,10 +112,10 @@ export default function ProfilePage() {
         return (
             <div className="flex flex-col items-center justify-center p-12 space-y-4">
                 <AlertCircle className="h-12 w-12 text-destructive" />
-                <h2 className="text-2xl font-bold">Authentication Required</h2>
+                <h2 className="text-2xl font-bold">需要登录</h2>
                 <p className="text-muted-foreground">{error}</p>
                 <Button onClick={() => router.push("/login?callbackUrl=/profile")}>
-                    Go to Login
+                    前往登录
                 </Button>
             </div>
         );
@@ -118,7 +124,7 @@ export default function ProfilePage() {
     if (!profile) {
         return (
             <div className="flex items-center justify-center p-12">
-                <p className="text-muted-foreground">No profile data available</p>
+                <p className="text-muted-foreground">暂无个人资料信息</p>
             </div>
         );
     }
@@ -126,9 +132,9 @@ export default function ProfilePage() {
     return (
         <div className="space-y-6 max-w-4xl mx-auto pb-10">
             <div>
-                <h2 className="text-3xl font-bold tracking-tight">Personal Profile</h2>
+                <h2 className="text-3xl font-bold tracking-tight">个人资料</h2>
                 <p className="text-muted-foreground">
-                    Manage your account settings and preferences.
+                    管理你的账户设置与偏好。
                 </p>
             </div>
 
@@ -140,7 +146,7 @@ export default function ProfilePage() {
                             {profile.image ? (
                                 <Image
                                     src={profile.image}
-                                    alt={profile.name || "User"}
+                                    alt={profile.name || "用户"}
                                     fill
                                     className="object-cover"
                                     unoptimized
@@ -149,17 +155,17 @@ export default function ProfilePage() {
                                 <User className="h-10 w-10" />
                             )}
                         </div>
-                        <CardTitle>{profile.name || "Unnamed User"}</CardTitle>
+                        <CardTitle>{profile.name || "未命名用户"}</CardTitle>
                         <CardDescription>{profile.email}</CardDescription>
                         <div className="pt-2">
                             <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary ring-1 ring-inset ring-primary/20 capitalize">
-                                {profile.role}
+                                {roleLabelMap[profile.role] ?? profile.role}
                             </span>
                         </div>
                     </CardHeader>
                     <CardContent>
                         <div className="text-xs text-muted-foreground text-center">
-                            Member since {format(new Date(profile.createdAt), "MMMM d, yyyy")}
+                            注册于 {format(new Date(profile.createdAt), "yyyy年M月d日")}
                         </div>
                     </CardContent>
                 </Card>
@@ -170,15 +176,15 @@ export default function ProfilePage() {
                         <TabsList className="grid w-full grid-cols-3">
                             <TabsTrigger value="account">
                                 <Settings className="h-4 w-4 mr-2" />
-                                Account
+                                账户
                             </TabsTrigger>
                             <TabsTrigger value="security">
                                 <ShieldCheck className="h-4 w-4 mr-2" />
-                                Security
+                                安全
                             </TabsTrigger>
                             <TabsTrigger value="activity">
                                 <Activity className="h-4 w-4 mr-2" />
-                                Activity
+                                活动
                             </TabsTrigger>
                         </TabsList>
 
@@ -232,7 +238,7 @@ function AccountForm({
 
         // Validate name
         if (formData.name.trim().length > 0 && formData.name.trim().length < 2) {
-            newErrors.name = "Name must be at least 2 characters";
+            newErrors.name = "名称至少需要 2 个字符";
         }
 
         // Validate image URL
@@ -240,7 +246,7 @@ function AccountForm({
             try {
                 new URL(formData.image.trim());
             } catch {
-                newErrors.image = "Please enter a valid URL";
+                newErrors.image = "请输入有效的链接";
             }
         }
 
@@ -250,9 +256,9 @@ function AccountForm({
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        
+
         if (!validateForm()) {
-            toast.error("Please fix the errors in the form");
+            toast.error("请先修正表单中的错误");
             return;
         }
 
@@ -269,14 +275,14 @@ function AccountForm({
 
             const data = await res.json();
             if (!res.ok) {
-                throw new Error(data.error || "Failed to update profile");
+                throw new Error(data.error || "更新个人资料失败");
             }
 
-            toast.success("Profile updated successfully");
+            toast.success("个人资料已更新");
             await updateSession(); // Keep session in sync
             onUpdate(); // Refresh local state
         } catch (error) {
-            toast.error((error as Error).message || "Failed to update profile");
+            toast.error((error as Error).message || "更新个人资料失败");
         } finally {
             setLoading(false);
         }
@@ -285,15 +291,15 @@ function AccountForm({
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Profile Information</CardTitle>
+                <CardTitle>个人信息</CardTitle>
                 <CardDescription>
-                    Update your public profile display information.
+                    更新你公开展示的个人资料信息。
                 </CardDescription>
             </CardHeader>
             <CardContent>
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="space-y-2">
-                        <Label htmlFor="name">Display Name</Label>
+                        <Label htmlFor="name">显示名称</Label>
                         <Input
                             id="name"
                             value={formData.name}
@@ -301,7 +307,7 @@ function AccountForm({
                                 setFormData({ ...formData, name: e.target.value });
                                 if (errors.name) setErrors({ ...errors, name: undefined });
                             }}
-                            placeholder="Your display name"
+                            placeholder="请输入显示名称"
                             className={errors.name ? "border-destructive" : ""}
                         />
                         {errors.name && (
@@ -312,7 +318,7 @@ function AccountForm({
                         )}
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="image">Avatar URL</Label>
+                        <Label htmlFor="image">头像链接</Label>
                         <div className="flex gap-2">
                             <Input
                                 id="image"
@@ -332,14 +338,14 @@ function AccountForm({
                             </p>
                         ) : (
                             <p className="text-xs text-muted-foreground">
-                                Provide a direct link to an image file. Upload functionality coming soon.
+                                请填写图片文件直链。上传功能即将上线。
                             </p>
                         )}
                     </div>
                     <div className="pt-2 flex justify-end">
                         <Button type="submit" disabled={loading}>
                             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Save Changes
+                            保存更改
                         </Button>
                     </div>
                 </form>
@@ -364,18 +370,19 @@ function SecurityForm() {
     const toast = useToast();
 
     const getPasswordStrength = (password: string): { strength: "weak" | "medium" | "strong"; label: string } => {
-        if (password.length === 0) return { strength: "weak", label: "" };
-        if (password.length < 6) return { strength: "weak", label: "Too short" };
-        
+            if (password.length === 0) return { strength: "weak", label: "" };
+        if (password.length < 6) return { strength: "weak", label: "太短" };
+
         let strength = 0;
         if (password.length >= 8) strength++;
         if (/[a-z]/.test(password) && /[A-Z]/.test(password)) strength++;
         if (/\d/.test(password)) strength++;
         if (/[^a-zA-Z0-9]/.test(password)) strength++;
 
-        if (strength <= 1) return { strength: "weak", label: "Weak" };
-        if (strength === 2) return { strength: "medium", label: "Medium" };
-        return { strength: "strong", label: "Strong" };
+        if (strength <= 1) return { strength: "weak", label: "弱" };
+        if (strength === 2) return { strength: "medium", label: "中" };
+        return { strength: "strong", label: "强" };
+
     };
 
     const passwordStrength = getPasswordStrength(formData.newPassword);
@@ -384,15 +391,15 @@ function SecurityForm() {
         const newErrors: typeof errors = {};
 
         if (!formData.currentPassword) {
-            newErrors.currentPassword = "Current password is required";
+            newErrors.currentPassword = "请输入当前密码";
         }
 
         if (formData.newPassword.length < 6) {
-            newErrors.newPassword = "Password must be at least 6 characters";
+            newErrors.newPassword = "密码至少需要 6 个字符";
         }
 
         if (formData.newPassword !== formData.confirmPassword) {
-            newErrors.confirmPassword = "Passwords do not match";
+            newErrors.confirmPassword = "两次输入的密码不一致";
         }
 
         setErrors(newErrors);
@@ -403,7 +410,7 @@ function SecurityForm() {
         e.preventDefault();
         
         if (!validateForm()) {
-            toast.error("Please fix the errors in the form");
+            toast.error("请先修正表单中的错误");
             return;
         }
 
@@ -420,13 +427,13 @@ function SecurityForm() {
             });
 
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error || "Failed to update password");
+            if (!res.ok) throw new Error(data.error || "更新密码失败");
 
-            toast.success("Password updated successfully");
+            toast.success("密码已更新");
             setFormData({ currentPassword: "", newPassword: "", confirmPassword: "" });
             setErrors({});
         } catch (error) {
-            toast.error((error as Error).message || "Failed to update password");
+            toast.error((error as Error).message || "更新密码失败");
         } finally {
             setLoading(false);
         }
@@ -435,15 +442,15 @@ function SecurityForm() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Security Settings</CardTitle>
-                <CardDescription>
-                    Update your password to keep your account secure.
-                </CardDescription>
+            <CardTitle>安全设置</CardTitle>
+            <CardDescription>
+                更新密码以确保账户安全。
+            </CardDescription>
             </CardHeader>
             <CardContent>
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="space-y-2">
-                        <Label htmlFor="current-password">Current Password</Label>
+                        <Label htmlFor="current-password">当前密码</Label>
                         <div className="relative">
                             <KeyRound className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input
@@ -466,7 +473,7 @@ function SecurityForm() {
                         )}
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="new-password">New Password</Label>
+                        <Label htmlFor="new-password">新密码</Label>
                         <div className="relative">
                             <KeyRound className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input
@@ -509,7 +516,7 @@ function SecurityForm() {
                                     </span>
                                 </div>
                                 <p className="text-xs text-muted-foreground">
-                                    Use at least 8 characters with a mix of letters, numbers, and symbols
+                                    至少 8 个字符，包含字母、数字与符号的组合
                                 </p>
                             </div>
                         )}
@@ -521,7 +528,7 @@ function SecurityForm() {
                         )}
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="confirm-password">Confirm New Password</Label>
+                        <Label htmlFor="confirm-password">确认新密码</Label>
                         <div className="relative">
                             <KeyRound className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input
@@ -549,7 +556,7 @@ function SecurityForm() {
                     <div className="pt-2 flex justify-end">
                         <Button type="submit" disabled={loading}>
                             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Update Password
+                            更新密码
                         </Button>
                     </div>
                 </form>
@@ -564,20 +571,20 @@ function ActivityView({ profile }: { profile: UserProfile }) {
         <div className="grid gap-4 md:grid-cols-2">
             <Card>
                 <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium">Total Series</CardTitle>
+                    <CardTitle className="text-sm font-medium">系列总数</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <div className="text-2xl font-bold">{profile._count.series}</div>
-                    <p className="text-xs text-muted-foreground">Original series created</p>
+                    <p className="text-xs text-muted-foreground">已创建的原创系列</p>
                 </CardContent>
             </Card>
             <Card>
                 <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium">Total Episodes</CardTitle>
+                    <CardTitle className="text-sm font-medium">剧集总数</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <div className="text-2xl font-bold">{profile._count.episodes}</div>
-                    <p className="text-xs text-muted-foreground">Episodes produced</p>
+                    <p className="text-xs text-muted-foreground">已制作的剧集</p>
                 </CardContent>
             </Card>
             {/* Add more stats here later as feature usage grows */}
