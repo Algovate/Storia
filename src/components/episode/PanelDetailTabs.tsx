@@ -162,7 +162,7 @@ export function PanelDetailTabs({
     return (
         <div className="flex flex-col h-full bg-background relative">
             {/* Header + Tabs */}
-            <div className="shrink-0 border-b border-border/60 bg-slate-50/80 backdrop-blur supports-[backdrop-filter]:bg-slate-50/70">
+            <div className="shrink-0 border-b border-border/60 bg-slate-50/80 dark:bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-slate-50/70 dark:supports-[backdrop-filter]:bg-background/85">
                 <PanelDetailHeader
                     panel={panel}
                     soundDesignSpec={soundDesignSpec}

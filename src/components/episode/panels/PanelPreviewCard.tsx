@@ -392,9 +392,9 @@ export function PanelPreviewCard({
                             </>
                         )}
                     </div>
-                    <div className="w-[min(480px,90vw)] rounded-xl border border-border/60 bg-background/80 backdrop-blur px-3 py-2 shadow-sm">
+                    <div className="w-[min(480px,90vw)] rounded-xl border border-border/60 bg-background/80 dark:bg-background/90 backdrop-blur px-3 py-2 shadow-sm">
                         <div className="flex items-center justify-between mb-1.5">
-                            <div className="text-[11px] text-muted-foreground">剧本预览</div>
+                            <div className="text-[11px] text-muted-foreground dark:text-muted-foreground/90">剧本预览</div>
                             <div className="flex items-center gap-2">
                                 <Button
                                     variant="ghost"
@@ -421,16 +421,16 @@ export function PanelPreviewCard({
                                 <div className="space-y-1.5 text-xs">
                                     {scriptRows.map((row) => (
                                         <div key={row.label} className="flex items-start gap-1.5">
-                                            <span className="text-[10px] text-muted-foreground shrink-0 w-7">{row.label}</span>
-                                            <span className="leading-relaxed text-foreground/90 text-xs">{row.value}</span>
+                                            <span className="text-[10px] text-muted-foreground dark:text-muted-foreground/90 shrink-0 w-7">{row.label}</span>
+                                            <span className="leading-relaxed text-foreground/90 dark:text-foreground text-xs">{row.value}</span>
                                         </div>
                                     ))}
                                 </div>
                             ) : (
-                                <div className="text-xs text-muted-foreground">暂无剧本内容</div>
+                                <div className="text-xs text-muted-foreground dark:text-muted-foreground/90">暂无剧本内容</div>
                             )
                         ) : (
-                            <div className="text-sm text-muted-foreground">剧本摘要已隐藏</div>
+                            <div className="text-sm text-muted-foreground dark:text-muted-foreground/90">剧本摘要已隐藏</div>
                         )}
                     </div>
                 </div>

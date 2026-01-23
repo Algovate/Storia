@@ -134,20 +134,20 @@ export function PanelListItem({
                 <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-sm">
                     {panel.action && (
                         <>
-                            <span className="text-muted-foreground text-xs font-medium w-8 shrink-0 pt-0.5">动作</span>
-                            <span className="text-foreground/90 leading-tighter line-clamp-2">{panel.action}</span>
+                            <span className="text-muted-foreground dark:text-muted-foreground/90 text-xs font-medium w-8 shrink-0 pt-0.5">动作</span>
+                            <span className="text-foreground/90 dark:text-foreground leading-tighter line-clamp-2">{panel.action}</span>
                         </>
                     )}
                     {panel.dialogue && (
                         <>
-                            <span className="text-muted-foreground text-xs font-medium w-8 shrink-0 pt-0.5">对白</span>
-                            <span className="text-foreground/90 leading-tighter line-clamp-2">{panel.dialogue}</span>
+                            <span className="text-muted-foreground dark:text-muted-foreground/90 text-xs font-medium w-8 shrink-0 pt-0.5">对白</span>
+                            <span className="text-foreground/90 dark:text-foreground leading-tighter line-clamp-2">{panel.dialogue}</span>
                         </>
                     )}
                     {panel.narration && (
                         <>
-                            <span className="text-muted-foreground text-xs font-medium w-8 shrink-0 pt-0.5">旁白</span>
-                            <span className="text-foreground/90 italic leading-tighter line-clamp-2">{panel.narration}</span>
+                            <span className="text-muted-foreground dark:text-muted-foreground/90 text-xs font-medium w-8 shrink-0 pt-0.5">旁白</span>
+                            <span className="text-foreground/90 dark:text-foreground italic leading-tighter line-clamp-2">{panel.narration}</span>
                         </>
                     )}
                 </div>
@@ -158,7 +158,7 @@ export function PanelListItem({
                         {/* Scene */}
                         {panel.scene && (
                             <div
-                                className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] border bg-cyan-500/10 text-cyan-600 border-cyan-200 dark:border-cyan-800"
+                                className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] border bg-cyan-500/10 text-cyan-600 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800"
                                 title={panel.scene.description}
                             >
                                 <Film className="h-3 w-3" />
@@ -169,7 +169,7 @@ export function PanelListItem({
                         {/* Location */}
                         {panel.scene?.episodeLocation && (
                             <div
-                                className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] border bg-teal-500/10 text-teal-600 border-teal-200 dark:border-teal-800"
+                                className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] border bg-teal-500/10 text-teal-600 dark:text-teal-300 border-teal-200 dark:border-teal-800"
                                 title={panel.scene.episodeLocation.description || panel.scene.episodeLocation.setting || undefined}
                             >
                                 <MapPin className="h-3 w-3" />
@@ -187,9 +187,9 @@ export function PanelListItem({
                                     className={cn(
                                         "flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] border transition-colors cursor-pointer",
                                         isConfirmed
-                                            ? "bg-green-500/10 text-green-600 border-green-200 dark:border-green-800"
+                                            ? "bg-green-500/10 text-green-600 dark:text-green-300 border-green-200 dark:border-green-800"
                                             : (hasRefImage
-                                                ? "bg-amber-500/10 text-amber-600 border-amber-200 dark:border-amber-800"
+                                                ? "bg-amber-500/10 text-amber-600 dark:text-amber-300 border-amber-200 dark:border-amber-800"
                                                 : "bg-muted text-muted-foreground border-border")
                                     )}
                                     onClick={(e) => {
@@ -216,9 +216,9 @@ export function PanelListItem({
                                     className={cn(
                                         "flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] border transition-colors cursor-pointer",
                                         isConfirmed
-                                            ? "bg-green-500/10 text-green-600 border-green-200 dark:border-green-800"
+                                            ? "bg-green-500/10 text-green-600 dark:text-green-300 border-green-200 dark:border-green-800"
                                             : (hasRefImage
-                                                ? "bg-amber-500/10 text-amber-600 border-amber-200 dark:border-amber-800"
+                                                ? "bg-amber-500/10 text-amber-600 dark:text-amber-300 border-amber-200 dark:border-amber-800"
                                                 : "bg-muted text-muted-foreground border-border")
                                     )}
                                     onClick={(e) => {
@@ -259,14 +259,14 @@ export function PanelListItem({
                     </div>
 
                     {/* Shot Info */}
-                    <div className="ml-auto flex items-center gap-2 text-[10px] text-muted-foreground">
+                    <div className="ml-auto flex items-center gap-2 text-[10px] text-muted-foreground dark:text-muted-foreground/90">
                         {(panel.cameraType || panel.cameraAngle) && (
-                            <div className="px-1.5 py-0.5 rounded border bg-background/50">
+                            <div className="px-1.5 py-0.5 rounded border bg-background/50 dark:bg-background/70">
                                 {[panel.cameraType, panel.cameraAngle].filter(Boolean).join(" · ")}
                             </div>
                         )}
                         {panel.transitionType && (
-                            <div className="px-1.5 py-0.5 rounded border bg-background/50 uppercase">
+                            <div className="px-1.5 py-0.5 rounded border bg-background/50 dark:bg-background/70 uppercase">
                                 {panel.transitionType}
                             </div>
                         )}

@@ -224,15 +224,15 @@ function PanelListRow({
 
             {/* Content */}
             <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
-                <div className="text-[11px] text-foreground/90 font-medium leading-tight line-clamp-1">
-                    {panel.action || <span className="text-muted-foreground italic">无动作描述</span>}
+                <div className="text-[11px] text-foreground/90 dark:text-foreground font-medium leading-tight line-clamp-1">
+                    {panel.action || <span className="text-muted-foreground dark:text-muted-foreground/90 italic">无动作描述</span>}
                 </div>
                 {panel.dialogue ? (
-                    <div className="text-[10px] text-muted-foreground/80 leading-tight line-clamp-1">
+                    <div className="text-[10px] text-muted-foreground/80 dark:text-muted-foreground/90 leading-tight line-clamp-1">
                         {panel.dialogue}
                     </div>
                 ) : (
-                    <div className="text-[10px] text-muted-foreground/50 italic">
+                    <div className="text-[10px] text-muted-foreground/50 dark:text-muted-foreground/70 italic">
                         无对白
                     </div>
                 )}

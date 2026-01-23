@@ -36,7 +36,7 @@ export function ImageTab({
                 className="w-full space-y-2"
             >
                 {/* 1. Description */}
-                <AccordionItem value="description" className="border rounded-md bg-muted/20 px-2 data-[state=open]:pb-2">
+                <AccordionItem value="description" className="border rounded-md bg-muted/20 dark:bg-muted/30 px-2 data-[state=open]:pb-2">
                     <AccordionTrigger className="py-2 text-xs hover:no-underline">
                         <div className="flex items-center gap-2">
                             <Type className="h-3.5 w-3.5 text-purple-500" />
@@ -49,7 +49,7 @@ export function ImageTab({
                 </AccordionItem>
 
                 {/* 2. Photography (Cinematic + Camera) */}
-                <AccordionItem value="photography" className="border rounded-md bg-muted/20 px-2 data-[state=open]:pb-2">
+                <AccordionItem value="photography" className="border rounded-md bg-muted/20 dark:bg-muted/30 px-2 data-[state=open]:pb-2">
                     <AccordionTrigger className="py-2 text-xs hover:no-underline">
                         <div className="flex items-center gap-2">
                             <Camera className="h-3.5 w-3.5 text-blue-500" />
@@ -64,7 +64,7 @@ export function ImageTab({
                 </AccordionItem>
 
                 {/* 3. Mood & FX */}
-                <AccordionItem value="mood" className="border rounded-md bg-muted/20 px-2 data-[state=open]:pb-2">
+                <AccordionItem value="mood" className="border rounded-md bg-muted/20 dark:bg-muted/30 px-2 data-[state=open]:pb-2">
                     <AccordionTrigger className="py-2 text-xs hover:no-underline">
                         <div className="flex items-center gap-2">
                             <Sparkles className="h-3.5 w-3.5 text-emerald-500" />

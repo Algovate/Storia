@@ -16,14 +16,14 @@ export function CinematicSection({
         <div className="grid grid-cols-3 gap-2 px-1 pb-1">
             {/* Time of Day */}
             <div className="space-y-1">
-                <label className="flex items-center gap-1 text-[10px] text-muted-foreground/80">
+                <label className="flex items-center gap-1 text-[10px] text-muted-foreground/80 dark:text-muted-foreground/90">
                     <Sun className="h-3 w-3" />
                     光影
                 </label>
                 <select
                     value={panel.timeOfDay || ""}
                     onChange={(e) => onPanelChange("timeOfDay", e.target.value)}
-                    className="w-full h-7 rounded-sm border border-input/50 bg-background px-1.5 text-[10px] focus:ring-1 focus:ring-primary/20 hover:border-primary/40 truncate"
+                    className="w-full h-7 rounded-sm border border-input/50 dark:border-input/60 bg-background dark:bg-background/80 text-foreground dark:text-foreground px-1.5 text-[10px] focus:ring-1 focus:ring-primary/20 hover:border-primary/40 dark:hover:border-primary/50 truncate"
                 >
                     <option value="">自动</option>
                     <option value="golden_hour">🌅 黄金</option>
@@ -36,14 +36,14 @@ export function CinematicSection({
 
             {/* Focal Length */}
             <div className="space-y-1">
-                <label className="flex items-center gap-1 text-[10px] text-muted-foreground/80">
+                <label className="flex items-center gap-1 text-[10px] text-muted-foreground/80 dark:text-muted-foreground/90">
                     <Camera className="h-3 w-3" />
                     焦距
                 </label>
                 <select
                     value={panel.focalLength || ""}
                     onChange={(e) => onPanelChange("focalLength", e.target.value)}
-                    className="w-full h-7 rounded-sm border border-input/50 bg-background px-1.5 text-[10px] focus:ring-1 focus:ring-primary/20 hover:border-primary/40 truncate"
+                    className="w-full h-7 rounded-sm border border-input/50 dark:border-input/60 bg-background dark:bg-background/80 text-foreground dark:text-foreground px-1.5 text-[10px] focus:ring-1 focus:ring-primary/20 hover:border-primary/40 dark:hover:border-primary/50 truncate"
                 >
                     <option value="">自动</option>
                     <option value="16mm">16mm 超广</option>
@@ -57,14 +57,14 @@ export function CinematicSection({
 
             {/* Depth of Field */}
             <div className="space-y-1">
-                <label className="flex items-center gap-1 text-[10px] text-muted-foreground/80">
+                <label className="flex items-center gap-1 text-[10px] text-muted-foreground/80 dark:text-muted-foreground/90">
                     <Focus className="h-3 w-3" />
                     景深
                 </label>
                 <select
                     value={panel.depthOfField || ""}
                     onChange={(e) => onPanelChange("depthOfField", e.target.value)}
-                    className="w-full h-7 rounded-sm border border-input/50 bg-background px-1.5 text-[10px] focus:ring-1 focus:ring-primary/20 hover:border-primary/40 truncate"
+                    className="w-full h-7 rounded-sm border border-input/50 dark:border-input/60 bg-background dark:bg-background/80 text-foreground dark:text-foreground px-1.5 text-[10px] focus:ring-1 focus:ring-primary/20 hover:border-primary/40 dark:hover:border-primary/50 truncate"
                 >
                     <option value="">自动</option>
                     <option value="shallow">浅(虚化)</option>

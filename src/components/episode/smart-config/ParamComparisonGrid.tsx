@@ -104,7 +104,7 @@ export function ParamComparisonGrid({
                         "px-2 py-1.5 rounded-md border transition-all",
                         param.hasChange
                             ? `${param.colorClass} border-current/30`
-                            : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-foreground/70"
+                            : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-foreground/70 dark:text-foreground/90"
                     )}
                 >
                     <div className="flex items-center gap-1 mb-0.5">
@@ -114,10 +114,10 @@ export function ParamComparisonGrid({
                     <div className="flex items-center gap-1 text-xs font-semibold">
                         {param.hasChange && param.oldValue && (
                             <>
-                                <span className="text-foreground/50 line-through text-[10px]">
+                                <span className="text-foreground/50 dark:text-foreground/70 line-through text-[10px]">
                                     {param.oldValue}
                                 </span>
-                                <ArrowRight className="h-2.5 w-2.5 text-foreground/50" />
+                                <ArrowRight className="h-2.5 w-2.5 text-foreground/50 dark:text-foreground/70" />
                             </>
                         )}
                         <span>{param.newValue}</span>

@@ -140,20 +140,20 @@ export function PanelCardView({
                                 {/* Script Preview */}
                                 <div className="flex-1 min-h-0 space-y-1">
                                     {panel.action && (
-                                        <div className="text-xs text-foreground/90 line-clamp-1">
-                                            <span className="text-muted-foreground text-[10px] mr-1">动作:</span>
+                                        <div className="text-xs text-foreground/90 dark:text-foreground line-clamp-1">
+                                            <span className="text-muted-foreground dark:text-muted-foreground/90 text-[10px] mr-1">动作:</span>
                                             {panel.action}
                                         </div>
                                     )}
                                     {panel.dialogue && (
-                                        <div className="text-xs text-foreground/90 line-clamp-1">
-                                            <span className="text-muted-foreground text-[10px] mr-1">对白:</span>
+                                        <div className="text-xs text-foreground/90 dark:text-foreground line-clamp-1">
+                                            <span className="text-muted-foreground dark:text-muted-foreground/90 text-[10px] mr-1">对白:</span>
                                             {panel.dialogue}
                                         </div>
                                     )}
                                     {panel.narration && (
-                                        <div className="text-xs text-foreground/70 italic line-clamp-1">
-                                            <span className="text-muted-foreground text-[10px] mr-1">旁白:</span>
+                                        <div className="text-xs text-foreground/70 dark:text-foreground/90 italic line-clamp-1">
+                                            <span className="text-muted-foreground dark:text-muted-foreground/90 text-[10px] mr-1">旁白:</span>
                                             {panel.narration}
                                         </div>
                                     )}

@@ -25,12 +25,12 @@ const PANEL_STATUS_LABELS: Record<string, string> = {
 };
 
 const PANEL_STATUS_STYLES: Record<string, string> = {
-    PENDING: "bg-blue-50 text-blue-700 border-blue-100",
-    GENERATING: "bg-amber-50 text-amber-700 border-amber-100",
-    CHECKING: "bg-sky-50 text-sky-700 border-sky-100",
-    APPROVED: "bg-emerald-50 text-emerald-700 border-emerald-100",
-    REJECTED: "bg-rose-50 text-rose-700 border-rose-100",
-    FAILED: "bg-rose-50 text-rose-700 border-rose-100",
+    PENDING: "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-100 dark:border-blue-700/50",
+    GENERATING: "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-100 dark:border-amber-700/50",
+    CHECKING: "bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border-sky-100 dark:border-sky-700/50",
+    APPROVED: "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-100 dark:border-emerald-700/50",
+    REJECTED: "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border-rose-100 dark:border-rose-700/50",
+    FAILED: "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border-rose-100 dark:border-rose-700/50",
 };
 
 export function PanelDetailHeader({
@@ -55,11 +55,11 @@ export function PanelDetailHeader({
     };
 
     const getDeltaBadgeClass = (value: number | null | undefined) => {
-        if (value === null || value === undefined) return "text-muted-foreground bg-muted/30 border-border/60";
-        if (Math.abs(value) < 2) return "text-emerald-700 bg-emerald-50 border-emerald-200";
+        if (value === null || value === undefined) return "text-muted-foreground dark:text-muted-foreground/90 bg-muted/30 dark:bg-muted/40 border-border/60 dark:border-border/50";
+        if (Math.abs(value) < 2) return "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-900/30 border-emerald-200 dark:border-emerald-700/50";
         return value > 0
-            ? "text-red-700 bg-red-50 border-red-200"
-            : "text-amber-700 bg-amber-50 border-amber-200";
+            ? "text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-700/50"
+            : "text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/30 border-amber-200 dark:border-amber-700/50";
     };
 
     const getDeltaBarClass = (value: number | null | undefined) => {
@@ -90,7 +90,7 @@ export function PanelDetailHeader({
                             <button
                                 type="button"
                                 onClick={onCollapse}
-                                className="h-7 w-7 rounded-full border border-border/60 bg-white text-muted-foreground hover:text-foreground hover:bg-background transition-colors flex items-center justify-center"
+                                className="h-7 w-7 rounded-full border border-border/60 bg-white dark:bg-background/80 text-muted-foreground hover:text-foreground hover:bg-background transition-colors flex items-center justify-center"
                                 aria-label="收起分镜详情"
                                 title="收起分镜详情"
                             >
