@@ -18,6 +18,7 @@ interface CapabilityProps {
     supportsStartFrame?: boolean;
     supportsEndFrame?: boolean;
     supportsReferenceImage?: boolean;
+    supportsCharacterVideoReference?: boolean;
     supportsMultipleReferenceImages?: boolean;
     maxReferenceImages?: number | null;
     supportsAudio?: boolean;
@@ -440,7 +441,7 @@ export default function VideoPlaygroundPage() {
                                             </div>
                                         </div>
                                     )}
-                                    {caps.supportsReferenceImage && (
+                                    {(caps.supportsReferenceImage || caps.supportsCharacterVideoReference) && (
                                         <div className="flex items-center gap-1.5 p-1.5 rounded bg-background/50">
                                             <ImageIcon className="h-3 w-3 text-muted-foreground shrink-0" />
                                             <div className="min-w-0">
@@ -469,10 +470,10 @@ export default function VideoPlaygroundPage() {
                                             结束帧
                                         </span>
                                     )}
-                                    {caps.supportsReferenceImage && (
+                                    {(caps.supportsReferenceImage || caps.supportsCharacterVideoReference) && (
                                         <span className="inline-flex items-center gap-0.5 text-[9px] bg-green-500/10 text-green-600 dark:text-green-400 px-1.5 py-0.5 rounded border border-green-500/20">
                                             <CheckCircle2 className="h-2.5 w-2.5" />
-                                            参考图像
+                                            {caps.supportsCharacterVideoReference && !caps.supportsReferenceImage ? '角色视频参考' : '参考图像'}
                                             {caps.supportsMultipleReferenceImages && (
                                                 <span className="ml-0.5 text-[8px] opacity-75">
                                                     (多图)
@@ -568,16 +569,18 @@ export default function VideoPlaygroundPage() {
                             />
                         )}
 
-                        {caps.supportsReferenceImage && (
+                        {(caps.supportsReferenceImage || caps.supportsCharacterVideoReference) && (
                             <ImageUploader
-                                label="参考图像"
+                                label={caps.supportsCharacterVideoReference && !caps.supportsReferenceImage ? "角色视频参考" : "参考图像"}
                                 value={characterRef}
                                 onChange={setCharacterRef}
                                 onDelete={() => setCharacterRef(null)}
                                 description={
-                                    supportsMultiShot && caps.multiShotNarrativeType === 'text+image'
-                                        ? "用于风格和角色一致性，将应用到所有多镜头叙事镜头"
-                                        : "用于风格和角色一致性"
+                                    caps.supportsCharacterVideoReference && !caps.supportsReferenceImage
+                                        ? "用于角色一致性（视频参考）"
+                                        : supportsMultiShot && caps.multiShotNarrativeType === 'text+image'
+                                            ? "用于风格和角色一致性，将应用到所有多镜头叙事镜头"
+                                            : "用于风格和角色一致性"
                                 }
                             />
                         )}
