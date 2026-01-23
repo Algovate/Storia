@@ -103,11 +103,12 @@ function useShotTimelineControls({
                 console.error("[useShotTimelineControls] Failed to parse saved plan JSON:", error);
                 setShotTimelinePlan(null);
             }
-        } else if (!selectedPanel.shotTimeline) {
-            // Clear plan when switching to a panel without saved timeline data
+        } else {
+            // Clear plan when switching to a panel without saved plan JSON
+            // This ensures stale plan data from previous panels doesn't persist
             setShotTimelinePlan(null);
         }
-    }, [selectedPanel?.id, selectedPanel?.shotTimelineGridImageUrl, selectedPanel?.shotTimelinePlanJson, selectedPanel?.shotTimeline]);
+    }, [selectedPanel]);
 
     const handleGenerateShotTimelinePlan = useCallback(
         async (

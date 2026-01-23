@@ -10,6 +10,7 @@ import { unifiedAI } from "@/lib/ai/unifiedClient";
 import { composeStylePrompt } from "@/lib/style/composer";
 import { sanitizeGenerationText } from "@/lib/ai/generationSanitizer";
 import { adaptResolutionForModel } from "./modelResolutionAdapter";
+import { logger } from "@/lib/infra/logger";
 
 export type GridLayout = '4grid' | '6grid' | '9grid';
 export type GridLayoutOption = GridLayout | 'auto';
@@ -24,12 +25,28 @@ export type GridLayoutOption = GridLayout | 'auto';
 const DEFAULT_ASPECT_RATIO = '16:9' as const;
 
 /**
+ * Reference image label types
+ */
+export type ReferenceImageLabelType = 'character' | 'scene' | 'item' | 'start_frame' | 'other';
+
+/**
+ * Reference image label format: "type:name" or "type" for special types
+ */
+export type ReferenceImageLabel = 
+    | `character:${string}`
+    | `scene:${string}`
+    | `item:${string}`
+    | 'start_frame'
+    | 'other';
+
+/**
  * Reference image priority mapping
  */
-const REFERENCE_IMAGE_PRIORITY: Record<string, number> = {
+const REFERENCE_IMAGE_PRIORITY: Record<ReferenceImageLabelType, number> = {
     'character': 1,
     'scene': 2,
     'item': 3,
+    'start_frame': 0, // Highest priority (handled separately)
     'other': 4
 };
 
@@ -57,7 +74,7 @@ export interface TimelineGridOptions {
     /** Start frame image URL (primary visual reference) */
     startFrameImageUrl?: string;
     /** Additional reference images (characters, scenes, items) */
-    referenceImages?: Array<{ data: string; mimeType: string; label: string }>;
+    referenceImages?: Array<{ data: string; mimeType: string; label: ReferenceImageLabel }>;
     /** Image generation model override */
     imageGenModel?: string;
     /** Aspect ratio for grid generation (default: "16:9") */
@@ -125,11 +142,20 @@ function determineLayout(
         
         // Only warn if we had to upgrade (layout was explicitly specified)
         if (upgradedLayout !== explicitLayout) {
-            console.warn(
+            logger.warn(
                 `[generateTimelineGridDirectly] Explicit layout '${explicitLayout}' (capacity: ${availableSlots} phase slots) ` +
                 `is insufficient for ${phaseCount} phase(s)${prependBlackFrame ? ' + 1 black frame slot' : ''} ` +
                 `(requires ${totalSlotsNeeded} total slots). ` +
-                `Automatically upgrading to '${upgradedLayout}' layout to accommodate all phases.`
+                `Automatically upgrading to '${upgradedLayout}' layout to accommodate all phases.`,
+                {
+                    context: 'determineLayout',
+                    explicitLayout,
+                    upgradedLayout,
+                    phaseCount,
+                    availableSlots,
+                    totalSlotsNeeded,
+                    prependBlackFrame
+                }
             );
         }
         
@@ -164,12 +190,21 @@ function validatePhaseCapacity(
         ? `auto-selected ${layout} layout` 
         : `explicit ${layout} layout`;
     
-    console.warn(
+    logger.warn(
         `[generateTimelineGridDirectly] Phase truncation warning: ` +
         `${phaseCount} phase(s) provided, but only ${maxPhases} can fit in ${layoutInfo} ` +
         `${prependBlackFrame ? '(1 slot reserved for black frame)' : ''}. ` +
         `${truncatedCount} phase(s) will be dropped. ` +
-        `Consider using --layout=auto to automatically select a larger grid if needed.`
+        `Consider using --layout=auto to automatically select a larger grid if needed.`,
+        {
+            context: 'validatePhaseCapacity',
+            phaseCount,
+            maxPhases,
+            layout,
+            layoutOption,
+            truncatedCount,
+            prependBlackFrame
+        }
     );
 }
 
@@ -212,7 +247,12 @@ export function getGridResolution(aspectRatio: string, modelName?: string): stri
 export async function generateTimelineGridDirectly(
     phases: ShotTimelinePhase[],
     options: TimelineGridOptions = {}
-): Promise<ImageGenerationResult & { referenceImages?: Array<{ data: string; mimeType: string; label: string }> }> {
+): Promise<ImageGenerationResult & { referenceImages?: Array<{ data: string; mimeType: string; label: ReferenceImageLabel }> }> {
+    // Validate phases array is not empty
+    if (!phases || phases.length === 0) {
+        throw new Error('Cannot generate grid: phases array is empty. At least one phase is required.');
+    }
+
     const {
         layout: layoutOption,
         styleContext,
@@ -278,7 +318,8 @@ export async function generateTimelineGridDirectly(
     return {
         imageData: result.imageData,
         mimeType: result.mimeType,
-        prompt
+        prompt,
+        referenceImages: allReferenceImages
     };
 }
 
@@ -292,34 +333,46 @@ export async function generateTimelineGridDirectly(
  */
 function prepareReferenceImages(
     startFrameImageUrl?: string,
-    referenceImages?: Array<{ data: string; mimeType: string; label: string }>
-): Array<{ data: string; mimeType: string; label: string }> {
-    const allReferenceImages: Array<{ data: string; mimeType: string; label: string }> = [];
+    referenceImages?: Array<{ data: string; mimeType: string; label: ReferenceImageLabel }>
+): Array<{ data: string; mimeType: string; label: ReferenceImageLabel }> {
+    const allReferenceImages: Array<{ data: string; mimeType: string; label: ReferenceImageLabel }> = [];
 
     // 1. Start Frame (required, as primary visual reference)
     if (startFrameImageUrl) {
         allReferenceImages.push({
             data: startFrameImageUrl,
             mimeType: 'image/png',
-            label: 'start_frame'
+            label: 'start_frame' as ReferenceImageLabel
         });
     } else {
-        console.warn('[generateTimelineGridDirectly] Missing startFrameImageUrl, visual consistency may be affected');
+        logger.warn(
+            '[generateTimelineGridDirectly] Missing startFrameImageUrl, visual consistency may be affected',
+            {
+                context: 'prepareReferenceImages',
+                hasReferenceImages: !!referenceImages && referenceImages.length > 0
+            }
+        );
     }
 
     // 2. Other reference images (characters, scene, items, required)
     if (referenceImages && referenceImages.length > 0) {
         // Sort by priority: character > scene > item
         const sortedRefs = [...referenceImages].sort((a, b) => {
-            const aType = a.label?.split(':')[0]?.toLowerCase() || 'other';
-            const bType = b.label?.split(':')[0]?.toLowerCase() || 'other';
-            const aPriority = REFERENCE_IMAGE_PRIORITY[aType] || DEFAULT_REFERENCE_PRIORITY;
-            const bPriority = REFERENCE_IMAGE_PRIORITY[bType] || DEFAULT_REFERENCE_PRIORITY;
+            const aType = (a.label?.split(':')[0]?.toLowerCase() || 'other') as ReferenceImageLabelType;
+            const bType = (b.label?.split(':')[0]?.toLowerCase() || 'other') as ReferenceImageLabelType;
+            const aPriority = REFERENCE_IMAGE_PRIORITY[aType] ?? DEFAULT_REFERENCE_PRIORITY;
+            const bPriority = REFERENCE_IMAGE_PRIORITY[bType] ?? DEFAULT_REFERENCE_PRIORITY;
             return aPriority - bPriority;
         });
         allReferenceImages.push(...sortedRefs);
     } else {
-        console.warn('[generateTimelineGridDirectly] Missing referenceImages, character/scene/item consistency may be affected');
+        logger.warn(
+            '[generateTimelineGridDirectly] Missing referenceImages, character/scene/item consistency may be affected',
+            {
+                context: 'prepareReferenceImages',
+                hasStartFrame: !!startFrameImageUrl
+            }
+        );
     }
 
     return allReferenceImages;

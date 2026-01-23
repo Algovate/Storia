@@ -8,14 +8,17 @@ import type { StepOutput } from './types';
 import { saveImageWithInfo, formatElapsedTime, extractErrorMessage, logImageGenerationApiCall, formatSuccessMessage, logFilePath } from './utils';
 import { getSceneLocationName } from '@/lib/scene/utils';
 
+import type { ReferenceImageLabel } from '@/lib/image/keyframeGrid';
+
 /**
  * Determines the label for a reference image based on its source
+ * Returns a properly typed ReferenceImageLabel
  */
 function determineImageLabel(
     url: string,
     panel: PanelWithRelations,
     episode: EpisodeWithRelations
-): string {
+): ReferenceImageLabel {
     // Check if it's a character reference
     const character = episode.characters.find(
         (c) =>
@@ -53,15 +56,18 @@ function buildReferenceImages(
     referenceImageUrls: string[],
     panel: PanelWithRelations,
     episode: EpisodeWithRelations
-): Array<{ data: string; mimeType: string; label: string }> {
+): Array<{ data: string; mimeType: string; label: ReferenceImageLabel }> {
     return referenceImageUrls
         .filter((url) => url && url !== panel.imageUrl) // Remove panel.imageUrl to avoid duplication
         .filter((url, index, self) => self.indexOf(url) === index) // Remove duplicates
-        .map((url, index) => ({
-            data: url, // Pass URL directly - provider will convert to base64
-            mimeType: 'image/png',
-            label: determineImageLabel(url, panel, episode) || `ref_${index + 1}`,
-        }));
+        .map((url) => {
+            const label = determineImageLabel(url, panel, episode);
+            return {
+                data: url, // Pass URL directly - provider will convert to base64
+                mimeType: 'image/png',
+                label, // Label is guaranteed to be a valid ReferenceImageLabel
+            };
+        });
 }
 
 /**
@@ -239,7 +245,13 @@ export async function generateGridAction(
                     });
                 } catch (error) {
                     // Log error but don't fail the generation
-                    console.error("[generateGridAction] Failed to save artifact history:", error);
+                    const { logger: errorLogger } = await import('@/lib/infra/logger');
+                    errorLogger.error("[generateGridAction] Failed to save artifact history", {
+                        context: 'generateGridAction',
+                        panelId: panel.id,
+                        episodeId: episode.id,
+                        error: error instanceof Error ? error.message : String(error)
+                    });
                 }
 
                 // Log success with file details

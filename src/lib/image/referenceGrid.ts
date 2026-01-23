@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import { compressImage } from './compression';
+import { logger } from '@/lib/infra/logger';
 
 interface GridOptions {
     /** Target width of the final grid. Default: 1920 */
@@ -87,9 +88,41 @@ export async function generateReferenceGrid(
             });
 
         } catch (error) {
-            console.error(`[GridGenerator] Failed to process image ${processUrls[i]}`, error);
+            logger.error(
+                `[GridGenerator] Failed to process image ${processUrls[i]}`,
+                {
+                    context: 'generateReferenceGrid',
+                    imageUrl: processUrls[i],
+                    imageIndex: i,
+                    error: error instanceof Error ? error.message : String(error)
+                }
+            );
             // Continue, leaving blank spot
         }
+    }
+
+    // Validate that at least one image was processed successfully
+    if (composites.length === 0) {
+        throw new Error(
+            `[GridGenerator] No images could be processed for grid generation. ` +
+            `Attempted to process ${processUrls.length} image(s) but all failed. ` +
+            `Please check that the image URLs are valid and accessible.`
+        );
+    }
+
+    // Log warning if some images failed
+    if (composites.length < processUrls.length) {
+        const failedCount = processUrls.length - composites.length;
+        logger.warn(
+            `[GridGenerator] ${failedCount} of ${processUrls.length} image(s) failed to process. ` +
+            `Grid will be generated with ${composites.length} image(s).`,
+            {
+                context: 'generateReferenceGrid',
+                totalImages: processUrls.length,
+                successfulImages: composites.length,
+                failedImages: failedCount
+            }
+        );
     }
 
     // 2. Create base canvas and composite

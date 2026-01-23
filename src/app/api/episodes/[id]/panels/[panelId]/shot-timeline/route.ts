@@ -173,10 +173,10 @@ export async function POST(
                 const referenceImages = referenceImageUrls
                     .filter((url) => url && url !== panel.imageUrl) // Remove panel.imageUrl to avoid duplication
                     .filter((url, index, self) => self.indexOf(url) === index) // Remove other duplicates
-                    .map((url, index) => ({
+                    .map((url) => ({
                         data: url, // Pass URL, provider will convert to base64
                         mimeType: 'image/png',
-                        label: `ref_${index + 1}` // Start from ref_1 since start_frame is separate
+                        label: 'other' as const // Use 'other' as fallback label type
                     }));
 
                 // Get style context
