@@ -1,12 +1,14 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { Panel, SpeechTrack } from "@/types/episode";
+import type { Episode, Panel, SpeechTrack } from "@/types/episode";
+
+type SetEpisode = React.Dispatch<React.SetStateAction<Episode | null>>;
 
 interface UsePanelGenerationProps {
     episodeId: string;
     panels: Panel[];
     setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
     setOriginalPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
-    setEpisode: React.Dispatch<React.SetStateAction<unknown>>;
+    setEpisode: SetEpisode;
     selectedPanel: Panel | undefined;
     toast: { success: (msg: string) => void; error: (msg: string) => void; info: (msg: string) => void };
     setTaskLastUpdate: React.Dispatch<React.SetStateAction<number>>;

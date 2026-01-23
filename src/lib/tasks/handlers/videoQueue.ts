@@ -405,10 +405,11 @@ export async function handleQueuedVideoTask(task: {
             characterReferenceUrl,
         };
 
-        // Reference Image Selection Priority (for Sora models that only support one reference image):
+        // Reference Image Selection Priority (for models that support reference images):
+        // Note: For Sora models (supports_start_frame: false), all images are used as reference images, not start frames
         // 1. Shot Timeline Grid Image (if available) - highest priority
         // 2. SMART_GRID strategy (if referenceStrategy === "SMART_GRID")
-        // 3. Start Frame (default)
+        // 3. Panel Image (default) - used as reference image for Sora models, or start frame for models that support it
 
         // Check for shot timeline grid image (stored in panel)
         // Direct access as it is part of the Panel type now
@@ -453,8 +454,10 @@ export async function handleQueuedVideoTask(task: {
                     // Fallback to normal single frame (do nothing)
                 }
             } else {
-                // Priority 3: Use start frame (default)
-                console.log(`[VideoQueue] Using start frame as reference image (default, from panel.imageUrl).`);
+                // Priority 3: Use panel image (default)
+                // For Sora models (supports_start_frame: false), this is used as reference image
+                // For models with supports_start_frame: true, this would be used as start frame
+                console.log(`[VideoQueue] Using panel image as ${modelCaps.supportsStartFrame ? 'start frame' : 'reference image'} (default, from panel.imageUrl).`);
             }
         }
 

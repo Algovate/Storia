@@ -1,5 +1,6 @@
 import type { Panel, Character } from "@/types/episode";
-import { supportsAudio, supportsCharacterReference } from "@/lib/video/modelCapabilities";
+import { useActiveModels } from "@/hooks/useActiveModels";
+import { useMemo } from "react";
 
 // Sub-components
 import { StartFrameSection } from "./StartFrameSection";
@@ -57,6 +58,21 @@ export function VideoTab({
     shotTimelinePlan,
     shotTimelineGridImage,
 }: VideoTabProps) {
+    // Fetch video models with capabilities from API (client-safe)
+    const { models: videoModels } = useActiveModels("video", { withCapabilities: true });
+    
+    // Get capabilities for the current video model
+    const modelCapabilities = useMemo(() => {
+        if (!videoModel) return null;
+        const model = videoModels.find(m => m.id === videoModel);
+        return model?.detailedCapabilities as {
+            supportsAudio?: boolean;
+            supportsReferenceImage?: boolean;
+        } | undefined;
+    }, [videoModel, videoModels]);
+    
+    const supportsAudio = modelCapabilities?.supportsAudio ?? false;
+    const supportsReferenceImage = modelCapabilities?.supportsReferenceImage ?? false;
 
     return (
         <div className="space-y-4 pt-1 px-1">
@@ -83,7 +99,7 @@ export function VideoTab({
                 onVideoConfigChange={onVideoConfigChange}
             />
 
-            {(supportsCharacterReference(videoModel) || supportsAudio(videoModel)) && (
+            {(supportsReferenceImage || supportsAudio) && (
                 <div className="space-y-2">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground/90">
                         <div className="h-3 w-0.5 rounded-full bg-orange-500" />
@@ -91,7 +107,7 @@ export function VideoTab({
                     </div>
 
                     <div className="p-3 rounded-lg border bg-muted/20 space-y-3">
-                        {supportsCharacterReference(videoModel) && (
+                        {supportsReferenceImage && (
                             <CharacterPicker
                                 characters={characters}
                                 selectedCharacterId={videoConfig?.characterId}
@@ -99,11 +115,11 @@ export function VideoTab({
                             />
                         )}
 
-                        {supportsCharacterReference(videoModel) && supportsAudio(videoModel) && (
+                        {supportsReferenceImage && supportsAudio && (
                             <div className="h-px bg-border/50 w-full" />
                         )}
 
-                        {supportsAudio(videoModel) && (
+                        {supportsAudio && (
                             <ModelAudioToggle
                                 enabled={videoConfig?.enableModelAudio || false}
                                 onChange={(checked) => onVideoConfigChange?.("enableModelAudio", checked)}

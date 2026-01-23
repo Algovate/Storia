@@ -62,6 +62,7 @@ export function StoryEditor({
 
     // Editor state
     const [isRightPanelCollapsed, setIsRightPanelCollapsed] = useState(false);
+    const [isEditorHeaderCollapsed, setIsEditorHeaderCollapsed] = useState(false);
 
     // Dry Run state
     const [isDryRunOpen, setIsDryRunOpen] = useState(false);
@@ -120,27 +121,62 @@ export function StoryEditor({
             "story-editor-container",
             storyEditor.isFullscreen && "fixed inset-0 z-50 bg-background"
         )}>
-            <StoryEditorToolbar
-                episodeId={episodeId}
-                storyEditor={storyEditor}
-                hasParsed={hasParsed}
-                characterCount={characterCount}
-                sceneCount={sceneCount}
-                viewMode={viewMode}
-                setViewMode={setViewMode}
-            />
+            <div className="border-b border-border/60 bg-slate-50/80">
+                <StoryEditorToolbar
+                    episodeId={episodeId}
+                    storyEditor={storyEditor}
+                    hasParsed={hasParsed}
+                    characterCount={characterCount}
+                    sceneCount={sceneCount}
+                    viewMode={viewMode}
+                    setViewMode={setViewMode}
+                />
+            </div>
 
             <div className="flex-1 flex overflow-hidden">
                 {/* Center: Text Editor or Script Viewer */}
                 <div className="flex-1 relative overflow-y-auto custom-scrollbar">
+                    {!isEditorHeaderCollapsed && (
+                        <div className="sticky top-0 z-10 border-b border-border/60 bg-white/90 px-6 py-3 backdrop-blur">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">编辑模式</div>
+                                    <div className="text-sm font-semibold text-foreground">{viewMode === "text" ? "脚本预览" : "剧本编辑"}</div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <div className="text-xs text-muted-foreground">字数 {storyEditor.storyText.length}</div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsEditorHeaderCollapsed(true)}
+                                        className="p-1 hover:bg-muted rounded-md text-muted-foreground hover:text-foreground transition-colors"
+                                        title="隐藏头部"
+                                    >
+                                        <ChevronRight className="w-3 h-3" />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    {isEditorHeaderCollapsed && (
+                        <div className="sticky top-0 z-10 flex items-center justify-end px-2 py-1">
+                            <button
+                                type="button"
+                                onClick={() => setIsEditorHeaderCollapsed(false)}
+                                className="p-1 hover:bg-muted rounded-md text-muted-foreground hover:text-foreground transition-colors"
+                                title="显示头部"
+                            >
+                                <ChevronLeft className="w-3 h-3" />
+                            </button>
+                        </div>
+                    )}
                     {viewMode === "text" ? (
                         <ScriptViewer
                             scriptText={storyEditor.scriptPreview?.storySummary || ""}
-                            className="bg-muted/10 min-h-full"
+                            className="bg-slate-50/80 min-h-full text-slate-900"
                         />
                     ) : (
                         <div className={cn(
-                            "max-w-[70ch] mx-auto px-8 md:px-12 py-8 relative"
+                            "max-w-[70ch] mx-auto px-8 md:px-12 py-10 relative"
                         )}>
                             <Textarea
                                 ref={(ref) => {
@@ -156,9 +192,9 @@ export function StoryEditor({
                                 placeholder={STORY_EDITOR_PLACEHOLDER}
                                 className={cn(
                                     "w-full resize-none border-0 focus-visible:ring-0 p-0",
-                                    "bg-transparent placeholder:text-muted-foreground/40",
-                                    "story-editor-text relative z-0",
-                                    "!text-base !leading-[1.8] !tracking-wider",
+                                    "bg-transparent placeholder:text-slate-400",
+                                    "story-editor-text relative z-0 text-slate-900",
+                                    "!text-[15px] !leading-[1.95] !tracking-wide font-serif",
                                     storyEditor.isFullscreen ? "h-full min-h-[calc(100vh-12rem)]" : "overflow-hidden"
                                 )}
                                 style={!storyEditor.isFullscreen ? { minHeight: '600px' } : undefined}
@@ -171,23 +207,24 @@ export function StoryEditor({
 
                 {/* Right: Scene List Panel */}
                 {!isRightPanelCollapsed ? (
-                    <div className="w-[560px] lg:w-[720px] flex flex-col border-l bg-background">
+                    <div className="w-[560px] lg:w-[720px] flex flex-col border-l border-border/60 bg-background">
                         {/* Panel Header */}
-                        <div className="h-12 px-4 flex items-center justify-between border-b bg-muted/5">
+                        <div className="h-12 px-4 flex items-center justify-between border-b border-border/60 bg-slate-50/70">
                             <div className="flex items-center gap-2">
                                 <span className="text-sm font-medium text-foreground">
                                     场景列表
                                 </span>
                                 {scenes.scenes.length > 0 && (
-                                    <span className="px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium">
+                                    <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 text-xs font-medium">
                                         {scenes.scenes.length}
                                     </span>
                                 )}
                                 {scenes.badge}
                             </div>
                             <button
+                                type="button"
                                 onClick={() => setIsRightPanelCollapsed(true)}
-                                className="p-1.5 hover:bg-muted rounded-md text-muted-foreground hover:text-foreground transition-colors"
+                                className="p-1.5 hover:bg-white rounded-md text-muted-foreground hover:text-foreground transition-colors"
                                 title="收起面板"
                             >
                                 <ChevronRight className="w-4 h-4" />
@@ -198,14 +235,22 @@ export function StoryEditor({
                         <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
                             {scenes.scenes.length === 0 ? (
                                 <div className="h-full flex flex-col items-center justify-center text-center px-6 py-12">
-                                    <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center mb-4">
-                                        <Wand2 className="h-8 w-8 text-primary/40" />
+                                    <div className="relative overflow-hidden rounded-3xl border border-emerald-200/40 bg-emerald-50/70 px-8 py-10 text-center">
+                                        <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-emerald-300/30 blur-3xl" />
+                                        <div className="absolute left-[-40px] bottom-[-40px] h-40 w-40 rounded-full bg-slate-300/40 blur-3xl" />
+                                        <div className="relative space-y-4">
+                                            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white/70 text-emerald-700">
+                                                <Wand2 className="h-7 w-7" />
+                                            </div>
+                                            <div>
+                                                <h4 className="text-base font-semibold text-foreground">还没有场景</h4>
+                                                <p className="text-sm text-muted-foreground leading-relaxed mt-2">
+                                                    点击工具栏的<span className="text-emerald-700 font-semibold mx-0.5">「拆解场景」</span>按钮，
+                                                    AI 将自动将剧本分解为场景。
+                                                </p>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <h4 className="font-medium text-foreground mb-2">还没有场景</h4>
-                                    <p className="text-sm text-muted-foreground leading-relaxed">
-                                        点击工具栏的<span className="text-primary font-medium mx-0.5">「拆解场景」</span>按钮，<br />
-                                        AI 将自动将剧本分解为场景
-                                    </p>
                                 </div>
                             ) : (
                                 <SceneList
@@ -237,11 +282,12 @@ export function StoryEditor({
                 ) : (
                     /* Collapsed Panel */
                     <div
-                        className="w-10 border-l bg-muted/5 flex items-center justify-center cursor-pointer hover:bg-muted/10 transition-colors"
+                        className="w-12 border-l border-border/60 bg-gradient-to-b from-slate-50 via-white to-slate-50 flex items-center justify-center cursor-pointer hover:bg-white transition-colors"
                         onClick={() => setIsRightPanelCollapsed(false)}
                     >
                         <button
-                            className="p-1.5 hover:bg-muted rounded-md text-muted-foreground hover:text-foreground"
+                            type="button"
+                            className="h-9 w-9 rounded-full border border-border/60 bg-background/80 text-muted-foreground hover:text-foreground hover:bg-white transition-colors flex items-center justify-center shadow-sm"
                             title="展开场景面板"
                         >
                             <ChevronLeft className="w-4 h-4" />

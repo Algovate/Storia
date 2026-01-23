@@ -1,10 +1,12 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { Panel, SoundDesignSpec, EpisodeVideoGenerationConfig, Episode } from "@/types/episode";
+import type { Episode, EpisodeVideoGenerationConfig, Panel, SoundDesignSpec } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/audio/soundDesign";
 import type { VideoDirectorConfig } from "@/components/episode/SmartVideoConfigDialog";
 
 import { createKeyframeId, normalizePanelKeyframes, parsePanelKeyframes, serializePanelKeyframes } from "@/lib/panels/keyframes";
+
+type SetEpisode = React.Dispatch<React.SetStateAction<Episode | null>>;
 
 export type AudioSegmentStrategy =
     | "auto"
@@ -40,7 +42,7 @@ interface UseVideoConfigProps {
     panels: Panel[];
     setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
     setOriginalPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
-    setEpisode: React.Dispatch<React.SetStateAction<unknown>>;
+    setEpisode: SetEpisode;
     selectedPanel: Panel | undefined;
     toast: { success: (msg: string) => void; error: (msg: string) => void; info: (msg: string) => void; warning: (msg: string) => void };
     setTaskLastUpdate: React.Dispatch<React.SetStateAction<number>>;

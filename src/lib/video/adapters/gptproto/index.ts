@@ -6,6 +6,10 @@
  * - V3: GPTProto JSON format (4-12s, simpler)
  * - Reverse: Extended format with longer durations (10-25s) and character consistency
  *
+ * Important: Sora 2 models do NOT support start frames (supports_start_frame: false).
+ * The input_reference/images fields are used as reference images for style/character consistency,
+ * NOT to control the first frame of the generated video.
+ *
  * API References:
  * - https://docs.gptproto.com/docs/allapi/OpenAI/sora-2/official-format/
  * - https://docs.gptproto.com/docs/allapi/OpenAI/sora-2/gptproto-format/

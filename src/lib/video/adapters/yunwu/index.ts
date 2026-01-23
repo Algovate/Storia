@@ -141,6 +141,10 @@ async function parseUrlPathImage(urlPath: string, defaultFilename: string): Prom
 
 /**
  * Process reference image with priority: characterReferenceUrl > startImage
+ * 
+ * Note: For Sora models (supports_start_frame: false), all images are used as reference images
+ * for style/character consistency, NOT as start frames to control the first frame of video.
+ * 
  * Returns image buffer and info if successfully processed, null otherwise
  */
 async function processReferenceImage(
@@ -208,6 +212,7 @@ export function createYunwuAdapter(): VideoAdapter {
                     console.log(`[${ADAPTER_NAME}] Using multipart upload${isOpenAIModel ? ' (yunwu-sora-2-openai requires multipart)' : ' (Data URI detected)'}...`);
 
                     // Process reference image with priority: characterReferenceUrl > startImage
+                    // Note: For Sora models, these are reference images (not start frames)
                     // Images are automatically resized to Sora's standard reference size (1280x720)
                     const imageResult = await processReferenceImage(
                         inputs.characterReferenceUrl,

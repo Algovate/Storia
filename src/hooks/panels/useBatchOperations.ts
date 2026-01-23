@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { Panel, Episode } from "@/types/episode";
+import type { Episode, Panel } from "@/types/episode";
 import type { TaskUpdatePayload } from "@/types/socket";
 import { isSpeakableText } from "@/lib/tts/utils";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
@@ -13,16 +13,22 @@ interface VideoConfig {
     bgmMood: string;
 }
 
+type SetEpisode = React.Dispatch<React.SetStateAction<Episode | null>>;
+
+type SetIsGenerating = React.Dispatch<React.SetStateAction<boolean>>;
+
+type SetCurrentGeneratingPanelOrder = React.Dispatch<React.SetStateAction<number | null>>;
+
 interface UseBatchOperationsProps {
     episodeId: string;
     episode: Episode | null;
     skipConsistencyCheck: boolean;
     panels: Panel[];
     setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
-    setEpisode: React.Dispatch<React.SetStateAction<unknown>>;
+    setEpisode: SetEpisode;
     videoConfigs: Map<string, VideoConfig>;
-    setIsGenerating: React.Dispatch<React.SetStateAction<boolean>>;
-    setCurrentGeneratingPanelOrder: React.Dispatch<React.SetStateAction<number | null>>;
+    setIsGenerating: SetIsGenerating;
+    setCurrentGeneratingPanelOrder: SetCurrentGeneratingPanelOrder;
     toast: { success: (msg: string) => void; error: (msg: string) => void; info: (msg: string) => void; warning: (msg: string) => void };
     setTaskLastUpdate?: React.Dispatch<React.SetStateAction<number>>;
 }
@@ -295,6 +301,14 @@ export function useBatchOperations({
         }
     }, [episodeId, setTaskLastUpdate, waitForTask, setPanels]);
 
+    const getSpeakablePanels = useCallback((targetPanels: Panel[]) => {
+        return targetPanels.filter((panel) => {
+            if (panel.narration && isSpeakableText(panel.narration)) return true;
+            if (panel.dialogue && isSpeakableText(panel.dialogue)) return true;
+            return false;
+        });
+    }, []);
+
     // 4. SFX Generation
     const generateSfx = useCallback(async (targetPanels: Panel[]) => {
         let successCount = 0;
@@ -504,6 +518,7 @@ export function useBatchOperations({
             }
         },
         handleTaskUpdate, // For WebSocket integration
+        getSpeakablePanels,
         generateSpeech: generateAudio,
     };
 }

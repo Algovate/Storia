@@ -57,6 +57,12 @@ export interface VideoModelCapabilities extends BaseCapabilities {
     supportsStartFrame: boolean;
     /** Whether the model supports end frame constraint */
     supportsEndFrame: boolean;
+    /** Whether the model supports reference images (for style/character consistency) */
+    supportsReferenceImage?: boolean;
+    /** Whether the model supports multiple reference images */
+    supportsMultipleReferenceImages?: boolean;
+    /** Maximum number of reference images (if supportsMultipleReferenceImages is true) */
+    maxReferenceImages?: number | null;
     /** Minimum video duration in seconds */
     minDuration: number;
     /** Maximum video duration in seconds */
@@ -71,8 +77,6 @@ export interface VideoModelCapabilities extends BaseCapabilities {
     supportsAudio: boolean;
     /** Supported aspect ratios */
     supportedAspectRatios?: string[];
-    /** Whether the model supports character reference */
-    supportsCharacterRef?: boolean;
 }
 
 // =============================================================================

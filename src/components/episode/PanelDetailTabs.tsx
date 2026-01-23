@@ -154,7 +154,7 @@ export function PanelDetailTabs({
     return (
         <div className="flex flex-col h-full bg-background relative">
             {/* Header + Tabs */}
-            <div className="shrink-0 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+            <div className="shrink-0 border-b border-border/60 bg-slate-50/80 backdrop-blur supports-[backdrop-filter]:bg-slate-50/70">
                 <PanelDetailHeader
                     panel={panel}
                     soundDesignSpec={soundDesignSpec}
@@ -185,16 +185,16 @@ export function PanelDetailTabs({
                     </div>
                 )}
 
-                <div className="flex items-center gap-0.5 px-2 pb-1 overflow-x-auto scrollbar-hide">
+                <div className="flex items-center gap-1 px-2 pb-2 overflow-x-auto scrollbar-hide">
                     {tabs.map((tab) => (
                         <button
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id)}
                             className={cn(
-                                "flex-1 flex items-center justify-center gap-1.5 rounded-md border px-1 py-0.5 text-[10px] font-medium transition-all whitespace-nowrap min-w-0 h-6 relative",
+                                "flex-1 flex items-center justify-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-medium transition-all whitespace-nowrap min-w-0 h-7 relative",
                                 activeTab === tab.id
-                                    ? "bg-primary/10 text-primary border-primary/40"
-                                    : "bg-muted/30 text-muted-foreground border-transparent hover:text-foreground hover:bg-muted/60"
+                                    ? "bg-emerald-500/15 text-emerald-700 border-emerald-200"
+                                    : "bg-white/70 text-muted-foreground border-transparent hover:text-foreground hover:bg-white"
                             )}
                             title={tab.label}
                         >

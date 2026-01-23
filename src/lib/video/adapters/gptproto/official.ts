@@ -38,6 +38,9 @@ export async function generateOfficial(
     // Log the prompt being sent
     console.log(`[${config.logPrefix}] Sending prompt:`, prompt.substring(0, 200));
 
+    // Add reference image if available
+    // Note: For Sora models (supports_start_frame: false), input_reference is used as a reference image
+    // for style/character consistency, NOT as a start frame to control the first frame of video
     if (startImage) {
         const imageBlob = await prepareImageBlob(startImage, config.logPrefix);
         if (imageBlob) {

@@ -170,14 +170,14 @@ export default async function AdminTasksPage({
         value: config.getValue(statusCounts),
     }));
 
-    const STATUS_FILTER_OPTIONS = [
-        { label: "全部", value: undefined as const },
-        { label: "等待中", value: "PENDING" as const },
-        { label: "运行中", value: "RUNNING" as const },
-        { label: "成功", value: "SUCCEEDED" as const },
-        { label: "失败", value: "FAILED" as const },
-        { label: "已取消", value: "CANCELLED" as const },
-    ] as const;
+    const STATUS_FILTER_OPTIONS: Array<{ label: string; value?: AsyncTask["status"] }> = [
+        { label: "全部" },
+        { label: "等待中", value: "PENDING" },
+        { label: "运行中", value: "RUNNING" },
+        { label: "成功", value: "SUCCEEDED" },
+        { label: "失败", value: "FAILED" },
+        { label: "已取消", value: "CANCELLED" },
+    ];
 
     const STATUS_COUNT_MAP: Record<string, number> = {
         PENDING: pendingCount,

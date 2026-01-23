@@ -44,7 +44,9 @@ function getVideoCapabilities(modelId: string): Record<string, unknown> {
     return {
         supportsStartFrame: caps.supportsStartFrame,
         supportsEndFrame: caps.supportsEndFrame,
-        supportsCharacterRef: caps.supportsCharacterRef,
+        supportsReferenceImage: caps.supportsReferenceImage,
+        supportsMultipleReferenceImages: caps.supportsMultipleReferenceImages,
+        maxReferenceImages: caps.maxReferenceImages,
         minDuration: caps.minDuration,
         maxDuration: caps.maxDuration,
         supportedDurations: caps.supportedDurations,

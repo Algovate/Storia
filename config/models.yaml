@@ -156,7 +156,9 @@ video_models:
     description: "阿里云通义万相图像转视频模型，支持角色参考，固定5秒时长，适合短视频生成。"
     supports_start_frame: false
     supports_end_frame: false
-    supports_character_ref: true
+    supports_reference_image: true
+    supports_multiple_reference_images: false
+    max_reference_images: 1
     min_duration: 5
     max_duration: 5
     default_duration: 5
@@ -181,7 +183,7 @@ video_models:
     description: "火山引擎Seedance专业视频生成模型，支持起始帧和结束帧控制，4-12秒连续时长，支持音频生成和多宽高比。"
     supports_start_frame: true
     supports_end_frame: true
-    supports_character_ref: false
+    supports_reference_image: false
     min_duration: 4
     max_duration: 12
     default_duration: 5
@@ -204,7 +206,7 @@ video_models:
     description: "火山引擎Seedance 1.0专业版，支持起始帧和结束帧控制，4-10秒连续时长，支持多宽高比，适合中长度视频生成。"
     supports_start_frame: true
     supports_end_frame: true
-    supports_character_ref: false
+    supports_reference_image: false
     min_duration: 4
     max_duration: 10
     default_duration: 5
@@ -227,7 +229,7 @@ video_models:
     description: "火山引擎Seedance快速版，支持起始帧控制，4-6秒连续时长，生成速度快，适合快速视频生成场景。"
     supports_start_frame: true
     supports_end_frame: false
-    supports_character_ref: false
+    supports_reference_image: false
     min_duration: 4
     max_duration: 6
     default_duration: 5
@@ -246,10 +248,12 @@ video_models:
     provider: "openai"
     model_id: "sora-2"
     model_family: "sora2"
-    description: "OpenAI Sora 2视频生成模型，支持起始帧控制，提供4/8/12秒三种时长选择，最高1080p分辨率。"
-    supports_start_frame: true
+    description: "OpenAI Sora 2视频生成模型，支持参考图像，提供4/8/12秒三种时长选择，最高1080p分辨率。"
+    supports_start_frame: false
     supports_end_frame: false
-    supports_character_ref: false
+    supports_reference_image: true
+    supports_multiple_reference_images: false
+    max_reference_images: 1
     min_duration: 4
     max_duration: 12
     default_duration: 8
@@ -275,10 +279,12 @@ video_models:
     provider: "gptproto"
     model_id: "sora-2"
     model_family: "sora2"
-    description: "GPTProto Sora 2视频生成模型，支持起始帧控制，提供4/8/12/15秒时长选择，最高1080p分辨率。"
-    supports_start_frame: true
+    description: "GPTProto Sora 2视频生成模型，支持参考图像，提供4/8/12/15秒时长选择，最高1080p分辨率。"
+    supports_start_frame: false
     supports_end_frame: false
-    supports_character_ref: false
+    supports_reference_image: true
+    supports_multiple_reference_images: false
+    max_reference_images: 1
     min_duration: 4
     max_duration: 15
     default_duration: 8
@@ -304,10 +310,12 @@ video_models:
     provider: "gptproto"
     model_id: "sora-2-pro"
     model_family: "sora2-pro"
-    description: "GPTProto Sora 2专业版，支持起始帧控制，提供4-25秒多种时长选择，最高质量视频生成，适合专业视频制作。"
-    supports_start_frame: true
+    description: "GPTProto Sora 2专业版，支持参考图像，提供4-25秒多种时长选择，最高质量视频生成，适合专业视频制作。"
+    supports_start_frame: false
     supports_end_frame: false
-    supports_character_ref: false
+    supports_reference_image: true
+    supports_multiple_reference_images: false
+    max_reference_images: 1
     min_duration: 4
     max_duration: 25
     default_duration: 12
@@ -335,10 +343,12 @@ video_models:
     provider: "gptproto"
     model_id: "sora-2-reverse"
     model_family: "sora2"
-    description: "GPTProto Sora 2长视频格式，支持起始帧和角色参考，10-15秒时长，适合长视频内容生成。"
-    supports_start_frame: true
+    description: "GPTProto Sora 2长视频格式，支持参考图像和角色参考，10-15秒时长，适合长视频内容生成。"
+    supports_start_frame: false
     supports_end_frame: false
-    supports_character_ref: true
+    supports_reference_image: true
+    supports_multiple_reference_images: false
+    max_reference_images: 1
     min_duration: 10
     max_duration: 15
     default_duration: 12
@@ -361,10 +371,12 @@ video_models:
     provider: "gptproto"
     model_id: "sora-2-pro-reverse"
     model_family: "sora2-pro"
-    description: "GPTProto Sora 2专业长视频版，支持起始帧和角色参考，最长25秒，最高1080p分辨率，适合专业长视频制作。"
-    supports_start_frame: true
+    description: "GPTProto Sora 2专业长视频版，支持参考图像和角色参考，最长25秒，最高1080p分辨率，适合专业长视频制作。"
+    supports_start_frame: false
     supports_end_frame: false
-    supports_character_ref: true
+    supports_reference_image: true
+    supports_multiple_reference_images: false
+    max_reference_images: 1
     min_duration: 10
     max_duration: 25
     default_duration: 15
@@ -392,7 +404,7 @@ video_models:
     description: "本地FFmpeg视频处理工具，支持1-60秒时长，支持多种分辨率和宽高比，适合视频编辑和处理。"
     supports_start_frame: true
     supports_end_frame: false
-    supports_character_ref: false
+    supports_reference_image: false
     min_duration: 1
     max_duration: 60
     default_duration: 5
@@ -413,10 +425,12 @@ video_models:
     provider: "yunwu"
     model_id: "sora-2-all"
     model_family: "sora2"
-    description: "Yunwu Sora 2视频生成模型，支持起始帧控制，提供4秒默认时长，支持4/8/12秒时长，最高1080p分辨率。"
-    supports_start_frame: true
+    description: "Yunwu Sora 2视频生成模型，支持参考图像，提供4秒默认时长，支持4/8/12秒时长，最高1080p分辨率。"
+    supports_start_frame: false
     supports_end_frame: false
-    supports_character_ref: false
+    supports_reference_image: true
+    supports_multiple_reference_images: false
+    max_reference_images: 1
     min_duration: 4
     max_duration: 12
     default_duration: 4
@@ -441,10 +455,12 @@ video_models:
     provider: "yunwu"
     model_id: "sora-2-all"
     model_family: "sora2"
-    description: "Yunwu Sora 2 OpenAI视频生成模型，支持10/15秒时长，默认10秒，支持1280x720和720x1280两种分辨率，默认1280x720。"
-    supports_start_frame: true
+    description: "Yunwu Sora 2 OpenAI视频生成模型，支持参考图像，支持10/15秒时长，默认10秒，支持1280x720和720x1280两种分辨率，默认1280x720。"
+    supports_start_frame: false
     supports_end_frame: false
-    supports_character_ref: false
+    supports_reference_image: true
+    supports_multiple_reference_images: false
+    max_reference_images: 1
     min_duration: 10
     max_duration: 15
     default_duration: 10
@@ -467,10 +483,12 @@ video_models:
     provider: "yunwu"
     model_id: "sora-2-all"
     model_family: "sora2"
-    description: "Yunwu Sora 2 Storyboard视频生成模型，支持多镜头脚本控制，支持最长15秒视频生成。"
-    supports_start_frame: true
+    description: "Yunwu Sora 2 Storyboard视频生成模型，支持参考图像和多镜头脚本控制，支持最长15秒视频生成。"
+    supports_start_frame: false
     supports_end_frame: false
-    supports_character_ref: true
+    supports_reference_image: true
+    supports_multiple_reference_images: false
+    max_reference_images: 1
     min_duration: 4
     max_duration: 15
     default_duration: 15

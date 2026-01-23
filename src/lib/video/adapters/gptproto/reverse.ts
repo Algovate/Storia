@@ -1,6 +1,9 @@
 /**
  * GPTProto Reverse Format Implementation
  * Supports longer videos (10-25s) and character consistency
+ * 
+ * Note: Sora models (supports_start_frame: false) use images as reference images
+ * for style/character consistency, NOT as start frames to control the first frame of video
  */
 
 import { GenerationResult } from '../index';
@@ -34,7 +37,7 @@ export async function generateReverse(
         images: [] as string[],
     };
 
-    // Add start image
+    // Add reference image (for Sora models, this is a reference image, not a start frame)
     if (startImage && startImage.startsWith('http')) {
         (payload.images as string[]).push(startImage);
     }

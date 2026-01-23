@@ -74,18 +74,23 @@ export function PanelDetailHeader({
 
     return (
         <>
-            <div className="px-2 pt-2 pb-1">
+            <div className="px-3 pt-3 pb-2">
                 <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-[10px] text-muted-foreground">分镜</span>
-                        <span className="text-[13px] font-semibold leading-none">#{panel.order + 1}</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-700 text-[11px] font-semibold">
+                            {panel.order + 1}
+                        </div>
+                        <div>
+                            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">分镜详情</div>
+                            <div className="text-sm font-semibold text-foreground truncate">{`分镜 ${panel.order + 1}`}</div>
+                        </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                         {onCollapse && (
                             <button
                                 type="button"
                                 onClick={onCollapse}
-                                className="h-7 w-7 rounded-md border border-border/60 bg-background/70 text-muted-foreground hover:text-foreground hover:bg-background transition-colors flex items-center justify-center"
+                                className="h-7 w-7 rounded-full border border-border/60 bg-white text-muted-foreground hover:text-foreground hover:bg-background transition-colors flex items-center justify-center"
                                 aria-label="收起分镜详情"
                                 title="收起分镜详情"
                             >
@@ -99,7 +104,7 @@ export function PanelDetailHeader({
                 </div>
             </div>
             {(recommendedTotalDuration !== null || recommendedDelta !== null) && (
-                <div className="px-2 pb-1">
+                <div className="px-3 pb-2">
                     <div className="flex flex-wrap items-center gap-1 text-[10px]">
                         {recommendedDelta !== null && (
                             <span className={cn("px-2 py-0.5 rounded-full border flex items-center gap-1", getDeltaBadgeClass(recommendedDelta))}>
@@ -110,8 +115,7 @@ export function PanelDetailHeader({
                         )}
                     </div>
                 </div>
-            )
-            }
+            )}
         </>
     );
 }

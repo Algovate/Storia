@@ -3,7 +3,7 @@
 import { useState, useEffect, use, useMemo } from "react";
 import Link from "next/link";
 import { useToast, LoadingSpinner, Button } from "@/components/ui";
-import { RefreshCw, Sparkles, Library } from "lucide-react";
+import { RefreshCw, Sparkles, Library, ChevronDown, ChevronUp } from "lucide-react";
 import { EpisodeHeader } from "@/components/episode";
 import { TaskQueueMiniBar } from "@/components/episode/TaskQueueMiniBar";
 import { StoryEditor } from "@/components/episode/StoryEditor";
@@ -33,6 +33,7 @@ export default function StoryPage({ params }: StoryPageProps) {
     const [expandedSceneId, setExpandedSceneId] = useState<string | null>(null);
     const [taskLastUpdate, setTaskLastUpdate] = useState<number>(0);
     const [isSyncingSeries, setIsSyncingSeries] = useState(false);
+    const [isStatsCollapsed, setIsStatsCollapsed] = useState(false);
 
 
     // New assets from parsing (for promotion to series)
@@ -134,6 +135,11 @@ export default function StoryPage({ params }: StoryPageProps) {
         },
     });
 
+    const characterCount = characters.characters.length;
+    const sceneCount = scenes.scenes.length;
+    const itemCount = items.items.length;
+    const panelCount = episode?.panels?.length ?? 0;
+
     const handleSyncSeries = async () => {
         if (!episode?.seriesId) {
             toast.error("剧集未关联系列");
@@ -166,80 +172,148 @@ export default function StoryPage({ params }: StoryPageProps) {
 
     if (isLoading) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-background">
-                <LoadingSpinner size="lg" />
+            <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100">
+                <div className="flex flex-col items-center gap-3">
+                    <LoadingSpinner size="lg" />
+                    <span className="text-xs uppercase tracking-[0.35em] text-slate-400">Loading Script</span>
+                </div>
             </div>
         );
     }
 
     return (
         <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
-            <EpisodeHeader
-                episodeId={episodeId}
-                episodeName={episode?.name}
-                seriesId={episode?.series?.id}
-                seriesName={episode?.series?.name}
-                center={
-                    <TaskQueueMiniBar
+            <div className="relative bg-slate-950 text-slate-100">
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.18),_transparent_55%),radial-gradient(circle_at_bottom,_rgba(148,163,184,0.18),_transparent_60%)]" />
+                <div className="absolute left-0 top-0 h-full w-full opacity-60">
+                    <div className="absolute left-[-120px] top-[-120px] h-72 w-72 rounded-full bg-emerald-500/20 blur-3xl" />
+                    <div className="absolute right-[-160px] bottom-[-140px] h-80 w-80 rounded-full bg-slate-500/30 blur-3xl" />
+                </div>
+                <div className="relative">
+                    <EpisodeHeader
                         episodeId={episodeId}
-                        lastUpdate={taskLastUpdate}
-                        id="story-task-queue-mini"
-                        onTaskComplete={(task) => {
-                            // Refresh episode data when a task completes (e.g., character reference image)
-                            if (task.status === 'SUCCEEDED') {
-                                refreshEpisode();
-                            }
-                        }}
-                    />
-                }
-            >
-                {/* Series Actions (moved from Workshop Header) */}
-                <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setIsResourceLibraryOpen(true)}
-                    className="mr-2"
-                >
-                    <Library className="mr-1.5 h-4 w-4" />
-                    资源库
-                </Button>
-                {episode?.seriesId && (
-                    <>
-                        <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={handleSyncSeries}
-                            disabled={isSyncingSeries}
-                        >
-                            <RefreshCw className="mr-1.5 h-4 w-4" />
-                            同步系列
-                        </Button>
-                        <Link href={`/series/${episode.seriesId}`}>
-                            <Button size="sm" variant="outline">
-                                <Sparkles className="mr-1.5 h-4 w-4" />
-                                系列设定
+                        episodeName={episode?.name}
+                        seriesId={episode?.series?.id}
+                        seriesName={episode?.series?.name}
+                        center={
+                            <TaskQueueMiniBar
+                                episodeId={episodeId}
+                                lastUpdate={taskLastUpdate}
+                                id="story-task-queue-mini"
+                                onTaskComplete={(task) => {
+                                    // Refresh episode data when a task completes (e.g., character reference image)
+                                    if (task.status === 'SUCCEEDED') {
+                                        refreshEpisode();
+                                    }
+                                }}
+                            />
+                        }
+                    >
+                        {/* Series Actions (moved from Workshop Header) */}
+                        <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-2 py-1">
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                type="button"
+                                onClick={() => setIsResourceLibraryOpen(true)}
+                                className="text-white hover:bg-white/10"
+                            >
+                                <Library className="mr-1.5 h-4 w-4" />
+                                资源库
                             </Button>
-                        </Link>
-                    </>
-                )}
-            </EpisodeHeader>
+                            {episode?.seriesId && (
+                                <>
+                                    <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        type="button"
+                                        onClick={handleSyncSeries}
+                                        disabled={isSyncingSeries}
+                                    >
+                                        <RefreshCw className="mr-1.5 h-4 w-4" />
+                                        同步系列
+                                    </Button>
+                                    <Link href={`/series/${episode.seriesId}`}>
+                                        <Button size="sm" variant="outline" type="button">
+                                            <Sparkles className="mr-1.5 h-4 w-4" />
+                                            系列设定
+                                        </Button>
+                                    </Link>
+                                </>
+                            )}
+                        </div>
+                    </EpisodeHeader>
+                </div>
+            </div>
 
-            <main className="flex-1 flex overflow-hidden relative">
-                <StoryEditor
-                    storyEditor={storyEditor}
-                    hasParsed={hasParsed}
-                    episodeId={episodeId}
-                    characterCount={characters.characters.length}
-                    sceneCount={scenes.scenes.length}
-                    scenes={scenes}
-                    locations={locations.locations}
-                    onInspectLocation={handleInspectLocation}
-                    onInspectCharacter={handleInspectCharacter}
-                    onInspectItem={handleInspectItem}
-                    characters={characters.characters}
-                    items={items.items}
-                    seriesId={episode?.seriesId || null}
-                />
+            <main className="flex-1 flex overflow-hidden relative bg-slate-950/5">
+                <div className="flex-1 flex flex-col overflow-hidden p-4">
+                    <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-white px-4 py-3 shadow-sm">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <div className="text-xs uppercase tracking-wider text-muted-foreground">剧本工作区</div>
+                                <div className="text-sm font-semibold text-foreground">{episode?.name || "未命名剧集"}</div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <div className="text-xs text-muted-foreground">
+                                    角色 {characterCount} · 场景 {sceneCount}
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsStatsCollapsed(!isStatsCollapsed)}
+                                    className="p-1 hover:bg-muted rounded-md text-muted-foreground hover:text-foreground transition-colors"
+                                    title={isStatsCollapsed ? "展开统计" : "收起统计"}
+                                >
+                                    {isStatsCollapsed ? (
+                                        <ChevronDown className="w-4 h-4" />
+                                    ) : (
+                                        <ChevronUp className="w-4 h-4" />
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+                        {!isStatsCollapsed && (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">资源统计</span>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <div className="flex items-center gap-1.5 rounded-full border border-slate-200/70 bg-slate-50/80 px-2.5 py-1 text-xs text-slate-600">
+                                        <span className="font-semibold text-slate-900">{characterCount}</span>
+                                        角色
+                                    </div>
+                                    <div className="flex items-center gap-1.5 rounded-full border border-emerald-200/70 bg-emerald-50/70 px-2.5 py-1 text-xs text-emerald-700">
+                                        <span className="font-semibold text-emerald-900">{sceneCount}</span>
+                                        场景
+                                    </div>
+                                    <div className="flex items-center gap-1.5 rounded-full border border-sky-200/70 bg-sky-50/70 px-2.5 py-1 text-xs text-sky-700">
+                                        <span className="font-semibold text-sky-900">{panelCount}</span>
+                                        分镜
+                                    </div>
+                                    <div className="flex items-center gap-1.5 rounded-full border border-amber-200/70 bg-amber-50/70 px-2.5 py-1 text-xs text-amber-700">
+                                        <span className="font-semibold text-amber-900">{itemCount}</span>
+                                        道具
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                    <div className="mt-4 flex-1 overflow-hidden rounded-2xl border border-border/60 bg-background shadow-sm">
+                        <StoryEditor
+                            storyEditor={storyEditor}
+                            hasParsed={hasParsed}
+                            episodeId={episodeId}
+                            characterCount={characterCount}
+                            sceneCount={sceneCount}
+                            scenes={scenes}
+                            locations={locations.locations}
+                            onInspectLocation={handleInspectLocation}
+                            onInspectCharacter={handleInspectCharacter}
+                            onInspectItem={handleInspectItem}
+                            characters={characters.characters}
+                            items={items.items}
+                            seriesId={episode?.seriesId || null}
+                        />
+                    </div>
+                </div>
             </main>
 
             <ResourceLibraryDialog

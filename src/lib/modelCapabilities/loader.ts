@@ -5,6 +5,8 @@
  * Server-side only module.
  */
 
+import 'server-only';
+
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import yaml from "js-yaml";
@@ -39,6 +41,9 @@ interface VideoModelYaml {
     model_family?: string;
     supports_start_frame: boolean;
     supports_end_frame: boolean;
+    supports_reference_image?: boolean;
+    supports_multiple_reference_images?: boolean;
+    max_reference_images?: number | null;
     min_duration: number;
     max_duration: number;
     supported_durations: number[] | null;
@@ -46,7 +51,6 @@ interface VideoModelYaml {
     resolutions: string[];
     supports_audio: boolean;
     supported_aspect_ratios: string[] | null;
-    supports_character_ref?: boolean;
 }
 
 interface ImageEditModelYaml {
@@ -283,6 +287,9 @@ function parseVideoCapabilities(yamlConfig: VideoModelYaml): VideoModelCapabilit
         modelFamily: (yamlConfig.model_family || 'other') as VideoModelFamily,
         supportsStartFrame: yamlConfig.supports_start_frame,
         supportsEndFrame: yamlConfig.supports_end_frame,
+        supportsReferenceImage: yamlConfig.supports_reference_image,
+        supportsMultipleReferenceImages: yamlConfig.supports_multiple_reference_images,
+        maxReferenceImages: yamlConfig.max_reference_images,
         minDuration: yamlConfig.min_duration,
         maxDuration: yamlConfig.max_duration,
         supportedDurations: yamlConfig.supported_durations || undefined,
@@ -290,7 +297,6 @@ function parseVideoCapabilities(yamlConfig: VideoModelYaml): VideoModelCapabilit
         resolutions: yamlConfig.resolutions,
         supportsAudio: yamlConfig.supports_audio,
         supportedAspectRatios: yamlConfig.supported_aspect_ratios || undefined,
-        supportsCharacterRef: yamlConfig.supports_character_ref,
     };
 }
 

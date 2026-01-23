@@ -290,6 +290,9 @@ export async function prepareVideoGenerationContext(
     const initialDuration = firstKeyframeSegment ? firstKeyframeSegment.durationSec : durationForSegments;
     const initialEndImageUrl = firstKeyframeSegment?.endImageUrl || undefined;
 
+    // Image selection priority (for reference image or start frame depending on model capabilities):
+    // For Sora models (supports_start_frame: false): used as reference image
+    // For models with supports_start_frame: true: used as start frame (first frame of video)
     // Priority: shotTimelineGridImageUrl > keyframe segment startImageUrl > panel.imageUrl
     const effectiveStartImage = panel.shotTimelineGridImageUrl
         || firstKeyframeSegment?.startImageUrl
@@ -301,8 +304,9 @@ export async function prepareVideoGenerationContext(
         videoDuration: initialDuration,
     };
 
-    // Apply Sora model reference image priority rule:
-    // If using Shot Timeline Grid, clear characterReferenceUrl (Sora only supports one reference image)
+    // Apply reference image priority rule for models that support reference images:
+    // If using Shot Timeline Grid, clear characterReferenceUrl (models typically support only one reference image)
+    // Note: Sora models (supports_start_frame: false) use all images as reference images, not start frames
     if (panel.shotTimelineGridImageUrl) {
         initialPanelInput.characterReferenceUrl = undefined;
     }
@@ -350,6 +354,7 @@ export async function prepareVideoGenerationContext(
 
     // Format the result for Dry Run preview
     // Priority: Use shotTimelineGridImageUrl if available, otherwise fall back to panel.imageUrl
+    // Note: For Sora models (supports_start_frame: false), this is a reference image, not a start frame
     const startImageUrl = panel.shotTimelineGridImageUrl || panelInput.imageUrl;
     const inputs: Record<string, unknown> = {
         imageUrl: startImageUrl,

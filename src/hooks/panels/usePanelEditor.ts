@@ -1,6 +1,10 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { Panel } from "@/types/episode";
+import type { Episode, Panel } from "@/types/episode";
 import { serializePanelForSave } from "@/lib/panels/utils";
+
+type SetEpisode = React.Dispatch<React.SetStateAction<Episode | null>>;
+
+type SetSelectedPanel = (panelId: string | null) => void;
 
 interface UsePanelEditorProps {
     episodeId: string;
@@ -9,9 +13,9 @@ interface UsePanelEditorProps {
     originalPanels: Panel[];
     setOriginalPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
     selectedPanel: Panel | undefined;
-    selectedPanelIndex: number;
-    setSelectedPanelIndex: React.Dispatch<React.SetStateAction<number>>;
-    setEpisode: React.Dispatch<React.SetStateAction<unknown>>;
+    selectedPanelId: string | null;
+    setSelectedPanelId: SetSelectedPanel;
+    setEpisode: SetEpisode;
     toast: { success: (msg: string) => void; error: (msg: string) => void };
 }
 
@@ -22,8 +26,8 @@ export function usePanelEditor({
     originalPanels,
     setOriginalPanels,
     selectedPanel,
-    selectedPanelIndex,
-    setSelectedPanelIndex,
+    selectedPanelId,
+    setSelectedPanelId,
     setEpisode,
     toast,
 }: UsePanelEditorProps) {
@@ -128,8 +132,14 @@ export function usePanelEditor({
                 setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
 
                 // Adjust selected index if needed
-                if (selectedPanelIndex >= updatedPanels.length) {
-                    setSelectedPanelIndex(Math.max(0, updatedPanels.length - 1));
+                if (updatedPanels.length === 0) {
+                    setSelectedPanelId(null);
+                } else if (selectedPanelId) {
+                    const stillExists = updatedPanels.some((panel: Panel) => panel.id === selectedPanelId);
+                    if (!stillExists) {
+                        const fallbackIndex = Math.max(0, updatedPanels.length - 1);
+                        setSelectedPanelId(updatedPanels[fallbackIndex]?.id ?? null);
+                    }
                 }
             }
         } catch (error) {
@@ -138,7 +148,7 @@ export function usePanelEditor({
         } finally {
             setDeletingPanel(null);
         }
-    }, [selectedPanel, episodeId, selectedPanelIndex, setPanels, setOriginalPanels, setEpisode, setSelectedPanelIndex]);
+    }, [selectedPanel, episodeId, selectedPanelId, setPanels, setOriginalPanels, setEpisode, setSelectedPanelId]);
 
     // Reorder panels
     const handleReorderPanels = useCallback(async (newOrder: Panel[]) => {
@@ -164,11 +174,11 @@ export function usePanelEditor({
             setOriginalPanels(JSON.parse(JSON.stringify(newOrder)));
 
             // Adjust selected index if needed
-            const selectedPanelId = selectedPanel?.id;
-            if (selectedPanelId) {
-                const newIndex = newOrder.findIndex((p) => p.id === selectedPanelId);
-                if (newIndex >= 0) {
-                    setSelectedPanelIndex(newIndex);
+            const selectedId = selectedPanel?.id;
+            if (selectedId) {
+                const stillExists = newOrder.some((panel) => panel.id === selectedId);
+                if (!stillExists) {
+                    setSelectedPanelId(newOrder[0]?.id ?? null);
                 }
             }
 
@@ -183,7 +193,7 @@ export function usePanelEditor({
                 setPanels(episodeData.panels || []);
             }
         }
-    }, [episodeId, selectedPanel?.id, setPanels, setOriginalPanels, setSelectedPanelIndex]);
+    }, [episodeId, selectedPanel?.id, setPanels, setOriginalPanels, setSelectedPanelId]);
 
     return {
         // State

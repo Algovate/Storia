@@ -13,7 +13,7 @@ import { ChipSelector } from "@/components/ui/ChipSelector";
 interface CapabilityProps {
     supportsStartFrame?: boolean;
     supportsEndFrame?: boolean;
-    supportsCharacterRef?: boolean;
+    supportsReferenceImage?: boolean;
     supportsAudio?: boolean;
     minDuration?: number;
     maxDuration?: number;
@@ -313,10 +313,10 @@ export default function VideoPlaygroundPage() {
                                             结束帧
                                         </span>
                                     )}
-                                    {caps.supportsCharacterRef && (
+                                    {caps.supportsReferenceImage && (
                                         <span className="inline-flex items-center gap-1 text-[10px] bg-green-500/10 text-green-600 dark:text-green-400 px-2 py-0.5 rounded">
                                             <CheckCircle2 className="h-3 w-3" />
-                                            角色参考
+                                            参考图像
                                         </span>
                                     )}
                                     {caps.supportsAudio && (
@@ -366,9 +366,9 @@ export default function VideoPlaygroundPage() {
                             />
                         )}
 
-                        {caps.supportsCharacterRef && (
+                        {caps.supportsReferenceImage && (
                             <ImageUploader
-                                label="角色参考"
+                                label="参考图像"
                                 value={characterRef}
                                 onChange={setCharacterRef}
                                 onDelete={() => setCharacterRef(null)}

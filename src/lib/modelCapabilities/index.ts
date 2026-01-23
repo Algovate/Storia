@@ -86,8 +86,21 @@ export function supportsEndFrame(modelName: string): boolean {
 /**
  * Check if a video model supports audio generation
  */
-export function supportsAudio(modelName: string): boolean {
+export function supportsAudio(modelName: string | null | undefined): boolean {
+    if (!modelName) return false;
     return getVideoModelCapabilities(modelName).supportsAudio;
+}
+
+/**
+ * Check if a video model supports reference images (for style/character consistency)
+ * 
+ * Note: Reference images are used for style and character consistency, not to control
+ * the first frame of the video (that would be start frames, controlled by supportsStartFrame).
+ */
+export function supportsReferenceImage(modelName: string | null | undefined): boolean {
+    if (!modelName) return false;
+    const caps = getVideoModelCapabilities(modelName);
+    return caps.supportsReferenceImage === true;
 }
 
 /**

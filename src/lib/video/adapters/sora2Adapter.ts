@@ -2,7 +2,10 @@
  * Sora2 Adapter
  *
  * Integration with OpenAI Sora 2 video generation via official OpenAI API.
- * Supports image-to-video generation with first frame constraint.
+ * 
+ * Important: Sora 2 models do NOT support start frames (supports_start_frame: false).
+ * The input_reference field is used as a reference image for style/character consistency,
+ * NOT to control the first frame of the generated video.
  *
  * API Reference: https://platform.openai.com/docs/api-reference/videos
  * 
@@ -97,7 +100,9 @@ export class Sora2Adapter implements VideoAdapter {
 
             const imageInfos: ImageInfo[] = [];
 
-            // Add image reference if available
+            // Add reference image if available
+            // Note: Sora models (supports_start_frame: false) use input_reference as a reference image
+            // for style/character consistency, NOT as a start frame to control the first frame of video
             if (inputs.startImage) {
                 const imageBlob = await this.prepareImageBlob(inputs.startImage);
                 if (imageBlob) {

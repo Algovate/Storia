@@ -137,27 +137,6 @@ export function supportsAudio(model: string | null | undefined): boolean {
     return (AUDIO_SUPPORTED_MODELS as readonly string[]).includes(model);
 }
 
-/**
- * Models that support character reference (consistency)
- * 
- * Note: This is a fallback for client-side code. For server-side code,
- * use getVideoModelCapabilities() from @/lib/modelCapabilities instead.
- */
-const CHARACTER_REF_SUPPORTED_MODELS = [
-    'wan2.6-i2v',
-    'gptproto-sora2-reverse',
-    'gptproto-sora-2-reverse',
-    'gptproto-sora2-pro-reverse',
-    'gptproto-sora-2-pro-reverse',
-] as const;
-
-/**
- * Check if a video model supports character reference
- */
-export function supportsCharacterReference(model: string | null | undefined): boolean {
-    if (!model) return false;
-    return (CHARACTER_REF_SUPPORTED_MODELS as readonly string[]).includes(model);
-}
 
 /**
  * Get the maximum duration supported by a video model

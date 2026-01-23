@@ -24,11 +24,15 @@ export function isSora2ProModel(modelName: string): boolean {
 }
 
 /**
- * Check if a model supports character reference (explicit capability check)
+ * Check if a model supports reference images (for style/character consistency)
+ * 
+ * Note: Reference images are used for style and character consistency, not to control
+ * the first frame of the video (that would be start frames, controlled by supportsStartFrame).
  */
-export function supportsCharacterReference(modelName: string): boolean {
+export function supportsReferenceImage(modelName: string | null | undefined): boolean {
+    if (!modelName) return false;
     const caps = getVideoModelCapabilities(modelName);
-    return caps.supportsCharacterRef === true;
+    return caps.supportsReferenceImage === true;
 }
 
 /**
