@@ -49,11 +49,16 @@ export interface StylePreset {
     color: string;
 }
 
+export interface AudioConfig {
+    enabled: boolean; // Audio features enabled/disabled
+}
+
 export interface AppConfig {
     server: ServerConfig;
     storage: StorageConfig;
     aspect_ratios: AspectRatio[];
     style_presets: StylePreset[];
+    audio?: AudioConfig; // Audio feature toggle
 }
 
 // Providers Config Types

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isAudioEnabled } from "@/lib/config/server";
 import prisma from "@/lib/infra/db";
 import { EpisodeBGMConfig } from "@/types/episode";
 import { SunoAdapter } from "@/lib/adapters/music/sunoAdapter";
@@ -164,6 +165,15 @@ export async function POST(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
+        // Check if audio features are enabled
+        const audioEnabled = await isAudioEnabled();
+        if (!audioEnabled) {
+            return NextResponse.json(
+                { error: "音频功能已禁用，请联系管理员" },
+                { status: 403 }
+            );
+        }
+
         const { id: episodeId } = await params;
         const { mood } = await request.json() as { mood?: string };
 

@@ -160,10 +160,12 @@ video_models:
     supports_multi_shot_narrative: true
     supports_character_video_reference: true
     min_duration: 5
-    max_duration: 5
-    default_duration: 5
+    max_duration: 15
+    default_duration: 10
     supported_durations:
       - 5
+      - 10
+      - 15
     async_generation: true
     resolutions:
       - "720p"

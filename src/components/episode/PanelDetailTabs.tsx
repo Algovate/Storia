@@ -15,6 +15,7 @@ import { ImageTab } from "./panel-detail/ImageTab";
 import { PanelDetailHeader } from "./panel-detail/PanelDetailHeader";
 
 import { usePanelDetailLogic } from "@/hooks/usePanelDetailLogic";
+import { useAudioSettings } from "@/hooks/useAudioSettings";
 
 interface PanelDetailTabsProps {
     panel: Panel;
@@ -102,6 +103,7 @@ export function PanelDetailTabs({
     shotTimelineGridImage,
     singleClipMode,
 }: PanelDetailTabsProps) {
+    const { audioEnabled } = useAudioSettings();
     const [activeTab, setActiveTab] = useState<TabType>("image");
     const [showSavedHint, setShowSavedHint] = useState(false);
     const wasSavingRef = useRef(false);
@@ -143,10 +145,18 @@ export function PanelDetailTabs({
 
     const tabs: { id: TabType; label: string; icon: React.ElementType; isReady?: boolean }[] = [
         { id: "image", label: "画面", icon: Image, isReady: hasImage },
-        { id: "sound", label: "声音", icon: Volume2, isReady: hasAudio || hasSfx },
+        // Only show sound tab when audio is enabled
+        ...(audioEnabled ? [{ id: "sound" as TabType, label: "声音", icon: Volume2, isReady: hasAudio || hasSfx }] : []),
         { id: "video", label: "视频", icon: Video, isReady: hasVideo },
         { id: "info", label: "上下文", icon: Info },
     ];
+
+    // If audio is disabled and we're on the sound tab, switch to image tab
+    useEffect(() => {
+        if (!audioEnabled && activeTab === "sound") {
+            setActiveTab("image");
+        }
+    }, [audioEnabled, activeTab]);
 
     return (
         <div className="flex flex-col h-full bg-background relative">

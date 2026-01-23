@@ -856,3 +856,13 @@ model DirectorAuditLog {
   @@index([type])
   @@index([createdAt])
 }
+
+// System-wide settings (singleton pattern)
+model SystemSettings {
+  id         String   @id @default("system") // Singleton: only one record exists
+  audioEnabled Boolean  @default(true) // Audio features enabled/disabled
+  updatedAt  DateTime @updatedAt
+  updatedBy  String?  // User ID who last updated the settings
+
+  @@map("SystemSettings")
+}

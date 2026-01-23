@@ -13,6 +13,9 @@ import type { BatchProgress, Panel } from "@/types/episode";
 import { EXPORT_FORMATS, type ExportFormat } from "@/lib/config/constants";
 import { useButtonStates } from "@/hooks/panels";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
+import { useAudioSettings } from "@/hooks/useAudioSettings";
+import { AudioGuard } from "@/components/common/AudioGuard";
+import { getSmartAdjustScope, getPlanningScopeDescription } from "@/lib/audio/utils";
 
 export interface ToolbarActionsProps {
     panelsCount: number;
@@ -70,6 +73,7 @@ export function ToolbarActions({
     onExport,
     onBatchEnhanceDetails,
 }: ToolbarActionsProps) {
+    const { audioEnabled } = useAudioSettings();
 
     // Use optimized button states hook
     const buttonStates = useButtonStates({
@@ -184,32 +188,36 @@ export function ToolbarActions({
                             className={toolbarIconButtonClass}
                             onGenerate={handleBatchGenerate}
                         />
-                        {/* Audio */}
-                        <BatchGenerateDropdown
-                            type="audio"
-                            icon={Mic}
-                            label="批量生成配音"
-                            fillLabel="生成缺失配音"
-                            forceLabel={isBatchMode && selectedPanelIds.size > 0 ? `重新生成已选 (${selectedPanelIds.size})` : "重新生成全部"}
-                            disabled={buttonStates.batch.disabled}
-                            reason={buttonStates.batch.reason}
-                            isLoading={isBatchOperating && batchProgress.type === "配音"}
-                            className={toolbarIconButtonClass}
-                            onGenerate={handleBatchGenerate}
-                        />
-                        {/* SFX */}
-                        <BatchGenerateDropdown
-                            type="sfx"
-                            icon={Volume2}
-                            label="批量生成音效"
-                            fillLabel="生成音效"
-                            forceLabel={isBatchMode && selectedPanelIds.size > 0 ? `重新生成已选 (${selectedPanelIds.size})` : "重新生成全部"}
-                            disabled={buttonStates.batch.disabled}
-                            reason={buttonStates.batch.reason}
-                            isLoading={isBatchOperating && batchProgress.type === "音效"}
-                            className={toolbarIconButtonClass}
-                            onGenerate={handleBatchGenerate}
-                        />
+                        {/* Audio - Only show when audio is enabled */}
+                        <AudioGuard>
+                            <BatchGenerateDropdown
+                                type="audio"
+                                icon={Mic}
+                                label="批量生成配音"
+                                fillLabel="生成缺失配音"
+                                forceLabel={isBatchMode && selectedPanelIds.size > 0 ? `重新生成已选 (${selectedPanelIds.size})` : "重新生成全部"}
+                                disabled={buttonStates.batch.disabled}
+                                reason={buttonStates.batch.reason}
+                                isLoading={isBatchOperating && batchProgress.type === "配音"}
+                                className={toolbarIconButtonClass}
+                                onGenerate={handleBatchGenerate}
+                            />
+                        </AudioGuard>
+                        {/* SFX - Only show when audio is enabled */}
+                        <AudioGuard>
+                            <BatchGenerateDropdown
+                                type="sfx"
+                                icon={Volume2}
+                                label="批量生成音效"
+                                fillLabel="生成音效"
+                                forceLabel={isBatchMode && selectedPanelIds.size > 0 ? `重新生成已选 (${selectedPanelIds.size})` : "重新生成全部"}
+                                disabled={buttonStates.batch.disabled}
+                                reason={buttonStates.batch.reason}
+                                isLoading={isBatchOperating && batchProgress.type === "音效"}
+                                className={toolbarIconButtonClass}
+                                onGenerate={handleBatchGenerate}
+                            />
+                        </AudioGuard>
                         {/* Video */}
                         <BatchGenerateDropdown
                             type="video"
@@ -265,26 +273,32 @@ export function ToolbarActions({
                                     <span className="text-[10px] text-muted-foreground">镜头 / 时长 / 转场</span>
                                 </div>
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => onSmartVideoAdjust("all")}>
+                            <DropdownMenuItem 
+                                onClick={() => onSmartVideoAdjust(getSmartAdjustScope(audioEnabled, "all"))}
+                            >
                                 <div className="flex flex-col gap-0.5">
                                     <span>策划全片</span>
-                                    <span className="text-[10px] text-muted-foreground">画面 + 声音规划</span>
+                                    <span className="text-[10px] text-muted-foreground">
+                                        {getPlanningScopeDescription(getSmartAdjustScope(audioEnabled, "all"), audioEnabled)}
+                                    </span>
                                 </div>
                             </DropdownMenuItem>
 
-                            <DropdownMenuSeparator />
+                            {/* Group 2: Production (Auto Generate) - Only show when audio is enabled */}
+                            <AudioGuard>
+                                <DropdownMenuSeparator />
 
-                            {/* Group 2: Production (Auto Generate) */}
-                            <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground/70 flex items-center gap-1.5">
-                                <Sparkles className="h-3 w-3" />
-                                智能生成 (生产)
-                            </div>
-                            <DropdownMenuItem onClick={() => onSmartVideoAdjust("audio")}>
-                                <div className="flex flex-col gap-0.5">
-                                    <span>自动配乐</span>
-                                    <span className="text-[10px] text-muted-foreground">分析并生成BGM</span>
+                                <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground/70 flex items-center gap-1.5">
+                                    <Sparkles className="h-3 w-3" />
+                                    智能生成 (生产)
                                 </div>
-                            </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => onSmartVideoAdjust("audio")}>
+                                    <div className="flex flex-col gap-0.5">
+                                        <span>自动配乐</span>
+                                        <span className="text-[10px] text-muted-foreground">分析并生成BGM</span>
+                                    </div>
+                                </DropdownMenuItem>
+                            </AudioGuard>
 
 
                         </DropdownMenuContent>

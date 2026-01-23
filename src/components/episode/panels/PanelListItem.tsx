@@ -4,6 +4,7 @@ import Image from "next/image";
 import { cn } from "@/lib/infra/utils";
 import type { Panel, Character, EpisodeItem, Scene, EpisodeLocation } from "@/types/episode";
 import { ImageIcon, Mic, Video, Volume2, Clock, User, Package, MapPin, Film } from "lucide-react";
+import { useAudioSettings } from "@/hooks/useAudioSettings";
 
 interface PanelListItemProps {
     panel: Panel & { scene?: (Scene & { episodeLocation?: EpisodeLocation | null }) | null };
@@ -28,6 +29,7 @@ export function PanelListItem({
     onInspectCharacter,
     onInspectItem
 }: PanelListItemProps) {
+    const { audioEnabled } = useAudioSettings();
     // Determine aspect ratio for the thumbnail container
     const ratio = aspectRatio.includes(":") ? aspectRatio.replace(":", "/") : aspectRatio;
 
@@ -243,12 +245,17 @@ export function PanelListItem({
                         <div className={cn("p-1 rounded bg-muted/50", hasImage && "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400")}>
                             <ImageIcon className="h-3 w-3" />
                         </div>
-                        <div className={cn("p-1 rounded bg-muted/50", hasAudio && "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400")}>
-                            <Mic className="h-3 w-3" />
-                        </div>
-                        <div className={cn("p-1 rounded bg-muted/50", hasSfx && "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400")}>
-                            <Volume2 className="h-3 w-3" />
-                        </div>
+                        {/* Audio indicators - Only show when audio is enabled */}
+                        {audioEnabled && (
+                            <>
+                                <div className={cn("p-1 rounded bg-muted/50", hasAudio && "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400")}>
+                                    <Mic className="h-3 w-3" />
+                                </div>
+                                <div className={cn("p-1 rounded bg-muted/50", hasSfx && "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400")}>
+                                    <Volume2 className="h-3 w-3" />
+                                </div>
+                            </>
+                        )}
                         <div className={cn("p-1 rounded bg-muted/50", hasVideo && "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400")}>
                             <Video className="h-3 w-3" />
                         </div>

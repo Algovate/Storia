@@ -6,6 +6,7 @@ import {
     Sparkles, Volume2, ImageIcon, Trash2, GripVertical, Edit2, Play, Eye, EyeOff
 } from "lucide-react";
 import type { Panel } from "@/types/episode";
+import { useAudioSettings } from "@/hooks/useAudioSettings";
 
 interface FloatingMediaToolbarProps {
     panel: Panel;
@@ -78,6 +79,8 @@ export function FloatingMediaToolbar({
     handleDryRun,
     onOpenScriptEditor
 }: FloatingMediaToolbarProps) {
+    const { audioEnabled } = useAudioSettings();
+    
     if (!panel.imageUrl) return null;
 
     return (
@@ -139,54 +142,58 @@ export function FloatingMediaToolbar({
                 </>
             )}
 
-            {/* Audio Control */}
-            {resolvedAudioUrl ? (
-                <div className="flex items-center">
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 rounded-full text-white hover:bg-white/20 hover:text-white"
-                        onClick={() => {
-                            if (!resolvedAudioUrl) return;
-                            const audio = new Audio(resolvedAudioUrl);
-                            audio.play();
-                        }}
-                        title="播放配音"
-                    >
-                        <Volume2 className="h-4 w-4 fill-current" />
-                    </Button>
-                    <div className="h-4 w-[1px] bg-white/20 mx-1" />
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
-                        onClick={onGenerateAudio}
-                        disabled={generatingAudioPanel === panel.id}
-                        title="重新生成配音"
-                    >
-                        {generatingAudioPanel === panel.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                            <RotateCcw className="h-3.5 w-3.5" />
-                        )}
-                    </Button>
-                </div>
-            ) : (
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 rounded-full text-white hover:bg-white/20 hover:text-white"
-                    onClick={onGenerateAudio}
-                    disabled={generatingAudioPanel === panel.id}
-                    title="生成配音"
-                    aria-label="生成配音"
-                >
-                    {generatingAudioPanel === panel.id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            {/* Audio Control - Only show when audio is enabled */}
+            {audioEnabled && (
+                <>
+                    {resolvedAudioUrl ? (
+                        <div className="flex items-center">
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 rounded-full text-white hover:bg-white/20 hover:text-white"
+                                onClick={() => {
+                                    if (!resolvedAudioUrl) return;
+                                    const audio = new Audio(resolvedAudioUrl);
+                                    audio.play();
+                                }}
+                                title="播放配音"
+                            >
+                                <Volume2 className="h-4 w-4 fill-current" />
+                            </Button>
+                            <div className="h-4 w-[1px] bg-white/20 mx-1" />
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
+                                onClick={onGenerateAudio}
+                                disabled={generatingAudioPanel === panel.id}
+                                title="重新生成配音"
+                            >
+                                {generatingAudioPanel === panel.id ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                    <RotateCcw className="h-3.5 w-3.5" />
+                                )}
+                            </Button>
+                        </div>
                     ) : (
-                        <Music className="h-3.5 w-3.5" />
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 rounded-full text-white hover:bg-white/20 hover:text-white"
+                            onClick={onGenerateAudio}
+                            disabled={generatingAudioPanel === panel.id}
+                            title="生成配音"
+                            aria-label="生成配音"
+                        >
+                            {generatingAudioPanel === panel.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                                <Music className="h-3.5 w-3.5" />
+                            )}
+                        </Button>
                     )}
-                </Button>
+                </>
             )}
 
             <Button

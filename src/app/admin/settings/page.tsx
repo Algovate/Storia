@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Separator } from "@/components/ui/separator";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Switch } from "@/components/ui/switch";
 import {
     Settings2,
     Server,
@@ -19,9 +20,12 @@ import {
     Database,
     Cloud,
     Copy,
+    Volume2,
+    Power,
 } from "lucide-react";
 import { formatCommitDate } from "@/lib/utils/gitInfo";
 import { useAdminConfig } from "@/hooks/useAdminConfig";
+import { useAudioSettings } from "@/hooks/useAudioSettings";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 
 interface InfoItemProps {
@@ -200,6 +204,12 @@ export default function AdminSettingsPage() {
                     >
                         <Cloud className="h-4 w-4 mr-2" />
                         服务商                    </TabsTrigger>
+                    <TabsTrigger
+                        value="features"
+                        className="data-[state=active]:bg-background data-[state=active]:shadow-sm px-4"
+                    >
+                        <Power className="h-4 w-4 mr-2" />
+                        功能开关                    </TabsTrigger>
                 </TabsList>
 
                 {/* Overview Tab */}
@@ -325,7 +335,93 @@ export default function AdminSettingsPage() {
                 <TabsContent value="providers" className="mt-6 space-y-4">
                     <ConfigSection title="服务商配置" data={providersConfig} icon={Cloud} />
                 </TabsContent>
+
+                {/* Features Tab */}
+                <TabsContent value="features" className="mt-6 space-y-4">
+                    <FeatureToggleSection />
+                </TabsContent>
             </Tabs>
         </div>
+    );
+}
+
+function FeatureToggleSection() {
+    const { audioEnabled, isLoading, error, source, toggleAudio } = useAudioSettings();
+
+    if (isLoading) {
+        return (
+            <Card>
+                <CardContent className="pt-6">
+                    <LoadingSpinner size="sm" text="加载功能设置..." />
+                </CardContent>
+            </Card>
+        );
+    }
+
+    return (
+        <Card className="shadow-sm">
+            <CardHeader>
+                <div className="flex items-center gap-2">
+                    <div className="p-2 rounded-lg bg-primary/10">
+                        <Power className="h-5 w-5 text-primary" />
+                    </div>
+                    <div>
+                        <CardTitle className="text-base">功能开关</CardTitle>
+                        <CardDescription className="text-xs mt-0.5">
+                            控制系统功能的启用和禁用
+                        </CardDescription>
+                    </div>
+                </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                {error && (
+                    <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-sm text-destructive">
+                        {error}
+                    </div>
+                )}
+
+                {/* Audio Feature Toggle */}
+                <div className="space-y-2">
+                    <div className="flex items-center justify-between p-4 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
+                        <div className="flex items-center gap-3">
+                            <div className="p-2 rounded-md bg-background border">
+                                <Volume2 className="h-4 w-4 text-muted-foreground" />
+                            </div>
+                            <div>
+                                <div className="text-sm font-medium">音频功能</div>
+                                <div className="text-xs text-muted-foreground mt-0.5">
+                                    控制所有音频相关功能（BGM、TTS、音效生成和播放）
+                                    <br />
+                                    <span className="text-[10px]">
+                                        文本输入和字幕功能不受影响
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <Badge variant={source === "database" ? "default" : "outline"} className="text-xs">
+                                {source === "database" ? "数据库" : "配置文件"}
+                            </Badge>
+                            <Switch
+                                checked={audioEnabled}
+                                onCheckedChange={toggleAudio}
+                            />
+                        </div>
+                    </div>
+
+                    {!audioEnabled && (
+                        <div className="p-3 rounded-lg bg-muted/50 border border-border text-xs text-muted-foreground">
+                            <div className="font-medium mb-1">当前状态：已禁用</div>
+                            <ul className="list-disc list-inside space-y-0.5 ml-2">
+                                <li>音频生成功能（TTS、BGM、音效）已禁用</li>
+                                <li>音频播放功能已禁用</li>
+                                <li>对话和旁白文本输入功能正常</li>
+                                <li>字幕生成和显示功能正常</li>
+                            </ul>
+                        </div>
+                    )}
+                </div>
+            </CardContent>
+        </Card>
     );
 }

@@ -6,6 +6,9 @@ import {
     Music, Video, RotateCcw, CheckSquare, Square, Trash2 as TrashIcon, ChevronDown
 } from "lucide-react";
 import type { Panel } from "@/types/episode";
+import { useAudioSettings } from "@/hooks/useAudioSettings";
+import { AudioGuard } from "@/components/common/AudioGuard";
+import { getSmartAdjustScope, getSmartAdjustScopeLabel } from "@/lib/audio/utils";
 
 interface GenerationToolbarProps {
     // State
@@ -47,6 +50,7 @@ export function GenerationToolbar({
     onToggleSelectAll,
     onBatchDelete,
 }: GenerationToolbarProps) {
+    const { audioEnabled } = useAudioSettings();
     if (panels.length === 0) return null;
 
     return (
@@ -139,15 +143,18 @@ export function GenerationToolbar({
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => onSmartVideoAdjust("all")}>
-                        全部（画面 + 音频）
+                    <DropdownMenuItem onClick={() => onSmartVideoAdjust(getSmartAdjustScope(audioEnabled, "all"))}>
+                        {getSmartAdjustScopeLabel(getSmartAdjustScope(audioEnabled, "all"), audioEnabled)}
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => onSmartVideoAdjust("video")}>
                         仅画面（镜头/时长/转场）
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => onSmartVideoAdjust("audio")}>
-                        仅音频（配音/配乐/音效）
-                    </DropdownMenuItem>
+                    {/* Only show audio option when audio is enabled */}
+                    <AudioGuard>
+                        <DropdownMenuItem onClick={() => onSmartVideoAdjust("audio")}>
+                            仅音频（配音/配乐/音效）
+                        </DropdownMenuItem>
+                    </AudioGuard>
                 </DropdownMenuContent>
             </DropdownMenu>
 

@@ -9,6 +9,7 @@
 
 import * as path from "node:path";
 import { getAppConfig } from "./loader";
+import prisma from "@/lib/infra/db";
 
 export {
     // Config getters (server-side only)
@@ -120,4 +121,71 @@ export function getStorageAudioAbsolutePath(): string {
  */
 export function getStorageExportsAbsolutePath(): string {
     return path.join(process.cwd(), getStorageExportsPath());
+}
+
+// =============================================================================
+// System Settings
+// =============================================================================
+
+/**
+ * Get system settings from database
+ * Returns null if settings don't exist (shouldn't happen after migration)
+ */
+export async function getSystemSettings(): Promise<{ audioEnabled: boolean; updatedAt: Date; updatedBy: string | null } | null> {
+    try {
+        const settings = await prisma.systemSettings.findUnique({
+            where: { id: "system" },
+        });
+        return settings;
+    } catch (error) {
+        console.error("[SystemSettings] Failed to load system settings:", error);
+        return null;
+    }
+}
+
+/**
+ * Check if audio features are enabled
+ * Priority: Database settings > Config file default
+ * @returns true if audio is enabled, false otherwise
+ */
+export async function isAudioEnabled(): Promise<boolean> {
+    try {
+        // Try to get from database first
+        const dbSettings = await getSystemSettings();
+        if (dbSettings !== null) {
+            return dbSettings.audioEnabled;
+        }
+
+        // Fallback to config file
+        const appConfig = getAppConfig();
+        return appConfig.audio?.enabled ?? true; // Default to true if not specified
+    } catch (error) {
+        console.error("[SystemSettings] Failed to check audio enabled status:", error);
+        // On error, default to enabled to avoid breaking existing functionality
+        return true;
+    }
+}
+
+/**
+ * Update system settings (admin only)
+ */
+export async function updateSystemSettings(data: { audioEnabled?: boolean; updatedBy?: string }): Promise<void> {
+    try {
+        await prisma.systemSettings.upsert({
+            where: { id: "system" },
+            update: {
+                audioEnabled: data.audioEnabled,
+                updatedBy: data.updatedBy,
+                updatedAt: new Date(),
+            },
+            create: {
+                id: "system",
+                audioEnabled: data.audioEnabled ?? true,
+                updatedBy: data.updatedBy,
+            },
+        });
+    } catch (error) {
+        console.error("[SystemSettings] Failed to update system settings:", error);
+        throw error;
+    }
 }

@@ -15,6 +15,7 @@ import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/vid
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 import { normalizeMediaUrl } from "@/lib/utils/pathUtils";
 import { DryRunDialog } from "@/components/common/DryRunDialog";
+import { AudioStatusBadge } from "@/components/common/AudioStatusBadge";
 
 interface PanelPreviewCardProps {
     // Panel data
@@ -476,22 +477,8 @@ export function PanelPreviewCard({
                         <ImageIcon className="h-3 w-3" />
                         <span className="text-[10px]">图</span>
                     </Badge>
-                    <Badge
-                        variant="secondary"
-                        className={`border gap-1 hover:text-white ${hasAudio ? "bg-purple-600 text-white border-purple-400/60 hover:bg-purple-600" : "bg-black/80 text-white/70 border-white/20 hover:bg-black/80"}`}
-                        title={hasAudio ? "已生成配音" : "未生成配音"}
-                    >
-                        <Music className="h-3 w-3" />
-                        <span className="text-[10px]">音</span>
-                    </Badge>
-                    <Badge
-                        variant="secondary"
-                        className={`border gap-1 hover:text-white ${hasSfx ? "bg-amber-600 text-white border-amber-400/60 hover:bg-amber-600" : "bg-black/80 text-white/70 border-white/20 hover:bg-black/80"}`}
-                        title={hasSfx ? "已生成音效" : "未生成音效"}
-                    >
-                        <Volume2 className="h-3 w-3" />
-                        <span className="text-[10px]">效</span>
-                    </Badge>
+                    {/* Audio status badges - Automatically hidden when audio is disabled */}
+                    <AudioStatusBadge hasAudio={hasAudio} hasSfx={hasSfx} />
                     <Badge
                         variant="secondary"
                         className={`border gap-1 hover:text-white ${hasVideo ? "bg-green-600 text-white border-green-400/60 hover:bg-green-600" : "bg-black/80 text-white/70 border-white/20 hover:bg-black/80"}`}

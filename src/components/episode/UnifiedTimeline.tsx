@@ -10,6 +10,7 @@ import { TimelineConnector } from "@/components/episode/unified-timeline/Timelin
 import { BGM_LIBRARY } from "@/lib/audio/bgm/library";
 import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { Play, Square, Volume2 } from "lucide-react";
+import { useAudioSettings } from "@/hooks/useAudioSettings";
 
 const MIN_PANEL_WIDTH = 64;
 const MIN_SEGMENT_WIDTH = 12;
@@ -62,6 +63,7 @@ export function UnifiedTimeline({
     audioDirectorPlan,
     videoModel,
 }: UnifiedTimelineProps) {
+    const { audioEnabled } = useAudioSettings();
     const containerRef = useRef<HTMLDivElement>(null);
     const selectedItemRef = useRef<HTMLDivElement>(null);
     const dragStartIndex = useRef<number | null>(null);
@@ -83,6 +85,11 @@ export function UnifiedTimeline({
 
     const handlePlayPreview = (segment: any, e: React.MouseEvent) => {
         e.stopPropagation();
+
+        // Disable preview if audio is disabled
+        if (!audioEnabled) {
+            return;
+        }
 
         // If playing this segment, stop it
         if (playingSegmentId === segment.segmentId) {
@@ -291,21 +298,23 @@ export function UnifiedTimeline({
                                     onClick={() => onSelect(segment.startIndex)}
                                     aria-label={`跳转到分段起点 #${segment.startIndex + 1}`}
                                 >
-                                    {/* Playback Control (Only visible on hover or when playing) */}
-                                    <button
-                                        onClick={(e) => handlePlayPreview(segment, e)}
-                                        className={cn(
-                                            "w-4 h-4 rounded-full bg-black/10 hover:bg-black/20 flex items-center justify-center transition-opacity",
-                                            isPlaying ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                                        )}
-                                        title={isPlaying ? "停止试听" : "试听配乐"}
-                                    >
-                                        {isPlaying ? (
-                                            <Square className="w-2 h-2 fill-current" />
-                                        ) : (
-                                            <Play className="w-2 h-2 fill-current ml-0.5" />
-                                        )}
-                                    </button>
+                                    {/* Playback Control (Only visible when audio is enabled) */}
+                                    {audioEnabled && (
+                                        <button
+                                            onClick={(e) => handlePlayPreview(segment, e)}
+                                            className={cn(
+                                                "w-4 h-4 rounded-full bg-black/10 hover:bg-black/20 flex items-center justify-center transition-opacity",
+                                                isPlaying ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                                            )}
+                                            title={isPlaying ? "停止试听" : "试听配乐"}
+                                        >
+                                            {isPlaying ? (
+                                                <Square className="w-2 h-2 fill-current" />
+                                            ) : (
+                                                <Play className="w-2 h-2 fill-current ml-0.5" />
+                                            )}
+                                        </button>
+                                    )}
 
                                     <span className="truncate">
                                         {MOOD_LABELS[segment.mood]?.label ?? segment.mood}

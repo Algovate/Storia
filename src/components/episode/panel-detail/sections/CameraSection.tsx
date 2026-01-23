@@ -53,7 +53,7 @@ export function CameraSection({
                                 key={angle.value}
                                 onClick={() => onPanelChange("cameraAngle", angle.value)}
                                 className={cn(
-                                    "flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm text-[10px] font-medium transition-all border text-left",
+                                    "flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm text-[10px] font-medium transition-all border text-left min-w-0 max-w-full",
                                     isSelected
                                         ? "bg-primary/10 border-primary/30 text-primary"
                                         : "bg-background border-border/50 hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -61,7 +61,7 @@ export function CameraSection({
                                 title={angle.description}
                             >
                                 <span className="shrink-0 scale-75">{angle.icon}</span>
-                                <span className="truncate">{angle.label}</span>
+                                <span className="truncate min-w-0">{angle.label}</span>
                             </button>
                         );
                     })}

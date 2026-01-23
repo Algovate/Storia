@@ -1,4 +1,5 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { isAudioEnabled } from "@/lib/config/server";
 import prisma from "@/lib/infra/db";
 import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
 import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
@@ -46,6 +47,15 @@ export async function POST(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
+        // Check if audio features are enabled
+        const audioEnabled = await isAudioEnabled();
+        if (!audioEnabled) {
+            return NextResponse.json(
+                { error: "音频功能已禁用，请联系管理员" },
+                { status: 403 }
+            );
+        }
+
         const episodeId = await getEpisodeId(params);
         const body = await request.json();
         const { panelIds, skipExisting } = batchGenerateSchema.parse(body);

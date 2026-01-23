@@ -10,6 +10,7 @@ import Image from "next/image";
 import type { Panel, SoundDesignSpec } from "@/types/episode";
 import { BGM_LIBRARY, SFX_LIBRARY } from "@/lib/audio/bgm/library";
 import { AudioTimelineEditor } from "@/components/episode/audio/AudioTimelineEditor";
+import { useAudioSettings } from "@/hooks/useAudioSettings";
 
 interface PanelEditCardProps {
     panel: Panel;
@@ -34,6 +35,7 @@ export function PanelEditCard({
     onChange,
     onAIPlan,
 }: PanelEditCardProps) {
+    const { audioEnabled } = useAudioSettings();
     const cameraLabel = CAMERA_TYPES.find((c) => c.value === panel.cameraType)?.label;
     const emotionData = EMOTIONS.find((e) => e.value === panel.emotion);
 
@@ -380,8 +382,8 @@ export function PanelEditCard({
                             )}
                         </div>
 
-                        {/* Audio Badge in View Mode */}
-                        {(panel.soundDesignSpec) && (
+                        {/* Audio Badge in View Mode - Only show when audio is enabled */}
+                        {audioEnabled && (panel.soundDesignSpec) && (
                             <div className="mt-2 pt-2 border-t border-border/50 flex gap-1 items-center">
                                 <Music className="h-3 w-3 text-muted-foreground" />
                                 <span className="text-[10px] text-muted-foreground truncate max-w-[150px]">
