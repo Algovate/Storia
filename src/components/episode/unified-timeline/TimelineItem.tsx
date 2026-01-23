@@ -27,6 +27,7 @@ interface TimelineItemProps {
     isBatchSelected?: boolean;
     onSelect: () => void;
     onToggleSelect?: (e: React.MouseEvent) => void;
+    onDoubleClick?: () => void; // For switching panel in batch mode
     // Drag & Drop
     draggable?: boolean;
     onDragStart?: () => void;
@@ -47,6 +48,7 @@ export function TimelineItem({
     isBatchSelected,
     onSelect,
     onToggleSelect,
+    onDoubleClick,
     draggable,
     onDragStart,
     onDragOver,
@@ -96,6 +98,13 @@ export function TimelineItem({
                     onToggleSelect(e);
                 } else {
                     onSelect();
+                }
+            }}
+            onDoubleClick={(e) => {
+                // In batch mode, double-click switches to the panel
+                if (isBatchMode && onDoubleClick) {
+                    e.stopPropagation();
+                    onDoubleClick();
                 }
             }}
             className={cn(

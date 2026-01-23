@@ -1,6 +1,6 @@
 "use client";
 
-import { Type, Camera, Sparkles, Settings2 } from "lucide-react";
+import { Type, Camera, Sparkles } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import {
     Accordion,
@@ -15,7 +15,6 @@ import { CinematicSection } from "./sections/CinematicSection";
 import { CameraSection } from "./sections/CameraSection";
 import { AtmosphereSection } from "./sections/AtmosphereSection";
 import { FxSection } from "./sections/FxSection";
-import { AdvancedSection } from "./sections/AdvancedSection";
 import { isFxEnabled } from "@/lib/fx/utils";
 
 interface ImageTabProps {
@@ -81,19 +80,6 @@ export function ImageTab({
                         <AtmosphereSection panel={panel} onPanelChange={onPanelChange} />
                         <div className="mx-1 h-px bg-border/40" />
                         <FxSection panel={panel} onPanelChange={onPanelChange} />
-                    </AccordionContent>
-                </AccordionItem>
-
-                {/* 4. Advanced */}
-                <AccordionItem value="advanced" className="border rounded-md bg-muted/20 px-2 data-[state=open]:pb-2">
-                    <AccordionTrigger className="py-2 text-xs hover:no-underline text-muted-foreground/80">
-                        <div className="flex items-center gap-2">
-                            <Settings2 className="h-3.5 w-3.5" />
-                            <span>高级设置</span>
-                        </div>
-                    </AccordionTrigger>
-                    <AccordionContent className="pb-0">
-                        <AdvancedSection panel={panel} onPanelChange={onPanelChange} />
                     </AccordionContent>
                 </AccordionItem>
             </Accordion>

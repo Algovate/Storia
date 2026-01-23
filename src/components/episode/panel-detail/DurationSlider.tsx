@@ -11,6 +11,7 @@ interface DurationSliderProps {
     disabled?: boolean;
     durationLocked?: boolean;
     modelMaxDuration?: number;
+    modelMinDuration?: number;
     onDurationChange?: (value: number) => void;
     onDurationLockedChange?: (locked: boolean) => void;
     singleClipMode?: boolean;
@@ -24,6 +25,7 @@ export function DurationSlider({
     disabled,
     durationLocked,
     modelMaxDuration,
+    modelMinDuration,
     onDurationChange,
     onDurationLockedChange,
     singleClipMode,
@@ -32,10 +34,10 @@ export function DurationSlider({
 }: DurationSliderProps) {
     const showHint = !singleClipMode && duration >= 30;
     
-    // Slider configuration constants
-    const sliderMin = 1;
+    // Slider configuration constants - use model min if provided, otherwise default to 1
+    const sliderMin = modelMinDuration && modelMinDuration > 0 ? modelMinDuration : 1;
     const sliderMax = 60;
-    const sliderRange = sliderMax - sliderMin; // 59
+    const sliderRange = sliderMax - sliderMin;
     
     // Unified helper function to calculate position percentage for any duration value
     // Formula: position = (value - sliderMin) / sliderRange * 100%
@@ -71,12 +73,24 @@ export function DurationSlider({
     // Note: Slider allows values up to sliderMax (60s), but we snap/clamp to modelMaxDuration if needed
     const targetValue = allowedDurations && allowedDurations.length > 0
         ? snapToAllowed(rawValue)
-        : modelMaxDuration 
-            ? Math.min(rawValue, modelMaxDuration)
-            : rawValue;
+        : (() => {
+            let val = rawValue;
+            if (modelMinDuration && modelMinDuration > 0) {
+                val = Math.max(val, modelMinDuration);
+            }
+            if (modelMaxDuration) {
+                val = Math.min(val, modelMaxDuration);
+            }
+            return val;
+        })();
 
     const handleValueChange = (vals: number[]) => {
         let val = vals[0];
+        
+        // Clamp to min duration first
+        if (modelMinDuration && modelMinDuration > 0) {
+            val = Math.max(val, modelMinDuration);
+        }
         
         // Always snap discrete durations to nearest allowed value
         // This ensures frontend display matches backend generation
@@ -114,7 +128,7 @@ export function DurationSlider({
                 {/* Middle: Slider */}
                 <div className={cn("relative", inline ? "flex-1 min-w-[150px]" : "flex-1 relative min-w-[200px]")}>
                     <Slider
-                        min={1}
+                        min={sliderMin}
                         max={sliderMax}
                         step={0.5}
                         value={[duration]}
@@ -249,6 +263,19 @@ export function DurationSlider({
                     {allowedDurations.map(d => (
                         <span key={d} className="font-medium">{d}s</span>
                     ))}
+                </div>
+            )}
+            
+            {/* Model capability hints */}
+            {!inline && (modelMinDuration || modelMaxDuration) && (
+                <div className="text-[9px] text-muted-foreground/70 mt-1 px-2">
+                    {modelMinDuration && modelMinDuration > 1 && (
+                        <span>最小时长: {modelMinDuration}s</span>
+                    )}
+                    {modelMinDuration && modelMinDuration > 1 && modelMaxDuration && <span className="mx-1">•</span>}
+                    {modelMaxDuration && (
+                        <span>最大时长: {modelMaxDuration}s</span>
+                    )}
                 </div>
             )}
 

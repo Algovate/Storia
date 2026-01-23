@@ -58,6 +58,7 @@ export function PanelTimelineSection({
     }, [videoModel, videoModels]);
     
     const modelMaxDuration = modelCapabilities?.maxDuration;
+    const modelMinDuration = modelCapabilities?.minDuration;
     const allowedDurations = modelCapabilities?.supportedDurations ?? null;
     
     // Check if target duration exceeds model limit in single clip mode
@@ -96,6 +97,7 @@ export function PanelTimelineSection({
                             disabled={!!panel.durationLocked}
                             durationLocked={!!panel.durationLocked}
                             modelMaxDuration={modelMaxDuration}
+                            modelMinDuration={modelMinDuration}
                             onDurationChange={(value) => onVideoConfigChange?.("duration", value)}
                             onDurationLockedChange={(checked) => onVideoConfigChange?.("durationLocked", checked)}
                             singleClipMode={singleClipMode}

@@ -1,5 +1,6 @@
-import { useState, useMemo, useEffect } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { useState, useMemo, useEffect, useRef } from "react";
+import Image from "next/image";
+import { ChevronDown, ChevronRight, Maximize2, Upload, Sparkles, RefreshCw, Loader2 } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import type { VideoModelCapabilities } from "@/lib/modelCapabilities/types";
 import { FrameDisplay } from "./FrameDisplay";
@@ -7,22 +8,149 @@ import { parsePanelKeyframes } from "@/lib/panels/keyframes";
 
 interface StartFrameSectionProps {
     panel: Panel;
+    episodeId: string;
     videoModel?: string | null;
     modelCapabilities?: VideoModelCapabilities | null;
     onStartFrameChange?: (url: string | null) => void;
     onPreviewImageChange?: (url: string | null) => void;
+    shotTimelineGridImage?: string | null;
+    onGenerateShotTimelineGrid?: (options?: { saveToPanel?: boolean; regeneratePlan?: boolean }) => Promise<{ plan: any; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
+    isGeneratingShotTimelineGrid?: boolean;
 }
 
 export function StartFrameSection({
     panel,
+    episodeId,
     videoModel,
     modelCapabilities,
     onStartFrameChange,
     onPreviewImageChange,
+    shotTimelineGridImage,
+    onGenerateShotTimelineGrid,
+    isGeneratingShotTimelineGrid = false,
 }: StartFrameSectionProps) {
-    const supportsStartFrame = modelCapabilities?.supportsStartFrame ?? false;
-    const supportsEndFrame = modelCapabilities?.supportsEndFrame ?? false;
-    const supportsReferenceImage = modelCapabilities?.supportsReferenceImage ?? false;
+    const startFrameFileInputRef = useRef<HTMLInputElement>(null);
+    const endFrameFileInputRef = useRef<HTMLInputElement>(null);
+    const [isUploadingStartFrame, setIsUploadingStartFrame] = useState(false);
+    const [isUploadingEndFrame, setIsUploadingEndFrame] = useState(false);
+    const [isGeneratingStartFrame, setIsGeneratingStartFrame] = useState(false);
+    const [isGeneratingEndFrame, setIsGeneratingEndFrame] = useState(false);
+
+    // Upload start frame
+    const handleStartFrameUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        setIsUploadingStartFrame(true);
+        try {
+            // Convert file to base64
+            const arrayBuffer = await file.arrayBuffer();
+            const base64Data = Buffer.from(arrayBuffer).toString("base64");
+            
+            // Save image and get URL
+            const response = await fetch(`/api/episodes/${episodeId}/panels/${panel.id}/image`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ 
+                    imageData: base64Data,
+                    mimeType: file.type 
+                }),
+            });
+
+            if (!response.ok) throw new Error("Upload failed");
+
+            const data = await response.json();
+            if (data.imageUrl) {
+                onStartFrameChange?.(data.imageUrl);
+            }
+        } catch (error) {
+            console.error("Failed to upload start frame:", error);
+        } finally {
+            setIsUploadingStartFrame(false);
+            if (startFrameFileInputRef.current) {
+                startFrameFileInputRef.current.value = "";
+            }
+        }
+    };
+
+    // Generate start frame
+    const handleGenerateStartFrame = async () => {
+        setIsGeneratingStartFrame(true);
+        try {
+            const response = await fetch(`/api/episodes/${episodeId}/panels/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ panelId: panel.id }),
+            });
+
+            if (!response.ok) throw new Error("Generation failed");
+            // The image will be updated via socket/refetch
+        } catch (error) {
+            console.error("Failed to generate start frame:", error);
+        } finally {
+            setIsGeneratingStartFrame(false);
+        }
+    };
+
+    // Upload end frame
+    const handleEndFrameUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        setIsUploadingEndFrame(true);
+        try {
+            const formData = new FormData();
+            formData.append("file", file);
+
+            const response = await fetch(`/api/episodes/${episodeId}/panels/${panel.id}/end-frame`, {
+                method: "PUT",
+                body: formData,
+            });
+
+            if (!response.ok) throw new Error("Upload failed");
+
+            const data = await response.json();
+            // End frame is stored in keyframes, need to refresh
+            window.location.reload();
+        } catch (error) {
+            console.error("Failed to upload end frame:", error);
+        } finally {
+            setIsUploadingEndFrame(false);
+            if (endFrameFileInputRef.current) {
+                endFrameFileInputRef.current.value = "";
+            }
+        }
+    };
+
+    // Generate end frame
+    const handleGenerateEndFrame = async () => {
+        setIsGeneratingEndFrame(true);
+        try {
+            const response = await fetch(`/api/episodes/${episodeId}/panels/${panel.id}/end-frame`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ timeRatio: 1.0 }),
+            });
+
+            if (!response.ok) throw new Error("Generation failed");
+            // The end frame will be updated via socket/refetch
+        } catch (error) {
+            console.error("Failed to generate end frame:", error);
+        } finally {
+            setIsGeneratingEndFrame(false);
+        }
+    };
+    
+    // Determine if Grid image should be shown
+    const canShowGrid = useMemo(() => {
+        if (!modelCapabilities) return false;
+        const supportsMultiShot = modelCapabilities.supportsMultiShotNarrative ?? false;
+        const multiShotType = modelCapabilities.multiShotNarrativeType;
+        const supportsRefImage = modelCapabilities.supportsReferenceImage ?? false;
+        return supportsMultiShot && multiShotType === 'text+image' && supportsRefImage;
+    }, [modelCapabilities]);
+    
+    const activeGridImage = shotTimelineGridImage || panel.shotTimelineGridImageUrl;
 
     // Parse keyframes to find end frame (timeRatio >= 1.0 or last keyframe)
     // Note: We check for end frame even if model doesn't support it, so we can show it with a warning
@@ -44,8 +172,8 @@ export function StartFrameSection({
 
     // Check if section has content
     const hasContent = useMemo(() => {
-        return !!(panel.imageUrl || endFrame);
-    }, [panel.imageUrl, endFrame]);
+        return !!(panel.imageUrl || endFrame || (canShowGrid && activeGridImage) || !canShowGrid);
+    }, [panel.imageUrl, endFrame, canShowGrid, activeGridImage]);
 
     // Auto-collapse if no content
     const [isExpanded, setIsExpanded] = useState(hasContent);
@@ -57,9 +185,9 @@ export function StartFrameSection({
     }, [hasContent]);
 
     return (
-        <div className="space-y-2">
+        <div className="space-y-1.5">
             <div
-                className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-2.5 py-1.5"
+                className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-2.5 py-1"
             >
                 <div
                     className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground/90 cursor-pointer select-none flex-1"
@@ -67,8 +195,8 @@ export function StartFrameSection({
                 >
                     <div className="h-3 w-0.5 rounded-full bg-blue-500" />
                     {isExpanded ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
-                    <span className="text-sm font-semibold text-foreground/90">起始帧 / 尾帧</span>
-                    <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                    <span className="text-xs font-semibold text-foreground/90">视觉参考</span>
+                    <div className="flex items-center gap-1 text-[9px] text-muted-foreground">
                         <span className={panel.imageUrl ? "text-green-500" : "text-muted-foreground"}>
                             {panel.imageUrl ? "✓" : "○"}
                         </span>
@@ -76,108 +204,299 @@ export function StartFrameSection({
                         <span className={endFrame ? "text-green-500" : "text-muted-foreground"}>
                             {endFrame ? "✓" : "○"}
                         </span>
+                        {canShowGrid && (
+                            <>
+                                <span>/</span>
+                                <span className={activeGridImage ? "text-green-500" : "text-muted-foreground"}>
+                                    {activeGridImage ? "✓" : "○"}
+                                </span>
+                            </>
+                        )}
                     </div>
                 </div>
             </div>
 
             {isExpanded && (
-                <div className="space-y-3 p-2.5 rounded-md border border-border/60 bg-muted/10 animate-in fade-in slide-in-from-top-2 duration-200">
-                    {/* Start Frame */}
-                    {panel.imageUrl ? (
-                        <>
-                            <div className="rounded-md border border-border/60 bg-background/50 overflow-hidden shadow-sm hover:shadow-md transition-all">
-                                <div className="flex gap-3 p-2.5">
-                                    <div
-                                        className="relative group shrink-0 cursor-pointer"
-                                        onClick={() => onPreviewImageChange?.(panel.imageUrl)}
-                                    >
-                                        <div className="w-40">
-                                            <FrameDisplay
-                                                imageUrl={panel.imageUrl}
-                                                alt="Start frame"
-                                                onPreview={onPreviewImageChange}
-                                                onRemove={onStartFrameChange ? () => onStartFrameChange(null) : undefined}
-                                            />
-                                        </div>
-                                    </div>
-                                    <div className="flex-1 flex items-center">
-                                        <div className="space-y-1">
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-sm font-semibold text-foreground">起始帧</span>
-                                                <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">0%</span>
+                <div className="space-y-2 p-2 rounded-md border border-border/60 bg-muted/10 animate-in fade-in slide-in-from-top-2 duration-200">
+                    {/* Grid Layout: 3 columns (Start Frame, End Frame, Grid) */}
+                    <div className="grid grid-cols-3 gap-2">
+                        {/* Start Frame */}
+                        <div className="flex flex-col">
+                            {panel.imageUrl ? (
+                                <>
+                                    <div className="rounded-md border-2 border-blue-500/60 bg-background/50 overflow-hidden shadow-sm hover:shadow-md transition-all">
+                                        <div
+                                            className="relative group cursor-pointer"
+                                            onClick={() => onPreviewImageChange?.(panel.imageUrl)}
+                                        >
+                                            <div className="w-full">
+                                                <FrameDisplay
+                                                    imageUrl={panel.imageUrl}
+                                                    alt="Start frame"
+                                                    onPreview={onPreviewImageChange}
+                                                    onRemove={onStartFrameChange ? () => onStartFrameChange(null) : undefined}
+                                                />
                                             </div>
-                                            <p className="text-xs text-muted-foreground">点击缩略图可在中央大图查看</p>
+                                        </div>
+                                        <div className="p-1.5 bg-blue-50/30 dark:bg-blue-950/20">
+                                            <div className="flex items-center gap-1">
+                                                <span className="text-[10px] font-semibold text-blue-700 dark:text-blue-300">起始帧</span>
+                                                <span className="text-[8px] text-blue-600/70 dark:text-blue-400/70">已激活</span>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            </div>
-                            {/* Hint if model doesn't support start frames but supports reference images */}
-                            {!supportsStartFrame && supportsReferenceImage && (
-                                <div className="rounded-md border border-blue-200/70 bg-blue-50/50 dark:bg-blue-950/30 dark:border-blue-800 px-3 py-2 text-xs text-blue-700 dark:text-blue-300">
-                                    <p className="font-medium mb-1">当前模型不支持起始帧控制</p>
-                                    <p className="opacity-80">起始帧将作为参考图像使用，用于保持视觉一致性。</p>
+                                    <div className="flex gap-1 mt-1">
+                                        <input
+                                            ref={startFrameFileInputRef}
+                                            type="file"
+                                            accept="image/*"
+                                            onChange={handleStartFrameUpload}
+                                            className="hidden"
+                                        />
+                                        <button
+                                            onClick={() => startFrameFileInputRef.current?.click()}
+                                            disabled={isUploadingStartFrame || isGeneratingStartFrame}
+                                            className="flex-1 px-1.5 py-0.5 text-[8px] rounded border border-border/60 bg-background/50 hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-0.5"
+                                            title="上传"
+                                        >
+                                            {isUploadingStartFrame ? (
+                                                <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                            ) : (
+                                                <Upload className="h-2.5 w-2.5" />
+                                            )}
+                                        </button>
+                                        <button
+                                            onClick={handleGenerateStartFrame}
+                                            disabled={isUploadingStartFrame || isGeneratingStartFrame}
+                                            className="flex-1 px-1.5 py-0.5 text-[8px] rounded border border-border/60 bg-background/50 hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-0.5"
+                                            title="重新生成"
+                                        >
+                                            {isGeneratingStartFrame ? (
+                                                <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                            ) : (
+                                                <RefreshCw className="h-2.5 w-2.5" />
+                                            )}
+                                        </button>
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="rounded-md border-2 border-dashed border-border/40 bg-muted/5 p-2 text-center min-h-[80px] flex flex-col items-center justify-center opacity-60">
+                                    <p className="text-[9px] text-muted-foreground/70">暂无起始帧</p>
+                                    <p className="text-[8px] text-muted-foreground/50 mt-0.5">未激活</p>
+                                    <div className="flex gap-1 mt-1.5">
+                                        <input
+                                            ref={startFrameFileInputRef}
+                                            type="file"
+                                            accept="image/*"
+                                            onChange={handleStartFrameUpload}
+                                            className="hidden"
+                                        />
+                                        <button
+                                            onClick={() => startFrameFileInputRef.current?.click()}
+                                            disabled={isUploadingStartFrame}
+                                            className="px-2 py-1 text-[8px] rounded border border-border/60 bg-background/50 hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-0.5"
+                                        >
+                                            {isUploadingStartFrame ? (
+                                                <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                            ) : (
+                                                <Upload className="h-2.5 w-2.5" />
+                                            )}
+                                            上传
+                                        </button>
+                                        <button
+                                            onClick={handleGenerateStartFrame}
+                                            disabled={isGeneratingStartFrame}
+                                            className="px-2 py-1 text-[8px] rounded border border-border/60 bg-background/50 hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-0.5"
+                                        >
+                                            {isGeneratingStartFrame ? (
+                                                <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                            ) : (
+                                                <Sparkles className="h-2.5 w-2.5" />
+                                            )}
+                                            生成
+                                        </button>
+                                    </div>
                                 </div>
                             )}
-                            {/* Hint if model doesn't support start frames and doesn't support reference images */}
-                            {!supportsStartFrame && !supportsReferenceImage && (
-                                <div className="rounded-md border border-amber-200/70 bg-amber-50/50 dark:bg-amber-950/30 dark:border-amber-800 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-                                    <p className="font-medium mb-1">当前模型不支持起始帧控制</p>
-                                    <p className="opacity-80">起始帧仅用于显示，不会影响视频生成。</p>
-                                </div>
-                            )}
-                        </>
-                    ) : (
-                        /* Empty state when no start frame */
-                        <div className="rounded-md border border-dashed border-border/60 bg-muted/5 p-4 text-center">
-                            <p className="text-xs text-muted-foreground mb-2">暂无起始帧和尾帧</p>
-                            <p className="text-[10px] text-muted-foreground/70">
-                                起始帧将在生成分镜图像时自动创建<br/>
-                                尾帧可通过关键帧生成功能创建
-                            </p>
                         </div>
-                    )}
 
-                    {/* End Frame - Show if end frame exists, regardless of model support */}
-                    {endFrame && (
-                        <>
-                            {panel.imageUrl && (
-                                <div className="h-px bg-border/50 w-full my-2" />
-                            )}
-                            <div className="rounded-md border border-purple-200/50 dark:border-purple-800/50 bg-background/50 overflow-hidden shadow-sm hover:shadow-md transition-all">
-                                <div className="flex gap-3 p-2.5">
-                                    <div
-                                        className="relative group shrink-0 cursor-pointer"
-                                        onClick={() => onPreviewImageChange?.(endFrame)}
-                                    >
-                                        <div className="w-40">
-                                            <FrameDisplay
-                                                imageUrl={endFrame}
-                                                alt="End frame"
-                                                onPreview={onPreviewImageChange}
-                                                isLocked={true}
-                                            />
-                                        </div>
-                                    </div>
-                                    <div className="flex-1 flex items-center">
-                                        <div className="space-y-1">
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-sm font-semibold text-foreground">尾帧</span>
-                                                <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded font-medium">100%</span>
+                        {/* End Frame */}
+                        <div className="flex flex-col">
+                            {endFrame ? (
+                                <>
+                                    <div className="rounded-md border-2 border-purple-500/60 bg-background/50 overflow-hidden shadow-sm hover:shadow-md transition-all">
+                                        <div
+                                            className="relative group cursor-pointer"
+                                            onClick={() => onPreviewImageChange?.(endFrame)}
+                                        >
+                                            <div className="w-full">
+                                                <FrameDisplay
+                                                    imageUrl={endFrame}
+                                                    alt="End frame"
+                                                    onPreview={onPreviewImageChange}
+                                                    isLocked={true}
+                                                />
                                             </div>
-                                            <p className="text-xs text-muted-foreground">点击缩略图可在中央大图查看</p>
+                                        </div>
+                                        <div className="p-1.5 bg-purple-50/30 dark:bg-purple-950/20">
+                                            <div className="flex items-center gap-1">
+                                                <span className="text-[10px] font-semibold text-purple-700 dark:text-purple-300">尾帧</span>
+                                                <span className="text-[8px] text-purple-600/70 dark:text-purple-400/70">已激活</span>
+                                            </div>
                                         </div>
                                     </div>
+                                    <div className="flex gap-1 mt-1">
+                                        <input
+                                            ref={endFrameFileInputRef}
+                                            type="file"
+                                            accept="image/*"
+                                            onChange={handleEndFrameUpload}
+                                            className="hidden"
+                                        />
+                                        <button
+                                            onClick={() => endFrameFileInputRef.current?.click()}
+                                            disabled={isUploadingEndFrame || isGeneratingEndFrame}
+                                            className="flex-1 px-1.5 py-0.5 text-[8px] rounded border border-border/60 bg-background/50 hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-0.5"
+                                            title="上传"
+                                        >
+                                            {isUploadingEndFrame ? (
+                                                <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                            ) : (
+                                                <Upload className="h-2.5 w-2.5" />
+                                            )}
+                                        </button>
+                                        <button
+                                            onClick={handleGenerateEndFrame}
+                                            disabled={isUploadingEndFrame || isGeneratingEndFrame}
+                                            className="flex-1 px-1.5 py-0.5 text-[8px] rounded border border-border/60 bg-background/50 hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-0.5"
+                                            title="重新生成"
+                                        >
+                                            {isGeneratingEndFrame ? (
+                                                <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                            ) : (
+                                                <RefreshCw className="h-2.5 w-2.5" />
+                                            )}
+                                        </button>
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="rounded-md border-2 border-dashed border-border/40 bg-muted/5 p-2 text-center min-h-[80px] flex flex-col items-center justify-center opacity-60">
+                                    <p className="text-[9px] text-muted-foreground/70">暂无尾帧</p>
+                                    <p className="text-[8px] text-muted-foreground/50 mt-0.5">未激活</p>
+                                    <div className="flex gap-1 mt-1.5">
+                                        <input
+                                            ref={endFrameFileInputRef}
+                                            type="file"
+                                            accept="image/*"
+                                            onChange={handleEndFrameUpload}
+                                            className="hidden"
+                                        />
+                                        <button
+                                            onClick={() => endFrameFileInputRef.current?.click()}
+                                            disabled={isUploadingEndFrame}
+                                            className="px-2 py-1 text-[8px] rounded border border-border/60 bg-background/50 hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-0.5"
+                                        >
+                                            {isUploadingEndFrame ? (
+                                                <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                            ) : (
+                                                <Upload className="h-2.5 w-2.5" />
+                                            )}
+                                            上传
+                                        </button>
+                                        <button
+                                            onClick={handleGenerateEndFrame}
+                                            disabled={isGeneratingEndFrame || !panel.imageUrl}
+                                            className="px-2 py-1 text-[8px] rounded border border-border/60 bg-background/50 hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-0.5"
+                                        >
+                                            {isGeneratingEndFrame ? (
+                                                <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                            ) : (
+                                                <Sparkles className="h-2.5 w-2.5" />
+                                            )}
+                                            生成
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Grid Image */}
+                        {canShowGrid ? (
+                            <div className="flex flex-col">
+                                {activeGridImage ? (
+                                    <>
+                                        <div className="group relative rounded-md border-2 border-indigo-500/60 bg-background/50 overflow-hidden shadow-sm hover:shadow-md transition-all">
+                                            <div
+                                                className="relative cursor-pointer"
+                                                onClick={() => onPreviewImageChange?.(activeGridImage)}
+                                            >
+                                                <Image
+                                                    src={activeGridImage}
+                                                    alt="Timeline Grid"
+                                                    width={0}
+                                                    height={0}
+                                                    sizes="100vw"
+                                                    className="w-full h-auto object-contain"
+                                                    unoptimized
+                                                />
+                                                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
+                                                    <Maximize2 className="h-3 w-3 text-white" />
+                                                </div>
+                                            </div>
+                                            <div className="p-1.5 bg-indigo-50/30 dark:bg-indigo-950/20">
+                                                <div className="flex items-center gap-1">
+                                                    <span className="text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">Grid</span>
+                                                    <span className="text-[8px] text-indigo-600/70 dark:text-indigo-400/70">已激活</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        {onGenerateShotTimelineGrid && (
+                                            <div className="flex gap-1 mt-1">
+                                                <button
+                                                    onClick={() => onGenerateShotTimelineGrid({ regeneratePlan: false, saveToPanel: true })}
+                                                    disabled={isGeneratingShotTimelineGrid}
+                                                    className="flex-1 px-1.5 py-0.5 text-[8px] rounded border border-border/60 bg-background/50 hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-0.5"
+                                                    title="重新生成"
+                                                >
+                                                    {isGeneratingShotTimelineGrid ? (
+                                                        <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                                    ) : (
+                                                        <RefreshCw className="h-2.5 w-2.5" />
+                                                    )}
+                                                </button>
+                                            </div>
+                                        )}
+                                    </>
+                                ) : (
+                                    <div className="rounded-md border-2 border-dashed border-border/40 bg-muted/5 p-2 text-center min-h-[80px] flex flex-col items-center justify-center opacity-60">
+                                        <p className="text-[9px] text-muted-foreground/70">暂无 Grid</p>
+                                        <p className="text-[8px] text-muted-foreground/50 mt-0.5">未激活</p>
+                                        {onGenerateShotTimelineGrid && (
+                                            <button
+                                                onClick={() => onGenerateShotTimelineGrid({ regeneratePlan: false, saveToPanel: true })}
+                                                disabled={isGeneratingShotTimelineGrid}
+                                                className="mt-1.5 px-2 py-1 text-[8px] rounded border border-border/60 bg-background/50 hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-0.5"
+                                            >
+                                                {isGeneratingShotTimelineGrid ? (
+                                                    <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                                ) : (
+                                                    <Sparkles className="h-2.5 w-2.5" />
+                                                )}
+                                                生成
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="flex flex-col">
+                                <div className="rounded-md border-2 border-dashed border-border/30 bg-muted/3 p-2 text-center min-h-[80px] flex flex-col items-center justify-center opacity-40">
+                                    <p className="text-[9px] text-muted-foreground/50">Grid</p>
+                                    <p className="text-[8px] text-muted-foreground/40 mt-0.5">已禁用</p>
                                 </div>
                             </div>
-                            {/* Hint for models that don't support end frames but have keyframes */}
-                            {!supportsEndFrame && (
-                                <div className="mt-2 rounded-md border border-amber-200/70 bg-amber-50/50 dark:bg-amber-950/30 dark:border-amber-800 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-                                    <p className="font-medium mb-1">当前模型不支持尾帧控制</p>
-                                    <p className="opacity-80">虽然存在关键帧，但当前视频模型不支持使用尾帧约束视频生成。</p>
-                                </div>
-                            )}
-                        </>
-                    )}
+                        )}
+                    </div>
                 </div>
             )}
         </div>

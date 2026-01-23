@@ -4,8 +4,10 @@ import { useMemo } from "react";
 import { Lock, Sparkles, Clapperboard, Film, Monitor, Gauge, Square } from "lucide-react";
 import { CompactSelect, SwitchRow, useToast } from "@/components/ui";
 import { useActiveModels } from "@/hooks/useActiveModels";
+import { useVideoModelCapabilities } from "@/hooks/useVideoModelCapabilities";
 import { ProductionStrategySelector } from "@/components/common/ProductionStrategySelector";
 import { SanitizationConfigPanel } from "@/components/common/SanitizationConfigPanel";
+import { ASPECT_RATIOS } from "@/lib/config/constants";
 import {
     VIDEO_MODELS,
     TTS_MODELS,
@@ -52,6 +54,28 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
         : TTS_MODELS, [activeTTSModels]);
 
     const isVideoDisabled = formState.sandiaoMode;
+    
+    // Get model capabilities for aspect ratio filtering
+    const modelCapabilities = useVideoModelCapabilities(formState.videoModel);
+    const supportedAspectRatios = modelCapabilities?.supportedAspectRatios;
+    
+    // Filter aspect ratios based on model capabilities
+    const availableAspectRatios = useMemo(() => {
+        if (!supportedAspectRatios || supportedAspectRatios.length === 0) {
+            // If no restrictions, show all
+            return ASPECT_RATIOS;
+        }
+        // Filter to only show supported ratios
+        return ASPECT_RATIOS.filter(ratio => supportedAspectRatios.includes(ratio.value));
+    }, [supportedAspectRatios]);
+    
+    // Build aspect ratio options from available ratios
+    const aspectRatioOptions = useMemo(() => {
+        return availableAspectRatios.map(ratio => ({
+            value: ratio.value,
+            label: `${ratio.value} (${ratio.label.split('(')[1]?.replace(')', '') || ratio.label})`
+        }));
+    }, [availableAspectRatios]);
 
     return (
         <div className="space-y-6">
@@ -207,7 +231,7 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
                             <CompactSelect
                                 label="默认画面比例"
                                 value={formState.aspectRatio || "16:9"}
-                                options={[
+                                options={aspectRatioOptions.length > 0 ? aspectRatioOptions : [
                                     { value: "1:1", label: "1:1 (正方形)" },
                                     { value: "16:9", label: "16:9 (横屏)" },
                                     { value: "9:16", label: "9:16 (竖屏)" },
@@ -216,6 +240,11 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
                                 ]}
                                 onChange={(v) => updateField("aspectRatio", v)}
                             />
+                            {supportedAspectRatios && supportedAspectRatios.length > 0 && (
+                                <p className="mt-2 text-[10px] text-slate-500">
+                                    当前模型支持: {supportedAspectRatios.join(", ")}
+                                </p>
+                            )}
                             <SwitchRow
                                 icon={Lock}
                                 label="锁定画面比例"

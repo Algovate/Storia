@@ -356,6 +356,7 @@ export function UnifiedTimeline({
                                             e?.stopPropagation();
                                             if (onToggleSelect) onToggleSelect(panel.id);
                                         }}
+                                        onDoubleClick={isBatchMode ? () => onSelect(index) : undefined}
                                         draggable={!!onReorder && !isGenerating}
                                         onDragStart={() => {
                                             if (onReorder) dragStartIndex.current = index;

@@ -1,12 +1,9 @@
-import type { Panel, Character } from "@/types/episode";
+import type { Panel } from "@/types/episode";
 import { useVideoModelCapabilities } from "@/hooks/useVideoModelCapabilities";
 
 // Sub-components
 import { StartFrameSection } from "./StartFrameSection";
 import { ShotTimelineSection } from "./ShotTimelineSection";
-import { CharacterPicker } from "./CharacterPicker";
-import { ModelAudioToggle } from "./ModelAudioToggle";
-
 import { VideoEffectsSection } from "./VideoEffectsSection";
 
 
@@ -24,12 +21,10 @@ interface VideoConfig {
 
 interface VideoTabProps {
     panel: Panel;
+    episodeId: string;
     videoConfig?: VideoConfig;
     videoModel?: string | null;
-    characters?: Character[];
     onVideoConfigChange?: (field: string, value: string | number | boolean) => void;
-    onSmartVideoAdjust?: (scope?: "all" | "video" | "audio") => Promise<void>;
-    isAnalyzingVideo?: boolean;
     onStartFrameChange?: (url: string | null) => void;
     onPreviewImageChange?: (url: string | null) => void;
     // Shot Timeline props
@@ -41,11 +36,10 @@ interface VideoTabProps {
 
 export function VideoTab({
     panel,
+    episodeId,
     videoConfig,
     videoModel,
-    characters = [],
     onVideoConfigChange,
-    isAnalyzingVideo,
     onStartFrameChange,
     onPreviewImageChange,
     onGenerateShotTimelineGrid,
@@ -57,21 +51,21 @@ export function VideoTab({
     const modelCapabilities = useVideoModelCapabilities(videoModel);
     
     // Extract commonly used capabilities
-    const supportsStartFrame = modelCapabilities?.supportsStartFrame ?? false;
-    const supportsEndFrame = modelCapabilities?.supportsEndFrame ?? false;
-    const supportsReferenceImage = modelCapabilities?.supportsReferenceImage ?? false;
     const supportsMultiShotNarrative = modelCapabilities?.supportsMultiShotNarrative ?? false;
-    const supportsAudio = modelCapabilities?.supportsAudio ?? false;
 
     return (
         <div className="space-y-4 pt-1 px-1">
             {/* Start Frame Section - Always show if panel has image or end frame */}
             <StartFrameSection
                 panel={panel}
+                episodeId={episodeId}
                 videoModel={videoModel}
                 modelCapabilities={modelCapabilities}
                 onStartFrameChange={onStartFrameChange}
                 onPreviewImageChange={onPreviewImageChange}
+                shotTimelineGridImage={shotTimelineGridImage}
+                onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
+                isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
             />
 
             {/* Shot Timeline Section - Only show if model supports multi-shot narrative */}
@@ -93,36 +87,6 @@ export function VideoTab({
                 videoConfig={videoConfig}
                 onVideoConfigChange={onVideoConfigChange}
             />
-
-            {/* Advanced Settings - CharacterPicker always shown, ModelAudioToggle conditional */}
-            <div className="space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground/90">
-                    <div className="h-3 w-0.5 rounded-full bg-orange-500" />
-                    高级设置
-                </div>
-
-                <div className="p-3 rounded-lg border bg-muted/20 space-y-3">
-                    {/* CharacterPicker always shown, but behavior adapts to model capabilities */}
-                    <CharacterPicker
-                        characters={characters}
-                        selectedCharacterId={videoConfig?.characterId}
-                        onSelect={(id) => onVideoConfigChange?.("characterId", id)}
-                        modelCapabilities={modelCapabilities}
-                    />
-
-                    {supportsAudio && (
-                        <>
-                            {supportsReferenceImage && (
-                                <div className="h-px bg-border/50 w-full" />
-                            )}
-                            <ModelAudioToggle
-                                enabled={videoConfig?.enableModelAudio || false}
-                                onChange={(checked) => onVideoConfigChange?.("enableModelAudio", checked)}
-                            />
-                        </>
-                    )}
-                </div>
-            </div>
         </div>
     );
 }

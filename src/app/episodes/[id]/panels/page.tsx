@@ -707,6 +707,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             <div className="flex-1 rounded-2xl border border-border/60 bg-background shadow-sm overflow-hidden">
                                                 <PanelDetailTabs
                                                     panel={selectedPanel}
+                                                    episodeId={episodeId}
                                                     videoModel={episode?.videoModel}
                                                     characters={episode?.characters || []}
                                                     seriesItems={episode?.series?.items || []}

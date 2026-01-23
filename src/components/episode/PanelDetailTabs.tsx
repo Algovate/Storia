@@ -19,6 +19,7 @@ import { usePanelDetailLogic } from "@/hooks/usePanelDetailLogic";
 
 interface PanelDetailTabsProps {
     panel: Panel;
+    episodeId: string;
     videoModel?: string | null;
     characters?: Character[]; // For sound design
     seriesItems?: SeriesItem[];
@@ -68,6 +69,7 @@ type TabType = "image" | "video" | "sound" | "info" | "history";
 
 export function PanelDetailTabs({
     panel,
+    episodeId,
     characters,
     videoModel,
     seriesItems = [],
@@ -227,14 +229,12 @@ export function PanelDetailTabs({
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <VideoTab
                             panel={panel}
+                            episodeId={episodeId}
                             videoConfig={videoConfig}
                             videoModel={videoModel}
                             onVideoConfigChange={onVideoConfigChange}
-                            onSmartVideoAdjust={onSmartVideoAdjust}
-                            isAnalyzingVideo={isAnalyzingVideo}
                             onStartFrameChange={onStartFrameChange}
                             onPreviewImageChange={onPreviewImageChange}
-                            characters={characters || []}
                             onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
                             isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
                             shotTimelinePlan={shotTimelinePlan}

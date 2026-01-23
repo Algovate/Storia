@@ -2,7 +2,7 @@
 
 import { supportsAudio } from "@/lib/video/modelCapabilities";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Button, CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge, useToast, Input } from "@/components/ui";
 import { Monitor, Smartphone, Square, Volume2, Mic, Sparkles, Loader2, Play } from "lucide-react";
 import { ASPECT_RATIOS, VIDEO_MODELS, TTS_MODELS } from "@/lib/config/constants";
@@ -11,6 +11,7 @@ import type { ScriptDetailLevel } from "@/types/script";
 import { VOLCENGINE_VOICES } from "@/lib/adapters/tts/volcengineVoices";
 import { useScriptDetailLevel } from "@/hooks/useScriptDetailLevel";
 import { useActiveModels } from "@/hooks/useActiveModels";
+import { useVideoModelCapabilities } from "@/hooks/useVideoModelCapabilities";
 import { ProductionStrategySelector } from "@/components/common/ProductionStrategySelector";
 import { SanitizationConfigPanel } from "@/components/common/SanitizationConfigPanel";
 import { DURATION_OPTIONS } from "@/lib/episode/formConfig";
@@ -56,7 +57,27 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
     const { detailLevel, setDetailLevel } = useScriptDetailLevel(episode?.id);
 
     // Fetch active video models dynamically
-    const { models: activeVideoModels, isLoading: isLoadingVideo } = useActiveModels("video");
+    const { models: activeVideoModels, isLoading: isLoadingVideo } = useActiveModels("video", { withCapabilities: true });
+    
+    // Get model capabilities for aspect ratio filtering
+    const modelCapabilities = useVideoModelCapabilities(formState.videoModel);
+    const supportedAspectRatios = modelCapabilities?.supportedAspectRatios;
+    
+    // Filter aspect ratios based on model capabilities
+    const availableAspectRatios = useMemo(() => {
+        if (!supportedAspectRatios || supportedAspectRatios.length === 0) {
+            // If no restrictions, show all
+            return ASPECT_RATIOS;
+        }
+        // Filter to only show supported ratios
+        return ASPECT_RATIOS.filter(ratio => supportedAspectRatios.includes(ratio.value));
+    }, [supportedAspectRatios]);
+    
+    // Check if current aspect ratio is supported, if not, suggest first available
+    const currentRatioSupported = useMemo(() => {
+        if (!supportedAspectRatios || supportedAspectRatios.length === 0) return true;
+        return supportedAspectRatios.includes(formState.aspectRatio);
+    }, [supportedAspectRatios, formState.aspectRatio]);
     const videoOptions = activeVideoModels.length > 0
         ? activeVideoModels.map(m => ({
             value: m.id,
@@ -188,8 +209,19 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                     <label className="text-sm font-medium flex items-center gap-2">
                         <Monitor className="h-4 w-4" /> 画面比例 {seriesLocks.aspectRatio && <LockedBadge />}
                     </label>
+                    {!currentRatioSupported && availableAspectRatios.length > 0 && (
+                        <div className="rounded-md border border-amber-200/70 bg-amber-50/50 dark:bg-amber-950/30 dark:border-amber-800 px-2.5 py-1.5 text-[10px] text-amber-700 dark:text-amber-300">
+                            <p className="font-medium mb-0.5">当前比例不受支持</p>
+                            <p className="opacity-80 text-[9px]">当前模型仅支持: {availableAspectRatios.map(r => r.value).join(", ")}</p>
+                        </div>
+                    )}
+                    {supportedAspectRatios && supportedAspectRatios.length > 0 && (
+                        <p className="text-[10px] text-muted-foreground/70">
+                            当前模型支持: {supportedAspectRatios.join(", ")}
+                        </p>
+                    )}
                     <div className="grid grid-cols-3 gap-3">
-                        {ASPECT_RATIOS.map((ratio) => {
+                        {availableAspectRatios.map((ratio) => {
                             const Icon = getAspectRatioIcon(ratio.value);
                             const isSelected = formState.aspectRatio === ratio.value;
                             return (
@@ -208,6 +240,9 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                             );
                         })}
                     </div>
+                    {availableAspectRatios.length === 0 && (
+                        <p className="text-xs text-muted-foreground">当前模型未指定支持的比例，显示所有选项</p>
+                    )}
                 </div>
 
                 {/* Video Model */}
