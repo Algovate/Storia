@@ -154,11 +154,11 @@ video_models:
     model_id: "wan2.6-i2v"
     model_family: "other"
     description: "阿里云通义万相图像转视频模型，支持角色参考，固定5秒时长，适合短视频生成。"
-    supports_start_frame: false
+    supports_start_frame: true
     supports_end_frame: false
-    supports_reference_image: true
-    supports_multiple_reference_images: false
-    max_reference_images: 1
+    supports_reference_image: false
+    supports_multi_shot_narrative: true
+    supports_character_video_reference: true
     min_duration: 5
     max_duration: 5
     default_duration: 5
@@ -183,7 +183,9 @@ video_models:
     description: "火山引擎Seedance专业视频生成模型，支持起始帧和结束帧控制，4-12秒连续时长，支持音频生成和多宽高比。"
     supports_start_frame: true
     supports_end_frame: true
-    supports_reference_image: false
+    supports_reference_image: true
+    supports_multi_shot_narrative: true
+    max_reference_images: 4
     min_duration: 4
     max_duration: 12
     default_duration: 5
@@ -252,7 +254,6 @@ video_models:
     supports_start_frame: false
     supports_end_frame: false
     supports_reference_image: true
-    supports_multiple_reference_images: false
     max_reference_images: 1
     min_duration: 4
     max_duration: 12
@@ -272,6 +273,7 @@ video_models:
       - "9:16"
       - "1:1"
     default_aspect_ratio: "16:9"
+    supports_multi_shot_narrative: true
 
   # GPTProto Sora 2 - 同 sora-2 能力 (Updated for Reverse capability)
   gptproto-sora-2:
@@ -283,7 +285,6 @@ video_models:
     supports_start_frame: false
     supports_end_frame: false
     supports_reference_image: true
-    supports_multiple_reference_images: false
     max_reference_images: 1
     min_duration: 4
     max_duration: 15
@@ -303,6 +304,7 @@ video_models:
       - "16:9"
       - "9:16"
     default_aspect_ratio: "16:9"
+    supports_multi_shot_narrative: true
 
   # GPTProto Sora 2 Pro - 高质量版本
   gptproto-sora-2-pro:
@@ -314,7 +316,6 @@ video_models:
     supports_start_frame: false
     supports_end_frame: false
     supports_reference_image: true
-    supports_multiple_reference_images: false
     max_reference_images: 1
     min_duration: 4
     max_duration: 25
@@ -336,6 +337,7 @@ video_models:
       - "16:9"
       - "9:16"
     default_aspect_ratio: "16:9"
+    supports_multi_shot_narrative: true
 
   # GPTProto Sora 2 Reverse - 长视频格式
   gptproto-sora-2-reverse:
@@ -347,7 +349,6 @@ video_models:
     supports_start_frame: false
     supports_end_frame: false
     supports_reference_image: true
-    supports_multiple_reference_images: false
     max_reference_images: 1
     min_duration: 10
     max_duration: 15
@@ -364,6 +365,7 @@ video_models:
       - "16:9"
       - "9:16"
     default_aspect_ratio: "16:9"
+    supports_multi_shot_narrative: true
 
   # GPTProto Sora 2 Pro Reverse - 最长 25 秒
   gptproto-sora-2-pro-reverse:
@@ -375,7 +377,6 @@ video_models:
     supports_start_frame: false
     supports_end_frame: false
     supports_reference_image: true
-    supports_multiple_reference_images: false
     max_reference_images: 1
     min_duration: 10
     max_duration: 25
@@ -394,6 +395,7 @@ video_models:
       - "16:9"
       - "9:16"
     default_aspect_ratio: "16:9"
+    supports_multi_shot_narrative: true
 
   # Local FFmpeg (fallback)
   local-ffmpeg:
@@ -429,7 +431,7 @@ video_models:
     supports_start_frame: false
     supports_end_frame: false
     supports_reference_image: true
-    supports_multiple_reference_images: false
+    supports_multi_shot_narrative: true
     max_reference_images: 1
     min_duration: 4
     max_duration: 12
@@ -459,7 +461,7 @@ video_models:
     supports_start_frame: false
     supports_end_frame: false
     supports_reference_image: true
-    supports_multiple_reference_images: false
+    supports_multi_shot_narrative: true
     max_reference_images: 1
     min_duration: 10
     max_duration: 15
@@ -487,7 +489,7 @@ video_models:
     supports_start_frame: false
     supports_end_frame: false
     supports_reference_image: true
-    supports_multiple_reference_images: false
+    supports_multi_shot_narrative: true
     max_reference_images: 1
     min_duration: 4
     max_duration: 15

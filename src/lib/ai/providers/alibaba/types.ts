@@ -165,7 +165,7 @@ export interface WanImageResponse {
     }>;
 }
 
-// Video Generation Types
+// Video Generation Types (video-synthesis API)
 export interface WanVideoRequest {
     model: string;
     input: {
@@ -173,11 +173,14 @@ export interface WanVideoRequest {
         img_url?: string;
     };
     parameters: {
-        size?: string; // e.g. "1280*720"
-        steps?: number;
-        seed?: number;
+        resolution?: string; // "480P" | "720P" | "1080P"
         duration?: number;
-        n?: number;
+        prompt_extend?: boolean;
+        seed?: number;
+        watermark?: boolean;
+        negative_prompt?: string;
+        shot_type?: string;
+        audio?: boolean;
     };
 }
 

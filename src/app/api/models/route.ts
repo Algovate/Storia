@@ -45,6 +45,7 @@ function getVideoCapabilities(modelId: string): Record<string, unknown> {
         supportsStartFrame: caps.supportsStartFrame,
         supportsEndFrame: caps.supportsEndFrame,
         supportsReferenceImage: caps.supportsReferenceImage,
+        supportsCharacterVideoReference: caps.supportsCharacterVideoReference,
         supportsMultipleReferenceImages: caps.supportsMultipleReferenceImages,
         maxReferenceImages: caps.maxReferenceImages,
         minDuration: caps.minDuration,
@@ -54,6 +55,8 @@ function getVideoCapabilities(modelId: string): Record<string, unknown> {
         resolutions: caps.resolutions,
         supportsAudio: caps.supportsAudio,
         supportedAspectRatios: caps.supportedAspectRatios,
+        supportsMultiShotNarrative: caps.supportsMultiShotNarrative,
+        multiShotNarrativeType: caps.multiShotNarrativeType,
     };
 }
 

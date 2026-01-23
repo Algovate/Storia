@@ -91,8 +91,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                     });
                 } catch (error: unknown) {
                     const errorMessage = error instanceof Error ? error.message : "Image generation failed";
+                    const errorWithDebug = error as Error & { debug?: { provider?: string; request?: Record<string, unknown>; response?: Record<string, unknown> } };
                     return NextResponse.json(
-                        { error: errorMessage },
+                        { 
+                            error: errorMessage,
+                            debug: errorWithDebug.debug, // Include AI provider debug info in error response
+                        },
                         { status: 500 }
                     );
                 }
@@ -156,8 +160,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                     });
                 } catch (error: unknown) {
                     const errorMessage = error instanceof Error ? error.message : "Text generation failed";
+                    const errorWithDebug = error as Error & { debug?: { provider?: string; request?: Record<string, unknown>; response?: Record<string, unknown> } };
                     return NextResponse.json(
-                        { error: errorMessage },
+                        { 
+                            error: errorMessage,
+                            debug: errorWithDebug.debug, // Include AI provider debug info in error response
+                        },
                         { status: 500 }
                     );
                 }
@@ -230,8 +238,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                     });
                 } catch (error: unknown) {
                     const errorMessage = error instanceof Error ? error.message : "TTS generation failed";
+                    const errorWithDebug = error as Error & { debug?: { provider?: string; request?: Record<string, unknown>; response?: Record<string, unknown> } };
                     return NextResponse.json(
-                        { error: errorMessage },
+                        { 
+                            error: errorMessage,
+                            debug: errorWithDebug.debug, // Include AI provider debug info in error response
+                        },
                         { status: 500 }
                     );
                 }
@@ -264,8 +276,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                     });
                 } catch (error: unknown) {
                     const errorMessage = error instanceof Error ? error.message : "Video generation failed";
+                    const errorWithDebug = error as Error & { debug?: { provider?: string; request?: Record<string, unknown>; response?: Record<string, unknown> } };
                     return NextResponse.json(
-                        { error: errorMessage },
+                        { 
+                            error: errorMessage,
+                            debug: errorWithDebug.debug, // Include AI provider debug info in error response
+                        },
                         { status: 500 }
                     );
                 }

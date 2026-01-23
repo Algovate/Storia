@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import { Loader2, ArrowLeft, AlertCircle, X, Image as ImageIcon, Plus, Info, Maximize2, Download, CheckCircle2 } from "lucide-react";
-import Link from "next/link";
+import { useState, useRef, useEffect } from "react";
+import { Loader2, AlertCircle, X, Image as ImageIcon, Plus, Info, Maximize2, Download, CheckCircle2, Code, Zap, Monitor } from "lucide-react";
 import Image from "next/image";
-import type { ModelDefinition } from "../types";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CompactSelect } from "@/components/ui/CompactSelect";
 import { ChipSelector } from "@/components/ui/ChipSelector";
+import { PlaygroundLayout } from "@/components/admin/playground/PlaygroundLayout";
+import { usePlaygroundModels } from "@/hooks/usePlaygroundModels";
+import { useDebugInfo } from "@/hooks/useDebugInfo";
 
 interface ImageCapabilityProps {
     supportsAspectRatio?: boolean;
@@ -72,14 +72,12 @@ function ReferenceImageSlot({ index, value, onChange, onDelete }: {
 }
 
 export default function ImagePlaygroundPage() {
-    // Shared State
-    const [models, setModels] = useState<ModelDefinition[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [selectedModel, setSelectedModel] = useState<ModelDefinition | null>(null);
-    const [isGenerating, setIsGenerating] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    // Use shared hooks - image page needs both "image" and "image_edit" types
+    const { models, isLoading, selectedModel, setSelectedModel, error, setError } = usePlaygroundModels({ type: "image" });
+    const { showDebugSheet, setShowDebugSheet, aiProviderRequest, aiProviderResponse, extractDebugInfo } = useDebugInfo();
 
     // Image Specific State
+    const [isGenerating, setIsGenerating] = useState(false);
     const [prompt, setPrompt] = useState("霓虹灯下的赛博朋克城市，写实、细节丰富");
     const [negativePrompt, setNegativePrompt] = useState("");
     const [aspectRatio, setAspectRatio] = useState("16:9");
@@ -99,28 +97,6 @@ export default function ImagePlaygroundPage() {
         { value: "4K", label: "4K (4096x4096)" },
     ];
 
-    useEffect(() => {
-        const fetchModels = async () => {
-            try {
-                const res = await fetch("/api/models?admin=true&capabilities=true");
-                const data = await res.json();
-                const imageModels = data.models.filter((m: ModelDefinition) =>
-                    (m.type === "image" || m.type === "image_edit") && m.enabled
-                );
-                setModels(imageModels);
-                if (imageModels.length > 0) {
-                    setSelectedModel(imageModels[0]);
-                }
-            } catch (error) {
-                console.error("Failed to fetch models:", error);
-                setError("加载模型失败");
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        fetchModels();
-    }, []);
 
     // Reset aspect ratio and resolution when model changes
     useEffect(() => {
@@ -205,6 +181,9 @@ export default function ImagePlaygroundPage() {
 
             const data = await res.json();
 
+            // Extract debug info
+            extractDebugInfo(data);
+
             if (!res.ok) {
                 throw new Error(data.error || "生成失败");
             }
@@ -236,78 +215,97 @@ export default function ImagePlaygroundPage() {
         );
     }
 
-    return (
-        <div className="min-h-screen bg-background flex flex-col h-screen overflow-hidden">
-            {/* Header */}
-            <div className="border-b bg-card px-4 py-3 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-4">
-                    <Link href="/admin/playground">
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                            <ArrowLeft className="h-4 w-4" />
-                        </Button>
-                    </Link>
-                    <h1 className="font-semibold text-lg">模型试验场 / 图像生成器</h1>
-                </div>
-
-                <div className="flex items-center gap-3">
-                    <CompactSelect
-                        label="模型"
-                        value={selectedModel?.id || ""}
-                        options={models.map(m => ({
-                            value: m.id,
-                            label: m.name,
-                            description: m.provider,
-                            badge: m.provider
-                        }))}
-                        onChange={(value) => setSelectedModel(models.find(m => m.id === value) || null)}
-                    />
-                </div>
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center min-h-screen">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
             </div>
+        );
+    }
 
-            {/* Main Content */}
-            <div className="flex-1 flex overflow-hidden">
-                {/* Left: Controls */}
-                <div className="w-[420px] border-r bg-muted/5 flex flex-col overflow-y-auto shrink-0">
-                    {/* Model Capabilities Card */}
+    return (
+        <PlaygroundLayout
+            title="模型试验场 / 图像生成器"
+            icon={ImageIcon}
+            models={models}
+            selectedModel={selectedModel}
+            onModelChange={setSelectedModel}
+            debugSheet={{
+                open: showDebugSheet,
+                onOpenChange: setShowDebugSheet,
+                request: aiProviderRequest,
+                response: aiProviderResponse,
+            }}
+            leftPanel={
+                <div className="flex flex-col">
+                    {/* Model Capabilities Card - Enhanced */}
                     {selectedModel && (
-                        <div className="p-4 border-b bg-card/50">
-                            <div className="flex items-center justify-between mb-3">
-                                <h3 className="text-sm font-semibold">模型能力</h3>
+                        <div className="p-3 border-b bg-gradient-to-br from-primary/5 via-primary/5 to-transparent">
+                            <div className="flex items-center justify-between mb-2">
+                                <h3 className="text-xs font-semibold flex items-center gap-1.5">
+                                    <Zap className="h-3.5 w-3.5 text-primary" />
+                                    模型能力
+                                </h3>
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
+                                    {selectedModel.provider}
+                                </span>
                             </div>
                             <div className="space-y-2">
-                                <div className="grid grid-cols-2 gap-2 text-xs">
+                                <div className="grid grid-cols-2 gap-2 text-[10px]">
                                     {caps.defaultAspectRatio && (
-                                        <div className="flex items-center gap-1.5">
-                                            <Maximize2 className="h-3 w-3 text-muted-foreground" />
-                                            <span className="text-muted-foreground">默认比例:</span>
-                                            <span className="font-medium">{caps.defaultAspectRatio}</span>
+                                        <div className="flex items-center gap-1.5 p-1.5 rounded bg-background/50">
+                                            <Maximize2 className="h-3 w-3 text-muted-foreground shrink-0" />
+                                            <div className="min-w-0">
+                                                <div className="text-muted-foreground truncate">默认比例</div>
+                                                <div className="font-medium truncate">{caps.defaultAspectRatio}</div>
+                                            </div>
                                         </div>
                                     )}
                                     {caps.defaultResolution && (
-                                        <div className="flex items-center gap-1.5">
-                                            <Info className="h-3 w-3 text-muted-foreground" />
-                                            <span className="text-muted-foreground">默认分辨率:</span>
-                                            <span className="font-medium">{caps.defaultResolution}</span>
+                                        <div className="flex items-center gap-1.5 p-1.5 rounded bg-background/50">
+                                            <Monitor className="h-3 w-3 text-muted-foreground shrink-0" />
+                                            <div className="min-w-0">
+                                                <div className="text-muted-foreground truncate">默认分辨率</div>
+                                                <div className="font-medium truncate">{caps.defaultResolution}</div>
+                                            </div>
+                                        </div>
+                                    )}
+                                    {caps.supportsReferenceImages && (
+                                        <div className="flex items-center gap-1.5 p-1.5 rounded bg-background/50">
+                                            <ImageIcon className="h-3 w-3 text-muted-foreground shrink-0" />
+                                            <div className="min-w-0">
+                                                <div className="text-muted-foreground truncate">参考图</div>
+                                                <div className="font-medium truncate">
+                                                    {caps.maxReferenceImages !== null && caps.maxReferenceImages !== undefined 
+                                                        ? `最多${caps.maxReferenceImages}个`
+                                                        : '支持'}
+                                                </div>
+                                            </div>
                                         </div>
                                     )}
                                 </div>
-                                <div className="flex flex-wrap gap-1.5">
+                                <div className="flex flex-wrap gap-1">
                                     {caps.supportsAspectRatio && (
-                                        <span className="inline-flex items-center gap-1 text-[10px] bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded">
-                                            <CheckCircle2 className="h-3 w-3" />
+                                        <span className="inline-flex items-center gap-0.5 text-[9px] bg-blue-500/10 text-blue-600 dark:text-blue-400 px-1.5 py-0.5 rounded border border-blue-500/20">
+                                            <CheckCircle2 className="h-2.5 w-2.5" />
                                             宽高比
                                         </span>
                                     )}
                                     {caps.supportsResolution && (
-                                        <span className="inline-flex items-center gap-1 text-[10px] bg-purple-500/10 text-purple-600 dark:text-purple-400 px-2 py-0.5 rounded">
-                                            <CheckCircle2 className="h-3 w-3" />
+                                        <span className="inline-flex items-center gap-0.5 text-[9px] bg-purple-500/10 text-purple-600 dark:text-purple-400 px-1.5 py-0.5 rounded border border-purple-500/20">
+                                            <CheckCircle2 className="h-2.5 w-2.5" />
                                             分辨率
                                         </span>
                                     )}
                                     {caps.supportsReferenceImages && (
-                                        <span className="inline-flex items-center gap-1 text-[10px] bg-green-500/10 text-green-600 dark:text-green-400 px-2 py-0.5 rounded">
-                                            <ImageIcon className="h-3 w-3" />
-                                            参考图像 ({maxRefs})
+                                        <span className="inline-flex items-center gap-0.5 text-[9px] bg-green-500/10 text-green-600 dark:text-green-400 px-1.5 py-0.5 rounded border border-green-500/20">
+                                            <CheckCircle2 className="h-2.5 w-2.5" />
+                                            参考图像
+                                            {caps.maxReferenceImages !== null && caps.maxReferenceImages !== undefined && caps.maxReferenceImages > 1 && (
+                                                <span className="ml-0.5 text-[8px] opacity-75">
+                                                    (最多{caps.maxReferenceImages}个)
+                                                </span>
+                                            )}
                                         </span>
                                     )}
                                 </div>
@@ -315,21 +313,23 @@ export default function ImagePlaygroundPage() {
                         </div>
                     )}
 
-                    <div className="p-4 space-y-4">
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium">提示词</label>
+                    <div className="p-3 space-y-3">
+                        {/* Text Prompt */}
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-medium">文本提示</label>
                             <textarea
-                                className="w-full min-h-[120px] rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-none"
+                                className="w-full min-h-[80px] rounded-md border border-input bg-background px-2.5 py-1.5 text-xs shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-none"
                                 placeholder="描述你要生成的图像..."
                                 value={prompt}
                                 onChange={(e) => setPrompt(e.target.value)}
                             />
                         </div>
 
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium">负向提示词</label>
+                        {/* Negative Prompt */}
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-medium">负向提示词</label>
                             <textarea
-                                className="w-full min-h-[80px] rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-none"
+                                className="w-full min-h-[60px] rounded-md border border-input bg-background px-2.5 py-1.5 text-xs shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-none"
                                 placeholder="不希望出现的内容..."
                                 value={negativePrompt}
                                 onChange={(e) => setNegativePrompt(e.target.value)}
@@ -338,13 +338,13 @@ export default function ImagePlaygroundPage() {
 
                         {/* Reference Images - Only show if model supports it */}
                         {caps.supportsReferenceImages && (
-                            <div className="space-y-2">
+                            <div className="space-y-1.5">
                                 <div className="flex items-center justify-between">
-                                    <label className="text-sm font-medium flex items-center gap-2">
-                                        <ImageIcon className="w-3.5 h-3.5" />
+                                    <label className="text-xs font-medium flex items-center gap-1.5">
+                                        <ImageIcon className="w-3 h-3" />
                                         参考图像
                                     </label>
-                                    <span className="text-xs text-muted-foreground">
+                                    <span className="text-[10px] text-muted-foreground">
                                         {referenceImages.filter(r => r !== null).length} / {maxRefs}
                                     </span>
                                 </div>
@@ -389,78 +389,94 @@ export default function ImagePlaygroundPage() {
 
                         <Button
                             className="w-full"
-                            size="lg"
+                            size="sm"
                             onClick={handleGenerate}
                             disabled={isGenerating || !prompt}
                         >
                             {isGenerating ? (
                                 <>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
                                     正在生成...
                                 </>
                             ) : (
                                 <>
-                                    <ImageIcon className="mr-2 h-4 w-4" />
+                                    <ImageIcon className="mr-2 h-3.5 w-3.5" />
                                     生成图像
                                 </>
                             )}
                         </Button>
 
                         {error && (
-                            <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex gap-2 items-start">
-                                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                            <div className="p-2 rounded-md bg-destructive/10 text-destructive text-xs flex gap-1.5 items-start">
+                                <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                                 <span>{error}</span>
                             </div>
                         )}
                     </div>
                 </div>
-
-                {/* Right: Result */}
-                <div className="flex-1 bg-muted/20 flex flex-col overflow-hidden relative">
+            }
+            rightPanel={
+                <>
                     {imageResult ? (
-                        <div className="flex-1 flex flex-col items-center justify-center p-8 overflow-auto">
-                            <Card className="max-w-full max-h-full shadow-lg">
-                                <CardHeader className="pb-3">
+                        <div className="flex-1 flex flex-col items-center justify-center p-4 overflow-auto">
+                            <Card className="max-w-2xl w-full shadow-xl border-2">
+                                <CardHeader className="pb-2">
                                     <div className="flex items-center justify-between">
-                                        <CardTitle className="text-base">生成结果</CardTitle>
-                                        <Button
-                                            onClick={downloadImage}
-                                            variant="outline"
-                                            size="sm"
-                                            className="gap-2"
-                                        >
-                                            <Download className="h-4 w-4" />
-                                            下载
-                                        </Button>
+                                        <CardTitle className="text-sm flex items-center gap-1.5">
+                                            <ImageIcon className="h-4 w-4 text-primary" />
+                                            生成结果
+                                        </CardTitle>
+                                        <div className="flex items-center gap-1.5">
+                                            {(aiProviderRequest || aiProviderResponse) && (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="gap-1.5 h-7 text-xs"
+                                                    onClick={() => setShowDebugSheet(true)}
+                                                >
+                                                    <Code className="h-3 w-3" />
+                                                    调试
+                                                </Button>
+                                            )}
+                                            <Button
+                                                onClick={downloadImage}
+                                                variant="outline"
+                                                size="sm"
+                                                className="gap-1.5 h-7 text-xs"
+                                            >
+                                                <Download className="h-3 w-3" />
+                                                下载
+                                            </Button>
+                                        </div>
                                     </div>
                                 </CardHeader>
                                 <CardContent className="p-0">
-                                    <div className="relative bg-muted/30 rounded-b-lg overflow-hidden">
+                                    <div className="relative bg-black rounded-b-lg overflow-hidden">
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
                                         <img
                                             src={`data:${imageResult.mimeType};base64,${imageResult.imageData}`}
                                             alt="生成结果"
-                                            className="max-w-full max-h-[70vh] object-contain mx-auto"
+                                            className="max-w-full max-h-[60vh] w-full object-contain mx-auto"
                                         />
                                     </div>
                                 </CardContent>
                             </Card>
                         </div>
                     ) : (
-                        <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-6">
-                            <div className="w-24 h-24 bg-muted rounded-xl mx-auto mb-4 flex items-center justify-center">
-                                <ImageIcon className="w-10 h-10 opacity-20" />
+                        <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-4">
+                            <div className="w-24 h-24 bg-gradient-to-br from-primary/10 to-primary/5 rounded-xl mx-auto mb-4 flex items-center justify-center border border-primary/20">
+                                <ImageIcon className="w-12 h-12 opacity-30" />
                             </div>
-                            <p className="text-sm">输入提示词并点击生成</p>
+                            <p className="text-sm font-medium mb-1">输入提示词并点击生成</p>
                             {selectedModel && (
-                                <p className="text-xs mt-2 text-muted-foreground">
-                                    使用 {selectedModel.name} 进行图像生成
+                                <p className="text-xs mt-1.5 text-muted-foreground">
+                                    使用 <span className="font-medium text-foreground">{selectedModel.name}</span> 进行图像生成
                                 </p>
                             )}
                         </div>
                     )}
-                </div>
-            </div>
-        </div>
+                </>
+            }
+        />
     );
 }

@@ -59,9 +59,11 @@ export interface VideoModelCapabilities extends BaseCapabilities {
     supportsEndFrame: boolean;
     /** Whether the model supports reference images (for style/character consistency) */
     supportsReferenceImage?: boolean;
-    /** Whether the model supports multiple reference images */
+    /** Whether the model supports character video reference (角色视频参考) */
+    supportsCharacterVideoReference?: boolean;
+    /** Whether the model supports multiple reference images (auto-inferred from maxReferenceImages: true if maxReferenceImages > 1 or null) */
     supportsMultipleReferenceImages?: boolean;
-    /** Maximum number of reference images (if supportsMultipleReferenceImages is true) */
+    /** Maximum number of reference images (if null or > 1, then supportsMultipleReferenceImages is true) */
     maxReferenceImages?: number | null;
     /** Minimum video duration in seconds */
     minDuration: number;
@@ -77,6 +79,15 @@ export interface VideoModelCapabilities extends BaseCapabilities {
     supportsAudio: boolean;
     /** Supported aspect ratios */
     supportedAspectRatios?: string[];
+    /** Whether the model supports multi-shot narrative (多镜头叙事) */
+    supportsMultiShotNarrative?: boolean;
+    /**
+     * Multi-shot narrative support type (auto-inferred from capabilities):
+     * - 'text+image' if supports_multi_shot_narrative && supports_reference_image
+     * - 'text' if supports_multi_shot_narrative && !supports_reference_image
+     * - null otherwise
+     */
+    multiShotNarrativeType?: 'text' | 'text+image' | null;
 }
 
 // =============================================================================

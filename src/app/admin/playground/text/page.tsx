@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, ArrowLeft, MessageSquare, Send, Info, Code, Zap, Eye, XCircle } from "lucide-react";
-import Link from "next/link";
-import { ModelDefinition } from "../types";
+import { Loader2, MessageSquare, Send, Info, Code, Zap, Eye, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { CompactSelect } from "@/components/ui/CompactSelect";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PlaygroundLayout } from "@/components/admin/playground/PlaygroundLayout";
+import { usePlaygroundModels } from "@/hooks/usePlaygroundModels";
+import { useDebugInfo } from "@/hooks/useDebugInfo";
 
 interface TextCapabilities {
     contextWindow?: number;
@@ -26,14 +26,12 @@ interface ConversationMessage {
 }
 
 export default function TextPlaygroundPage() {
-    // 公共状态
-    const [models, setModels] = useState<ModelDefinition[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [selectedModel, setSelectedModel] = useState<ModelDefinition | null>(null);
-    const [isGenerating, setIsGenerating] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    // Use shared hooks
+    const { models, isLoading, selectedModel, setSelectedModel, error, setError } = usePlaygroundModels({ type: "text" });
+    const { showDebugSheet, setShowDebugSheet, aiProviderRequest, aiProviderResponse, extractDebugInfo } = useDebugInfo();
 
     // 文本生成状态
+    const [isGenerating, setIsGenerating] = useState(false);
     const [systemPrompt, setSystemPrompt] = useState("");
     const [userPrompt, setUserPrompt] = useState("用 5 岁孩子能理解的方式解释量子计算的概念。");
     const [temperature, setTemperature] = useState(0.7);
@@ -45,29 +43,6 @@ export default function TextPlaygroundPage() {
 
     // 获取模型能力
     const capabilities = (selectedModel?.detailedCapabilities as TextCapabilities) || {};
-
-    useEffect(() => {
-        const fetchModels = async () => {
-            try {
-                const res = await fetch("/api/models?admin=true&capabilities=true");
-                const data = await res.json();
-                const textModels = data.models.filter((m: ModelDefinition) =>
-                    m.type === "text" && m.enabled
-                );
-                setModels(textModels);
-                if (textModels.length > 0) {
-                    setSelectedModel(textModels[0]);
-                }
-            } catch (error) {
-                console.error("Failed to fetch models:", error);
-                setError("加载模型失败");
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        fetchModels();
-    }, []);
 
     // 更新默认参数
     useEffect(() => {
@@ -149,6 +124,9 @@ export default function TextPlaygroundPage() {
 
             const data = await res.json();
 
+            // Extract debug info
+            extractDebugInfo(data);
+
             if (!res.ok) {
                 throw new Error(data.error || "生成失败");
             }
@@ -196,108 +174,98 @@ export default function TextPlaygroundPage() {
     }
 
     return (
-        <div className="min-h-screen bg-background flex flex-col h-screen overflow-hidden">
-            {/* Header */}
-            <div className="border-b bg-card px-4 py-3 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-4">
-                    <Link href="/admin/playground">
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                            <ArrowLeft className="h-4 w-4" />
-                        </Button>
-                    </Link>
-                    <h1 className="font-semibold text-lg">大模型 / 文本生成</h1>
-                </div>
-
-                <div className="flex items-center gap-3">
-                    <CompactSelect
-                        label="模型"
-                        value={selectedModel?.id || ""}
-                        options={models.map(m => ({
-                            value: m.id,
-                            label: m.name,
-                            description: m.provider,
-                            badge: m.provider
-                        }))}
-                        onChange={(value) => setSelectedModel(models.find(m => m.id === value) || null)}
-                    />
-                </div>
-            </div>
-
-            {/* Main Content */}
-            <div className="flex-1 flex overflow-hidden">
-                {/* Left: Controls */}
-                <div className="w-[420px] border-r bg-muted/5 flex flex-col overflow-y-auto shrink-0">
-                    {/* Model Capabilities Card */}
+        <PlaygroundLayout
+            title="模型试验场 / 文本生成"
+            icon={MessageSquare}
+            models={models}
+            selectedModel={selectedModel}
+            onModelChange={setSelectedModel}
+            debugSheet={{
+                open: showDebugSheet,
+                onOpenChange: setShowDebugSheet,
+                request: aiProviderRequest,
+                response: aiProviderResponse,
+            }}
+            leftPanel={
+                <div className="flex flex-col">
+                    {/* Model Capabilities Card - Enhanced */}
                     {selectedModel && (
-                        <div className="p-4 border-b bg-card/50">
-                            <div className="flex items-center justify-between mb-3">
-                                <h3 className="text-sm font-semibold">模型能力</h3>
-                                {capabilities.pricingTier && (
-                                    <span className="text-[10px] bg-muted text-muted-foreground px-2 py-0.5 rounded">
-                                        {capabilities.pricingTier}
-                                    </span>
-                                )}
+                        <div className="p-3 border-b bg-gradient-to-br from-primary/5 via-primary/5 to-transparent">
+                            <div className="flex items-center justify-between mb-2">
+                                <h3 className="text-xs font-semibold flex items-center gap-1.5">
+                                    <Zap className="h-3.5 w-3.5 text-primary" />
+                                    模型能力
+                                </h3>
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
+                                    {selectedModel.provider}
+                                </span>
                             </div>
-                            <div className="grid grid-cols-2 gap-2 text-xs">
-                                {capabilities.contextWindow && (
-                                    <div className="flex items-center gap-1.5">
-                                        <Info className="h-3 w-3 text-muted-foreground" />
-                                        <span className="text-muted-foreground">上下文:</span>
-                                        <span className="font-medium">{formatTokenCount(capabilities.contextWindow)}</span>
-                                    </div>
-                                )}
-                                {capabilities.maxOutputTokens && (
-                                    <div className="flex items-center gap-1.5">
-                                        <Zap className="h-3 w-3 text-muted-foreground" />
-                                        <span className="text-muted-foreground">输出:</span>
-                                        <span className="font-medium">{formatTokenCount(capabilities.maxOutputTokens)}</span>
-                                    </div>
-                                )}
-                            </div>
-                            <div className="flex flex-wrap gap-1.5 mt-2">
-                                {capabilities.supportsVision && (
-                                    <span className="inline-flex items-center gap-1 text-[10px] bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded">
-                                        <Eye className="h-3 w-3" />
-                                        视觉
-                                    </span>
-                                )}
-                                {capabilities.supportsFunctionCalling && (
-                                    <span className="inline-flex items-center gap-1 text-[10px] bg-purple-500/10 text-purple-600 dark:text-purple-400 px-2 py-0.5 rounded">
-                                        <Code className="h-3 w-3" />
-                                        函数调用
-                                    </span>
-                                )}
-                                {capabilities.supportsJsonMode && (
-                                    <span className="inline-flex items-center gap-1 text-[10px] bg-green-500/10 text-green-600 dark:text-green-400 px-2 py-0.5 rounded">
-                                        <Code className="h-3 w-3" />
-                                        JSON 模式
-                                    </span>
-                                )}
-                                {capabilities.supportsStreaming && (
-                                    <span className="inline-flex items-center gap-1 text-[10px] bg-orange-500/10 text-orange-600 dark:text-orange-400 px-2 py-0.5 rounded">
-                                        <Zap className="h-3 w-3" />
-                                        流式
-                                    </span>
-                                )}
-                                {capabilities.supportsThinking && (
-                                    <span className="inline-flex items-center gap-1 text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded">
-                                        <MessageSquare className="h-3 w-3" />
-                                        思考链
-                                    </span>
-                                )}
+                            <div className="space-y-2">
+                                <div className="grid grid-cols-2 gap-2 text-[10px]">
+                                    {capabilities.contextWindow && (
+                                        <div className="flex items-center gap-1.5 p-1.5 rounded bg-background/50">
+                                            <Info className="h-3 w-3 text-muted-foreground shrink-0" />
+                                            <div className="min-w-0">
+                                                <div className="text-muted-foreground truncate">上下文</div>
+                                                <div className="font-medium truncate">{formatTokenCount(capabilities.contextWindow)}</div>
+                                            </div>
+                                        </div>
+                                    )}
+                                    {capabilities.maxOutputTokens && (
+                                        <div className="flex items-center gap-1.5 p-1.5 rounded bg-background/50">
+                                            <Zap className="h-3 w-3 text-muted-foreground shrink-0" />
+                                            <div className="min-w-0">
+                                                <div className="text-muted-foreground truncate">输出</div>
+                                                <div className="font-medium truncate">{formatTokenCount(capabilities.maxOutputTokens)}</div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="flex flex-wrap gap-1">
+                                    {capabilities.supportsVision && (
+                                        <span className="inline-flex items-center gap-0.5 text-[9px] bg-blue-500/10 text-blue-600 dark:text-blue-400 px-1.5 py-0.5 rounded border border-blue-500/20">
+                                            <Eye className="h-2.5 w-2.5" />
+                                            视觉
+                                        </span>
+                                    )}
+                                    {capabilities.supportsFunctionCalling && (
+                                        <span className="inline-flex items-center gap-0.5 text-[9px] bg-purple-500/10 text-purple-600 dark:text-purple-400 px-1.5 py-0.5 rounded border border-purple-500/20">
+                                            <Code className="h-2.5 w-2.5" />
+                                            函数调用
+                                        </span>
+                                    )}
+                                    {capabilities.supportsJsonMode && (
+                                        <span className="inline-flex items-center gap-0.5 text-[9px] bg-green-500/10 text-green-600 dark:text-green-400 px-1.5 py-0.5 rounded border border-green-500/20">
+                                            <Code className="h-2.5 w-2.5" />
+                                            JSON 模式
+                                        </span>
+                                    )}
+                                    {capabilities.supportsStreaming && (
+                                        <span className="inline-flex items-center gap-0.5 text-[9px] bg-orange-500/10 text-orange-600 dark:text-orange-400 px-1.5 py-0.5 rounded border border-orange-500/20">
+                                            <Zap className="h-2.5 w-2.5" />
+                                            流式
+                                        </span>
+                                    )}
+                                    {capabilities.supportsThinking && (
+                                        <span className="inline-flex items-center gap-0.5 text-[9px] bg-amber-500/10 text-amber-600 dark:text-amber-400 px-1.5 py-0.5 rounded border border-amber-500/20">
+                                            <MessageSquare className="h-2.5 w-2.5" />
+                                            思考链
+                                        </span>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     )}
 
-                    <div className="p-4 space-y-4">
+                    <div className="p-3 space-y-3">
                         {/* System Prompt */}
-                        <div className="space-y-2">
+                        <div className="space-y-1.5">
                             <div className="flex items-center justify-between">
-                                <label className="text-sm font-medium">系统提示词</label>
-                                <span className="text-xs text-muted-foreground">可选</span>
+                                <label className="text-xs font-medium">系统提示词</label>
+                                <span className="text-[10px] text-muted-foreground">可选</span>
                             </div>
                             <textarea
-                                className="w-full min-h-[100px] rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring font-mono resize-none"
+                                className="w-full min-h-[80px] rounded-md border border-input bg-background px-2.5 py-1.5 text-xs shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring font-mono resize-none"
                                 placeholder="定义模型的角色和行为..."
                                 value={systemPrompt}
                                 onChange={(e) => setSystemPrompt(e.target.value)}
@@ -305,10 +273,10 @@ export default function TextPlaygroundPage() {
                         </div>
 
                         {/* User Prompt */}
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium">用户提示词</label>
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-medium">用户提示词</label>
                             <textarea
-                                className="w-full min-h-[150px] rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring font-mono resize-none"
+                                className="w-full min-h-[100px] rounded-md border border-input bg-background px-2.5 py-1.5 text-xs shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring font-mono resize-none"
                                 placeholder="输入提示词..."
                                 value={userPrompt}
                                 onChange={(e) => setUserPrompt(e.target.value)}
@@ -316,9 +284,9 @@ export default function TextPlaygroundPage() {
                         </div>
 
                         {/* Options */}
-                        <div className="space-y-3">
+                        <div className="space-y-2">
                             <div className="flex items-center justify-between">
-                                <label className="text-sm font-medium">对话模式</label>
+                                <label className="text-xs font-medium">对话模式</label>
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -341,7 +309,7 @@ export default function TextPlaygroundPage() {
 
                             {capabilities.supportsJsonMode && (
                                 <div className="flex items-center justify-between">
-                                    <label className="text-sm font-medium">JSON 模式</label>
+                                    <label className="text-xs font-medium">JSON 模式</label>
                                     <button
                                         type="button"
                                         onClick={() => setUseJsonMode(!useJsonMode)}
@@ -360,14 +328,14 @@ export default function TextPlaygroundPage() {
 
                             {conversationMode && conversationHistory.length > 0 && (
                                 <div className="flex items-center justify-between">
-                                    <span className="text-sm text-muted-foreground">
+                                    <span className="text-xs text-muted-foreground">
                                         对话轮数: {conversationHistory.length / 2}
                                     </span>
                                     <Button
                                         variant="ghost"
                                         size="sm"
                                         onClick={handleClearConversation}
-                                        className="h-7 text-xs"
+                                        className="h-6 text-[10px]"
                                     >
                                         清空对话
                                     </Button>
@@ -376,34 +344,34 @@ export default function TextPlaygroundPage() {
                         </div>
 
                         {/* Parameters */}
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">温度</label>
+                        <div className="grid grid-cols-2 gap-2">
+                            <div className="space-y-1.5">
+                                <label className="text-xs font-medium">温度</label>
                                 <input
                                     type="number"
                                     step="0.1"
                                     min="0"
                                     max="2"
-                                    className="w-full h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
+                                    className="w-full h-8 rounded-md border border-input bg-background px-2.5 py-1 text-xs shadow-sm"
                                     value={temperature}
                                     onChange={(e) => setTemperature(parseFloat(e.target.value) || 0)}
                                 />
-                                <p className="text-xs text-muted-foreground">
+                                <p className="text-[10px] text-muted-foreground">
                                     默认: {capabilities.defaultTemperature?.toFixed(1) || "0.7"}
                                 </p>
                             </div>
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">最大 Token</label>
+                            <div className="space-y-1.5">
+                                <label className="text-xs font-medium">最大 Token</label>
                                 <input
                                     type="number"
                                     step="1"
                                     min="1"
                                     max={capabilities.maxOutputTokens || 8192}
-                                    className="w-full h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
+                                    className="w-full h-8 rounded-md border border-input bg-background px-2.5 py-1 text-xs shadow-sm"
                                     value={maxTokens}
                                     onChange={(e) => setMaxTokens(parseInt(e.target.value) || 1024)}
                                 />
-                                <p className="text-xs text-muted-foreground">
+                                <p className="text-[10px] text-muted-foreground">
                                     最大: {formatTokenCount(capabilities.maxOutputTokens)}
                                 </p>
                             </div>
@@ -412,49 +380,49 @@ export default function TextPlaygroundPage() {
                         {/* Generate Button */}
                         <Button
                             className="w-full"
-                            size="lg"
+                            size="sm"
                             onClick={handleGenerate}
                             disabled={isGenerating || (!userPrompt.trim() && !systemPrompt.trim())}
                         >
                             {isGenerating ? (
                                 <>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
                                     正在生成...
                                 </>
                             ) : (
                                 <>
-                                    <Send className="mr-2 h-4 w-4" />
+                                    <Send className="mr-2 h-3.5 w-3.5" />
                                     {conversationMode ? "发送消息" : "生成文本"}
                                 </>
                             )}
                         </Button>
 
                         {error && (
-                            <div className="p-3 rounded-md bg-destructive/10 text-destructive text-sm flex items-start gap-2">
-                                <XCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                            <div className="p-2 rounded-md bg-destructive/10 text-destructive text-xs flex items-start gap-1.5">
+                                <XCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                                 <span>{error}</span>
                             </div>
                         )}
                     </div>
                 </div>
-
-                {/* Right: Result */}
-                <div className="flex-1 bg-muted/20 flex flex-col overflow-hidden relative">
+            }
+            rightPanel={
+                <>
                     {conversationMode && conversationHistory.length > 0 ? (
-                        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+                        <div className="flex-1 overflow-y-auto p-4 space-y-3">
                             {conversationHistory.map((msg, idx) => (
                                 <div
                                     key={idx}
                                     className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                                 >
                                     <div
-                                        className={`max-w-[80%] rounded-lg px-4 py-3 ${
+                                        className={`max-w-[80%] rounded-lg px-3 py-2 ${
                                             msg.role === "user"
                                                 ? "bg-primary text-primary-foreground"
                                                 : "bg-card border shadow-sm"
                                         }`}
                                     >
-                                        <div className="text-sm whitespace-pre-wrap leading-relaxed">
+                                        <div className="text-xs leading-relaxed whitespace-pre-wrap">
                                             {msg.content}
                                         </div>
                                     </div>
@@ -462,40 +430,56 @@ export default function TextPlaygroundPage() {
                             ))}
                             {isGenerating && (
                                 <div className="flex justify-start">
-                                    <div className="bg-card border rounded-lg px-4 py-3 shadow-sm">
-                                        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                                    <div className="bg-card border rounded-lg px-3 py-2 shadow-sm">
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
                                     </div>
                                 </div>
                             )}
                         </div>
                     ) : textResult ? (
-                        <div className="flex-1 overflow-y-auto p-6">
-                            <Card>
-                                <CardHeader>
+                        <div className="flex-1 flex flex-col items-center justify-center p-4 overflow-auto">
+                            <Card className="max-w-2xl w-full shadow-xl border-2">
+                                <CardHeader className="pb-2">
                                     <div className="flex items-center justify-between">
-                                        <CardTitle className="text-base">生成结果</CardTitle>
-                                        {useJsonMode && (
-                                            <span className="text-xs bg-green-500/10 text-green-600 dark:text-green-400 px-2 py-1 rounded">
-                                                JSON 模式
-                                            </span>
-                                        )}
+                                        <CardTitle className="text-sm flex items-center gap-1.5">
+                                            <MessageSquare className="h-4 w-4 text-primary" />
+                                            生成结果
+                                        </CardTitle>
+                                        <div className="flex items-center gap-1.5">
+                                            {useJsonMode && (
+                                                <span className="text-[10px] bg-green-500/10 text-green-600 dark:text-green-400 px-1.5 py-0.5 rounded">
+                                                    JSON 模式
+                                                </span>
+                                            )}
+                                            {(aiProviderRequest || aiProviderResponse) && (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="gap-1.5 h-7 text-xs"
+                                                    onClick={() => setShowDebugSheet(true)}
+                                                >
+                                                    <Code className="h-3 w-3" />
+                                                    调试
+                                                </Button>
+                                            )}
+                                        </div>
                                     </div>
                                 </CardHeader>
-                                <CardContent>
-                                    <div className="text-sm leading-relaxed whitespace-pre-wrap font-mono bg-muted/30 rounded-md p-4">
+                                <CardContent className="p-4">
+                                    <div className="text-xs leading-relaxed whitespace-pre-wrap font-mono bg-muted/30 rounded-md p-3 max-h-[60vh] overflow-auto">
                                         {useJsonMode ? (() => {
                                             try {
                                                 const parsed = JSON.parse(textResult);
                                                 return (
-                                                    <pre className="text-xs overflow-x-auto">
+                                                    <pre className="text-[10px] overflow-x-auto">
                                                         {JSON.stringify(parsed, null, 2)}
                                                     </pre>
                                                 );
                                             } catch (parseError) {
                                                 return (
                                                     <div className="space-y-2">
-                                                        <div className="flex items-start gap-2 p-2 rounded bg-destructive/10 text-destructive text-xs">
-                                                            <XCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                                                        <div className="flex items-start gap-1.5 p-2 rounded bg-destructive/10 text-destructive text-[10px]">
+                                                            <XCircle className="h-3 w-3 mt-0.5 shrink-0" />
                                                             <div>
                                                                 <p className="font-medium">JSON 解析失败</p>
                                                                 <p className="mt-1 text-muted-foreground">
@@ -504,8 +488,8 @@ export default function TextPlaygroundPage() {
                                                             </div>
                                                         </div>
                                                         <div className="pt-2 border-t">
-                                                            <p className="text-xs text-muted-foreground mb-2">原始响应：</p>
-                                                            <pre className="text-xs overflow-x-auto text-foreground">
+                                                            <p className="text-[10px] text-muted-foreground mb-2">原始响应：</p>
+                                                            <pre className="text-[10px] overflow-x-auto text-foreground">
                                                                 {textResult}
                                                             </pre>
                                                         </div>
@@ -520,20 +504,20 @@ export default function TextPlaygroundPage() {
                             </Card>
                         </div>
                     ) : (
-                        <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-6">
-                            <div className="w-24 h-24 bg-muted rounded-xl mx-auto mb-4 flex items-center justify-center">
-                                <MessageSquare className="w-10 h-10 opacity-20" />
+                        <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-4">
+                            <div className="w-24 h-24 bg-gradient-to-br from-primary/10 to-primary/5 rounded-xl mx-auto mb-4 flex items-center justify-center border border-primary/20">
+                                <MessageSquare className="w-12 h-12 opacity-30" />
                             </div>
-                            <p className="text-sm">返回内容会显示在此处</p>
+                            <p className="text-sm font-medium mb-1">返回内容会显示在此处</p>
                             {selectedModel && (
-                                <p className="text-xs mt-2 text-muted-foreground">
-                                    使用 {selectedModel.name} 进行文本生成
+                                <p className="text-xs mt-1.5 text-muted-foreground">
+                                    使用 <span className="font-medium text-foreground">{selectedModel.name}</span> 进行文本生成
                                 </p>
                             )}
                         </div>
                     )}
-                </div>
-            </div>
-        </div>
+                </>
+            }
+        />
     );
 }

@@ -43,6 +43,12 @@ export interface ImageEditInput {
 }
 
 export interface VideoGenerationOutput {
+    /** Debug information: AI provider request/response (optional, for debugging) */
+    debug?: {
+        provider?: string;
+        request?: Record<string, unknown>;
+        response?: Record<string, unknown>;
+    };
     videoData?: string; // URL or Base64
     taskId?: string; // For async generation
     mimeType?: string;
@@ -61,9 +67,9 @@ export interface VideoGenerationInput {
     image?: string; // Legacy/Simple image input (URL or Base64)
 
     // Rich video inputs
-    startFrame?: string; // URL or Base64
-    endFrame?: string; // URL or Base64
-    characterReference?: string; // URL or Base64
+    startFrame?: string; // Image URL or Base64 (for image-to-video models)
+    endFrame?: string; // Image URL or Base64 (for end frame constraint)
+    characterReference?: string; // Video URL (角色视频参考, for character video reference, not image)
 
     // Parameters
     modelOverride?: string;

@@ -4,6 +4,7 @@
  * Supports Qwen text models and Qwen3-TTS-Flash
  */
 
+import { compressImage } from "@/lib/image/compression";
 import { AIProvider, GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput, VideoGenerationInput, VideoGenerationOutput } from "./types";
 import type {
     QwenMessage,
@@ -447,23 +448,69 @@ export class AlibabaProvider implements AIProvider {
             "X-DashScope-Async": "enable",
         };
 
+        // For wan2.6-i2v, img_url is required (it's an image-to-video model)
+        // Note: characterReference is a video URL (角色视频参考), not an image, so it should not be used as img_url
+        // Priority: startFrame > image
+        let imgUrl = input.startFrame || input.image;
+
+        if (!imgUrl) {
+            throw new Error("wan2.6-i2v 需要输入首帧图像（起始帧或参考图）。角色视频参考为视频 URL，不可用作图像输入。");
+        }
+
+        // Alibaba expects img_url as URL or full data URL (data:image/...;base64,...). If we received raw base64, prepend prefix.
+        if (!imgUrl.startsWith("data:") && !imgUrl.startsWith("http://") && !imgUrl.startsWith("https://")) {
+            imgUrl = `data:image/png;base64,${imgUrl}`;
+        }
+
+        // Compress base64/data-URL images to avoid "InvalidParameter.DataInspection: exceeds allowable length".
+        // Use http(s) URLs as-is; only compress inline image data.
+        if (imgUrl.startsWith("data:")) {
+            try {
+                const buf = await compressImage(imgUrl, {
+                    maxDimension: 1280,
+                    quality: 85,
+                    format: "jpeg",
+                });
+                imgUrl = `data:image/jpeg;base64,${buf.toString("base64")}`;
+            } catch (e) {
+                console.warn("[AlibabaProvider] Failed to compress start-frame image, using original:", e);
+            }
+        }
+
+        const duration = input.duration ?? 5;
+        const resolution = input.resolution === "1080p" ? "1080P" : "720P";
+
         const requestBody: WanVideoRequest = {
             model: model,
             input: {
-                prompt: input.prompt,
-                img_url: input.image,
+                prompt: input.prompt ?? "",
+                img_url: imgUrl,
             },
             parameters: {
-                size: "1280*720",
-                duration: 5,
-                n: 1,
+                resolution,
+                duration,
+                prompt_extend: true,
+                watermark: false,
             },
         };
 
-        if (input.resolution) {
-            if (input.resolution === "720p") requestBody.parameters.size = "1280*720";
-            else if (input.resolution === "1080p") requestBody.parameters.size = "1920*1080";
+        if (input.characterReference) {
+            console.log(`[AlibabaProvider] Character video reference provided but not yet implemented for ${model}`);
         }
+
+        // Prepare debug info
+        const debugInfo: { provider: string; request: Record<string, unknown>; response?: Record<string, unknown> } = {
+            provider: "alibaba",
+            request: {
+                url: apiUrl,
+                method: "POST",
+                headers: {
+                    ...headers,
+                    Authorization: headers.Authorization ? "Bearer ***" : undefined, // Hide API key
+                },
+                body: requestBody,
+            },
+        };
 
         try {
             const response = await fetch(apiUrl, {
@@ -472,15 +519,53 @@ export class AlibabaProvider implements AIProvider {
                 body: JSON.stringify(requestBody),
             });
 
-            if (!response.ok) {
-                const errorText = await response.text();
-                throw new Error(`Alibaba Video API Error: ${response.status} - ${errorText}`);
+            const responseText = await response.text();
+            let responseData: unknown = null;
+            try {
+                responseData = JSON.parse(responseText);
+            } catch {
+                responseData = responseText;
             }
 
-            const data: WanAsyncResponse = await response.json();
+            // Add response to debug info
+            debugInfo.response = {
+                status: response.status,
+                statusText: response.statusText,
+                ok: response.ok,
+                data: responseData,
+            };
+
+            if (!response.ok) {
+                let parsed: { code?: string; message?: string } | null = null;
+                try {
+                    parsed = typeof responseData === 'object' && responseData !== null 
+                        ? responseData as { code?: string; message?: string }
+                        : null;
+                } catch {
+                    /* ignore */
+                }
+                if (parsed?.code === "InvalidParameter.DataInspection" && /exceeds.*allowable.*length/i.test(parsed?.message ?? "")) {
+                    const error = new Error(
+                        "首帧图像过大，超出内容审核长度限制。请使用更小的图片（建议 < 2MB）或可访问的图片 URL。"
+                    ) as Error & { debug?: typeof debugInfo };
+                    error.debug = debugInfo;
+                    throw error;
+                }
+                const error = new Error(`Alibaba Video API Error: ${response.status} - ${responseText}`) as Error & { debug?: typeof debugInfo };
+                error.debug = debugInfo;
+                throw error;
+            }
+
+            const data: WanAsyncResponse = responseData as WanAsyncResponse;
             const taskId = data.output.task_id;
 
-            return await this.pollForTaskResult(taskId, "video");
+            const result = await this.pollForTaskResult(taskId, "video");
+            
+            // Add debug information: AI provider request/response
+            return {
+                ...result,
+                debug: debugInfo,
+            };
 
         } catch (error) {
             console.error("[AlibabaProvider] generateVideo Error:", error);
@@ -573,7 +658,8 @@ export class AlibabaProvider implements AIProvider {
                 throw new Error("Task succeeded but no results returned");
             } else if (status === WanTaskStatus.FAILED) {
                 console.error(`[AlibabaProvider] ${type} Task Failed:`, JSON.stringify(data, null, 2));
-                throw new Error(data.output.error_message || `${type} generation failed: Unknown error`);
+                const errMsg = (data.output as { message?: string }).message ?? (data.output as { error_message?: string }).error_message ?? `${type} generation failed: Unknown error`;
+                throw new Error(errMsg);
             }
         }
 

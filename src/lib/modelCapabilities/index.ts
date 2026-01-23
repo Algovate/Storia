@@ -104,6 +104,43 @@ export function supportsReferenceImage(modelName: string | null | undefined): bo
 }
 
 /**
+ * Check if a video model supports character video reference (角色视频参考)
+ */
+export function supportsCharacterVideoReference(modelName: string | null | undefined): boolean {
+    if (!modelName) return false;
+    const caps = getVideoModelCapabilities(modelName);
+    return caps.supportsCharacterVideoReference === true;
+}
+
+/**
+ * Check if a video model supports multi-shot narrative (多镜头叙事)
+ */
+export function supportsMultiShotNarrative(modelName: string | null | undefined): boolean {
+    if (!modelName) return false;
+    const caps = getVideoModelCapabilities(modelName);
+    return caps.supportsMultiShotNarrative === true;
+}
+
+/**
+ * Get multi-shot narrative type for a video model
+ * Auto-inferred from capabilities:
+ * - If supports_multi_shot_narrative && supports_reference_image -> 'text+image'
+ * - If supports_multi_shot_narrative && !supports_reference_image -> 'text'
+ * - Otherwise -> null
+ * 
+ * Note: The type is already inferred in the loader, this function ensures consistency.
+ * 
+ * Returns: 'text' | 'text+image' | null
+ */
+export function getMultiShotNarrativeType(modelName: string | null | undefined): 'text' | 'text+image' | null {
+    if (!modelName) return null;
+    const caps = getVideoModelCapabilities(modelName);
+    
+    // Return the already-inferred type from loader (ensures consistency)
+    return caps.multiShotNarrativeType ?? null;
+}
+
+/**
  * Get supported durations for a video model (or undefined if continuous)
  */
 export function getSupportedDurations(modelName: string): number[] | undefined {

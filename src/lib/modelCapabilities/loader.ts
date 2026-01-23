@@ -51,7 +51,7 @@ interface VideoModelYaml {
     supports_start_frame: boolean;
     supports_end_frame: boolean;
     supports_reference_image?: boolean;
-    supports_multiple_reference_images?: boolean;
+    supports_character_video_reference?: boolean;
     max_reference_images?: number | null;
     min_duration: number;
     max_duration: number;
@@ -60,6 +60,7 @@ interface VideoModelYaml {
     resolutions: string[];
     supports_audio: boolean;
     supported_aspect_ratios: string[] | null;
+    supports_multi_shot_narrative?: boolean;
 }
 
 interface ImageEditModelYaml {
@@ -289,16 +290,46 @@ export function isKnownImageEditModel(modelName: string): boolean {
 
 /**
  * Convert YAML config to VideoModelCapabilities
+ * 
+ * Multi-shot narrative type is automatically inferred:
+ * - If supports_multi_shot_narrative && supports_reference_image -> 'text+image'
+ * - If supports_multi_shot_narrative && !supports_reference_image -> 'text'
+ * - Otherwise -> null
  */
 function parseVideoCapabilities(yamlConfig: VideoModelYaml): VideoModelCapabilities {
+    // Auto-infer multi-shot narrative type from capabilities
+    // Rule: 
+    //   - If supports_multi_shot_narrative && supports_reference_image -> 'text+image'
+    //   - If supports_multi_shot_narrative && !supports_reference_image -> 'text'
+    //   - Otherwise -> null
+    let multiShotNarrativeType: 'text' | 'text+image' | null = null;
+    if (yamlConfig.supports_multi_shot_narrative) {
+        multiShotNarrativeType = yamlConfig.supports_reference_image ? 'text+image' : 'text';
+    }
+
+    // Auto-infer supportsMultipleReferenceImages from max_reference_images
+    // Supports multiple reference images if:
+    //   - supports_reference_image is true AND
+    //   - max_reference_images is null (unlimited) OR undefined OR > 1
+    // Note: If supports_reference_image is false, max_reference_images is ignored
+    const supportsReferenceImage = yamlConfig.supports_reference_image ?? false;
+    const supportsMultipleReferenceImages = supportsReferenceImage && 
+        (yamlConfig.max_reference_images === null || 
+         yamlConfig.max_reference_images === undefined || 
+         yamlConfig.max_reference_images > 1);
+    
+    // Only include maxReferenceImages if supports_reference_image is true
+    const maxReferenceImages = supportsReferenceImage ? yamlConfig.max_reference_images : undefined;
+
     return {
         type: 'video',
         modelFamily: (yamlConfig.model_family || 'other') as VideoModelFamily,
         supportsStartFrame: yamlConfig.supports_start_frame,
         supportsEndFrame: yamlConfig.supports_end_frame,
-        supportsReferenceImage: yamlConfig.supports_reference_image,
-        supportsMultipleReferenceImages: yamlConfig.supports_multiple_reference_images,
-        maxReferenceImages: yamlConfig.max_reference_images,
+        supportsReferenceImage: supportsReferenceImage,
+        supportsCharacterVideoReference: yamlConfig.supports_character_video_reference,
+        supportsMultipleReferenceImages,
+        maxReferenceImages,
         minDuration: yamlConfig.min_duration,
         maxDuration: yamlConfig.max_duration,
         supportedDurations: yamlConfig.supported_durations || undefined,
@@ -306,6 +337,8 @@ function parseVideoCapabilities(yamlConfig: VideoModelYaml): VideoModelCapabilit
         resolutions: yamlConfig.resolutions,
         supportsAudio: yamlConfig.supports_audio,
         supportedAspectRatios: yamlConfig.supported_aspect_ratios || undefined,
+        supportsMultiShotNarrative: yamlConfig.supports_multi_shot_narrative,
+        multiShotNarrativeType,
     };
 }
 

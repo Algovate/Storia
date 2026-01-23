@@ -36,11 +36,7 @@ export function AuditFilters({
 
     function handleRangeChange(value: string) {
         const params = new URLSearchParams(searchParams.toString());
-        if (value === "all") {
-            params.delete("range");
-        } else {
-            params.set("range", value);
-        }
+        params.set("range", value);
         router.push(`/admin/audit?${params.toString()}`);
     }
 

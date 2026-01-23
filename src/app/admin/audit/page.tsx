@@ -19,7 +19,8 @@ export default async function DirectorAuditPage(props: {
         "7d": 7,
         "30d": 30,
     };
-    const rangeDays = rangeMap[rangeParam];
+    // When range is "all", don't apply any date filter
+    const rangeDays = rangeParam === "all" ? undefined : rangeMap[rangeParam];
     const rangeCutoff = rangeDays ? new Date(Date.now() - rangeDays * 24 * 60 * 60 * 1000) : undefined;
 
     const logs = await prisma.directorAuditLog.findMany({
