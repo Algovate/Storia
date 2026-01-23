@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui";
 import { EpisodeStatus } from "@prisma/client";
 import { Series } from "@/types/episode";
@@ -7,6 +8,9 @@ import type { Episode } from "@/types/episode";
 import { ExternalLink, Loader2, RefreshCw, ChevronDown, Layers } from "lucide-react";
 import Link from "next/link";
 import { EPISODE_STATUS_CONFIG } from "@/lib/config/constants";
+import { cn } from "@/lib/infra/utils";
+import { useEpisodeNameUpdate } from "@/hooks/useEpisodeNameUpdate";
+import { useRouter } from "next/navigation";
 
 interface GeneralTabProps {
     episode: Episode | null;
@@ -16,7 +20,10 @@ interface GeneralTabProps {
     isSyncing: boolean;
     isSaving: boolean;
     linkedSeries?: Series | null;
+    onEpisodeUpdate?: () => void;
 }
+
+const MAX_NAME_LENGTH = 100;
 
 export function GeneralTab({
     episode,
@@ -26,7 +33,70 @@ export function GeneralTab({
     isSyncing,
     isSaving,
     linkedSeries,
+    onEpisodeUpdate,
 }: GeneralTabProps) {
+    const router = useRouter();
+    const [nameError, setNameError] = useState<string | null>(null);
+    const [isUpdatingName, setIsUpdatingName] = useState(false);
+    const [editingName, setEditingName] = useState(episode?.name || "");
+
+    const { updateName } = useEpisodeNameUpdate({
+        episodeId: episode?.id || "",
+        onSuccess: async () => {
+            router.refresh();
+            onEpisodeUpdate?.();
+        },
+    });
+
+    // Update editing name when episode changes
+    useEffect(() => {
+        if (episode?.name) {
+            setEditingName(episode.name);
+        }
+    }, [episode?.name]);
+
+    const handleNameChange = (value: string) => {
+        // Real-time validation
+        if (value.length > MAX_NAME_LENGTH) {
+            setNameError(`剧集名称不能超过${MAX_NAME_LENGTH}个字符`);
+        } else if (value.trim().length === 0 && value.length > 0) {
+            setNameError("剧集名称不能只包含空格");
+        } else {
+            setNameError(null);
+        }
+        setEditingName(value);
+    };
+
+    const handleNameSave = async () => {
+        const trimmedName = editingName.trim();
+        
+        if (!trimmedName) {
+            setNameError("剧集名称不能为空");
+            return;
+        }
+        
+        if (trimmedName.length > MAX_NAME_LENGTH) {
+            setNameError(`剧集名称不能超过${MAX_NAME_LENGTH}个字符`);
+            return;
+        }
+
+        if (trimmedName === episode?.name) {
+            return;
+        }
+
+        setIsUpdatingName(true);
+        setNameError(null);
+
+        const result = await updateName(trimmedName);
+        if (!result.success) {
+            setNameError(result.message || "保存失败");
+        }
+
+        setIsUpdatingName(false);
+    };
+
+    const nameLength = editingName?.length || 0;
+    const isNameNearLimit = nameLength > MAX_NAME_LENGTH * 0.8;
     const formatUpdatedAt = () => {
         if (!episode?.updatedAt) return "暂无保存记录";
         try {
@@ -85,6 +155,53 @@ export function GeneralTab({
 
     return (
         <div className="space-y-6">
+            {/* Episode Name Editor */}
+            <div className="rounded-xl border border-border bg-card text-card-foreground shadow-sm space-y-4 p-5">
+                <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                        <label className="text-sm font-medium text-muted-foreground">
+                            剧集名称 <span className="text-destructive">*</span>
+                        </label>
+                        <span className={cn(
+                            "text-xs",
+                            isNameNearLimit ? "text-amber-600" : "text-muted-foreground"
+                        )}>
+                            {nameLength}/{MAX_NAME_LENGTH}
+                        </span>
+                    </div>
+                    <div className="relative">
+                        <input
+                            type="text"
+                            value={editingName}
+                            onChange={(e) => handleNameChange(e.target.value)}
+                            onBlur={handleNameSave}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    handleNameSave();
+                                }
+                            }}
+                            disabled={isUpdatingName || isSaving}
+                            maxLength={MAX_NAME_LENGTH}
+                            className={cn(
+                                "w-full h-12 px-4 rounded-lg border bg-background text-lg font-medium",
+                                "focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all",
+                                nameError && "border-destructive focus:border-destructive focus:ring-destructive/20"
+                            )}
+                            placeholder="请输入剧集名称"
+                        />
+                        {nameError && (
+                            <p className="mt-1 text-xs text-destructive">{nameError}</p>
+                        )}
+                        {isUpdatingName && (
+                            <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                 {summaryCards.map((card) => (
                     <div key={card.title} className="rounded-2xl border border-border/40 bg-card/80 p-4 text-left shadow-sm">

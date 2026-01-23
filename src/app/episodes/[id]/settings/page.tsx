@@ -8,6 +8,7 @@ import {
     LayoutDashboard, Palette, FileAudio, AlertTriangle, Loader2
 } from "lucide-react";
 import { useEpisodeSettings } from "@/hooks/useEpisodeSettings";
+import { useEpisodeNameUpdate } from "@/hooks/useEpisodeNameUpdate";
 import {
     GeneralTab,
     VisualTab,
@@ -34,6 +35,11 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     const toast = useToast();
 
     const { episode, seriesList, linkedSeries, seriesLocks, styleLocks, isLoading, isSaving, isSyncing, hasChanges, formState, updateField, save, discard, syncSeries, updateSeriesLink, refreshEpisode } = useEpisodeSettings(episodeId);
+
+    const { updateName: handleNameUpdate } = useEpisodeNameUpdate({
+        episodeId,
+        onSuccess: refreshEpisode,
+    });
 
     const [activeTab, setActiveTab] = useState<SettingsTab>("general");
     const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -72,6 +78,8 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                 episodeName={episode?.name}
                 seriesId={episode?.seriesId || undefined}
                 seriesName={linkedSeries?.name}
+                onNameUpdate={handleNameUpdate}
+                isUpdating={isSaving}
             />
 
             <div className="flex-1 overflow-hidden">
@@ -134,6 +142,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                         isSyncing={isSyncing}
                                         isSaving={isSaving}
                                         linkedSeries={linkedSeries}
+                                        onEpisodeUpdate={refreshEpisode}
                                     />
                                 )}
 

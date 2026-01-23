@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useToast, LoadingSpinner, Button } from "@/components/ui";
 import { RefreshCw, Sparkles, Library } from "lucide-react";
 import { EpisodeHeader } from "@/components/episode";
+import { useEpisodeNameUpdate } from "@/hooks/useEpisodeNameUpdate";
 import { TaskQueueMiniBar } from "@/components/episode/TaskQueueMiniBar";
 import { StoryEditor } from "@/components/episode/StoryEditor";
 import { CharacterImageModal } from "@/components/episode/CharacterImageModal";
@@ -42,6 +43,11 @@ export default function StoryPage({ params }: StoryPageProps) {
     const [showNewAssetsPanel, setShowNewAssetsPanel] = useState(false);
 
     const { episode: episode, isLoading, refreshEpisode: refreshEpisode } = useEpisode({ episodeId: episodeId });
+
+    const { updateName: handleNameUpdate } = useEpisodeNameUpdate({
+        episodeId,
+        onSuccess: refreshEpisode,
+    });
 
     const characters = useCharacters({
         episodeId: episodeId,
@@ -194,6 +200,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                         episodeName={episode?.name}
                         seriesId={episode?.series?.id}
                         seriesName={episode?.series?.name}
+                        onNameUpdate={handleNameUpdate}
                         center={
                             <TaskQueueMiniBar
                                 episodeId={episodeId}

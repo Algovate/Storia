@@ -7,7 +7,6 @@ import {
 } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import { useAudioSettings } from "@/hooks/useAudioSettings";
-import { AudioGuard } from "@/components/common/AudioGuard";
 import { getSmartAdjustScope, getSmartAdjustScopeLabel, getEffectiveAudioEnabled } from "@/lib/audio/utils";
 
 interface GenerationToolbarProps {
@@ -152,12 +151,12 @@ export function GenerationToolbar({
                     <DropdownMenuItem onClick={() => onSmartVideoAdjust("video")}>
                         仅画面（镜头/时长/转场）
                     </DropdownMenuItem>
-                    {/* Only show audio option when audio is enabled */}
-                    <AudioGuard>
+                    {/* Only show audio option when audio is enabled (use conditional rendering to avoid DOM structure issues) */}
+                    {!isLoading && audioEnabled && (
                         <DropdownMenuItem onClick={() => onSmartVideoAdjust("audio")}>
                             仅音频（配音/配乐/音效）
                         </DropdownMenuItem>
-                    </AudioGuard>
+                    )}
                 </DropdownMenuContent>
             </DropdownMenu>
 

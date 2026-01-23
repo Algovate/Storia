@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback, useMemo, use } from "react";
 import Link from "next/link";
 
 import { Button, useToast } from "@/components/ui";
+import { useEpisodeNameUpdate } from "@/hooks/useEpisodeNameUpdate";
 
 import {
     UnifiedTimeline,
@@ -97,6 +98,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         episodeId,
         onBatchTaskUpdateRef,
         setBatchProgress,
+    });
+
+    const { updateName: handleNameUpdate } = useEpisodeNameUpdate({
+        episodeId,
+        onSuccess: refetchEpisode,
     });
 
     const {
@@ -407,6 +413,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         episodeName={episode?.name}
                         seriesId={episode?.series?.id}
                         seriesName={episode?.series?.name}
+                        onNameUpdate={handleNameUpdate}
                         center={
                             <TaskQueueMiniBar
                                 episodeId={episodeId}
