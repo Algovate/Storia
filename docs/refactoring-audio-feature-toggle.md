@@ -55,21 +55,22 @@ const scope = getSmartAdjustScope(audioEnabled, "all"); // "all" 或 "video"
 ## 重构的组件
 
 ### 已重构
-1. ✅ `ToolbarActions.tsx` - 使用 `AudioGuard` 和工具函数
+1. ✅ `ToolbarActions.tsx` - 使用 `AudioGuard` 和工具函数（下拉菜单部分使用直接条件渲染以避免破坏菜单结构）
 2. ✅ `GenerationToolbar.tsx` - 使用 `AudioGuard` 和工具函数
 3. ✅ `PanelPreviewCard.tsx` - 使用 `AudioStatusBadge`
+4. ✅ `PanelListItem.tsx` - 使用 `AudioGuard` 包裹音频状态指示器
+5. ✅ `PanelCardView.tsx` - 使用 `AudioStatusBadge` (compact 变体)
+6. ✅ `FloatingMediaToolbar.tsx` - 使用 `AudioGuard` 包裹音频控制按钮
+7. ✅ `UnifiedTimeline.tsx` - 使用 `AudioGuard` 包裹 BGM 预览按钮
+8. ✅ `VideoAudioTab.tsx` - 使用 `AudioGuard` 包裹音频设置部分
+9. ✅ `PanelEditCard.tsx` - 使用 `AudioGuard` 包裹音频 badge
+10. ✅ `SoundTab.tsx` - 使用 `AudioGuard` 包裹音频生成功能，并提供 fallback 消息
 
-### 待重构（可选）
-以下组件仍使用直接的条件渲染，可以进一步重构：
+### 特殊情况说明
+以下组件的 `audioEnabled` 使用是合理的，不需要重构：
 
-- `PanelDetailTabs.tsx` - 标签页过滤逻辑
-- `PanelListItem.tsx` - 音频状态指示器
-- `PanelCardView.tsx` - 音频状态指示器
-- `FloatingMediaToolbar.tsx` - 音频控制按钮
-- `UnifiedTimeline.tsx` - BGM 预览按钮
-- `VideoAudioTab.tsx` - 音频设置部分
-- `SoundTab.tsx` - 音频生成功能
-- `PanelEditCard.tsx` - 音频 badge
+- `PanelDetailTabs.tsx` - 在 `useEffect` 中使用 `audioEnabled` 进行标签页切换逻辑，属于业务逻辑而非渲染逻辑
+- `ToolbarActions.tsx` - 下拉菜单中的条件渲染使用直接 `audioEnabled &&` 以避免 `AudioGuard` 破坏下拉菜单的 DOM 结构（已修复 Bug 3）
 
 ## 重构收益
 

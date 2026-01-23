@@ -176,6 +176,35 @@ video_models:
       - "9:16"
     default_aspect_ratio: "16:9"
 
+  # Wan 2.6 T2V - 阿里云通义万相
+  wan2.6-t2v:
+    name: "Wan-2.6-T2V"
+    provider: "alibaba"
+    model_id: "wan2.6-t2v"
+    model_family: "other"
+    description: "阿里云通义万相文本转视频模型，支持纯文本生成视频，无需输入图像，适合创意视频生成。"
+    supports_start_frame: false
+    supports_end_frame: false
+    supports_reference_image: false
+    supports_multi_shot_narrative: true
+    supports_character_video_reference: false
+    min_duration: 5
+    max_duration: 15
+    default_duration: 10
+    supported_durations:
+      - 5
+      - 10
+      - 15
+    async_generation: true
+    resolutions:
+      - "720p"
+    default_resolution: "720p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+    default_aspect_ratio: "16:9"
+
   # Volcengine Seedance 1.5 Pro - 完整功能
   seedance-1-5-pro:
     name: "Seedance-1.5-Pro"
@@ -821,6 +850,7 @@ aliases:
   gptproto-sora2-reverse: gptproto-sora-2-reverse
   gptproto-sora2-pro-reverse: gptproto-sora-2-pro-reverse
   wan2.6-i2v: wan2.6-i2v
+  wan2.6-t2v: wan2.6-t2v
   seedance-1-0-pro: seedance-1-0-pro
   local-ffmpeg: local-ffmpeg
   yunwu-sora-2: yunwu-sora-2

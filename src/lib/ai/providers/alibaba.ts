@@ -448,23 +448,27 @@ export class AlibabaProvider implements AIProvider {
             "X-DashScope-Async": "enable",
         };
 
+        // Check if this is a text-to-video model (wan2.6-t2v) or image-to-video model (wan2.6-i2v)
+        const isTextToVideo = model === "wan2.6-t2v";
+
         // For wan2.6-i2v, img_url is required (it's an image-to-video model)
+        // For wan2.6-t2v, img_url is optional (it's a text-to-video model)
         // Note: characterReference is a video URL (角色视频参考), not an image, so it should not be used as img_url
         // Priority: startFrame > image
-        let imgUrl = input.startFrame || input.image;
+        let imgUrl: string | undefined = input.startFrame || input.image;
 
-        if (!imgUrl) {
+        if (!isTextToVideo && !imgUrl) {
             throw new Error("wan2.6-i2v 需要输入首帧图像（起始帧或参考图）。角色视频参考为视频 URL，不可用作图像输入。");
         }
 
         // Alibaba expects img_url as URL or full data URL (data:image/...;base64,...). If we received raw base64, prepend prefix.
-        if (!imgUrl.startsWith("data:") && !imgUrl.startsWith("http://") && !imgUrl.startsWith("https://")) {
+        if (imgUrl && !imgUrl.startsWith("data:") && !imgUrl.startsWith("http://") && !imgUrl.startsWith("https://")) {
             imgUrl = `data:image/png;base64,${imgUrl}`;
         }
 
         // Compress base64/data-URL images to avoid "InvalidParameter.DataInspection: exceeds allowable length".
         // Use http(s) URLs as-is; only compress inline image data.
-        if (imgUrl.startsWith("data:")) {
+        if (imgUrl && imgUrl.startsWith("data:")) {
             try {
                 const buf = await compressImage(imgUrl, {
                     maxDimension: 1280,
@@ -484,7 +488,7 @@ export class AlibabaProvider implements AIProvider {
             model: model,
             input: {
                 prompt: input.prompt ?? "",
-                img_url: imgUrl,
+                ...(imgUrl ? { img_url: imgUrl } : {}),
             },
             parameters: {
                 resolution,

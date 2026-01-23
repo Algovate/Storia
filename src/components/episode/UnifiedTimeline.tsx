@@ -10,7 +10,7 @@ import { TimelineConnector } from "@/components/episode/unified-timeline/Timelin
 import { BGM_LIBRARY } from "@/lib/audio/bgm/library";
 import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { Play, Square, Volume2 } from "lucide-react";
-import { useAudioSettings } from "@/hooks/useAudioSettings";
+import { AudioGuard } from "@/components/common/AudioGuard";
 
 const MIN_PANEL_WIDTH = 64;
 const MIN_SEGMENT_WIDTH = 12;
@@ -63,7 +63,6 @@ export function UnifiedTimeline({
     audioDirectorPlan,
     videoModel,
 }: UnifiedTimelineProps) {
-    const { audioEnabled } = useAudioSettings();
     const containerRef = useRef<HTMLDivElement>(null);
     const selectedItemRef = useRef<HTMLDivElement>(null);
     const dragStartIndex = useRef<number | null>(null);
@@ -85,11 +84,6 @@ export function UnifiedTimeline({
 
     const handlePlayPreview = (segment: any, e: React.MouseEvent) => {
         e.stopPropagation();
-
-        // Disable preview if audio is disabled
-        if (!audioEnabled) {
-            return;
-        }
 
         // If playing this segment, stop it
         if (playingSegmentId === segment.segmentId) {
@@ -299,7 +293,7 @@ export function UnifiedTimeline({
                                     aria-label={`跳转到分段起点 #${segment.startIndex + 1}`}
                                 >
                                     {/* Playback Control (Only visible when audio is enabled) */}
-                                    {audioEnabled && (
+                                    <AudioGuard>
                                         <button
                                             onClick={(e) => handlePlayPreview(segment, e)}
                                             className={cn(
@@ -314,7 +308,7 @@ export function UnifiedTimeline({
                                                 <Play className="w-2 h-2 fill-current ml-0.5" />
                                             )}
                                         </button>
-                                    )}
+                                    </AudioGuard>
 
                                     <span className="truncate">
                                         {MOOD_LABELS[segment.mood]?.label ?? segment.mood}

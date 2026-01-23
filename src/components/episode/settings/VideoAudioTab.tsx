@@ -16,7 +16,7 @@ import { ProductionStrategySelector } from "@/components/common/ProductionStrate
 import { SanitizationConfigPanel } from "@/components/common/SanitizationConfigPanel";
 import { DURATION_OPTIONS } from "@/lib/episode/formConfig";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
-import { useAudioSettings } from "@/hooks/useAudioSettings";
+import { AudioGuard } from "@/components/common/AudioGuard";
 
 import { SettingsFormState } from "@/hooks/useEpisodeSettings";
 
@@ -46,7 +46,6 @@ const SCRIPT_DETAIL_OPTIONS = [
 ];
 
 export function VideoAudioTab({ formState, seriesLocks, updateField, episode, linkedSeries, onRefreshEpisode }: VideoAudioTabProps) {
-    const { audioEnabled } = useAudioSettings();
     const toast = useToast();
     const [isUpdatingSanitization, setIsUpdatingSanitization] = useState(false);
     const [showAllVoices, setShowAllVoices] = useState(false);
@@ -348,7 +347,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                 </div>
 
                 {/* Audio & Narrator - Only show when audio is enabled */}
-                {audioEnabled && (
+                <AudioGuard>
                     <div className="p-5 rounded-xl border bg-card shadow-sm space-y-6">
                         <div className="space-y-4">
                             <h4 className="font-medium flex items-center gap-2 text-sm"><Mic className="h-4 w-4" /> 配音与旁白</h4>
@@ -397,12 +396,10 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                                 <div className="text-[10px] text-muted-foreground">{voice.gender === "male" ? "男声" : "女声"}</div>
                                             </div>
                                         </button>
-                                        {/* Preview button - Only show when audio is enabled */}
-                                        {audioEnabled && (
-                                            <button onClick={() => handlePreviewVoice(voice.id)} disabled={previewingVoiceId === voice.id} className="p-2 rounded-md hover:bg-muted transition-colors flex-shrink-0">
-                                                {previewingVoiceId === voice.id ? <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" /> : <Play className="h-3.5 w-3.5 text-muted-foreground" />}
-                                            </button>
-                                        )}
+                                        {/* Preview button */}
+                                        <button onClick={() => handlePreviewVoice(voice.id)} disabled={previewingVoiceId === voice.id} className="p-2 rounded-md hover:bg-muted transition-colors flex-shrink-0">
+                                            {previewingVoiceId === voice.id ? <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" /> : <Play className="h-3.5 w-3.5 text-muted-foreground" />}
+                                        </button>
                                     </div>
                                 ))}
                             </div>
@@ -424,8 +421,8 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                         checked={formState.audioDirectorAutoGenerateBgm}
                         onCheckedChange={(v) => updateField("audioDirectorAutoGenerateBgm", v)}
                     />
-                </div>
-                )}
+                    </div>
+                </AudioGuard>
 
                 {/* Sanitization Config */}
                 <div className="p-5 rounded-xl border bg-card shadow-sm">

@@ -171,13 +171,24 @@ export async function isAudioEnabled(): Promise<boolean> {
  */
 export async function updateSystemSettings(data: { audioEnabled?: boolean; updatedBy?: string }): Promise<void> {
     try {
+        // Build update object only with defined fields to avoid setting undefined values
+        const updateData: { audioEnabled?: boolean; updatedBy?: string; updatedAt: Date } = {
+            updatedAt: new Date(),
+        };
+        
+        // Only include audioEnabled if it's explicitly provided (not undefined)
+        if (data.audioEnabled !== undefined) {
+            updateData.audioEnabled = data.audioEnabled;
+        }
+        
+        // Only include updatedBy if it's provided
+        if (data.updatedBy !== undefined) {
+            updateData.updatedBy = data.updatedBy;
+        }
+
         await prisma.systemSettings.upsert({
             where: { id: "system" },
-            update: {
-                audioEnabled: data.audioEnabled,
-                updatedBy: data.updatedBy,
-                updatedAt: new Date(),
-            },
+            update: updateData,
             create: {
                 id: "system",
                 audioEnabled: data.audioEnabled ?? true,

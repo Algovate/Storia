@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import Image from "next/image";
 import type { Panel, Character, EpisodeItem } from "@/types/episode";
 import { cn } from "@/lib/infra/utils";
-import { ImageIcon, Mic, Video, Volume2, Clock, User, Package } from "lucide-react";
-import { useAudioSettings } from "@/hooks/useAudioSettings";
+import { ImageIcon, Video, Clock, User, Package } from "lucide-react";
+import { AudioStatusBadge } from "@/components/common/AudioStatusBadge";
 
 interface PanelCardViewProps {
     panels: Panel[];
@@ -30,7 +30,6 @@ export function PanelCardView({
     onInspectCharacter,
     onInspectItem
 }: PanelCardViewProps) {
-    const { audioEnabled } = useAudioSettings();
     const gridRef = useRef<HTMLDivElement>(null);
     const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -125,23 +124,8 @@ export function PanelCardView({
                                     )}>
                                         <ImageIcon className="h-3 w-3 text-white" />
                                     </div>
-                                    {/* Audio indicators - Only show when audio is enabled */}
-                                    {audioEnabled && (
-                                        <>
-                                            <div className={cn(
-                                                "p-1 rounded bg-black/60 backdrop-blur-sm",
-                                                hasAudio && "bg-purple-500/80"
-                                            )}>
-                                                <Mic className="h-3 w-3 text-white" />
-                                            </div>
-                                            <div className={cn(
-                                                "p-1 rounded bg-black/60 backdrop-blur-sm",
-                                                hasSfx && "bg-amber-500/80"
-                                            )}>
-                                                <Volume2 className="h-3 w-3 text-white" />
-                                            </div>
-                                        </>
-                                    )}
+                                    {/* Audio indicators - Automatically hidden when audio is disabled */}
+                                    <AudioStatusBadge hasAudio={hasAudio} hasSfx={hasSfx} variant="compact" />
                                     <div className={cn(
                                         "p-1 rounded bg-black/60 backdrop-blur-sm",
                                         hasVideo && "bg-green-500/80"

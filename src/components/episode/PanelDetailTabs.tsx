@@ -152,11 +152,12 @@ export function PanelDetailTabs({
     ];
 
     // If audio is disabled and we're on the sound tab, switch to image tab
+    // Only react to audioEnabled changes to avoid dependency cycle
     useEffect(() => {
         if (!audioEnabled && activeTab === "sound") {
             setActiveTab("image");
         }
-    }, [audioEnabled, activeTab]);
+    }, [audioEnabled]); // Removed activeTab from dependencies to prevent render loop
 
     return (
         <div className="flex flex-col h-full bg-background relative">

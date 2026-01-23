@@ -285,20 +285,22 @@ export function ToolbarActions({
                             </DropdownMenuItem>
 
                             {/* Group 2: Production (Auto Generate) - Only show when audio is enabled */}
-                            <AudioGuard>
-                                <DropdownMenuSeparator />
+                            {audioEnabled && (
+                                <>
+                                    <DropdownMenuSeparator />
 
-                                <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground/70 flex items-center gap-1.5">
-                                    <Sparkles className="h-3 w-3" />
-                                    智能生成 (生产)
-                                </div>
-                                <DropdownMenuItem onClick={() => onSmartVideoAdjust("audio")}>
-                                    <div className="flex flex-col gap-0.5">
-                                        <span>自动配乐</span>
-                                        <span className="text-[10px] text-muted-foreground">分析并生成BGM</span>
+                                    <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground/70 flex items-center gap-1.5">
+                                        <Sparkles className="h-3 w-3" />
+                                        智能生成 (生产)
                                     </div>
-                                </DropdownMenuItem>
-                            </AudioGuard>
+                                    <DropdownMenuItem onClick={() => onSmartVideoAdjust("audio")}>
+                                        <div className="flex flex-col gap-0.5">
+                                            <span>自动配乐</span>
+                                            <span className="text-[10px] text-muted-foreground">分析并生成BGM</span>
+                                        </div>
+                                    </DropdownMenuItem>
+                                </>
+                            )}
 
 
                         </DropdownMenuContent>
