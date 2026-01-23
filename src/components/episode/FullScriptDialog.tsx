@@ -80,9 +80,9 @@ export function FullScriptDialog({ open, onOpenChange, episodeId }: FullScriptDi
                             </div>
                         </div>
                     ) : data?.script ? (
-                        <div className="flex-1 overflow-y-auto custom-scrollbar bg-white dark:bg-zinc-950">
+                        <div className="flex-1 overflow-y-auto custom-scrollbar bg-background">
                             <div className="max-w-[900px] mx-auto py-8 px-12">
-                                <pre className="whitespace-pre-wrap font-mono text-sm leading-relaxed text-foreground/90">
+                                <pre className="whitespace-pre-wrap font-mono text-sm leading-relaxed text-foreground">
                                     {data.script}
                                 </pre>
                             </div>

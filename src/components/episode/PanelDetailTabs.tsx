@@ -103,7 +103,7 @@ export function PanelDetailTabs({
     shotTimelineGridImage,
     singleClipMode,
 }: PanelDetailTabsProps) {
-    const { audioEnabled } = useAudioSettings();
+    const { audioEnabled, isLoading } = useAudioSettings();
     const [activeTab, setActiveTab] = useState<TabType>("image");
     const [showSavedHint, setShowSavedHint] = useState(false);
     const wasSavingRef = useRef(false);
@@ -145,19 +145,19 @@ export function PanelDetailTabs({
 
     const tabs: { id: TabType; label: string; icon: React.ElementType; isReady?: boolean }[] = [
         { id: "image", label: "画面", icon: Image, isReady: hasImage },
-        // Only show sound tab when audio is enabled
-        ...(audioEnabled ? [{ id: "sound" as TabType, label: "声音", icon: Volume2, isReady: hasAudio || hasSfx }] : []),
+        // Only show sound tab when audio is enabled (and not loading)
+        ...(isLoading ? [] : (audioEnabled ? [{ id: "sound" as TabType, label: "声音", icon: Volume2, isReady: hasAudio || hasSfx }] : [])),
         { id: "video", label: "视频", icon: Video, isReady: hasVideo },
         { id: "info", label: "上下文", icon: Info },
     ];
 
     // If audio is disabled and we're on the sound tab, switch to image tab
-    // Only react to audioEnabled changes to avoid dependency cycle
+    // Only react to audioEnabled and isLoading changes to avoid dependency cycle
     useEffect(() => {
-        if (!audioEnabled && activeTab === "sound") {
+        if (!isLoading && !audioEnabled && activeTab === "sound") {
             setActiveTab("image");
         }
-    }, [audioEnabled]); // Removed activeTab from dependencies to prevent render loop
+    }, [audioEnabled, isLoading]); // Removed activeTab from dependencies to prevent render loop
 
     return (
         <div className="flex flex-col h-full bg-background relative">
@@ -201,8 +201,8 @@ export function PanelDetailTabs({
                             className={cn(
                                 "flex-1 flex items-center justify-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-medium transition-all whitespace-nowrap min-w-0 h-7 relative",
                                 activeTab === tab.id
-                                    ? "bg-emerald-500/15 text-emerald-700 border-emerald-200"
-                                    : "bg-white/70 text-muted-foreground border-transparent hover:text-foreground hover:bg-white"
+                                    ? "bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700/50"
+                                    : "bg-background/70 dark:bg-background/50 text-muted-foreground border-transparent hover:text-foreground hover:bg-background dark:hover:bg-background/70"
                             )}
                             title={tab.label}
                         >

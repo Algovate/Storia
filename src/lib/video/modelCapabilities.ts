@@ -19,7 +19,7 @@ import { parsePanelKeyframes } from "@/lib/panels/keyframes";
  */
 const MODEL_MAX_DURATIONS: Record<string, number> = {
     // Wan models (Alibaba)
-    'wan2.6-i2v': 5,
+    'wan2.6-i2v': 15,
     'wan2.6-t2v': 15,
 
     // Volcengine Seedance models
@@ -65,7 +65,7 @@ const MODEL_MAX_DURATIONS: Record<string, number> = {
  */
 const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
     // Wan models
-    'wan2.6-i2v': [5],
+    'wan2.6-i2v': [5, 10, 15],
     'wan2.6-t2v': [5, 10, 15],
 
     // OpenAI Sora 2

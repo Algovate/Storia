@@ -17,7 +17,12 @@ interface AudioGuardProps {
 }
 
 export function AudioGuard({ children, fallback = null }: AudioGuardProps) {
-    const { audioEnabled } = useAudioSettings();
+    const { audioEnabled, isLoading } = useAudioSettings();
+    
+    // 加载中时不渲染，避免闪烁
+    if (isLoading) {
+        return null;
+    }
     
     if (!audioEnabled) {
         return <>{fallback}</>;

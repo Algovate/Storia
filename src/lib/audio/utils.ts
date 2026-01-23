@@ -5,6 +5,26 @@
 type SmartAdjustScope = "all" | "video" | "audio";
 
 /**
+ * Get the effective audio enabled status, handling loading state
+ * During loading, defaults to true to avoid UI flicker
+ * 
+ * @param audioEnabled - Whether audio features are enabled
+ * @param isLoading - Whether audio settings are currently loading
+ * @returns The effective audio enabled status (true during loading, otherwise actual value)
+ * 
+ * @example
+ * const effective = getEffectiveAudioEnabled(audioEnabled, isLoading);
+ */
+export function getEffectiveAudioEnabled(
+    audioEnabled: boolean,
+    isLoading: boolean
+): boolean {
+    // During loading, default to true to show optimistic UI
+    // This prevents flicker when the actual value is false
+    return isLoading ? true : audioEnabled;
+}
+
+/**
  * Get the appropriate smart adjust scope based on audio enabled status
  * 
  * @param audioEnabled - Whether audio features are enabled

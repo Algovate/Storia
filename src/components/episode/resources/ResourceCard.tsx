@@ -218,9 +218,9 @@ export function ResourceCard<T extends Record<string, any>>({
                     )}
                     <div className="w-px h-4 bg-border/50 mx-1"></div>
                     {isExpanded ? (
-                        <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                        <ChevronUp className="h-4 w-4 text-muted-foreground dark:text-muted-foreground/90" />
                     ) : (
-                        <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                        <ChevronDown className="h-4 w-4 text-muted-foreground dark:text-muted-foreground/90" />
                     )}
                 </div>
             </div>
@@ -279,33 +279,33 @@ export function ResourceCard<T extends Record<string, any>>({
                                 <div className="space-y-2 text-xs">
                                     {usage.scenes && usage.scenes.length > 0 && (
                                         <div>
-                                            <span className="text-muted-foreground">被 </span>
+                                            <span className="text-muted-foreground dark:text-muted-foreground/90">被 </span>
                                             <span className="font-semibold text-foreground">{usage.scenes.length} 个场景</span>
-                                            <span className="text-muted-foreground"> 使用：</span>
+                                            <span className="text-muted-foreground dark:text-muted-foreground/90"> 使用：</span>
                                             <div className="mt-1 flex flex-wrap gap-1">
                                                 {usage.scenes.slice(0, 5).map(scene => (
-                                                    <Badge key={scene.id} variant="outline" className="text-[10px] bg-background/50">
+                                                    <Badge key={scene.id} variant="outline" className="text-[10px] bg-background/50 dark:bg-background/70">
                                                         {scene.name || `场景 ${scene.order + 1}`}
                                                     </Badge>
                                                 ))}
                                                 {usage.scenes.length > 5 && (
-                                                    <span className="text-[10px] text-muted-foreground">等 {usage.scenes.length} 个</span>
+                                                    <span className="text-[10px] text-muted-foreground dark:text-muted-foreground/90">等 {usage.scenes.length} 个</span>
                                                 )}
                                             </div>
                                         </div>
                                     )}
                                     {usage.panels && usage.panels.length > 0 && (
                                         <div>
-                                            <span className="text-muted-foreground">被 </span>
+                                            <span className="text-muted-foreground dark:text-muted-foreground/90">被 </span>
                                             <span className="font-semibold text-foreground">{usage.panels.length} 个分镜</span>
-                                            <span className="text-muted-foreground"> 使用</span>
+                                            <span className="text-muted-foreground dark:text-muted-foreground/90"> 使用</span>
                                         </div>
                                     )}
                                 </div>
                             </div>
                         )}
                         {loadingUsage && (
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground dark:text-muted-foreground/90">
                                 <Loader2 className="h-3 w-3 animate-spin" />
                                 <span>加载使用情况...</span>
                             </div>

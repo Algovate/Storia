@@ -15,7 +15,7 @@ import { useButtonStates } from "@/hooks/panels";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 import { useAudioSettings } from "@/hooks/useAudioSettings";
 import { AudioGuard } from "@/components/common/AudioGuard";
-import { getSmartAdjustScope, getPlanningScopeDescription } from "@/lib/audio/utils";
+import { getSmartAdjustScope, getPlanningScopeDescription, getEffectiveAudioEnabled } from "@/lib/audio/utils";
 
 export interface ToolbarActionsProps {
     panelsCount: number;
@@ -73,7 +73,9 @@ export function ToolbarActions({
     onExport,
     onBatchEnhanceDetails,
 }: ToolbarActionsProps) {
-    const { audioEnabled } = useAudioSettings();
+    const { audioEnabled, isLoading } = useAudioSettings();
+    // Use effective audio enabled status to handle loading state
+    const effectiveAudioEnabled = getEffectiveAudioEnabled(audioEnabled, isLoading);
 
     // Use optimized button states hook
     const buttonStates = useButtonStates({
@@ -274,18 +276,18 @@ export function ToolbarActions({
                                 </div>
                             </DropdownMenuItem>
                             <DropdownMenuItem 
-                                onClick={() => onSmartVideoAdjust(getSmartAdjustScope(audioEnabled, "all"))}
+                                onClick={() => onSmartVideoAdjust(getSmartAdjustScope(effectiveAudioEnabled, "all"))}
                             >
                                 <div className="flex flex-col gap-0.5">
                                     <span>策划全片</span>
                                     <span className="text-[10px] text-muted-foreground">
-                                        {getPlanningScopeDescription(getSmartAdjustScope(audioEnabled, "all"), audioEnabled)}
+                                        {getPlanningScopeDescription(getSmartAdjustScope(effectiveAudioEnabled, "all"), effectiveAudioEnabled)}
                                     </span>
                                 </div>
                             </DropdownMenuItem>
 
                             {/* Group 2: Production (Auto Generate) - Only show when audio is enabled */}
-                            {audioEnabled && (
+                            {!isLoading && audioEnabled && (
                                 <>
                                     <DropdownMenuSeparator />
 

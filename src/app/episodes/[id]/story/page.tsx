@@ -3,7 +3,7 @@
 import { useState, useEffect, use, useMemo } from "react";
 import Link from "next/link";
 import { useToast, LoadingSpinner, Button } from "@/components/ui";
-import { RefreshCw, Sparkles, Library, ChevronDown, ChevronUp } from "lucide-react";
+import { RefreshCw, Sparkles, Library } from "lucide-react";
 import { EpisodeHeader } from "@/components/episode";
 import { TaskQueueMiniBar } from "@/components/episode/TaskQueueMiniBar";
 import { StoryEditor } from "@/components/episode/StoryEditor";
@@ -33,7 +33,6 @@ export default function StoryPage({ params }: StoryPageProps) {
     const [expandedSceneId, setExpandedSceneId] = useState<string | null>(null);
     const [taskLastUpdate, setTaskLastUpdate] = useState<number>(0);
     const [isSyncingSeries, setIsSyncingSeries] = useState(false);
-    const [isStatsCollapsed, setIsStatsCollapsed] = useState(false);
 
 
     // New assets from parsing (for promotion to series)
@@ -248,55 +247,7 @@ export default function StoryPage({ params }: StoryPageProps) {
 
             <main className="flex-1 flex overflow-hidden relative bg-slate-950/5">
                 <div className="flex-1 flex flex-col overflow-hidden p-4">
-                    <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-white px-4 py-3 shadow-sm">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <div className="text-xs uppercase tracking-wider text-muted-foreground">剧本工作区</div>
-                                <div className="text-sm font-semibold text-foreground">{episode?.name || "未命名剧集"}</div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <div className="text-xs text-muted-foreground">
-                                    角色 {characterCount} · 场景 {sceneCount}
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setIsStatsCollapsed(!isStatsCollapsed)}
-                                    className="p-1 hover:bg-muted rounded-md text-muted-foreground hover:text-foreground transition-colors"
-                                    title={isStatsCollapsed ? "展开统计" : "收起统计"}
-                                >
-                                    {isStatsCollapsed ? (
-                                        <ChevronDown className="w-4 h-4" />
-                                    ) : (
-                                        <ChevronUp className="w-4 h-4" />
-                                    )}
-                                </button>
-                            </div>
-                        </div>
-                        {!isStatsCollapsed && (
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">资源统计</span>
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <div className="flex items-center gap-1.5 rounded-full border border-slate-200/70 bg-slate-50/80 px-2.5 py-1 text-xs text-slate-600">
-                                        <span className="font-semibold text-slate-900">{characterCount}</span>
-                                        角色
-                                    </div>
-                                    <div className="flex items-center gap-1.5 rounded-full border border-emerald-200/70 bg-emerald-50/70 px-2.5 py-1 text-xs text-emerald-700">
-                                        <span className="font-semibold text-emerald-900">{sceneCount}</span>
-                                        场景
-                                    </div>
-                                    <div className="flex items-center gap-1.5 rounded-full border border-sky-200/70 bg-sky-50/70 px-2.5 py-1 text-xs text-sky-700">
-                                        <span className="font-semibold text-sky-900">{panelCount}</span>
-                                        分镜
-                                    </div>
-                                    <div className="flex items-center gap-1.5 rounded-full border border-amber-200/70 bg-amber-50/70 px-2.5 py-1 text-xs text-amber-700">
-                                        <span className="font-semibold text-amber-900">{itemCount}</span>
-                                        道具
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                    <div className="mt-4 flex-1 overflow-hidden rounded-2xl border border-border/60 bg-background shadow-sm">
+                    <div className="flex-1 overflow-hidden rounded-2xl border border-border/60 bg-background shadow-sm">
                         <StoryEditor
                             storyEditor={storyEditor}
                             hasParsed={hasParsed}
@@ -310,6 +261,8 @@ export default function StoryPage({ params }: StoryPageProps) {
                             onInspectItem={handleInspectItem}
                             characters={characters.characters}
                             items={items.items}
+                            itemCount={itemCount}
+                            panelCount={panelCount}
                             seriesId={episode?.seriesId || null}
                         />
                     </div>

@@ -16,10 +16,10 @@ export function ScriptViewer({ scriptText, className }: ScriptViewerProps) {
     }
 
     return (
-        <div className={cn("w-full h-full overflow-y-auto custom-scrollbar bg-white dark:bg-zinc-950", className)}>
+        <div className={cn("w-full h-full overflow-y-auto custom-scrollbar bg-background", className)}>
             <div className="max-w-[800px] mx-auto py-16 px-12 min-h-full">
                 <div className="mb-4 text-sm text-muted-foreground">故事概要（用于分镜生成的上下文参考）</div>
-                <pre className="whitespace-pre-wrap font-mono text-base leading-relaxed text-foreground/90">
+                <pre className="whitespace-pre-wrap font-mono text-base leading-relaxed text-foreground">
                     {scriptText}
                 </pre>
             </div>

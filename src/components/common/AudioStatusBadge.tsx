@@ -22,9 +22,10 @@ export function AudioStatusBadge({
     variant = "default",
     className 
 }: AudioStatusBadgeProps) {
-    const { audioEnabled } = useAudioSettings();
+    const { audioEnabled, isLoading } = useAudioSettings();
     
-    if (!audioEnabled) {
+    // 加载中时不渲染，避免闪烁
+    if (isLoading || !audioEnabled) {
         return null;
     }
     

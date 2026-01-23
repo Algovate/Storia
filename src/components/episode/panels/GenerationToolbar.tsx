@@ -8,7 +8,7 @@ import {
 import type { Panel } from "@/types/episode";
 import { useAudioSettings } from "@/hooks/useAudioSettings";
 import { AudioGuard } from "@/components/common/AudioGuard";
-import { getSmartAdjustScope, getSmartAdjustScopeLabel } from "@/lib/audio/utils";
+import { getSmartAdjustScope, getSmartAdjustScopeLabel, getEffectiveAudioEnabled } from "@/lib/audio/utils";
 
 interface GenerationToolbarProps {
     // State
@@ -50,7 +50,10 @@ export function GenerationToolbar({
     onToggleSelectAll,
     onBatchDelete,
 }: GenerationToolbarProps) {
-    const { audioEnabled } = useAudioSettings();
+    const { audioEnabled, isLoading } = useAudioSettings();
+    // Use effective audio enabled status to handle loading state
+    const effectiveAudioEnabled = getEffectiveAudioEnabled(audioEnabled, isLoading);
+    
     if (panels.length === 0) return null;
 
     return (
@@ -143,8 +146,8 @@ export function GenerationToolbar({
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => onSmartVideoAdjust(getSmartAdjustScope(audioEnabled, "all"))}>
-                        {getSmartAdjustScopeLabel(getSmartAdjustScope(audioEnabled, "all"), audioEnabled)}
+                    <DropdownMenuItem onClick={() => onSmartVideoAdjust(getSmartAdjustScope(effectiveAudioEnabled, "all"))}>
+                        {getSmartAdjustScopeLabel(getSmartAdjustScope(effectiveAudioEnabled, "all"), effectiveAudioEnabled)}
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => onSmartVideoAdjust("video")}>
                         仅画面（镜头/时长/转场）

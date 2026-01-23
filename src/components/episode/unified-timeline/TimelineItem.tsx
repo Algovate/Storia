@@ -197,7 +197,7 @@ export function TimelineItem({
                             "h-5 w-5 rounded-full flex items-center justify-center transition-all transform duration-200",
                             isBatchSelected
                                 ? "bg-primary text-primary-foreground scale-110 shadow-lg"
-                                : "bg-white/90 text-muted-foreground hover:scale-110"
+                                : "bg-background/90 dark:bg-background/80 text-muted-foreground hover:scale-110"
                         )}>
                             {isBatchSelected ? (
                                 <CheckSquare className="h-2.5 w-2.5" />

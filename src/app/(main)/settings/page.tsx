@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { Moon, Sun, Monitor, Laptop } from "lucide-react";
 import {
@@ -14,6 +15,12 @@ import { Button } from "@/components/ui/Button";
 
 export default function SettingsPage() {
     const { theme, setTheme } = useTheme();
+    const [mounted, setMounted] = useState(false);
+
+    // Prevent hydration mismatch by only rendering theme-dependent content after mount
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
     return (
         <div className="space-y-6 max-w-4xl mx-auto pb-10">
@@ -38,7 +45,7 @@ export default function SettingsPage() {
                             <Label>主题</Label>
                             <div className="grid grid-cols-3 gap-4 max-w-md">
                                 <Button
-                                    variant={theme === "light" ? "default" : "outline"}
+                                    variant={mounted && theme === "light" ? "default" : "outline"}
                                     className="flex flex-col items-center justify-center h-24 gap-2"
                                     onClick={() => setTheme("light")}
                                 >
@@ -46,7 +53,7 @@ export default function SettingsPage() {
                                     <span>浅色</span>
                                 </Button>
                                 <Button
-                                    variant={theme === "dark" ? "default" : "outline"}
+                                    variant={mounted && theme === "dark" ? "default" : "outline"}
                                     className="flex flex-col items-center justify-center h-24 gap-2"
                                     onClick={() => setTheme("dark")}
                                 >
@@ -54,7 +61,7 @@ export default function SettingsPage() {
                                     <span>深色</span>
                                 </Button>
                                 <Button
-                                    variant={theme === "system" ? "default" : "outline"}
+                                    variant={mounted && theme === "system" ? "default" : "outline"}
                                     className="flex flex-col items-center justify-center h-24 gap-2"
                                     onClick={() => setTheme("system")}
                                 >
