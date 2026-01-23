@@ -263,8 +263,12 @@ export default function VideoPlaygroundPage() {
                 clearInterval(interval);
                 pollingIntervalRef.current = null;
             };
+        } else if (videoResult?.videoData && pollingIntervalRef.current) {
+            // Stop polling when videoData is available
+            clearInterval(pollingIntervalRef.current);
+            pollingIntervalRef.current = null;
         }
-    }, [videoResult?.taskId, pollTaskStatus]);
+    }, [videoResult?.taskId, videoResult?.videoData, pollTaskStatus]);
 
 
     // Reset settings when model changes
