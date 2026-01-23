@@ -15,13 +15,13 @@ export function CameraSection({
     onPanelChange,
 }: CameraSectionProps) {
     return (
-        <div className="grid grid-cols-2 gap-3 p-1">
+        <div className="flex flex-col gap-3 p-1">
             {/* Camera Type */}
             <div className="space-y-1">
                 <label className="text-[10px] text-muted-foreground/80">
                     景别
                 </label>
-                <div className="grid grid-cols-2 gap-1">
+                <div className="flex flex-wrap gap-1">
                     {CAMERA_TYPES.map((type) => (
                         <button
                             key={type.value}
@@ -45,7 +45,7 @@ export function CameraSection({
                 <label className="text-[10px] text-muted-foreground/80">
                     角度
                 </label>
-                <div className="grid grid-cols-1 gap-1">
+                <div className="flex flex-wrap gap-1">
                     {CAMERA_ANGLES.map((angle) => {
                         const isSelected = panel.cameraAngle === angle.value;
                         return (
@@ -53,7 +53,7 @@ export function CameraSection({
                                 key={angle.value}
                                 onClick={() => onPanelChange("cameraAngle", angle.value)}
                                 className={cn(
-                                    "flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm text-[10px] font-medium transition-all border w-full text-left",
+                                    "flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm text-[10px] font-medium transition-all border text-left",
                                     isSelected
                                         ? "bg-primary/10 border-primary/30 text-primary"
                                         : "bg-background border-border/50 hover:bg-muted text-muted-foreground hover:text-foreground"

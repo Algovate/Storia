@@ -53,7 +53,7 @@ export function AtmosphereSection({
                 <label className="text-[10px] text-muted-foreground/80">
                     节奏
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex flex-wrap gap-2">
                     {RHYTHM_TAGS.map((rhythm) => {
                         const isSelected = panel.rhythmTag === rhythm.value;
                         return (
