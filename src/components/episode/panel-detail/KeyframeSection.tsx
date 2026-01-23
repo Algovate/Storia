@@ -6,6 +6,7 @@ import type { PanelKeyframe, ShotTimelinePlan } from "@/types/keyframes";
 import { FrameDisplay } from "./FrameDisplay";
 import { KeyframeItem } from "./KeyframeItem";
 import { createKeyframeId, normalizePanelKeyframes, parsePanelKeyframes } from "@/lib/panels/keyframes";
+import { useShotTimelineStateSync } from "@/hooks/panels/useShotTimelineStateSync";
 
 interface KeyframeSectionProps {
     panel: Panel;
@@ -41,8 +42,14 @@ export function KeyframeSection({
 }: KeyframeSectionProps) {
     const [isExpanded, setIsExpanded] = useState(true);
     const [showShotTimeline, setShowShotTimeline] = useState(false);
-    const [localShotTimelinePlan, setLocalShotTimelinePlan] = useState<ShotTimelinePlan | null>(shotTimelinePlan || null);
-    const [localShotTimelineGridImage, setLocalShotTimelineGridImage] = useState<string | null>(shotTimelineGridImage || null);
+    
+    // Use custom hook for state synchronization
+    const { plan: localShotTimelinePlan, gridImage: localShotTimelineGridImage, setPlan: setLocalShotTimelinePlan, setGridImage: setLocalShotTimelineGridImage } = useShotTimelineStateSync({
+        panel,
+        shotTimelinePlan,
+        shotTimelineGridImage,
+    });
+
     const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
     const keyframes = useMemo(
         () => normalizePanelKeyframes(parsePanelKeyframes(panel.keyframes), duration),
@@ -50,33 +57,21 @@ export function KeyframeSection({
     );
 
     // Check if panel has saved shot timeline
-    const hasSavedShotTimeline = !!(panel.shotTimeline || panel.shotTimelineGridImageUrl);
+    const hasSavedShotTimeline = useMemo(
+        () => !!(panel.shotTimeline || panel.shotTimelineGridImageUrl),
+        [panel.shotTimeline, panel.shotTimelineGridImageUrl]
+    );
 
-    // Load saved data when panel changes
+    // Show shot timeline when grid image or plan is available
+    const shouldShowShotTimeline = useMemo(() => {
+        return !!(localShotTimelineGridImage || panel.shotTimelineGridImageUrl || localShotTimelinePlan);
+    }, [localShotTimelineGridImage, panel.shotTimelineGridImageUrl, localShotTimelinePlan]);
+
     useEffect(() => {
-        if (panel.shotTimelineGridImageUrl) {
-            // Always sync with panel's saved data if it exists
-            if (panel.shotTimelineGridImageUrl !== localShotTimelineGridImage) {
-                setLocalShotTimelineGridImage(panel.shotTimelineGridImageUrl);
-            }
+        if (shouldShowShotTimeline) {
             setShowShotTimeline(true);
-        } else {
-            // Clear grid image when switching to a panel without one
-            if (localShotTimelineGridImage !== null) {
-                setLocalShotTimelineGridImage(null);
-            }
         }
-    }, [panel.shotTimelineGridImageUrl, localShotTimelineGridImage]);
-
-    // Update local state when props change (from generation)
-    useEffect(() => {
-        if (shotTimelinePlan) {
-            setLocalShotTimelinePlan(shotTimelinePlan);
-        }
-        if (shotTimelineGridImage) {
-            setLocalShotTimelineGridImage(shotTimelineGridImage);
-        }
-    }, [shotTimelinePlan, shotTimelineGridImage]);
+    }, [shouldShowShotTimeline]);
 
 
 
@@ -265,7 +260,7 @@ export function KeyframeSection({
                     )}
 
                     {/* Shot Timeline Section */}
-                    {(showShotTimeline || hasSavedShotTimeline) && (localShotTimelinePlan || localShotTimelineGridImage || panel.shotTimelineGridImageUrl) && (
+                    {showShotTimeline && (localShotTimelinePlan || localShotTimelineGridImage || panel.shotTimelineGridImageUrl) && (
                         <div className="space-y-2 p-3 rounded-md border border-primary/20 bg-primary/5">
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">

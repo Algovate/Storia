@@ -51,8 +51,9 @@ function determineImageLabel(
 
 /**
  * Builds reference images array from collected URLs
+ * Exported for reuse in API routes
  */
-function buildReferenceImages(
+export function buildReferenceImages(
     referenceImageUrls: string[],
     panel: PanelWithRelations,
     episode: EpisodeWithRelations

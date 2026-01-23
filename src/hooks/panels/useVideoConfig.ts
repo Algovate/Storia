@@ -5,6 +5,7 @@ import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, ge
 import type { VideoDirectorConfig } from "@/components/episode/SmartVideoConfigDialog";
 
 import { createKeyframeId, normalizePanelKeyframes, parsePanelKeyframes, serializePanelKeyframes } from "@/lib/panels/keyframes";
+import { parseShotTimelinePlan } from "./useShotTimelineStateSync";
 
 type SetEpisode = React.Dispatch<React.SetStateAction<Episode | null>>;
 
@@ -74,6 +75,8 @@ function useShotTimelineControls({
     const [shotTimelineGridImage, setShotTimelineGridImage] = useState<string | null>(null);
 
     // Load saved shot timeline data when panel changes
+    // Use selectedPanel?.id as dependency to ensure proper sync when switching panels
+    // This handles cases where panel object reference changes but ID stays the same (data refresh)
     useEffect(() => {
         if (!selectedPanel) {
             // Clear state when no panel is selected
@@ -91,23 +94,8 @@ function useShotTimelineControls({
         }
 
         // Sync plan from panel
-        if (selectedPanel.shotTimelinePlanJson) {
-            try {
-                const parsedPlan = JSON.parse(selectedPanel.shotTimelinePlanJson);
-                if (parsedPlan && typeof parsedPlan.phaseCount === 'number') {
-                    setShotTimelinePlan(parsedPlan);
-                } else {
-                    setShotTimelinePlan(null);
-                }
-            } catch (error) {
-                console.error("[useShotTimelineControls] Failed to parse saved plan JSON:", error);
-                setShotTimelinePlan(null);
-            }
-        } else {
-            // Clear plan when switching to a panel without saved plan JSON
-            // This ensures stale plan data from previous panels doesn't persist
-            setShotTimelinePlan(null);
-        }
+        const parsedPlan = parseShotTimelinePlan(selectedPanel.shotTimelinePlanJson);
+        setShotTimelinePlan(parsedPlan);
     }, [selectedPanel]);
 
     const handleGenerateShotTimelinePlan = useCallback(

@@ -9,6 +9,8 @@ import { collectPanelReferenceImages } from "@/lib/video/referenceCollector";
 import { getStyleContext } from "@/lib/style/composer";
 import { saveImageToFile } from "@/lib/image/operations";
 import { getSceneLocationSetting } from "@/lib/scene/utils";
+import { buildReferenceImages } from "@/lib/cli/actions/generateGrid";
+import type { PanelWithRelations, EpisodeWithRelations } from "@/lib/video/referenceCollector";
 
 /**
  * POST /api/episodes/[id]/panels/[panelId]/shot-timeline
@@ -167,17 +169,14 @@ export async function POST(
                     episode as Parameters<typeof collectPanelReferenceImages>[1]
                 );
 
-                // Convert URLs to reference image format
+                // Convert URLs to reference image format with proper semantic labels
                 // Note: Remove panel.imageUrl from referenceImages since it's passed separately as startFrameImageUrl
                 // Note: URLs will be converted to base64 by the provider (volcengine.ts)
-                const referenceImages = referenceImageUrls
-                    .filter((url) => url && url !== panel.imageUrl) // Remove panel.imageUrl to avoid duplication
-                    .filter((url, index, self) => self.indexOf(url) === index) // Remove other duplicates
-                    .map((url) => ({
-                        data: url, // Pass URL, provider will convert to base64
-                        mimeType: 'image/png',
-                        label: 'other' as const // Use 'other' as fallback label type
-                    }));
+                const referenceImages = buildReferenceImages(
+                    referenceImageUrls,
+                    panel as PanelWithRelations,
+                    episode as EpisodeWithRelations
+                );
 
                 // Get style context
                 const styleContext = getStyleContext(episode);

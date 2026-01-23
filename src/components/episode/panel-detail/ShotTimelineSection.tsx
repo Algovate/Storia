@@ -4,6 +4,8 @@ import type { Panel } from "@/types/episode";
 import type { ShotTimelinePlan, ShotTimelinePhase } from "@/types/keyframes";
 import type { VideoModelCapabilities } from "@/lib/modelCapabilities/types";
 import { cn } from "@/lib/infra/utils";
+import { useShotTimelineStateSync } from "@/hooks/panels/useShotTimelineStateSync";
+import { canGenerateGrid } from "@/lib/modelCapabilities/gridSupport";
 
 interface ShotTimelineSectionProps {
     panel: Panel;
@@ -27,55 +29,14 @@ export function ShotTimelineSection({
     shotTimelineGridImage,
 }: ShotTimelineSectionProps) {
     // Determine if Grid image features should be available
-    // Grid requires: supportsMultiShotNarrative && multiShotNarrativeType === 'text+image' && supportsReferenceImage
-    const canGenerateGrid = useMemo(() => {
-        if (!modelCapabilities) return false;
-        const supportsMultiShot = modelCapabilities.supportsMultiShotNarrative ?? false;
-        const multiShotType = modelCapabilities.multiShotNarrativeType;
-        const supportsRefImage = modelCapabilities.supportsReferenceImage ?? false;
-        
-        // Grid requires text+image type AND reference image support
-        return supportsMultiShot && multiShotType === 'text+image' && supportsRefImage;
-    }, [modelCapabilities]);
+    const supportsGrid = useMemo(() => canGenerateGrid(modelCapabilities), [modelCapabilities]);
 
-    const [localShotTimelinePlan, setLocalShotTimelinePlan] = useState<ShotTimelinePlan | null>(shotTimelinePlan || null);
-    const [localShotTimelineGridImage, setLocalShotTimelineGridImage] = useState<string | null>(shotTimelineGridImage || null);
-
-    // Load saved data when panel changes
-    useEffect(() => {
-        // Sync grid image from panel
-        if (panel.shotTimelineGridImageUrl) {
-            if (panel.shotTimelineGridImageUrl !== localShotTimelineGridImage) {
-                setLocalShotTimelineGridImage(panel.shotTimelineGridImageUrl);
-            }
-        } else {
-            // Clear grid image when switching to a panel without one
-            if (localShotTimelineGridImage !== null) {
-                setLocalShotTimelineGridImage(null);
-            }
-        }
-
-        // Sync plan from panel
-        if (panel.shotTimelinePlanJson && !localShotTimelinePlan && !shotTimelinePlan) {
-            try {
-                const parsedPlan = JSON.parse(panel.shotTimelinePlanJson) as ShotTimelinePlan;
-                setLocalShotTimelinePlan(parsedPlan);
-            } catch (error) {
-                console.error("[ShotTimelineSection] Failed to parse saved plan JSON:", error);
-            }
-        } else if (!panel.shotTimelinePlanJson && !panel.shotTimeline) {
-            // Clear plan when switching to a panel without saved timeline data
-            if (localShotTimelinePlan !== null && !shotTimelinePlan) {
-                setLocalShotTimelinePlan(null);
-            }
-        }
-    }, [panel.shotTimelineGridImageUrl, panel.shotTimelinePlanJson, panel.shotTimeline, localShotTimelineGridImage, localShotTimelinePlan, shotTimelinePlan]);
-
-    // Update local state when props change
-    useEffect(() => {
-        if (shotTimelinePlan) setLocalShotTimelinePlan(shotTimelinePlan);
-        if (shotTimelineGridImage) setLocalShotTimelineGridImage(shotTimelineGridImage);
-    }, [shotTimelinePlan, shotTimelineGridImage]);
+    // Use custom hook for state synchronization
+    const { plan: localShotTimelinePlan, gridImage: localShotTimelineGridImage, setGridImage: setLocalShotTimelineGridImage } = useShotTimelineStateSync({
+        panel,
+        shotTimelinePlan,
+        shotTimelineGridImage,
+    });
 
     // Derived states
     const activePlan = localShotTimelinePlan;
@@ -121,7 +82,7 @@ export function ShotTimelineSection({
                             {activePlan.phases?.length || 0} 镜头
                         </span>
                     )}
-                    {activePlan && !canGenerateGrid && (
+                    {activePlan && !supportsGrid && (
                         <span className="text-[9px] text-muted-foreground/70">
                             计划已生成
                         </span>
@@ -135,7 +96,7 @@ export function ShotTimelineSection({
             {isExpanded && (
                 <div className="px-3 pb-3 pt-2 space-y-2.5 bg-background">
                     {/* Toolbar / Status Area */}
-                    {!isEmpty && canGenerateGrid && (
+                    {!isEmpty && supportsGrid && (
                         <div className="flex items-center justify-between text-[10px]">
                             <div className="flex items-center gap-1.5 text-muted-foreground">
                                 {isGridOutdated ? (
@@ -184,7 +145,7 @@ export function ShotTimelineSection({
                     {/* 2. Grid Generation Button - Grid preview moved to StartFrameSection */}
                     {activePlan && (
                         <div className="pt-1.5 border-t border-border/50">
-                            {canGenerateGrid && onGenerateShotTimelineGrid ? (
+                            {supportsGrid && onGenerateShotTimelineGrid ? (
                                 <>
                                     <div className="flex items-center justify-between">
                                         <h4 className="text-[10px] font-medium text-foreground flex items-center gap-1">

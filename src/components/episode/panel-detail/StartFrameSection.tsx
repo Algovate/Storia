@@ -5,6 +5,7 @@ import type { Panel } from "@/types/episode";
 import type { VideoModelCapabilities } from "@/lib/modelCapabilities/types";
 import { FrameDisplay } from "./FrameDisplay";
 import { parsePanelKeyframes } from "@/lib/panels/keyframes";
+import { canGenerateGrid } from "@/lib/modelCapabilities/gridSupport";
 
 interface StartFrameSectionProps {
     panel: Panel;
@@ -142,13 +143,7 @@ export function StartFrameSection({
     };
     
     // Determine if Grid image should be shown
-    const canShowGrid = useMemo(() => {
-        if (!modelCapabilities) return false;
-        const supportsMultiShot = modelCapabilities.supportsMultiShotNarrative ?? false;
-        const multiShotType = modelCapabilities.multiShotNarrativeType;
-        const supportsRefImage = modelCapabilities.supportsReferenceImage ?? false;
-        return supportsMultiShot && multiShotType === 'text+image' && supportsRefImage;
-    }, [modelCapabilities]);
+    const canShowGrid = useMemo(() => canGenerateGrid(modelCapabilities), [modelCapabilities]);
     
     const activeGridImage = shotTimelineGridImage || panel.shotTimelineGridImageUrl;
 
