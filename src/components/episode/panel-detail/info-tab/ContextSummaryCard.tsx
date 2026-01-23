@@ -1,10 +1,11 @@
-import { Card, Badge, Input, CompactSelect } from "@/components/ui";
-import { MapPin, Users, Package, HelpCircle, Edit } from "lucide-react";
+import { Card, CardContent, Badge, Input, CompactSelect } from "@/components/ui";
+import { MapPin, Users, Package, Edit } from "lucide-react";
 import type { Panel, Character, EpisodeItem, SeriesItem } from "@/types/episode";
 import Image from "next/image";
 import { cn } from "@/lib/infra/utils";
 import { useState, useMemo } from "react";
 import { getSceneLocationDisplay, getSceneLocationName } from "@/lib/scene/utils";
+import { parseStringArray } from "./utils";
 
 // =============================================================================
 // Types
@@ -41,17 +42,6 @@ interface ItemInfo {
 // =============================================================================
 // Utility Functions
 // =============================================================================
-
-const parseStringArray = (raw?: string | null): string[] => {
-    if (!raw) return [];
-    try {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-            return parsed.map((item) => String(item).trim()).filter(Boolean);
-        }
-    } catch { }
-    return raw.split(/[\n,]/).map(item => item.trim()).filter(Boolean);
-};
 
 const serializeStringArray = (value: string): string => {
     const items = value.split(/[\n,]/).map((item) => item.trim()).filter(Boolean);
@@ -135,9 +125,13 @@ interface CardHeaderProps {
 function CardHeader({ editMode, onEditModeToggle, canEdit }: CardHeaderProps) {
     return (
         <div className="flex items-center justify-between gap-1.5 mb-3">
-            <div className="flex items-center gap-1.5">
-                <HelpCircle className="h-3.5 w-3.5 text-primary" />
-                <span className="text-xs font-medium text-foreground">当前上下文 (Context)</span>
+            <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                    <MapPin className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                    <Users className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                    <Package className="h-4 w-4 text-green-600 dark:text-green-400" />
+                </div>
+                <span className="text-xs font-semibold text-foreground">分镜要素</span>
             </div>
             {canEdit && (
                 <button
@@ -492,8 +486,8 @@ export function ContextSummaryCard({
     const showCharactersSeparator = editMode && parseStringArray(panel.charactersOnScreen).length > 0;
 
     return (
-        <Card className="border shadow-sm bg-muted/10">
-            <div className="p-3">
+        <Card className="border-border/50 bg-gradient-to-br from-slate-50/50 to-gray-50/30 dark:from-slate-950/20 dark:to-gray-950/10">
+            <CardContent className="p-4">
                 <CardHeader
                     editMode={editMode}
                     onEditModeToggle={() => setEditMode(!editMode)}
@@ -538,7 +532,7 @@ export function ContextSummaryCard({
                         </>
                     ) : null}
                 </div>
-            </div>
+            </CardContent>
         </Card>
     );
 }

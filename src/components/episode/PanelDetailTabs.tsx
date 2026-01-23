@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/infra/utils";
-import { Video, Info, Volume2, Loader2, Image, History } from "lucide-react";
+import { Video, Info, Volume2, Loader2, Image } from "lucide-react";
 import type { Panel, Character, SeriesItem, EpisodeItem } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 
@@ -12,7 +12,6 @@ import { InfoTab } from "./panel-detail/InfoTab";
 import { VideoTab } from "./panel-detail/VideoTab";
 import { SoundTab } from "./panel-detail/SoundTab";
 import { ImageTab } from "./panel-detail/ImageTab";
-import { GenerationHistoryTab } from "./panel-detail/GenerationHistoryTab";
 import { PanelDetailHeader } from "./panel-detail/PanelDetailHeader";
 
 import { usePanelDetailLogic } from "@/hooks/usePanelDetailLogic";
@@ -24,6 +23,7 @@ interface PanelDetailTabsProps {
     characters?: Character[]; // For sound design
     seriesItems?: SeriesItem[];
     episodeItems?: EpisodeItem[];
+    storySummary?: string | null; // Story summary for context
     // Edit
     onPanelChange: (field: string, value: string, targetPanelId?: string) => void;
     onSavePanel: (manual?: boolean) => Promise<void>;
@@ -65,7 +65,7 @@ interface PanelDetailTabsProps {
     singleClipMode?: boolean;
 }
 
-type TabType = "image" | "video" | "sound" | "info" | "history";
+type TabType = "image" | "video" | "sound" | "info";
 
 export function PanelDetailTabs({
     panel,
@@ -74,6 +74,7 @@ export function PanelDetailTabs({
     videoModel,
     seriesItems = [],
     episodeItems = [],
+    storySummary,
 
     onPanelChange,
     onSavePanel,
@@ -140,13 +141,11 @@ export function PanelDetailTabs({
         }
     })();
 
-    const hasGenerations = panel.generations && panel.generations.length > 0;
     const tabs: { id: TabType; label: string; icon: React.ElementType; isReady?: boolean }[] = [
         { id: "image", label: "画面", icon: Image, isReady: hasImage },
         { id: "sound", label: "声音", icon: Volume2, isReady: hasAudio || hasSfx },
         { id: "video", label: "视频", icon: Video, isReady: hasVideo },
-        { id: "history", label: "生成历史", icon: History, isReady: hasGenerations },
-        { id: "info", label: "信息", icon: Info },
+        { id: "info", label: "上下文", icon: Info },
     ];
 
     return (
@@ -263,16 +262,6 @@ export function PanelDetailTabs({
                     </div>
                 )}
 
-                {activeTab === "history" && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <GenerationHistoryTab
-                            panel={panel}
-                            onPanelChange={onPanelChange}
-                            onPanelUpdate={onPanelUpdate}
-                        />
-                    </div>
-                )}
-
                 {activeTab === "info" && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <InfoTab
@@ -281,6 +270,7 @@ export function PanelDetailTabs({
                             seriesItems={seriesItems}
                             episodeItems={episodeItems}
                             characters={characters}
+                            storySummary={storySummary}
                         />
                     </div>
                 )}

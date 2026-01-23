@@ -712,6 +712,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     characters={episode?.characters || []}
                                                     seriesItems={episode?.series?.items || []}
                                                     episodeItems={items.items}
+                                                    storySummary={episode?.story?.storySummary}
                                                     onPanelChange={handlePanelChange}
                                                     onSavePanel={handleSavePanel}
                                                     hasUnsavedChanges={hasUnsavedChanges(selectedPanel.id)}
