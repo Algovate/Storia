@@ -2,10 +2,19 @@
  * Model Capabilities Loader
  *
  * Loads model capabilities from YAML configuration.
- * Server-side only module.
+ * Server-side only module - uses Node.js built-in modules (fs, path).
+ * 
+ * Note: This module should only be imported server-side. Client components
+ * should use the API route (/api/models) to get model capabilities.
  */
 
-import 'server-only';
+// Runtime check to prevent client-side imports
+if (typeof window !== 'undefined') {
+    throw new Error(
+        'modelCapabilities/loader cannot be imported in client components. ' +
+        'Use the /api/models API route instead.'
+    );
+}
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
