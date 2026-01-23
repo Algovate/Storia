@@ -203,10 +203,10 @@ export function KeyframeSection({
                                 }}
                                 disabled={isGeneratingShotTimeline || !panel.imageUrl}
                                 className="h-7 px-2 shrink-0 rounded-md border border-border/50 bg-background flex items-center justify-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-primary/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                title="智能生成 Shot Timeline"
+                                title="智能生成多镜头叙事"
                             >
                                 <Sparkles className="h-3 w-3" />
-                                {isGeneratingShotTimeline ? "生成中..." : hasSavedShotTimeline ? "重新生成" : "Shot Timeline"}
+                                {isGeneratingShotTimeline ? "生成中..." : hasSavedShotTimeline ? "重新生成" : "多镜头叙事"}
                             </button>
                         </>
                     )}
@@ -264,7 +264,7 @@ export function KeyframeSection({
                         <div className="space-y-2 p-3 rounded-md border border-primary/20 bg-primary/5">
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
-                                    <h4 className="text-sm font-semibold text-foreground">Shot Timeline</h4>
+                                    <h4 className="text-sm font-semibold text-foreground">多镜头叙事</h4>
                                     {hasSavedShotTimeline && (
                                         <span className="text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded flex items-center gap-1">
                                             <CheckCircle2 className="h-2.5 w-2.5" />
@@ -296,7 +296,7 @@ export function KeyframeSection({
                                 <div className="mt-2">
                                     <Image
                                         src={localShotTimelineGridImage || panel.shotTimelineGridImageUrl || ""}
-                                        alt="Shot Timeline Grid"
+                                        alt="多镜头叙事 Grid"
                                         width={0}
                                         height={0}
                                         sizes="100vw"

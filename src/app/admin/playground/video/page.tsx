@@ -201,7 +201,7 @@ export default function VideoPlaygroundPage() {
     const [videoResult, setVideoResult] = useState<{ videoData?: string; mimeType?: string; taskId?: string } | null>(null);
     const [generationHistory, setGenerationHistory] = useState<VideoGeneration[]>([]);
     const [selectedHistory, setSelectedHistory] = useState<VideoGeneration | null>(null);
-    const [pollingInterval, setPollingInterval] = useState<NodeJS.Timeout | null>(null);
+    const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const [currentProgress, setCurrentProgress] = useState<number>(0);
     const [isGenerating, setIsGenerating] = useState(false);
 
@@ -229,15 +229,15 @@ export default function VideoPlaygroundPage() {
             if (data.status === 'completed' && data.videoUrl) {
                 setVideoResult({ videoData: data.videoUrl, mimeType: 'video/mp4' });
                 setCurrentProgress(100);
-                if (pollingInterval) {
-                    clearInterval(pollingInterval);
-                    setPollingInterval(null);
+                if (pollingIntervalRef.current) {
+                    clearInterval(pollingIntervalRef.current);
+                    pollingIntervalRef.current = null;
                 }
             } else if (data.status === 'failed') {
                 setError(data.error || '生成失败');
-                if (pollingInterval) {
-                    clearInterval(pollingInterval);
-                    setPollingInterval(null);
+                if (pollingIntervalRef.current) {
+                    clearInterval(pollingIntervalRef.current);
+                    pollingIntervalRef.current = null;
                 }
             } else if (data.progress !== undefined) {
                 setCurrentProgress(data.progress);
@@ -245,18 +245,22 @@ export default function VideoPlaygroundPage() {
         } catch (err) {
             console.error('Polling error:', err);
         }
-    }, [pollingInterval]);
+    }, [setError]);
 
     // Start polling when taskId is available
     useEffect(() => {
         if (videoResult?.taskId && !videoResult.videoData) {
+            // Clear any existing interval before starting a new one
+            if (pollingIntervalRef.current) {
+                clearInterval(pollingIntervalRef.current);
+            }
             const interval = setInterval(() => {
                 pollTaskStatus(videoResult.taskId!);
             }, 3000);
-            setPollingInterval(interval);
+            pollingIntervalRef.current = interval;
             return () => {
                 clearInterval(interval);
-                setPollingInterval(null);
+                pollingIntervalRef.current = null;
             };
         }
     }, [videoResult?.taskId, pollTaskStatus]);
@@ -845,9 +849,9 @@ export default function VideoPlaygroundPage() {
                                             className="w-full h-7 text-xs" 
                                             onClick={() => {
                                                 setVideoResult(null);
-                                                if (pollingInterval) {
-                                                    clearInterval(pollingInterval);
-                                                    setPollingInterval(null);
+                                                if (pollingIntervalRef.current) {
+                                                    clearInterval(pollingIntervalRef.current);
+                                                    pollingIntervalRef.current = null;
                                                 }
                                             }}
                                         >

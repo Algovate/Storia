@@ -51,9 +51,7 @@ interface PanelDetailTabsProps {
     onPreviewImageChange?: (url: string | null) => void;
     onCollapse?: () => void;
     // Shot Timeline props
-    onGenerateShotTimelinePlan?: (options?: { saveToPanel?: boolean; dryRun?: boolean }) => Promise<{ plan: any; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean; dryRunResult?: any }>;
     onGenerateShotTimelineGrid?: (options?: { saveToPanel?: boolean; regeneratePlan?: boolean }) => Promise<{ plan: any; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
-    isGeneratingShotTimelinePlan?: boolean;
     isGeneratingShotTimelineGrid?: boolean;
     shotTimelinePlan?: any;
     shotTimelineGridImage?: string | null;
@@ -95,9 +93,7 @@ export function PanelDetailTabs({
     targetDuration,
     isPlaying,
     onPlayChange,
-    onGenerateShotTimelinePlan,
     onGenerateShotTimelineGrid,
-    isGeneratingShotTimelinePlan,
     isGeneratingShotTimelineGrid,
     shotTimelinePlan,
     shotTimelineGridImage,
@@ -239,9 +235,7 @@ export function PanelDetailTabs({
                             onStartFrameChange={onStartFrameChange}
                             onPreviewImageChange={onPreviewImageChange}
                             characters={characters || []}
-                            onGenerateShotTimelinePlan={onGenerateShotTimelinePlan}
                             onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
-                            isGeneratingShotTimelinePlan={isGeneratingShotTimelinePlan}
                             isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
                             shotTimelinePlan={shotTimelinePlan}
                             shotTimelineGridImage={shotTimelineGridImage}

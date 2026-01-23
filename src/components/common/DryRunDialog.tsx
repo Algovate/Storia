@@ -62,7 +62,7 @@ export function DryRunDialog({
 
             // Automatically detect and use shot timeline grid image if available
             const gridImage = data.referenceImages?.find(img =>
-                img.label?.includes('Shot Timeline Grid') ||
+                img.label?.includes('多镜头叙事 Grid') ||
                 img.label?.includes('参考拼图')
             );
 
@@ -242,12 +242,12 @@ export function DryRunDialog({
                                             <div className="space-y-2 border-b pb-4 border-dashed">
                                                 <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
                                                     <Grid3X3 className="w-3 h-3" />
-                                                    Shot Timeline Grid (参考拼图)
+                                                    多镜头叙事 Grid (参考拼图)
                                                 </h4>
                                                 <div className="relative aspect-square w-full max-w-[240px] mx-auto border rounded-lg overflow-hidden bg-background shadow-sm ring-1 ring-border">
                                                     <Image
                                                         src={gridImageUrl}
-                                                        alt="Shot Timeline Grid Preview"
+                                                        alt="多镜头叙事 Grid 预览"
                                                         fill
                                                         className="object-contain"
                                                         unoptimized

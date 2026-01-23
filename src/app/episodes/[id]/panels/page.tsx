@@ -158,9 +158,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         handleSmartVideoAdjust,
         handleApplyVideoConfigs,
         handleAnalysisComplete,
-        handleGenerateShotTimelinePlan,
         handleGenerateShotTimelineGrid,
-        isGeneratingShotTimelinePlan,
         isGeneratingShotTimelineGrid,
         shotTimelinePlan,
         shotTimelineGridImage,
@@ -727,9 +725,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     onKeyframesChange={handleKeyframesChange}
                                                     onPreviewImageChange={setPreviewImageUrl}
                                                     onCollapse={() => setIsDetailPanelOpen(false)}
-                                                    onGenerateShotTimelinePlan={handleGenerateShotTimelinePlan}
                                                     onGenerateShotTimelineGrid={handleGenerateShotTimelineGrid}
-                                                    isGeneratingShotTimelinePlan={isGeneratingShotTimelinePlan}
                                                     isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
                                                     shotTimelinePlan={shotTimelinePlan}
                                                     shotTimelineGridImage={shotTimelineGridImage}

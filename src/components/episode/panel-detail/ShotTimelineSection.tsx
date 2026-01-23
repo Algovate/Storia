@@ -1,17 +1,17 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
 import { ChevronDown, ChevronRight, Sparkles, RefreshCw, CheckCircle2, Clock, Camera, Mic, AlertTriangle, Maximize2, Clapperboard } from "lucide-react";
-import { DryRunDialog, type DryRunResult } from "@/components/common/DryRunDialog";
 import type { Panel } from "@/types/episode";
 import type { ShotTimelinePlan, ShotTimelinePhase } from "@/types/keyframes";
+import type { VideoModelCapabilities } from "@/lib/modelCapabilities/types";
 import { cn } from "@/lib/infra/utils";
 
 interface ShotTimelineSectionProps {
     panel: Panel;
+    videoModel?: string | null;
+    modelCapabilities?: VideoModelCapabilities | null;
     onPreviewImageChange?: (url: string | null) => void;
-    onGenerateShotTimelinePlan?: (options?: { saveToPanel?: boolean; dryRun?: boolean }) => Promise<{ plan: ShotTimelinePlan; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean; dryRunResult?: any }>;
     onGenerateShotTimelineGrid?: (options?: { saveToPanel?: boolean; regeneratePlan?: boolean }) => Promise<{ plan: ShotTimelinePlan; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
-    isGeneratingShotTimelinePlan?: boolean;
     isGeneratingShotTimelineGrid?: boolean;
     shotTimelinePlan?: ShotTimelinePlan | null;
     shotTimelineGridImage?: string | null;
@@ -19,28 +19,28 @@ interface ShotTimelineSectionProps {
 
 export function ShotTimelineSection({
     panel,
+    videoModel,
+    modelCapabilities,
     onPreviewImageChange,
-    onGenerateShotTimelinePlan,
     onGenerateShotTimelineGrid,
-    isGeneratingShotTimelinePlan = false,
     isGeneratingShotTimelineGrid = false,
     shotTimelinePlan,
     shotTimelineGridImage,
 }: ShotTimelineSectionProps) {
-    const [isExpanded, setIsExpanded] = useState(true);
+    // Determine if Grid image features should be available
+    // Grid requires: supportsMultiShotNarrative && multiShotNarrativeType === 'text+image' && supportsReferenceImage
+    const canGenerateGrid = useMemo(() => {
+        if (!modelCapabilities) return false;
+        const supportsMultiShot = modelCapabilities.supportsMultiShotNarrative ?? false;
+        const multiShotType = modelCapabilities.multiShotNarrativeType;
+        const supportsRefImage = modelCapabilities.supportsReferenceImage ?? false;
+        
+        // Grid requires text+image type AND reference image support
+        return supportsMultiShot && multiShotType === 'text+image' && supportsRefImage;
+    }, [modelCapabilities]);
+
     const [localShotTimelinePlan, setLocalShotTimelinePlan] = useState<ShotTimelinePlan | null>(shotTimelinePlan || null);
     const [localShotTimelineGridImage, setLocalShotTimelineGridImage] = useState<string | null>(shotTimelineGridImage || null);
-
-    // Dry Run State
-    const [isDryRunOpen, setIsDryRunOpen] = useState(false);
-    const [dryRunData, setDryRunData] = useState<DryRunResult | null>(null);
-    const [isDryRunLoading, setIsDryRunLoading] = useState(false);
-
-    // Automation toggles
-    const [autoGenerateGrid, setAutoGenerateGrid] = useState(false);
-    const [autoRegeneratePlan, setAutoRegeneratePlan] = useState(false);
-
-
 
     // Load saved data when panel changes
     useEffect(() => {
@@ -69,6 +69,25 @@ export function ShotTimelineSection({
     // Derived states
     const activePlan = localShotTimelinePlan;
     const activeGridImage = localShotTimelineGridImage || panel.shotTimelineGridImageUrl;
+    
+    // Check if section has content
+    const hasContent = useMemo(() => {
+        return !!(activePlan || activeGridImage);
+    }, [activePlan, activeGridImage]);
+
+    // Auto-collapse if no content, otherwise expand
+    const [isExpanded, setIsExpanded] = useState(hasContent);
+    
+    useEffect(() => {
+        if (!hasContent) {
+            setIsExpanded(false);
+        } else {
+            // Auto-expand when content becomes available
+            setIsExpanded(true);
+        }
+    }, [hasContent]);
+
+    // Derived states (re-computed after state updates)
     const planUpdatedAt = panel.shotTimelineUpdatedAt;
     const gridUpdatedAt = panel.shotTimelineGridUpdatedAt;
     const isGridOutdated = planUpdatedAt && gridUpdatedAt && new Date(gridUpdatedAt) < new Date(planUpdatedAt);
@@ -85,7 +104,7 @@ export function ShotTimelineSection({
             >
                 <div className="flex items-center gap-2">
                     {isExpanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
-                    <span className="text-sm font-semibold">分镜时间轴</span>
+                    <span className="text-sm font-semibold">多镜头叙事</span>
                     {activePlan && (
                         <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded-full font-medium">
                             {activePlan.phases?.length || 0} 阶段
@@ -103,89 +122,29 @@ export function ShotTimelineSection({
                     {!isEmpty && (
                         <div className="flex items-center justify-between text-xs">
                             <div className="flex items-center gap-2 text-muted-foreground">
-                                {isGridOutdated ? (
-                                    <span className="flex items-center gap-1 text-amber-500" title="Grid 图需要更新">
-                                        <AlertTriangle className="h-3 w-3" /> Grid 已过期
-                                    </span>
-                                ) : activeGridImage ? (
-                                    <span className="flex items-center gap-1 text-emerald-500">
-                                        <CheckCircle2 className="h-3 w-3" /> Grid 已就绪
-                                    </span>
+                                {canGenerateGrid ? (
+                                    // Only show Grid status if model supports Grid generation
+                                    isGridOutdated ? (
+                                        <span className="flex items-center gap-1 text-amber-500" title="Grid 图需要更新">
+                                            <AlertTriangle className="h-3 w-3" /> Grid 已过期
+                                        </span>
+                                    ) : activeGridImage ? (
+                                        <span className="flex items-center gap-1 text-emerald-500">
+                                            <CheckCircle2 className="h-3 w-3" /> Grid 已就绪
+                                        </span>
+                                    ) : (
+                                        <span>等待生成 Grid...</span>
+                                    )
                                 ) : (
-                                    <span>等待生成 Grid...</span>
+                                    // If model doesn't support Grid, show plan status only
+                                    activePlan && (
+                                        <span className="text-muted-foreground">
+                                            计划已生成 ({activePlan.phases?.length || 0} 阶段)
+                                        </span>
+                                    )
                                 )}
                             </div>
 
-                            {/* Primary Generate Button (Plan) */}
-                            <div className="flex gap-2 items-center">
-                                {onGenerateShotTimelinePlan && (
-                                    <>
-                                        <div className="flex items-center gap-1.5 mr-1">
-                                            <input
-                                                type="checkbox"
-                                                id="autoGenGrid"
-                                                className="h-3 w-3 rounded border-gray-300 text-primary focus:ring-primary"
-                                                checked={autoGenerateGrid}
-                                                onChange={(e) => setAutoGenerateGrid(e.target.checked)}
-                                            />
-                                            <label htmlFor="autoGenGrid" className="text-[10px] text-muted-foreground cursor-pointer select-none whitespace-nowrap">
-                                                生成后自动生成Grid
-                                            </label>
-                                        </div>
-                                        <button
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                onGenerateShotTimelinePlan({ saveToPanel: true }).then(async res => {
-                                                    if (res?.plan) setLocalShotTimelinePlan(res.plan);
-
-                                                    // Chained Grid Generation
-                                                    if (autoGenerateGrid && res?.savedPlan && onGenerateShotTimelineGrid) {
-                                                        try {
-                                                            const gridRes = await onGenerateShotTimelineGrid({ saveToPanel: true, regeneratePlan: false });
-                                                            if (gridRes?.gridImage?.imageData) setLocalShotTimelineGridImage(gridRes.gridImage.imageData);
-                                                            else if (gridRes?.gridImageUrl) setLocalShotTimelineGridImage(gridRes.gridImageUrl);
-                                                        } catch (error) {
-                                                            console.error("Auto grid generation failed:", error);
-                                                        }
-                                                    }
-                                                });
-                                            }}
-                                            onContextMenu={(e) => {
-                                                e.preventDefault();
-                                                e.stopPropagation();
-                                                // Handle Dry Run
-                                                setIsDryRunOpen(true);
-                                                setIsDryRunLoading(true);
-                                                onGenerateShotTimelinePlan({ dryRun: true })
-                                                    .then(res => {
-                                                        if (res.dryRunResult) {
-                                                            setDryRunData(res.dryRunResult as DryRunResult);
-                                                        }
-                                                    })
-                                                    .catch(err => {
-                                                        setDryRunData({ error: err.message });
-                                                    })
-                                                    .finally(() => {
-                                                        setIsDryRunLoading(false);
-                                                    });
-                                            }}
-                                            disabled={isGeneratingShotTimelinePlan || isGeneratingShotTimelineGrid}
-                                            className="h-6 px-2 rounded border border-border bg-background hover:bg-accent hover:text-accent-foreground text-[10px] flex items-center gap-1 transition-colors"
-                                            title="左键: 生成计划 | 右键: 生成预演 (Dry Run)"
-                                        >
-                                            <Sparkles className="h-3 w-3" />
-                                            {activePlan ? "重新生成计划" : "生成计划"}
-                                        </button>
-
-                                        <DryRunDialog
-                                            open={isDryRunOpen}
-                                            onOpenChange={setIsDryRunOpen}
-                                            data={dryRunData}
-                                            isLoading={isDryRunLoading}
-                                        />
-                                    </>
-                                )}
-                            </div>
                         </div>
                     )}
 
@@ -213,47 +172,16 @@ export function ShotTimelineSection({
                             </div>
                         </div>
                     ) : (
-                        // Empty State for Plan
+                        // Empty State for Plan - No generation button, just show message
                         <div className="flex flex-col items-center justify-center py-8 px-4 text-center border-2 border-dashed rounded-lg border-muted-foreground/20 bg-muted/5">
                             <Sparkles className="h-8 w-8 text-muted-foreground/30 mb-2" />
-                            <p className="text-xs text-muted-foreground mb-3">暂无分镜时间轴计划</p>
-                            {onGenerateShotTimelinePlan && (
-                                <button
-                                    onClick={() => onGenerateShotTimelinePlan?.({ saveToPanel: true }).then(res => {
-                                        if (res?.plan) setLocalShotTimelinePlan(res.plan);
-                                    })}
-                                    onContextMenu={(e) => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        // Handle Dry Run
-                                        setIsDryRunOpen(true);
-                                        setIsDryRunLoading(true);
-                                        onGenerateShotTimelinePlan?.({ dryRun: true })
-                                            .then(res => {
-                                                if (res.dryRunResult) {
-                                                    setDryRunData(res.dryRunResult);
-                                                }
-                                            })
-                                            .catch(err => {
-                                                setDryRunData({ error: err.message });
-                                            })
-                                            .finally(() => {
-                                                setIsDryRunLoading(false);
-                                            });
-                                    }}
-                                    disabled={isGeneratingShotTimelinePlan}
-                                    className="px-3 py-1.5 bg-primary text-primary-foreground text-xs rounded-md shadow hover:bg-primary/90 transition-colors flex items-center gap-1.5"
-                                    title="左键: 生成计划 | 右键: 生成预演 (Dry Run)"
-                                >
-                                    {isGeneratingShotTimelinePlan ? <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-current" /> : <Sparkles className="h-3 w-3" />}
-                                    生成分镜计划
-                                </button>
-                            )}
+                            <p className="text-xs text-muted-foreground">暂无多镜头叙事计划</p>
+                            <p className="text-[10px] text-muted-foreground/70 mt-2">计划将在批量生成时自动创建</p>
                         </div>
                     )}
 
-                    {/* 2. Grid Image Preview (Compact) */}
-                    {activePlan && (
+                    {/* 2. Grid Image Preview (Compact) - Only show if model supports Grid generation */}
+                    {activePlan && canGenerateGrid && (
                         <div className="pt-2 border-t border-border/50">
                             <div className="flex items-center justify-between mb-2">
                                 <h4 className="text-xs font-medium text-foreground flex items-center gap-1.5">
@@ -261,33 +189,17 @@ export function ShotTimelineSection({
                                     Grid 预览
                                 </h4>
                                 {onGenerateShotTimelineGrid && (
-                                    <div className="flex items-center gap-2">
-                                        <div className="flex items-center gap-1.5">
-                                            <input
-                                                type="checkbox"
-                                                id="autoRegenPlan"
-                                                className="h-3 w-3 rounded border-gray-300 text-primary focus:ring-primary"
-                                                checked={autoRegeneratePlan}
-                                                onChange={(e) => setAutoRegeneratePlan(e.target.checked)}
-                                            />
-                                            <label htmlFor="autoRegenPlan" className="text-[10px] text-muted-foreground cursor-pointer select-none whitespace-nowrap">
-                                                生成前先重新生成Plan
-                                            </label>
-                                        </div>
-                                        <button
-                                            onClick={() => onGenerateShotTimelineGrid({ regeneratePlan: autoRegeneratePlan, saveToPanel: true }).then(res => {
-                                                if (res?.gridImage?.imageData) setLocalShotTimelineGridImage(res.gridImage.imageData);
-                                                else if (res?.gridImageUrl) setLocalShotTimelineGridImage(res.gridImageUrl);
-
-                                                if (res?.plan && autoRegeneratePlan) setLocalShotTimelinePlan(res.plan);
-                                            })}
-                                            disabled={isGeneratingShotTimelineGrid || isGeneratingShotTimelinePlan}
-                                            className="text-[10px] flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors"
-                                        >
-                                            <RefreshCw className={cn("h-3 w-3", isGeneratingShotTimelineGrid && "animate-spin")} />
-                                            {activeGridImage ? "重新生成 Grid" : "生成 Grid"}
-                                        </button>
-                                    </div>
+                                    <button
+                                        onClick={() => onGenerateShotTimelineGrid({ regeneratePlan: false, saveToPanel: true }).then(res => {
+                                            if (res?.gridImage?.imageData) setLocalShotTimelineGridImage(res.gridImage.imageData);
+                                            else if (res?.gridImageUrl) setLocalShotTimelineGridImage(res.gridImageUrl);
+                                        })}
+                                        disabled={isGeneratingShotTimelineGrid}
+                                        className="text-[10px] flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors"
+                                    >
+                                        <RefreshCw className={cn("h-3 w-3", isGeneratingShotTimelineGrid && "animate-spin")} />
+                                        {activeGridImage ? "重新生成 Grid" : "生成 Grid"}
+                                    </button>
                                 )}
                             </div>
 
@@ -326,6 +238,18 @@ export function ShotTimelineSection({
                                     <span className="text-[10px]">暂无 Grid 预览图</span>
                                 </div>
                             )}
+                        </div>
+                    )}
+
+                    {/* Hint if Grid is not supported but plan exists */}
+                    {activePlan && !canGenerateGrid && (
+                        <div className="pt-2 border-t border-border/50">
+                            <div className="rounded-md border border-amber-200/70 bg-amber-50/50 dark:bg-amber-950/30 dark:border-amber-800 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                                <p className="font-medium mb-1">当前模型不支持 Grid 图生成</p>
+                                <p className="opacity-80">
+                                    Grid 图需要模型支持多镜头叙事（text+image 类型）和参考图像功能。当前模型不支持这些功能，无法生成 Grid 图。
+                                </p>
+                            </div>
                         </div>
                     )}
                 </div>
