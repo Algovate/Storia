@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Button, Badge, ConfirmDialog, useToast } from "@/components/ui";
+import { Button, ConfirmDialog, useToast } from "@/components/ui";
 import {
     Loader2, ChevronLeft, ChevronRight,
     LayoutGrid, XCircle, Wand2,
@@ -14,6 +14,7 @@ import type { Panel } from "@/types/episode";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 import { normalizeMediaUrl } from "@/lib/utils/pathUtils";
 import { DryRunDialog } from "@/components/common/DryRunDialog";
+import { PanelNumberBadge } from "./PanelNumberBadge";
 
 interface PanelPreviewCardProps {
     // Panel data
@@ -286,15 +287,7 @@ export function PanelPreviewCard({
                                 priority
                             />
                             {/* Panel Number Badge */}
-                            <div className="absolute top-2 left-2 z-20">
-                                <Badge
-                                    variant="secondary"
-                                    className="bg-black/80 text-white border-white/20 hover:bg-black/80 hover:text-white"
-                                    title="分镜编号"
-                                >
-                                    #{panel.order + 1}
-                                </Badge>
-                            </div>
+                            <PanelNumberBadge panelNumber={panel.order + 1} />
                             {/* Regenerating overlay */}
                             {regeneratingPanel === panel.id && (
                                 <div className="absolute inset-0 bg-background/50 backdrop-blur-sm flex items-center justify-center">

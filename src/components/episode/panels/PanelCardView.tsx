@@ -5,6 +5,8 @@ import Image from "next/image";
 import type { Panel, Character, EpisodeItem } from "@/types/episode";
 import { cn } from "@/lib/infra/utils";
 import { ImageIcon, User, Package } from "lucide-react";
+import { PanelNumberBadge } from "./PanelNumberBadge";
+import { parseAndMatchCharacters } from "@/lib/panels/utils";
 
 interface PanelCardViewProps {
     panels: Panel[];
@@ -49,14 +51,8 @@ export function PanelCardView({
         <div ref={gridRef} className={cn("p-4 overflow-y-auto h-full", className)}>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                 {panels.map((panel, index) => {
-                    // Parse characters on screen
-                    const matchedCharacters = (() => {
-                        if (!panel.charactersOnScreen || !characters.length) return [];
-                        const names = panel.charactersOnScreen.split(/[,，、]/).map(s => s.trim()).filter(Boolean);
-                        return names.map(name =>
-                            characters.find(c => c.name.toLowerCase() === name.toLowerCase())
-                        ).filter((c): c is Character => !!c);
-                    })();
+                    // Parse and match characters on screen
+                    const matchedCharacters = parseAndMatchCharacters(panel.charactersOnScreen, characters);
 
                     return (
                         <div
@@ -90,9 +86,7 @@ export function PanelCardView({
                                 )}
 
                                 {/* Panel Number Badge */}
-                                <div className="absolute top-2 left-2 px-2 py-1 bg-black/70 text-white text-xs font-medium rounded">
-                                    #{index + 1}
-                                </div>
+                                <PanelNumberBadge panelNumber={index + 1} variant="compact" />
                             </div>
 
                             {/* Content */}

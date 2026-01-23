@@ -1,45 +1,320 @@
-/**
- * Panel utility functions for common panel operations
- */
+import type { Character, Panel } from "@/types/episode";
+import prisma from "@/lib/infra/db";
+import type { Panel as PrismaPanel } from "@prisma/client";
 
-import prisma from "../infra/db";
-import type { Panel } from "@prisma/client";
+// ============================================================================
+// Character Utilities
+// ============================================================================
 
 /**
- * Check if a panel has an image
+ * Parse string array from raw value (JSON array or comma/newline-separated)
+ * Supports both English and Chinese separators
  */
-export function panelHasImage(panel: {
-    imageUrl?: string | null;
-}): boolean {
-    return !!panel.imageUrl;
+export function parseStringArray(raw?: string | null): string[] {
+    if (!raw) return [];
+    try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+            return parsed.map((item) => String(item).trim()).filter(Boolean);
+        }
+    } catch {
+        // Fallback to string parsing
+    }
+    // Support English and Chinese separators: comma, Chinese comma, Chinese pause mark
+    return raw.split(/[\n,，、]/).map(item => item.trim()).filter(Boolean);
 }
 
 /**
- * Update episode status based on panel approval status
- * Sets episode to DONE if all panels are APPROVED, otherwise VERIFYING
+ * Match character names to Character objects
+ * Tries exact match first, then case-insensitive match
+ */
+export function matchCharacters(
+    characterNames: string[],
+    characters: Character[]
+): Character[] {
+    if (!characterNames.length || !characters.length) return [];
+    
+    return characterNames.map(name => {
+        // First try exact match
+        let match = characters.find(c => c.name === name);
+        // If no exact match, try case-insensitive match as fallback
+        if (!match) {
+            match = characters.find(c => c.name.toLowerCase() === name.toLowerCase());
+        }
+        return match;
+    }).filter((c): c is Character => !!c);
+}
+
+/**
+ * Parse and match characters from panel's charactersOnScreen field
+ */
+export function parseAndMatchCharacters(
+    charactersOnScreen: string | null | undefined,
+    characters: Character[]
+): Character[] {
+    const names = parseStringArray(charactersOnScreen);
+    return matchCharacters(names, characters);
+}
+
+// ============================================================================
+// Panel Statistics
+// ============================================================================
+
+/**
+ * Check if a panel has sound effects in its sound design spec
+ */
+function hasSoundEffects(soundDesignSpec: string | object | null | undefined): boolean {
+    if (!soundDesignSpec) return false;
+
+    if (typeof soundDesignSpec === "string") {
+        const trimmed = soundDesignSpec.trim();
+        if (!trimmed) return false;
+        
+        try {
+            const spec = JSON.parse(trimmed) as { soundEffects?: unknown[] };
+            return spec && typeof spec === "object" && Array.isArray(spec.soundEffects) && spec.soundEffects.length > 0;
+        } catch {
+            // If parsing fails but string is non-empty, assume it has content
+            return true;
+        }
+    }
+
+    // It's already an object
+    if (typeof soundDesignSpec === "object") {
+        const spec = soundDesignSpec as { soundEffects?: unknown[] };
+        return Array.isArray(spec.soundEffects) && spec.soundEffects.length > 0;
+    }
+
+    return false;
+}
+
+/**
+ * Calculate panel statistics
+ */
+export function calculatePanelStatistics(panels: Panel[]): {
+    generatedCount: number;
+    panelsWithAudio: number;
+    panelsWithVideo: number;
+    panelsWithSfx: number;
+} {
+    let generatedCount = 0;
+    let panelsWithAudio = 0;
+    let panelsWithVideo = 0;
+    let panelsWithSfx = 0;
+
+    for (const panel of panels) {
+        // Count panels with generated images
+        if (panel.imageUrl && panel.status === "APPROVED") {
+            generatedCount++;
+        }
+
+        // Count panels with audio
+        if (panel.audioUrl) {
+            panelsWithAudio++;
+        }
+
+        // Count panels with video
+        if (panel.videoUrl || panel.aiVideoUrl) {
+            panelsWithVideo++;
+        }
+
+        // Count panels with sound effects
+        if (hasSoundEffects(panel.soundDesignSpec)) {
+            panelsWithSfx++;
+        }
+    }
+
+    return {
+        generatedCount,
+        panelsWithAudio,
+        panelsWithVideo,
+        panelsWithSfx,
+    };
+}
+
+// ============================================================================
+// Panel Serialization
+// ============================================================================
+
+/**
+ * Serialize a value to JSON string if it's an object, otherwise return as-is
+ */
+function serializeJsonField(value: unknown): string | null | undefined {
+    if (value === null || value === undefined) return value;
+    if (typeof value === "string") return value;
+    return JSON.stringify(value);
+}
+
+/**
+ * Serialize panel for saving to database
+ * Converts complex objects (arrays, objects) to JSON strings
+ */
+export function serializePanelForSave(panel: Panel): Partial<PrismaPanel> {
+    const serialized: Partial<PrismaPanel> = {};
+
+    // Simple string/number/boolean fields
+    const simpleFields: Array<keyof Panel> = [
+        "action", "evidenceRefs", "evidenceNote", "shotReason", "charactersOnScreen",
+        "emotion", "dialogue", "narration", "imageUrl", "imagePrompt", "status",
+        "errorMessage", "actionSemantic", "audioUrl", "audioPrompt", "videoUrl",
+        "aiVideoUrl", "videoDuration", "targetVideoDuration", "cameraMotion",
+        "transitionType", "cameraType", "cameraAngle", "rhythmTag", "motionPrompt",
+        "negativePrompt", "videoModel", "shotTimeline", "shotTimelinePlanJson",
+        "shotTimelineGridImageUrl", "timelineStart", "subtitleInTime", "subtitleOutTime",
+        "timeOfDay", "focalLength", "depthOfField", "order", "sceneId",
+    ];
+
+    for (const field of simpleFields) {
+        const value = panel[field];
+        if (value !== undefined) {
+            // Handle null to undefined conversion for boolean fields
+            if (field === "durationLocked" && value === null) {
+                (serialized as any)[field] = undefined;
+            } else {
+                (serialized as any)[field] = value;
+            }
+        }
+    }
+
+    // Handle durationLocked separately due to null -> undefined conversion
+    if (panel.durationLocked !== undefined) {
+        serialized.durationLocked = panel.durationLocked ?? undefined;
+    }
+
+    // Serialize complex objects to JSON strings
+    const jsonFields: Array<keyof Panel> = [
+        "characterConstraints", "promptConstraints", "fxConfig", "sfxConfig", "shotSpecJson",
+    ];
+
+    for (const field of jsonFields) {
+        const value = panel[field];
+        if (value !== undefined) {
+            (serialized as any)[field] = serializeJsonField(value);
+        }
+    }
+
+    // Handle nullable JSON fields (keyframes, soundDesignSpec)
+    if (panel.keyframes !== undefined) {
+        serialized.keyframes = serializeJsonField(panel.keyframes);
+    }
+
+    if (panel.soundDesignSpec !== undefined) {
+        serialized.soundDesignSpec = serializeJsonField(panel.soundDesignSpec);
+    }
+
+    return serialized;
+}
+
+// ============================================================================
+// Panel Validation
+// ============================================================================
+
+/**
+ * Validate if a panel can be manually approved
+ * Returns error message string if validation fails, null if valid
+ */
+export function validatePanelForManualApproval(panel: PrismaPanel): string | null {
+    if (!panel.imageUrl) {
+        return "分镜必须包含图片才能手动批准";
+    }
+
+    if (panel.status === "APPROVED") {
+        return "分镜已经处于批准状态";
+    }
+
+    if (panel.status === "GENERATING" || panel.status === "CHECKING") {
+        return "分镜正在生成中，无法手动批准";
+    }
+
+    return null;
+}
+
+/**
+ * Build manual approval message
+ * Adds a note indicating this was manually approved
+ */
+export function buildManualApprovalMessage(existingErrorMessage: string | null): string | null {
+    const MANUAL_NOTE = "[手动批准]";
+    
+    if (!existingErrorMessage) {
+        return MANUAL_NOTE;
+    }
+
+    // If error message already contains manual note, return as is
+    if (existingErrorMessage.includes(MANUAL_NOTE)) {
+        return existingErrorMessage;
+    }
+
+    // Prepend manual note to existing error message
+    return `${MANUAL_NOTE} ${existingErrorMessage}`;
+}
+
+// ============================================================================
+// Episode Status Management
+// ============================================================================
+
+/**
+ * Update episode status based on panel statuses
  */
 export async function updateEpisodeStatusFromPanels(episodeId: string): Promise<void> {
-    const allPanels = await prisma.panel.findMany({
+    const panels = await prisma.panel.findMany({
         where: { episodeId },
+        select: { status: true },
     });
 
-    const allApproved = allPanels.every((p) => p.status === "APPROVED");
+    if (panels.length === 0) {
+        return; // No panels, keep current status
+    }
 
-    await prisma.episode.update({
+    const allApproved = panels.every(p => p.status === "APPROVED");
+    const hasGenerating = panels.some(p => 
+        p.status === "GENERATING" || p.status === "CHECKING" || p.status === "PENDING"
+    );
+    const hasFailed = panels.some(p => p.status === "FAILED" || p.status === "REJECTED");
+
+    const episode = await prisma.episode.findUnique({
         where: { id: episodeId },
-        data: { status: allApproved ? "DONE" : "VERIFYING" },
+        select: { status: true },
     });
+
+    if (!episode) return;
+
+    let newStatus = episode.status;
+
+    // Determine new status based on panel states
+    if (allApproved) {
+        newStatus = "DONE";
+    } else if (hasGenerating) {
+        newStatus = "GENERATING";
+    } else if (hasFailed && episode.status !== "DONE") {
+        // Only update if not already DONE (allows manual override)
+        const initialStates = ["INIT", "STORY_READY", "REF_READY"];
+        if (initialStates.includes(episode.status)) {
+            newStatus = "GENERATING";
+        }
+    }
+
+    // Only update if status changed
+    if (newStatus !== episode.status) {
+        await prisma.episode.update({
+            where: { id: episodeId },
+            data: { status: newStatus },
+        });
+    }
 }
 
+// ============================================================================
+// Panel Order Management
+// ============================================================================
+
 /**
- * Re-sequence panel orders to be contiguous starting from 0.
- * Prevents gaps after deletes/inserts.
+ * Resequence panel orders to be consecutive (0, 1, 2, ...)
  */
 export async function resequencePanelOrders(episodeId: string): Promise<void> {
     const panels = await prisma.panel.findMany({
         where: { episodeId },
-        orderBy: { order: "asc" },
         select: { id: true },
+        orderBy: { order: "asc" },
     });
 
     if (panels.length === 0) return;
@@ -55,164 +330,57 @@ export async function resequencePanelOrders(episodeId: string): Promise<void> {
 }
 
 /**
- * Build manual approval error message
- * Appends manual approval note to existing error message if present
- */
-export function buildManualApprovalMessage(existingMessage?: string | null): string {
-    const manualApprovalNote = "✅ 手动批准通过一致性检查";
-
-    if (existingMessage) {
-        return `${existingMessage} | ${manualApprovalNote}`;
-    }
-
-    return manualApprovalNote;
-}
-
-/**
- * Validate if a panel can be manually approved
- * Returns error message if validation fails, null if valid
- */
-export function validatePanelForManualApproval(panel: Panel): string | null {
-    if (!panelHasImage(panel)) {
-        return "Cannot approve panel without an image. Please generate an image first.";
-    }
-
-    if (panel.status === "APPROVED") {
-        return "Panel is already approved";
-    }
-
-    // Constraint removed: Allow approving FAILED panels if they have an image (checked above)
-    // if (panel.status === "FAILED") {
-    //     return "Cannot approve a panel that failed to generate. Please regenerate the panel first.";
-    // }
-
-    return null;
-}
-
-/**
- * Resolve the scene ID for a new panel.
- * Uses provided sceneId, or source panel's sceneId, or the first scene in the episode.
+ * Resolve scene ID for a panel
+ * Priority: provided sceneId > sourcePanel sceneId > first scene in episode
  */
 export async function resolveSceneId(
     episodeId: string,
-    providedSceneId?: string,
+    providedSceneId?: string | null,
     sourcePanelSceneId?: string | null
 ): Promise<string | null> {
-    if (providedSceneId) return providedSceneId;
-    if (sourcePanelSceneId) return sourcePanelSceneId;
+    // Try provided sceneId first
+    if (providedSceneId) {
+        const scene = await prisma.scene.findFirst({
+            where: { id: providedSceneId, story: { episodeId } },
+        });
+        if (scene) return scene.id;
+    }
 
+    // Try source panel's sceneId
+    if (sourcePanelSceneId) {
+        const scene = await prisma.scene.findFirst({
+            where: { id: sourcePanelSceneId, story: { episodeId } },
+        });
+        if (scene) return scene.id;
+    }
+
+    // Fallback: first scene in episode
     const firstScene = await prisma.scene.findFirst({
-        where: {
-            story: { episodeId }
-        },
-        orderBy: { order: 'asc' }
+        where: { story: { episodeId } },
+        orderBy: { order: "asc" },
     });
 
-    return firstScene ? firstScene.id : null;
+    return firstScene?.id ?? null;
 }
 
 /**
- * Increment the order of panels starting from a given order index.
- * Used when inserting a new panel in the middle of a sequence.
+ * Shift panel orders to make room for a new panel at the specified order
+ * All panels with order >= newOrder will have their order incremented by 1
  */
-export async function shiftPanelOrders(
-    episodeId: string,
-    startOrder: number
-): Promise<void> {
-    await prisma.panel.updateMany({
-        where: {
-            episodeId,
-            order: { gte: startOrder }
-        },
-        data: {
-            order: { increment: 1 }
-        }
+export async function shiftPanelOrders(episodeId: string, newOrder: number): Promise<void> {
+    const panelsToShift = await prisma.panel.findMany({
+        where: { episodeId, order: { gte: newOrder } },
+        select: { id: true, order: true },
     });
+
+    if (panelsToShift.length === 0) return;
+
+    await prisma.$transaction(
+        panelsToShift.map(panel =>
+            prisma.panel.update({
+                where: { id: panel.id },
+                data: { order: panel.order + 1 },
+            })
+        )
+    );
 }
-
-/**
- * Panel statistics for UI display
- */
-export interface PanelStatistics {
-    generatedCount: number;
-    panelsWithAudio: number;
-    panelsWithVideo: number;
-    panelsWithSfx: number;
-}
-
-/**
- * Calculate statistics for a list of panels
- */
-export function calculatePanelStatistics(panels: Array<{
-    imageUrl?: string | null;
-    status?: string | null;
-    audioUrl?: string | null;
-    videoUrl?: string | null;
-    soundDesignSpec?: unknown;
-}>): PanelStatistics {
-    const generatedCount = panels.filter((p) => p.imageUrl || p.status === "APPROVED").length;
-    const panelsWithAudio = panels.filter((p) => p.audioUrl).length;
-    const panelsWithVideo = panels.filter((p) => p.videoUrl).length;
-
-    const panelsWithSfx = panels.filter((p) => {
-        try {
-            if (!p.soundDesignSpec) return false;
-            const spec = typeof p.soundDesignSpec === 'string'
-                ? JSON.parse(p.soundDesignSpec)
-                : p.soundDesignSpec;
-
-            // Check for BGM or SFX with trackId
-            const hasBgm = spec.bgm?.trackId && spec.bgm.action === 'start';
-            const hasSfx = spec.soundEffects?.some((s: { trackId?: string }) => s.trackId);
-            return hasBgm || hasSfx;
-        } catch {
-            return false;
-        }
-    }).length;
-
-    return {
-        generatedCount,
-        panelsWithAudio,
-        panelsWithVideo,
-        panelsWithSfx,
-    };
-}
-
-/**
- * Serialize panel for save operation
- * Extracts only the fields that should be persisted to the DB
- */
-export function serializePanelForSave(panel: import("@/types/episode").Panel) {
-    return {
-        action: panel.action,
-        evidenceRefs: panel.evidenceRefs,
-        evidenceNote: panel.evidenceNote,
-        shotReason: panel.shotReason,
-        charactersOnScreen: panel.charactersOnScreen,
-        characterConstraints: panel.characterConstraints,
-        promptConstraints: panel.promptConstraints,
-        emotion: panel.emotion,
-        cameraType: panel.cameraType,
-        cameraAngle: panel.cameraAngle,
-        fxConfig: panel.fxConfig,
-        dialogue: panel.dialogue,
-        soundDesignSpec: typeof panel.soundDesignSpec === 'object' && panel.soundDesignSpec !== null
-            ? JSON.stringify(panel.soundDesignSpec)
-            : panel.soundDesignSpec,
-        // Video config
-        videoDuration: panel.videoDuration,
-        targetVideoDuration: panel.targetVideoDuration,
-        durationLocked: panel.durationLocked,
-        cameraMotion: panel.cameraMotion,
-        transitionType: panel.transitionType,
-        // Advanced Video
-        motionPrompt: panel.motionPrompt,
-        negativePrompt: panel.negativePrompt,
-        // Timeline
-        timelineStart: panel.timelineStart,
-        subtitleInTime: panel.subtitleInTime,
-        subtitleOutTime: panel.subtitleOutTime,
-    };
-}
-
-

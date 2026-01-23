@@ -4,6 +4,7 @@ import Image from "next/image";
 import { cn } from "@/lib/infra/utils";
 import type { Panel, Character, EpisodeItem, Scene, EpisodeLocation } from "@/types/episode";
 import { ImageIcon, User, Package, MapPin, Film } from "lucide-react";
+import { parseAndMatchCharacters } from "@/lib/panels/utils";
 
 interface PanelListItemProps {
     panel: Panel & { scene?: (Scene & { episodeLocation?: EpisodeLocation | null }) | null };
@@ -31,38 +32,8 @@ export function PanelListItem({
     // Determine aspect ratio for the thumbnail container
     const ratio = aspectRatio.includes(":") ? aspectRatio.replace(":", "/") : aspectRatio;
 
-    // Parse characters on screen - use same logic as ContextSummaryCard
-    const parseStringArray = (raw?: string | null): string[] => {
-        if (!raw) return [];
-        try {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) {
-                return parsed.map((item) => String(item).trim()).filter(Boolean);
-            }
-        } catch {
-            // Fall back to loose parsing below.
-        }
-        return raw
-            .split(/[\n,，、]/)
-            .map((item) => item.trim())
-            .filter(Boolean);
-    };
-
-    const matchedCharacters = (() => {
-        if (!panel.charactersOnScreen || !characters.length) return [];
-        // Parse using the same logic as ContextSummaryCard
-        const names = parseStringArray(panel.charactersOnScreen);
-        // Match by exact name first (same as ContextSummaryCard), then fallback to case-insensitive
-        return names.map(name => {
-            // First try exact match
-            let match = characters.find(c => c.name === name);
-            // If no exact match, try case-insensitive match as fallback
-            if (!match) {
-                match = characters.find(c => c.name.toLowerCase() === name.toLowerCase());
-            }
-            return match;
-        }).filter((c): c is Character => !!c);
-    })();
+    // Parse and match characters on screen
+    const matchedCharacters = parseAndMatchCharacters(panel.charactersOnScreen, characters);
 
     // Get panel items - use panel.items if available, otherwise fallback to empty array
     const panelItems = panel.items && Array.isArray(panel.items) && panel.items.length > 0 
