@@ -174,7 +174,7 @@ export default function StoryPage({ params }: StoryPageProps) {
             <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100">
                 <div className="flex flex-col items-center gap-3">
                     <LoadingSpinner size="lg" />
-                    <span className="text-xs uppercase tracking-[0.35em] text-slate-400">Loading Script</span>
+                    <span className="text-xs uppercase tracking-[0.35em] text-slate-400">正在加载剧本</span>
                 </div>
             </div>
         );

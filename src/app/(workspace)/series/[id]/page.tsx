@@ -92,6 +92,16 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         }
     };
 
+    const handleNameUpdate = async (newName: string): Promise<{ success: boolean; message?: string }> => {
+        const result = await save({ name: newName });
+        if (result.success) {
+            // Refresh series data to get updated name
+            await refreshSeries();
+            toast.success("系列名称已更新");
+        }
+        return result;
+    };
+
     if (isLoading) {
         return (
             <div className="h-screen w-full flex items-center justify-center bg-background">
@@ -122,6 +132,8 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                 seriesName={series.name}
                 series={series}
                 onRefresh={refreshSeries}
+                onNameUpdate={handleNameUpdate}
+                isUpdating={isSaving}
                 breadcrumbs={[
                     { label: "系列列表", href: "/series" },
                     { label: series.name, href: `/series/${series.id}` },

@@ -287,7 +287,7 @@ export function ToolbarActions({
                             </DropdownMenuItem>
 
                             {/* Group 2: Production (Auto Generate) - Only show when audio is enabled */}
-                            {!isLoading && audioEnabled && (
+                            {effectiveAudioEnabled && (
                                 <>
                                     <DropdownMenuSeparator />
 
