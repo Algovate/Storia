@@ -32,7 +32,9 @@ export function useAudioSettings(): UseAudioSettingsReturn {
         setError(null);
 
         try {
-            const result = await apiGet<AudioSettings>("/api/admin/audio-settings");
+            // Use public endpoint that works for all authenticated users
+            // Admin-only write operations use /api/admin/audio-settings
+            const result = await apiGet<AudioSettings>("/api/audio-settings");
 
             if (result.success && result.data) {
                 setAudioEnabled(result.data.audioEnabled);

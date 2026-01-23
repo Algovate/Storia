@@ -30,7 +30,9 @@ export async function getAudioSettings(): Promise<AudioSettingsResponse | null> 
     }
 
     try {
-        const result = await apiGet<AudioSettingsResponse>("/api/admin/audio-settings");
+        // Use public endpoint that works for all authenticated users
+        // Admin-only write operations use /api/admin/audio-settings
+        const result = await apiGet<AudioSettingsResponse>("/api/audio-settings");
         if (result.success && result.data) {
             audioSettingsCache = result.data;
             audioSettingsCacheTime = now;

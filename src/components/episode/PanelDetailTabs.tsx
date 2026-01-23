@@ -104,7 +104,7 @@ export function PanelDetailTabs({
     singleClipMode,
 }: PanelDetailTabsProps) {
     const { audioEnabled, isLoading } = useAudioSettings();
-    const [activeTab, setActiveTab] = useState<TabType>("image");
+    const [activeTab, setActiveTab] = useState<TabType>("video");
     const [showSavedHint, setShowSavedHint] = useState(false);
     const wasSavingRef = useRef(false);
 
@@ -144,20 +144,19 @@ export function PanelDetailTabs({
     })();
 
     const tabs: { id: TabType; label: string; icon: React.ElementType; isReady?: boolean }[] = [
+        { id: "video", label: "视频", icon: Video, isReady: hasVideo },
         { id: "image", label: "画面", icon: Image, isReady: hasImage },
         // Only show sound tab when audio is enabled (and not loading)
         ...(isLoading ? [] : (audioEnabled ? [{ id: "sound" as TabType, label: "声音", icon: Volume2, isReady: hasAudio || hasSfx }] : [])),
-        { id: "video", label: "视频", icon: Video, isReady: hasVideo },
         { id: "info", label: "上下文", icon: Info },
     ];
 
-    // If audio is disabled and we're on the sound tab, switch to image tab
-    // Only react to audioEnabled and isLoading changes to avoid dependency cycle
+    // If audio is disabled and we're on the sound tab, switch to video tab
     useEffect(() => {
         if (!isLoading && !audioEnabled && activeTab === "sound") {
-            setActiveTab("image");
+            setActiveTab("video");
         }
-    }, [audioEnabled, isLoading]); // Removed activeTab from dependencies to prevent render loop
+    }, [audioEnabled, isLoading, activeTab]); // Include activeTab to fix stale closure issue
 
     return (
         <div className="flex flex-col h-full bg-background relative">

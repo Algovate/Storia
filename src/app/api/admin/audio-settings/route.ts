@@ -10,7 +10,7 @@ const updateAudioSettingsSchema = z.object({
 
 /**
  * GET /api/admin/audio-settings
- * 
+ *
  * Get current audio settings status
  * Returns: { audioEnabled: boolean, source: "database" | "config" }
  */
@@ -21,11 +21,11 @@ export async function GET() {
 
         const dbSettings = await getSystemSettings();
         const appConfig = getAppConfig();
-        
+
         // Determine source and value
         let audioEnabled: boolean;
         let source: "database" | "config";
-        
+
         if (dbSettings !== null) {
             audioEnabled = dbSettings.audioEnabled;
             source = "database";
@@ -47,7 +47,7 @@ export async function GET() {
 
 /**
  * PATCH /api/admin/audio-settings
- * 
+ *
  * Update audio settings (admin only)
  * Body: { audioEnabled: boolean }
  */
