@@ -3,8 +3,7 @@
 import Image from "next/image";
 import { cn } from "@/lib/infra/utils";
 import type { Panel, Character, EpisodeItem, Scene, EpisodeLocation } from "@/types/episode";
-import { ImageIcon, Mic, Video, Volume2, Clock, User, Package, MapPin, Film } from "lucide-react";
-import { AudioGuard } from "@/components/common/AudioGuard";
+import { ImageIcon, User, Package, MapPin, Film } from "lucide-react";
 
 interface PanelListItemProps {
     panel: Panel & { scene?: (Scene & { episodeLocation?: EpisodeLocation | null }) | null };
@@ -31,10 +30,6 @@ export function PanelListItem({
 }: PanelListItemProps) {
     // Determine aspect ratio for the thumbnail container
     const ratio = aspectRatio.includes(":") ? aspectRatio.replace(":", "/") : aspectRatio;
-
-    const hasImage = !!panel.imageUrl;
-    const hasAudio = !!panel.audioUrl;
-    const hasVideo = !!panel.videoUrl;
 
     // Parse characters on screen - use same logic as ContextSummaryCard
     const parseStringArray = (raw?: string | null): string[] => {
@@ -74,17 +69,6 @@ export function PanelListItem({
         ? panel.items 
         : [];
 
-    // Check for SFX presence (similar logic to PanelPreviewCard)
-    const hasSfx = (() => {
-        try {
-            if (!panel.soundDesignSpec) return false;
-            const spec = typeof panel.soundDesignSpec === 'string' ? JSON.parse(panel.soundDesignSpec) : panel.soundDesignSpec;
-                            return (spec.bgm?.trackId && spec.bgm.action === 'start') || spec.soundEffects?.some((s: { trackId?: string }) => s.trackId);
-        } catch {
-            return false;
-        }
-    })();
-
     return (
         <div
             onClick={onClick}
@@ -121,11 +105,6 @@ export function PanelListItem({
                     </div>
                 )}
 
-                {/* Duration Badge */}
-                <div className="absolute bottom-1 right-1 px-1 py-0.5 bg-black/70 text-white text-[9px] rounded flex items-center gap-0.5">
-                    <Clock className="h-2.5 w-2.5" />
-                    <span>{((panel.videoDuration || panel.targetVideoDuration || 5)).toFixed(1)}s</span>
-                </div>
             </div>
 
             {/* Content Content */}
@@ -237,40 +216,18 @@ export function PanelListItem({
                     </div>
                 )}
 
-                {/* Meta / Badges */}
-                <div className="mt-auto pt-2 flex items-center gap-2">
-                    {/* Status Indicators */}
-                    <div className="flex gap-1">
-                        <div className={cn("p-1 rounded bg-muted/50", hasImage && "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400")}>
-                            <ImageIcon className="h-3 w-3" />
+                {/* Shot Info */}
+                <div className="mt-auto pt-2 flex items-center gap-2 text-[10px] text-muted-foreground dark:text-muted-foreground/90">
+                    {(panel.cameraType || panel.cameraAngle) && (
+                        <div className="px-1.5 py-0.5 rounded border bg-background/50 dark:bg-background/70">
+                            {[panel.cameraType, panel.cameraAngle].filter(Boolean).join(" · ")}
                         </div>
-                        {/* Audio indicators - Only show when audio is enabled */}
-                        <AudioGuard>
-                            <div className={cn("p-1 rounded bg-muted/50", hasAudio && "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400")}>
-                                <Mic className="h-3 w-3" />
-                            </div>
-                            <div className={cn("p-1 rounded bg-muted/50", hasSfx && "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400")}>
-                                <Volume2 className="h-3 w-3" />
-                            </div>
-                        </AudioGuard>
-                        <div className={cn("p-1 rounded bg-muted/50", hasVideo && "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400")}>
-                            <Video className="h-3 w-3" />
+                    )}
+                    {panel.transitionType && (
+                        <div className="px-1.5 py-0.5 rounded border bg-background/50 dark:bg-background/70 uppercase">
+                            {panel.transitionType}
                         </div>
-                    </div>
-
-                    {/* Shot Info */}
-                    <div className="ml-auto flex items-center gap-2 text-[10px] text-muted-foreground dark:text-muted-foreground/90">
-                        {(panel.cameraType || panel.cameraAngle) && (
-                            <div className="px-1.5 py-0.5 rounded border bg-background/50 dark:bg-background/70">
-                                {[panel.cameraType, panel.cameraAngle].filter(Boolean).join(" · ")}
-                            </div>
-                        )}
-                        {panel.transitionType && (
-                            <div className="px-1.5 py-0.5 rounded border bg-background/50 dark:bg-background/70 uppercase">
-                                {panel.transitionType}
-                            </div>
-                        )}
-                    </div>
+                    )}
                 </div>
             </div>
         </div>

@@ -4,8 +4,7 @@ import { useEffect, useRef } from "react";
 import Image from "next/image";
 import type { Panel, Character, EpisodeItem } from "@/types/episode";
 import { cn } from "@/lib/infra/utils";
-import { ImageIcon, Video, Clock, User, Package } from "lucide-react";
-import { AudioStatusBadge } from "@/components/common/AudioStatusBadge";
+import { ImageIcon, User, Package } from "lucide-react";
 
 interface PanelCardViewProps {
     panels: Panel[];
@@ -50,10 +49,6 @@ export function PanelCardView({
         <div ref={gridRef} className={cn("p-4 overflow-y-auto h-full", className)}>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                 {panels.map((panel, index) => {
-                    const hasImage = !!panel.imageUrl;
-                    const hasAudio = !!panel.audioUrl;
-                    const hasVideo = !!panel.videoUrl;
-
                     // Parse characters on screen
                     const matchedCharacters = (() => {
                         if (!panel.charactersOnScreen || !characters.length) return [];
@@ -61,17 +56,6 @@ export function PanelCardView({
                         return names.map(name =>
                             characters.find(c => c.name.toLowerCase() === name.toLowerCase())
                         ).filter((c): c is Character => !!c);
-                    })();
-
-                    // Check for SFX presence
-                    const hasSfx = (() => {
-                        try {
-                            if (!panel.soundDesignSpec) return false;
-                            const spec = typeof panel.soundDesignSpec === 'string' ? JSON.parse(panel.soundDesignSpec) : panel.soundDesignSpec;
-                            return (spec.bgm?.trackId && spec.bgm.action === 'start') || spec.soundEffects?.some((s: { trackId?: string }) => s.trackId);
-                        } catch {
-                            return false;
-                        }
                     })();
 
                     return (
@@ -108,30 +92,6 @@ export function PanelCardView({
                                 {/* Panel Number Badge */}
                                 <div className="absolute top-2 left-2 px-2 py-1 bg-black/70 text-white text-xs font-medium rounded">
                                     #{index + 1}
-                                </div>
-
-                                {/* Duration Badge */}
-                                <div className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-black/70 text-white text-[10px] rounded flex items-center gap-1">
-                                    <Clock className="h-3 w-3" />
-                                    <span>{((panel.videoDuration || panel.targetVideoDuration || 5)).toFixed(1)}s</span>
-                                </div>
-
-                                {/* Status Indicators Overlay */}
-                                <div className="absolute top-2 right-2 flex gap-1">
-                                    <div className={cn(
-                                        "p-1 rounded bg-black/60 backdrop-blur-sm",
-                                        hasImage && "bg-blue-500/80"
-                                    )}>
-                                        <ImageIcon className="h-3 w-3 text-white" />
-                                    </div>
-                                    {/* Audio indicators - Automatically hidden when audio is disabled */}
-                                    <AudioStatusBadge hasAudio={hasAudio} hasSfx={hasSfx} variant="compact" />
-                                    <div className={cn(
-                                        "p-1 rounded bg-black/60 backdrop-blur-sm",
-                                        hasVideo && "bg-green-500/80"
-                                    )}>
-                                        <Video className="h-3 w-3 text-white" />
-                                    </div>
                                 </div>
                             </div>
 

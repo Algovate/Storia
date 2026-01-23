@@ -4,18 +4,16 @@ import Image from "next/image";
 import { Button, Badge, ConfirmDialog, useToast } from "@/components/ui";
 import {
     Loader2, ChevronLeft, ChevronRight,
-    LayoutGrid, XCircle, Link2, Link, Wand2,
-    Eye, EyeOff, ImageIcon, Music, Volume2, Video
+    LayoutGrid, XCircle, Wand2,
+    Eye, EyeOff
 } from "lucide-react";
 import { useState, useRef } from "react";
 import { FloatingMediaToolbar } from './FloatingMediaToolbar';
 import { PanelScriptEditor } from './PanelScriptEditor';
 import type { Panel } from "@/types/episode";
-import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/video/modelCapabilities";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 import { normalizeMediaUrl } from "@/lib/utils/pathUtils";
 import { DryRunDialog } from "@/components/common/DryRunDialog";
-import { AudioStatusBadge } from "@/components/common/AudioStatusBadge";
 
 interface PanelPreviewCardProps {
     // Panel data
@@ -99,21 +97,12 @@ export function PanelPreviewCard({
     const containerRef = useRef<HTMLDivElement>(null);
     const dragStateRef = useRef<{ startX: number; startY: number; startXPercent: number; startYPercent: number } | null>(null);
     const [toolbarPos, setToolbarPos] = useState({ x: 50, y: 82 });
-    const hasImage = !!panel?.imageUrl;
     const resolvedAudioUrl = panel ? resolvePanelAudioUrl(panel) : null;
-    const hasAudio = !!resolvedAudioUrl;
-    const hasVideo = !!panel?.videoUrl;
     const displayImageUrl = previewImageUrl || panel?.imageUrl;
     const hasDisplayImage = !!displayImageUrl;
     const isKeyframePreview = !!previewImageUrl;
     const normalizedAspectRatio = aspectRatio?.includes(":") ? aspectRatio.replace(":", "/") : aspectRatio;
     const previewAspectRatio = normalizedAspectRatio || "16/9";
-    const willSegmentChain = panel && selectedGenerationModel
-        ? willTriggerChainGeneration(panel, selectedGenerationModel)
-        : false;
-    const segmentChainTooltip = panel && selectedGenerationModel
-        ? getChainGenerationTooltip(panel, selectedGenerationModel)
-        : "";
     const scriptRows = [
         { label: "动作", value: panel?.action },
         { label: "对白", value: panel?.dialogue },
@@ -124,17 +113,6 @@ export function PanelPreviewCard({
             value: [panel?.cameraType, panel?.cameraAngle].filter(Boolean).join(" / ") || null,
         },
     ].filter((row) => row.value && String(row.value).trim().length > 0);
-
-    // Calculate SFX presence
-    const hasSfx = (() => {
-        try {
-            if (!panel?.soundDesignSpec) return false;
-            const spec = typeof panel.soundDesignSpec === 'string' ? JSON.parse(panel.soundDesignSpec) : panel.soundDesignSpec;
-            return (spec.bgm?.trackId && spec.bgm.action === 'start') || spec.soundEffects?.some((s: any) => s.trackId);
-        } catch {
-            return false;
-        }
-    })();
 
     const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -307,16 +285,16 @@ export function PanelPreviewCard({
                                 sizes="(max-width: 768px) 100vw, 60vw"
                                 priority
                             />
-                            {isKeyframePreview && (
-                                <div className="absolute bottom-2 right-2 z-10">
-                                    <Badge
-                                        variant="secondary"
-                                        className="bg-black/80 text-white border-white/20 hover:bg-black/80 hover:text-white"
-                                    >
-                                        预览：关键帧
-                                    </Badge>
-                                </div>
-                            )}
+                            {/* Panel Number Badge */}
+                            <div className="absolute top-2 left-2 z-20">
+                                <Badge
+                                    variant="secondary"
+                                    className="bg-black/80 text-white border-white/20 hover:bg-black/80 hover:text-white"
+                                    title="分镜编号"
+                                >
+                                    #{panel.order + 1}
+                                </Badge>
+                            </div>
                             {/* Regenerating overlay */}
                             {regeneratingPanel === panel.id && (
                                 <div className="absolute inset-0 bg-background/50 backdrop-blur-sm flex items-center justify-center">
@@ -433,60 +411,6 @@ export function PanelPreviewCard({
                             <div className="text-sm text-muted-foreground dark:text-muted-foreground/90">剧本摘要已隐藏</div>
                         )}
                     </div>
-                </div>
-            )}
-            {/* Panel info overlay */}
-            {panel.imageUrl && (
-                <div className="absolute top-2 left-2 z-20 flex flex-wrap gap-2 max-w-[90%]">
-                    <Badge
-                        variant="secondary"
-                        className="bg-black/80 text-white border-white/20 hover:bg-black/80 hover:text-white"
-                        title="分镜编号"
-                    >
-                        #{panel.order + 1}
-                    </Badge>
-
-                    {willSegmentChain && (
-                        <Badge
-                            variant="secondary"
-                            className="bg-cyan-600/80 text-white border-cyan-400/30 hover:bg-cyan-600/90 gap-1 px-1.5"
-                            title={segmentChainTooltip}
-                        >
-                            <Link className="h-3 w-3" />
-                            <span className="text-[10px]">段</span>
-                        </Badge>
-                    )}
-
-                    {/* Continuity Badge */}
-                    {panel.transitionType && ['fade', 'dissolve', 'wipe'].includes(panel.transitionType) && (
-                        <Badge
-                            variant="secondary"
-                            className="bg-indigo-600/80 text-white border-indigo-400/30 hover:bg-indigo-600/90 gap-1 px-1.5"
-                            title={`过渡效果: ${panel.transitionType}`}
-                        >
-                            <Link2 className="h-3 w-3" />
-                            <span className="text-[10px] capitalize">{panel.transitionType}</span>
-                        </Badge>
-                    )}
-
-                    <Badge
-                        variant="secondary"
-                        className={`border gap-1 hover:text-white ${hasImage ? "bg-blue-600 text-white border-blue-400/60 hover:bg-blue-600" : "bg-black/80 text-white/70 border-white/20 hover:bg-black/80"}`}
-                        title={hasImage ? "已生成图像" : "未生成图像"}
-                    >
-                        <ImageIcon className="h-3 w-3" />
-                        <span className="text-[10px]">图</span>
-                    </Badge>
-                    {/* Audio status badges - Automatically hidden when audio is disabled */}
-                    <AudioStatusBadge hasAudio={hasAudio} hasSfx={hasSfx} />
-                    <Badge
-                        variant="secondary"
-                        className={`border gap-1 hover:text-white ${hasVideo ? "bg-green-600 text-white border-green-400/60 hover:bg-green-600" : "bg-black/80 text-white/70 border-white/20 hover:bg-black/80"}`}
-                        title={hasVideo ? "已生成视频" : "未生成视频"}
-                    >
-                        <Video className="h-3 w-3" />
-                        <span className="text-[10px]">视</span>
-                    </Badge>
                 </div>
             )}
 

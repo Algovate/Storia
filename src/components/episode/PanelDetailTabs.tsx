@@ -156,7 +156,9 @@ export function PanelDetailTabs({
         if (!isLoading && !audioEnabled && activeTab === "sound") {
             setActiveTab("video");
         }
-    }, [audioEnabled, isLoading, activeTab]); // Include activeTab to fix stale closure issue
+        // Only depend on audio state, not tab state - the effect reads current tab value from state
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [audioEnabled, isLoading]);
 
     return (
         <div className="flex flex-col h-full bg-background relative">
