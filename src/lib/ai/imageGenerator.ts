@@ -9,7 +9,7 @@ import type { EndFrameEnrichment, KeyframeGenerationContext } from "@/types/keyf
 import { unifiedAI } from "./unifiedClient";
 import { sanitizeGenerationText, sanitizePromptConstraints } from "./generationSanitizer";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
-import { getStrictNegativePrompt, getStrictNoTextInstruction } from "./prompts";
+import { getStrictNegativePrompt, getStrictNoTextInstruction, getStyleReferenceExclusionPrompt } from "./prompts";
 
 async function logImageAudit(
     episodeId: string | undefined,
@@ -93,7 +93,36 @@ NEGATIVE PROMPT / RESTRICTIONS:
 
 Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
 
-    if (styleReferenceImages && styleReferenceImages.length > 0) {
+    // Get style reference configuration
+    const styleRefConfig = getAIConfig().image_generation.style_reference;
+    const maxImages = styleRefConfig?.max_images_for_character ?? styleReferenceImages?.length ?? 0;
+    const featureExclusion = styleRefConfig?.feature_exclusion ?? true;
+    const strength = styleRefConfig?.strength ?? "light";
+
+    // Limit reference images if configured
+    const effectiveStyleRefImages = styleReferenceImages && styleReferenceImages.length > 0
+        ? styleReferenceImages.slice(0, maxImages)
+        : undefined;
+
+    if (effectiveStyleRefImages && effectiveStyleRefImages.length > 0) {
+        // Build strength-based instruction
+        const strengthInstructions = {
+            light: "Use the reference image(s) ONLY as a subtle artistic style guide. Minimize visual influence.",
+            medium: "Use the reference image(s) for artistic style reference. Maintain clear separation from reference character features.",
+            strong: "Use the reference image(s) for artistic style reference, but strictly avoid copying any character features."
+        };
+        const strengthInstruction = strengthInstructions[strength] || strengthInstructions.light;
+
+        // Build feature exclusion instructions
+        const featureExclusionText = featureExclusion
+            ? `
+CRITICAL - FEATURE EXCLUSION:
+- DO NOT copy ANY physical features from the reference image(s): horns, antlers, wings, tails, special hairstyles, facial features, body proportions, accessories, clothing details, or any visual elements.
+- DO NOT copy the character's appearance, gender, age, species, or any identifying characteristics.
+- ONLY reference artistic techniques: line weight, coloring method, shading style, rendering approach.
+- The character MUST be created entirely from the "Appearance" description above, using ONLY the artistic style from the reference image(s).`
+            : "";
+
         prompt = `Create a character reference sheet.
 Name: ${characterName}
 Appearance: ${safeAppearance}
@@ -101,26 +130,29 @@ Clothing: ${safeClothing}
 Colors: ${safeColors}
 
 IMPORTANT - STYLE REFERENCE USAGE:
-The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style).
-DO NOT COPY the character from the reference image(s).
-DO NOT COPY the gender, age, or specific features from the reference image(s).
-YOU MUST DRAW A NEW CHARACTER matching the "Appearance" description above, but rendered in the "Style" of the reference image(s).
+The provided reference image(s) ${effectiveStyleRefImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style, rendering technique).
+${strengthInstruction}
+${featureExclusionText}
+
+YOU MUST DRAW A COMPLETELY NEW CHARACTER matching the "Appearance" description above, but rendered in the artistic "Style" of the reference image(s).
 
 Style: ${style.positive}.
 Avoid: ${style.negative}.
 
 NEGATIVE PROMPT / RESTRICTIONS:
 - ${getStrictNegativePrompt()}
+- ${getStyleReferenceExclusionPrompt()}
 - DO NOT include any text, names, or labels from the reference image(s).
 - DO NOT make the character look like the reference character(s).
+- DO NOT copy horns, antlers, wings, tails, or any decorative features from the reference image(s).
 - NO watermarks, NO signature.
 - ${getStrictNoTextInstruction()}
 
 Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
     }
 
-    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
-        ? styleReferenceImages.map((img, idx) => ({
+    const referenceImages = effectiveStyleRefImages && effectiveStyleRefImages.length > 0
+        ? effectiveStyleRefImages.map((img, idx) => ({
             data: img,
             mimeType: "image/png",
             label: `style_ref_${idx}`
@@ -1595,7 +1627,36 @@ NEGATIVE PROMPT / RESTRICTIONS:
 
 Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
 
-    if (styleReferenceImages && styleReferenceImages.length > 0) {
+    // Get style reference configuration
+    const styleRefConfig = getAIConfig().image_generation.style_reference;
+    const maxImages = styleRefConfig?.max_images_for_character ?? styleReferenceImages?.length ?? 0;
+    const featureExclusion = styleRefConfig?.feature_exclusion ?? true;
+    const strength = styleRefConfig?.strength ?? "light";
+
+    // Limit reference images if configured
+    const effectiveStyleRefImages = styleReferenceImages && styleReferenceImages.length > 0
+        ? styleReferenceImages.slice(0, maxImages)
+        : undefined;
+
+    if (effectiveStyleRefImages && effectiveStyleRefImages.length > 0) {
+        // Build strength-based instruction
+        const strengthInstructions = {
+            light: "Use the reference image(s) ONLY as a subtle artistic style guide. Minimize visual influence.",
+            medium: "Use the reference image(s) for artistic style reference. Maintain clear separation from reference character features.",
+            strong: "Use the reference image(s) for artistic style reference, but strictly avoid copying any character features."
+        };
+        const strengthInstruction = strengthInstructions[strength] || strengthInstructions.light;
+
+        // Build feature exclusion instructions
+        const featureExclusionText = featureExclusion
+            ? `
+CRITICAL - FEATURE EXCLUSION:
+- DO NOT copy ANY physical features from the reference image(s): horns, antlers, wings, tails, special hairstyles, facial features, body proportions, accessories, clothing details, or any visual elements.
+- DO NOT copy the character's appearance, gender, age, species, or any identifying characteristics.
+- ONLY reference artistic techniques: line weight, coloring method, shading style, rendering approach.
+- The character MUST be created entirely from the "Appearance" description above, using ONLY the artistic style from the reference image(s).`
+            : "";
+
         prompt = `Create a character reference sheet.
 Name: ${characterName}
 Appearance: ${safeAppearance}
@@ -1603,18 +1664,21 @@ Clothing: ${safeClothing}
 Colors: ${safeColors}
 
 IMPORTANT - STYLE REFERENCE USAGE:
-The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style).
-DO NOT COPY the character from the reference image(s).
-DO NOT COPY the gender, age, or specific features from the reference image(s).
-YOU MUST DRAW A NEW CHARACTER matching the "Appearance" description above, but rendered in the "Style" of the reference image(s).
+The provided reference image(s) ${effectiveStyleRefImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style, rendering technique).
+${strengthInstruction}
+${featureExclusionText}
+
+YOU MUST DRAW A COMPLETELY NEW CHARACTER matching the "Appearance" description above, but rendered in the artistic "Style" of the reference image(s).
 
 Style: ${style.positive}.
 Avoid: ${style.negative}.
 
 NEGATIVE PROMPT / RESTRICTIONS:
 - ${getStrictNegativePrompt()}
+- ${getStyleReferenceExclusionPrompt()}
 - DO NOT include any text, names, or labels from the reference image(s).
 - DO NOT make the character look like the reference character(s).
+- DO NOT copy horns, antlers, wings, tails, or any decorative features from the reference image(s).
 - NO watermarks, NO signature.
 - ${getStrictNoTextInstruction()}
 
@@ -1624,8 +1688,8 @@ Create a professional character design sheet including three views: Front view, 
     const targetModel = getTargetModel(imageGenModel);
 
     // Prepare reference images array
-    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
-        ? styleReferenceImages.map((img, idx) => ({
+    const referenceImages = effectiveStyleRefImages && effectiveStyleRefImages.length > 0
+        ? effectiveStyleRefImages.map((img, idx) => ({
             data: img,
             mimeType: "image/png",
             label: `style_ref_${idx}`

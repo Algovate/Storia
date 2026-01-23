@@ -2,51 +2,24 @@
 
 import { cn } from "@/lib/infra/utils";
 import { ChevronRight, AlertTriangle } from "lucide-react";
-import type { Panel, SoundDesignSpec } from "@/types/episode";
+import type { Panel } from "@/types/episode";
 import { formatTime } from "@/lib/config/timeline";
-import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 
 interface PanelDetailHeaderProps {
     panel: Panel;
-    soundDesignSpec: SoundDesignSpec;
     onCollapse?: () => void;
     currentTotalDuration?: number;
     recommendedTotalDuration?: number | null;
     targetDuration?: number | null;
 }
 
-const PANEL_STATUS_LABELS: Record<string, string> = {
-    PENDING: "待生成",
-    GENERATING: "生成中",
-    CHECKING: "校验中",
-    APPROVED: "已通过",
-    REJECTED: "已驳回",
-    FAILED: "已失败",
-};
-
-const PANEL_STATUS_STYLES: Record<string, string> = {
-    PENDING: "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-100 dark:border-blue-700/50",
-    GENERATING: "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-100 dark:border-amber-700/50",
-    CHECKING: "bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border-sky-100 dark:border-sky-700/50",
-    APPROVED: "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-100 dark:border-emerald-700/50",
-    REJECTED: "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border-rose-100 dark:border-rose-700/50",
-    FAILED: "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border-rose-100 dark:border-rose-700/50",
-};
-
 export function PanelDetailHeader({
     panel,
-    soundDesignSpec,
     onCollapse,
     currentTotalDuration,
     recommendedTotalDuration,
     targetDuration,
 }: PanelDetailHeaderProps) {
-    const hasImage = !!panel.imageUrl;
-    const hasAudio = !!resolvePanelAudioUrl(panel);
-    const hasVideo = !!panel.videoUrl;
-
-    const statusLabel = PANEL_STATUS_LABELS[panel.status] ?? panel.status;
-    const statusStyle = PANEL_STATUS_STYLES[panel.status] ?? "bg-muted text-muted-foreground border-muted";
 
     const formatDeltaLabel = (value: number | null | undefined) => {
         if (value === null || value === undefined) return "-";
@@ -97,9 +70,6 @@ export function PanelDetailHeader({
                                 <ChevronRight className="h-4 w-4" />
                             </button>
                         )}
-                        <span className={cn("text-[10px] font-medium px-2 py-0.5 rounded-full border", statusStyle)}>
-                            {statusLabel}
-                        </span>
                     </div>
                 </div>
             </div>

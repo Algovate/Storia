@@ -136,6 +136,11 @@ image_generation:
   prompts:
     strict_negative: "text, watermark, signature, username, artist name, title, caption, date, timestamp, dialogue, speech bubble, thought bubble, comic text, subtitles, label, sign, handwriting, letters, alphabet, alphanumeric, blurry, low quality, distorted, bad anatomy, jpeg artifacts"
     strict_instruction: "The image must be completely text-free. Do not include any speech bubbles, labels, or captions."
+    style_reference_exclusion: "DO NOT copy physical features, body parts, facial features, accessories, clothing details, or any visual elements from style reference images. Only reference artistic techniques: line weight, coloring method, shading style."
+  style_reference:
+    strength: "light"  # "light" | "medium" | "strong" - 控制风格参考强度
+    max_images_for_character: 1  # 生成角色母图时最多使用的参考图数量
+    feature_exclusion: true  # 是否启用特征排除模式
   end_frame:
     duration_threshold_significant: 30
     duration_threshold_moderate: 15

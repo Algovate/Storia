@@ -223,6 +223,12 @@ export interface AIConfig {
         prompts: {
             strict_negative: string;
             strict_instruction: string;
+            style_reference_exclusion?: string;
+        };
+        style_reference?: {
+            strength: "light" | "medium" | "strong";
+            max_images_for_character: number;
+            feature_exclusion: boolean;
         };
         end_frame: {
             duration_threshold_significant: number;

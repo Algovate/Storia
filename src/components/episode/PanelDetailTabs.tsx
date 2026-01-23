@@ -165,7 +165,6 @@ export function PanelDetailTabs({
             <div className="shrink-0 border-b border-border/60 bg-slate-50/80 dark:bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-slate-50/70 dark:supports-[backdrop-filter]:bg-background/85">
                 <PanelDetailHeader
                     panel={panel}
-                    soundDesignSpec={soundDesignSpec}
                     onCollapse={onCollapse}
                     currentTotalDuration={currentTotalDuration}
                     recommendedTotalDuration={recommendedTotalDuration}
