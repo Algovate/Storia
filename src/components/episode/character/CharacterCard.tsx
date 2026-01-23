@@ -148,6 +148,8 @@ export function CharacterCard({
             icon={User}
             isGenerating={isGenerating}
             isExpanded={isExpanded}
+            resourceType="character"
+            showHistoryButton={true}
             onGenerate={() => onGenerate({
                 appearance: character.appearance || undefined,
                 clothing: character.clothing || undefined,

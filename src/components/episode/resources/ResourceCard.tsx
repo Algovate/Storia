@@ -6,6 +6,8 @@ import {
     Edit2, Eye, Link2, LucideIcon
 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
+import { ArtifactHistoryButton } from "@/components/artifacts/ArtifactHistoryButton";
+import type { ResourceType } from "@/lib/artifacts/resourceArtifactMap";
 
 interface ResourceUsage {
     scenes?: Array<{ id: string; name: string | null; order: number }>;
@@ -38,6 +40,10 @@ interface ResourceCardProps<T> {
     renderBadges?: (resource: T) => ReactNode;
     editButtonLabel?: string;
     usageApiPath?: string;
+    
+    // Artifact history
+    resourceType?: ResourceType; // For artifact history
+    showHistoryButton?: boolean; // Show history button
 }
 
 export function ResourceCard<T extends Record<string, any>>({
@@ -58,6 +64,8 @@ export function ResourceCard<T extends Record<string, any>>({
     renderBadges,
     editButtonLabel = "编辑资料",
     usageApiPath,
+    resourceType,
+    showHistoryButton = false,
 }: ResourceCardProps<T>) {
     const hasImage = !!resource.imageUrl;
     const isConfirmed = resource.isConfirmed || false;
@@ -248,6 +256,16 @@ export function ResourceCard<T extends Record<string, any>>({
                                 <Eye className="h-8 w-8 text-white/0 group-hover/image:text-white/100 scale-90 group-hover/image:scale-100 transition-all duration-300 drop-shadow-md" />
                             </div>
 
+                            {/* History Button (overlay) - shows on hover */}
+                            {showHistoryButton && resourceType && (
+                                <ArtifactHistoryButton
+                                    resourceType={resourceType}
+                                    resourceId={resource.id}
+                                    variant="icon"
+                                    resourceName={resource.name}
+                                />
+                            )}
+
                             {/* Floating Status */}
                             {isConfirmed && (
                                 <div className="absolute top-3 right-3 bg-green-500/90 backdrop-blur-sm text-white text-[10px] px-2.5 py-1 rounded-full font-bold shadow-sm flex items-center gap-1.5 border border-white/20">
@@ -309,6 +327,18 @@ export function ResourceCard<T extends Record<string, any>>({
                                 <Loader2 className="h-3 w-3 animate-spin" />
                                 <span>加载使用情况...</span>
                             </div>
+                        )}
+
+                        {/* History Button */}
+                        {showHistoryButton && resourceType && (
+                            <ArtifactHistoryButton
+                                resourceType={resourceType}
+                                resourceId={resource.id}
+                                variant="button"
+                                size="sm"
+                                resourceName={resource.name}
+                                className="w-full"
+                            />
                         )}
 
                         {/* Edit Button */}

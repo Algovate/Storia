@@ -74,6 +74,32 @@ export async function handleThumbnailTask(task: AsyncTask) {
             data: { thumbnailUrl },
         });
 
+        // Save to artifact history (for "抽卡" backtracking)
+        try {
+            const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
+            await ImageArtifactService.saveImageArtifact({
+                artifactType: "EPISODE_THUMBNAIL",
+                resourceId: task.episodeId,
+                resourceType: "episode",
+                imageUrl: thumbnailUrl,
+                thumbnailUrl: null, // Thumbnail is already a thumbnail
+                prompt: null,
+                model: null,
+                metadata: {
+                    source: "auto_generated",
+                    sourcePanelId: firstPanel.id,
+                },
+                episodeId: task.episodeId,
+                seriesId: episode.seriesId || null,
+                batchId: null,
+                generationIndex: null,
+                setActive: false, // Let user manually select from history
+            });
+        } catch (error) {
+            // Log error but don't fail the task
+            console.error("[handleThumbnailTask] Failed to save artifact history:", error);
+        }
+
         await prisma.asyncTask.update({
             where: { id: task.id },
             data: {

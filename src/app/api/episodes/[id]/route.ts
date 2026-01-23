@@ -278,7 +278,7 @@ export async function GET(
                     select: {
                         ...panelSelect,
                         // Relations
-                        generations: generationsQuery(10),
+                        // Note: generations removed - use /api/episodes/:id/panels/:panelId/generations instead
                         selectedImageGeneration: {
                             select: selectedImageGenerationSelect,
                         },

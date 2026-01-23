@@ -233,6 +233,35 @@ export async function POST(
                 updateData.shotTimelineGridImageUrl = gridImageUrl;
                 updateData.shotTimelineGridUpdatedAt = new Date();
                 savedGrid = true;
+
+                // Save to artifact history (for "抽卡" backtracking)
+                try {
+                    const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
+                    const batchId = (body.batchId as string | undefined) || undefined;
+                    const generationIndex = typeof body.generationIndex === "number" ? body.generationIndex : undefined;
+                    
+                    await ImageArtifactService.saveImageArtifact({
+                        artifactType: "GRID_IMAGE",
+                        resourceId: panelId,
+                        resourceType: "panel",
+                        imageUrl: gridImageUrl,
+                        thumbnailUrl: null,
+                        prompt: gridImage?.prompt || null,
+                        model: undefined, // Could be extracted from episode config if needed
+                        metadata: {
+                            layout: body.layout || undefined,
+                            prependBlackFrame: body.prependBlackFrame || undefined,
+                        },
+                        episodeId: episodeId,
+                        seriesId: episode.seriesId || null,
+                        batchId: batchId || null,
+                        generationIndex: generationIndex || null,
+                        setActive: false, // Let user manually select from history
+                    });
+                } catch (error) {
+                    // Log error but don't fail the request
+                    console.error("[ShotTimeline] Failed to save grid artifact history:", error);
+                }
             }
 
             try {

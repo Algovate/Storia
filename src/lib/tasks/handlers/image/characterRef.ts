@@ -159,7 +159,37 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         },
     });
 
-    // 9. Clear panels if regenerating main character
+    // 9. Save to artifact history (for "抽卡" backtracking)
+    try {
+        const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
+        const batchId = (metadata.batchId as string | undefined) || undefined;
+        const generationIndex = typeof metadata.generationIndex === "number" ? metadata.generationIndex : undefined;
+        
+        await ImageArtifactService.saveImageArtifact({
+            artifactType: "CHARACTER_REFERENCE",
+            resourceId: characterId as string,
+            resourceType: "character",
+            imageUrl: savedImageUrl,
+            thumbnailUrl: thumbnailUrl || null,
+            prompt: result.prompt || null,
+            model: imageGenModel || imageEditModel || null,
+            metadata: {
+                imageType,
+                isMain: isMain || false,
+                improvementNote: improvementNote || undefined,
+            },
+            episodeId: task.episodeId,
+            seriesId: episode.seriesId || null,
+            batchId: batchId || null,
+            generationIndex: generationIndex || null,
+            setActive: false, // Let user manually select from history
+        });
+    } catch (error) {
+        // Log error but don't fail the task
+        console.error("[processCharacterRefTask] Failed to save artifact history:", error);
+    }
+
+    // 10. Clear panels if regenerating main character
     if (hasExistingRef && isMain) {
         await prisma.panel.updateMany({
             where: { episodeId: task.episodeId, imageUrl: { not: null } },
@@ -167,12 +197,12 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         });
     }
 
-    // 10. Check for CANCELLATION before finalizing
+    // 11. Check for CANCELLATION before finalizing
     if (await isTaskCancelled(task.id)) {
         return { taskId: task.id, status: "CANCELLED", updated: true, resultUrl: savedImageUrl };
     }
 
-    // 11. Complete task
+    // 12. Complete task
     await completeImageTask(task.id, task.episodeId, savedImageUrl, metadata, null);
 
     return { taskId: task.id, status: "SUCCEEDED", updated: true, resultUrl: savedImageUrl };

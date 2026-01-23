@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { z } from "zod";
 import {
@@ -89,7 +89,7 @@ const updatePanelSchema = z.object({
 
 // GET /api/episodes/[id]/panels/[panelId] - Get panel details
 export async function GET(
-    request: NextRequest,
+    _request: NextRequest,
     { params }: { params: Promise<{ id: string; panelId: string }> }
 ) {
     try {
@@ -98,7 +98,7 @@ export async function GET(
         const panel = await prisma.panel.findFirst({
             where: { id: panelId, episodeId },
             ...panelQuery({
-                includeGenerations: true,
+                includeGenerations: false, // Don't include old generations, we'll use new system
                 includeSelectedGenerations: true,
                 includeScene: true,
                 includeEpisode: true,
@@ -110,8 +110,102 @@ export async function GET(
             return notFoundResponse("Panel");
         }
 
+        // Get generations from new ArtifactHistory system
+        const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
+        const { VideoArtifactService } = await import("@/lib/episode/services/videoArtifactService");
+        
+        const [imageHistory, videoHistory] = await Promise.all([
+            ImageArtifactService.getImageArtifactHistory({
+                resourceType: "panel",
+                resourceId: panelId,
+                artifactType: "PANEL_IMAGE",
+                limit: 10,
+            }),
+            VideoArtifactService.getVideoArtifactHistory({
+                resourceType: "panel",
+                resourceId: panelId,
+                limit: 10,
+            }),
+        ]);
+
+        // Convert to old GenerationHistory format for backward compatibility
+        const generations: Array<{
+            id: string;
+            attemptNumber: number;
+            generationType: string;
+            imageUrl: string | null;
+            videoUrl: string | null;
+            aiVideoUrl: string | null;
+            videoDuration: number | null;
+            videoModel: string | null;
+            similarityScore: number | null;
+            status: string;
+            errorMessage: string | null;
+            prompt: string | null;
+            metadata: string | null;
+            createdAt: Date;
+        }> = [];
+
+        for (const artifact of imageHistory.artifacts) {
+            let similarityScore: number | null = null;
+            if (artifact.metadata) {
+                try {
+                    const parsed = JSON.parse(artifact.metadata);
+                    if (typeof parsed === "object" && parsed !== null && typeof parsed.similarityScore === "number") {
+                        similarityScore = parsed.similarityScore;
+                    }
+                } catch {
+                    // Ignore parse errors
+                }
+            }
+            generations.push({
+                id: artifact.id,
+                attemptNumber: artifact.generationIndex || 1,
+                generationType: "image",
+                imageUrl: artifact.imageUrl,
+                videoUrl: null,
+                aiVideoUrl: null,
+                videoDuration: null,
+                videoModel: null,
+                similarityScore,
+                status: "SUCCESS",
+                errorMessage: null,
+                prompt: artifact.prompt || null,
+                metadata: artifact.metadata || null,
+                createdAt: artifact.createdAt,
+            });
+        }
+
+        for (const artifact of videoHistory.artifacts) {
+            generations.push({
+                id: artifact.id,
+                attemptNumber: artifact.generationIndex || 1,
+                generationType: artifact.artifactType === "AI_VIDEO" ? "aiVideo" : "video",
+                imageUrl: null,
+                videoUrl: artifact.videoUrl || null,
+                aiVideoUrl: artifact.aiVideoUrl || null,
+                videoDuration: artifact.duration || null,
+                videoModel: artifact.model || null,
+                similarityScore: null,
+                status: "SUCCESS",
+                errorMessage: null,
+                prompt: artifact.prompt || null,
+                metadata: artifact.metadata || null,
+                createdAt: artifact.createdAt,
+            });
+        }
+
+        generations.sort((a, b) => {
+            const dateA = new Date(a.createdAt).getTime();
+            const dateB = new Date(b.createdAt).getTime();
+            return dateB - dateA;
+        });
+
         // Parse soundDesignSpec/keyframes if present
-        const response = { ...panel } as typeof panel & { soundDesignSpec?: unknown; keyframes?: unknown };
+        const response = { 
+            ...panel,
+            generations, // Replace with new system data
+        } as typeof panel & { soundDesignSpec?: unknown; keyframes?: unknown; generations: typeof generations };
         if (panel.soundDesignSpec) {
             try {
                 response.soundDesignSpec = JSON.parse(panel.soundDesignSpec);
@@ -158,7 +252,10 @@ export async function PATCH(
             where: { id: panelId },
         });
 
-        return successResponse(updatedPanel!);
+        if (!updatedPanel) {
+            return notFoundResponse("Panel");
+        }
+        return successResponse(updatedPanel);
     } catch (error) {
         return handleApiError(error, "update panel");
     }
@@ -166,7 +263,7 @@ export async function PATCH(
 
 // DELETE /api/episodes/[id]/panels/[panelId] - Delete panel
 export async function DELETE(
-    request: NextRequest,
+    _request: NextRequest,
     { params }: { params: Promise<{ id: string; panelId: string }> }
 ) {
     try {

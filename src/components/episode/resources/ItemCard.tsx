@@ -27,6 +27,8 @@ export function ItemCard(props: ItemCardProps) {
             episodeId={episodeId}
             usageApiPath={episodeId ? `/api/episodes/${episodeId}/items/${item.id}/usage` : undefined}
             editButtonLabel="编辑物品资料"
+            resourceType="item"
+            showHistoryButton={true}
             onUpload={async (file) => {
                 if (!episodeId) return;
                 const formData = new FormData();

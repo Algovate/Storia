@@ -1,0 +1,28 @@
+# 制品管理配置
+# Artifact Management Configuration
+
+artifact_management:
+  enabled: true
+  
+  # 数量限制（每个资源保留的历史版本数量）
+  limits:
+    character_reference: 20    # 每个角色保留最多20个历史版本（抽卡回溯需要更多）
+    scene_reference: 15        # 每个场景保留最多15个历史版本
+    location_reference: 15     # 每个地点保留最多15个历史版本
+    item_reference: 15         # 每个物品保留最多15个历史版本
+    panel_image: 10            # 每个分镜保留最多10个历史版本（抽卡常用）
+    end_frame: 30              # 每个分镜的尾图/关键帧保留最多30个
+    grid_image: 10             # 每个分镜的grid图保留最多10个历史版本
+    video: 5                   # 每个分镜的视频保留最多5个历史版本
+    ai_video: 5                # 每个分镜的AI视频保留最多5个历史版本
+    episode_thumbnail: 10      # 每个剧集缩略图保留最多10个历史版本
+    style_reference: 20        # 风格参考图保留最多20个历史版本
+  
+  # 清理策略
+  cleanup:
+    auto_cleanup: true         # 是否自动清理超出限制的旧制品
+    cleanup_on_save: false     # 保存新制品时不立即清理（保留更多历史供回溯）
+    batch_cleanup_interval: 86400  # 批量清理间隔（秒，默认24小时）
+    preserve_active: true       # 始终保留isActive=true的记录，即使超出限制
+    preserve_recent_days: 7     # 保留最近7天的所有记录，不受限制影响
+    preserve_favorites: true   # 始终保留isFavorite=true的记录，即使超出限制

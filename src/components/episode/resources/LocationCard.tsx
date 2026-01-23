@@ -26,6 +26,8 @@ export function LocationCard(props: LocationCardProps) {
             episodeId={episodeId}
             usageApiPath={episodeId ? `/api/episodes/${episodeId}/locations/${location.id}/usage` : undefined}
             editButtonLabel="编辑地点资料"
+            resourceType="location"
+            showHistoryButton={true}
             onUpload={async (file) => {
                 if (!episodeId) return;
 

@@ -21,7 +21,6 @@ import { getVideoModelCapabilities, snapDuration } from "@/lib/modelCapabilities
 import { generateReferenceGrid } from "@/lib/image/referenceGrid";
 import { collectPanelReferenceImages } from "@/lib/video/referenceCollector";
 import { getVideoConfig } from "@/lib/config/server";
-import { GenerationService } from "@/lib/episode/services/generationService";
 
 
 
@@ -168,36 +167,65 @@ async function updatePanelForGeneration(
 
     const redactedSpec = redactShotSpecPrompts(updateSpecStatus(shotSpec, genResult));
     
-    // Create generation history records using GenerationService
+    // Save to artifact history (for "抽卡" backtracking)
     if (videoUrl) {
-        await GenerationService.createVideoGeneration({
-            panelId: panel.id,
-            videoUrl,
-            videoDuration: actualDuration,
-            videoModel: model,
-            prompt: shotSpec.inputs.positivePrompt || null,
-            metadata: {
-                shotSpec: redactedSpec,
-                isMixed: !isAsync,
-            },
-            status: "SUCCESS",
-            autoSelect: true, // Auto-select first successful generation
-        });
+        try {
+            const { VideoArtifactService } = await import("@/lib/episode/services/videoArtifactService");
+            // Note: batchId and generationIndex would come from metadata if available
+            await VideoArtifactService.saveVideoArtifact({
+                artifactType: "VIDEO",
+                resourceId: panel.id,
+                resourceType: "panel",
+                videoUrl: videoUrl,
+                aiVideoUrl: null,
+                thumbnailUrl: null, // Could be generated if needed
+                prompt: shotSpec.inputs.positivePrompt || null,
+                model: model || null,
+                duration: actualDuration || null,
+                metadata: {
+                    shotSpec: redactedSpec,
+                    isMixed: !isAsync,
+                },
+                episodeId: episodeId,
+                panelId: panel.id,
+                batchId: null, // Could be passed from metadata if available
+                generationIndex: null,
+                setActive: false, // Let user manually select from history
+            });
+        } catch (error) {
+            // Log error but don't fail the generation
+            console.error("[updatePanelForGeneration] Failed to save video artifact history:", error);
+        }
     }
 
     if (aiVideoUrl && aiVideoUrl !== videoUrl) {
-        await GenerationService.createVideoGeneration({
-            panelId: panel.id,
-            aiVideoUrl,
-            videoDuration: actualDuration,
-            videoModel: model,
-            prompt: shotSpec.inputs.positivePrompt || null,
-            metadata: {
-                shotSpec: redactedSpec,
-            },
-            status: "SUCCESS",
-            autoSelect: true,
-        });
+        // Save to artifact history (for "抽卡" backtracking)
+        try {
+            const { VideoArtifactService } = await import("@/lib/episode/services/videoArtifactService");
+            // Note: batchId and generationIndex would come from metadata if available
+            await VideoArtifactService.saveVideoArtifact({
+                artifactType: "AI_VIDEO",
+                resourceId: panel.id,
+                resourceType: "panel",
+                videoUrl: null,
+                aiVideoUrl: aiVideoUrl,
+                thumbnailUrl: null,
+                prompt: shotSpec.inputs.positivePrompt || null,
+                model: model || null,
+                duration: actualDuration || null,
+                metadata: {
+                    shotSpec: redactedSpec,
+                },
+                episodeId: episodeId,
+                panelId: panel.id,
+                batchId: null, // Could be passed from metadata if available
+                generationIndex: null,
+                setActive: false, // Let user manually select from history
+            });
+        } catch (error) {
+            // Log error but don't fail the generation
+            console.error("[updatePanelForGeneration] Failed to save AI video artifact history:", error);
+        }
     }
 
     // Update panel with metadata (keep URLs for backward compatibility)

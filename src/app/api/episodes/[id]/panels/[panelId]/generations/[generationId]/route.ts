@@ -1,11 +1,14 @@
-import { NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { getRouteParams, handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
-import { GenerationService } from "@/lib/episode/services/generationService";
+import { ImageArtifactService } from "@/lib/episode/services/imageArtifactService";
+import { VideoArtifactService } from "@/lib/episode/services/videoArtifactService";
 import prisma from "@/lib/infra/db";
 
 /**
  * DELETE /api/episodes/[id]/panels/[panelId]/generations/[generationId]
  * Delete a generation record
+ * 
+ * NOTE: This endpoint now uses the new ArtifactHistory system via compatibility layer
  */
 export async function DELETE(
     request: NextRequest,
@@ -26,20 +29,47 @@ export async function DELETE(
             return notFoundResponse("Panel");
         }
 
-        // Verify generation exists and belongs to panel
-        const generation = await prisma.generationHistory.findFirst({
-            where: {
-                id: generationId,
-                panelId,
+        // Determine generation type by checking artifact history
+        const imageArtifact = await prisma.imageArtifactHistory.findUnique({
+            where: { id: generationId },
+            select: {
+                resourceType: true,
+                resourceId: true,
             },
         });
 
-        if (!generation) {
+        const videoArtifact = await prisma.videoArtifactHistory.findUnique({
+            where: { id: generationId },
+            select: {
+                resourceType: true,
+                resourceId: true,
+            },
+        });
+
+        if (!imageArtifact && !videoArtifact) {
             return notFoundResponse("Generation");
         }
 
-        // Delete the generation (service handles selection replacement if needed)
-        await GenerationService.deleteGeneration(generationId);
+        // Delete the generation using new ArtifactHistory system
+        if (imageArtifact) {
+            if (imageArtifact.resourceId !== panelId) {
+                return notFoundResponse("Generation");
+            }
+            await ImageArtifactService.deleteImageArtifact(
+                imageArtifact.resourceType as "panel",
+                imageArtifact.resourceId,
+                generationId
+            );
+        } else if (videoArtifact) {
+            if (videoArtifact.resourceId !== panelId) {
+                return notFoundResponse("Generation");
+            }
+            await VideoArtifactService.deleteVideoArtifact(
+                videoArtifact.resourceType as "panel",
+                videoArtifact.resourceId,
+                generationId
+            );
+        }
 
         return successResponse({
             message: "Generation deleted",

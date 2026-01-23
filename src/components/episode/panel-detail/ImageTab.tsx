@@ -9,6 +9,7 @@ import {
     AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui";
+import { ArtifactHistoryButton } from "@/components/artifacts";
 
 import { ActionSection } from "./sections/ActionSection";
 import { CinematicSection } from "./sections/CinematicSection";
@@ -29,12 +30,26 @@ export function ImageTab({
     const fxOn = isFxEnabled(panel.fxConfig);
 
     return (
-        <div className="h-full pt-1 px-1">
-            <Accordion
-                type="multiple"
-                defaultValue={["description", "photography"]}
-                className="w-full space-y-2"
-            >
+        <div className="h-full pt-1 px-1 flex flex-col">
+            {/* History Button */}
+            <div className="mb-2 px-1">
+                <ArtifactHistoryButton
+                    resourceType="panel"
+                    resourceId={panel.id}
+                    artifactType="PANEL_IMAGE"
+                    variant="button"
+                    size="sm"
+                    resourceName={`分镜 ${panel.order + 1}`}
+                    className="w-full"
+                />
+            </div>
+
+            <div className="flex-1 overflow-y-auto">
+                <Accordion
+                    type="multiple"
+                    defaultValue={["description", "photography"]}
+                    className="w-full space-y-2"
+                >
                 {/* 1. Description */}
                 <AccordionItem value="description" className="border rounded-md bg-muted/20 dark:bg-muted/30 px-2 data-[state=open]:pb-2">
                     <AccordionTrigger className="py-2 text-xs hover:no-underline">
@@ -82,7 +97,8 @@ export function ImageTab({
                         <FxSection panel={panel} onPanelChange={onPanelChange} />
                     </AccordionContent>
                 </AccordionItem>
-            </Accordion>
+                </Accordion>
+            </div>
         </div>
     );
 }

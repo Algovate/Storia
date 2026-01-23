@@ -209,6 +209,8 @@ export function panelQuery(options: {
         ...panelSelect,
     };
 
+    // Note: includeGenerations is deprecated - generations are now fetched separately via ArtifactHistory API
+    // Keeping this for backward compatibility but it will return empty array if GenerationHistory is empty
     if (includeGenerations) {
         select.generations = generationsQuery(generationsTake);
     }

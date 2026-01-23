@@ -130,6 +130,38 @@ export async function processItemRefTask(task: AsyncTask, metadata: Record<strin
         },
     });
 
+    // 7.5. Save to artifact history (for "抽卡" backtracking)
+    try {
+        const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
+        const batchId = (metadata.batchId as string | undefined) || undefined;
+        const generationIndex = typeof metadata.generationIndex === "number" ? metadata.generationIndex : undefined;
+        
+        await ImageArtifactService.saveImageArtifact({
+            artifactType: "ITEM_REFERENCE",
+            resourceId: itemId,
+            resourceType: "item",
+            imageUrl: savedImageUrl,
+            thumbnailUrl: thumbnailUrl || null,
+            prompt: result.prompt || null,
+            model: imageGenModel || null,
+            metadata: {
+                itemName,
+                description,
+                category,
+                generationType: generationType || "single",
+                editInstruction: editInstruction || undefined,
+            },
+            episodeId: task.episodeId,
+            seriesId: episode.seriesId || null,
+            batchId: batchId || null,
+            generationIndex: generationIndex || null,
+            setActive: false, // Let user manually select from history
+        });
+    } catch (error) {
+        // Log error but don't fail the task
+        console.error("[processItemRefTask] Failed to save artifact history:", error);
+    }
+
     // 8. Check for CANCELLATION before finalizing
     if (await isTaskCancelled(task.id)) {
         return { taskId: task.id, status: "CANCELLED", updated: true, resultUrl: savedImageUrl };

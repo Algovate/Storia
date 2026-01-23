@@ -281,29 +281,64 @@ async function handleVideoCompletion(
             }
         }
 
-        // Create generation history records using GenerationService
-        const { GenerationService } = await import('@/lib/episode/services/generationService');
-        
+        // Save to artifact history (for "抽卡" backtracking)
         if (updateData.videoUrl) {
-            await GenerationService.createVideoGeneration({
-                panelId: task.panelId,
-                videoUrl: updateData.videoUrl as string,
-                videoDuration: updateData.videoDuration as number | null,
-                videoModel: task.model,
-                status: "SUCCESS",
-                autoSelect: true, // Auto-select first successful generation
-            });
+            try {
+                const { VideoArtifactService } = await import("@/lib/episode/services/videoArtifactService");
+                // Note: batchId and generationIndex would come from task metadata if available
+                await VideoArtifactService.saveVideoArtifact({
+                    artifactType: "VIDEO",
+                    resourceId: task.panelId,
+                    resourceType: "panel",
+                    videoUrl: updateData.videoUrl as string,
+                    aiVideoUrl: null,
+                    thumbnailUrl: null,
+                    prompt: null, // Could be extracted from task metadata if available
+                    model: task.model || null,
+                    duration: updateData.videoDuration as number | null,
+                    metadata: {
+                        isMixed: true,
+                    },
+                    episodeId: episodeId,
+                    panelId: task.panelId,
+                    batchId: null, // Could be passed from task metadata if available
+                    generationIndex: null,
+                    setActive: false, // Let user manually select from history
+                });
+            } catch (error) {
+                // Log error but don't fail the task
+                logger.warn("[handleVideoCompletion] Failed to save video artifact history:", error);
+            }
         }
 
         if (updateData.aiVideoUrl && updateData.aiVideoUrl !== updateData.videoUrl) {
-            await GenerationService.createVideoGeneration({
-                panelId: task.panelId,
-                aiVideoUrl: updateData.aiVideoUrl as string,
-                videoDuration: updateData.videoDuration as number | null,
-                videoModel: task.model,
-                status: "SUCCESS",
-                autoSelect: true,
-            });
+            // Save to artifact history (for "抽卡" backtracking)
+            try {
+                const { VideoArtifactService } = await import("@/lib/episode/services/videoArtifactService");
+                // Note: batchId and generationIndex would come from task metadata if available
+                await VideoArtifactService.saveVideoArtifact({
+                    artifactType: "AI_VIDEO",
+                    resourceId: task.panelId,
+                    resourceType: "panel",
+                    videoUrl: null,
+                    aiVideoUrl: updateData.aiVideoUrl as string,
+                    thumbnailUrl: null,
+                    prompt: null, // Could be extracted from task metadata if available
+                    model: task.model || null,
+                    duration: updateData.videoDuration as number | null,
+                    metadata: {
+                        isMixed: false,
+                    },
+                    episodeId: episodeId,
+                    panelId: task.panelId,
+                    batchId: null, // Could be passed from task metadata if available
+                    generationIndex: null,
+                    setActive: false, // Let user manually select from history
+                });
+            } catch (error) {
+                // Log error but don't fail the task
+                logger.warn("[handleVideoCompletion] Failed to save AI video artifact history:", error);
+            }
         }
 
         // Update panel with metadata (keep URLs for backward compatibility)

@@ -206,6 +206,24 @@ export async function processEpisodeTasks(episodeId: string): Promise<TaskPollRe
                 const { handleQueuedPanelTask } = await import("@/lib/tasks/handlers/panelQueue");
                 await processTasks(tasks, handleQueuedPanelTask);
             }
+        },
+        {
+            type: AsyncTaskType.IMAGE_ARTIFACT_CLEANUP,
+            staleCutoff: getStaleCutoff(60), // 1 hour stale cutoff for cleanup tasks
+            take: 1,
+            handler: async (tasks) => {
+                const { handleImageArtifactCleanupTask } = await import("@/lib/tasks/handlers/imageArtifactCleanup");
+                await processTasks(tasks, handleImageArtifactCleanupTask);
+            }
+        },
+        {
+            type: AsyncTaskType.VIDEO_ARTIFACT_CLEANUP,
+            staleCutoff: getStaleCutoff(60), // 1 hour stale cutoff for cleanup tasks
+            take: 1,
+            handler: async (tasks) => {
+                const { handleVideoArtifactCleanupTask } = await import("@/lib/tasks/handlers/videoArtifactCleanup");
+                await processTasks(tasks, handleVideoArtifactCleanupTask);
+            }
         }
     ];
 

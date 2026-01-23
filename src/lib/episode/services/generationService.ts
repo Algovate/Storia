@@ -1,6 +1,13 @@
 /**
- * Generation Service
- * Manages panel media generation history and selection
+ * Generation Service (DEPRECATED)
+ * 
+ * This service is deprecated. All new code should use:
+ * - ImageArtifactService for image artifacts
+ * - VideoArtifactService for video artifacts
+ * 
+ * This file is kept for backward compatibility only.
+ * The createImageGeneration and createVideoGeneration methods have been removed.
+ * Only read-only methods remain for compatibility with existing code.
  */
 
 import prisma from "@/lib/infra/db";
@@ -8,161 +15,155 @@ import { logger } from "@/lib/infra/logger";
 
 export type GenerationType = "image" | "video" | "aiVideo";
 
-export interface CreateImageGenerationParams {
-    panelId: string;
-    imageUrl?: string | null; // Optional for failed generations
-    imageData?: Buffer | null;
-    similarityScore?: number | null;
-    prompt?: string | null;
-    metadata?: Record<string, unknown> | null;
-    status?: string;
-    errorMessage?: string | null;
-    autoSelect?: boolean; // If true and this is the first successful generation, auto-select it
-}
-
-export interface CreateVideoGenerationParams {
-    panelId: string;
-    videoUrl?: string | null;
-    aiVideoUrl?: string | null;
-    videoDuration?: number | null;
-    videoModel?: string | null;
-    prompt?: string | null;
-    metadata?: Record<string, unknown> | null;
-    status?: string;
-    autoSelect?: boolean;
-}
-
+/**
+ * Get the selected media URL for a panel
+ * 
+ * @deprecated Use ImageArtifactService or VideoArtifactService instead
+ */
 export class GenerationService {
     /**
-     * Get the next attempt number for a panel and generation type
+     * Get the selected media URL for a panel
+     * 
+     * @deprecated This method still works but uses the old GenerationHistory system.
+     * New code should query ArtifactHistory directly.
      */
-    private static async getNextAttemptNumber(
+    static async getSelectedMediaUrl(
         panelId: string,
-        generationType: GenerationType
-    ): Promise<number> {
-        const lastAttempt = await prisma.generationHistory.findFirst({
-            where: {
-                panelId,
-                generationType,
-            },
-            orderBy: {
-                attemptNumber: "desc",
-            },
-            select: {
-                attemptNumber: true,
+        type: GenerationType
+    ): Promise<string | null> {
+        const panel = await prisma.panel.findUnique({
+            where: { id: panelId },
+            include: {
+                selectedImageGeneration: type === "image",
+                selectedVideoGeneration: type === "video",
+                selectedAiVideoGeneration: type === "aiVideo",
             },
         });
 
-        return (lastAttempt?.attemptNumber || 0) + 1;
-    }
-
-    /**
-     * Create an image generation record
-     */
-    static async createImageGeneration(
-        params: CreateImageGenerationParams
-    ): Promise<{ id: string; attemptNumber: number }> {
-        const attemptNumber = await this.getNextAttemptNumber(params.panelId, "image");
-        const status = params.status || "SUCCESS";
-
-        const generation = await prisma.generationHistory.create({
-            data: {
-                panelId: params.panelId,
-                attemptNumber,
-                generationType: "image",
-                imageUrl: params.imageUrl || null, // Use null instead of empty string for failed generations
-                imageData: params.imageData ? new Uint8Array(params.imageData) : null,
-                similarityScore: params.similarityScore || null,
-                prompt: params.prompt || null,
-                metadata: params.metadata ? JSON.stringify(params.metadata) : null,
-                status,
-                errorMessage: params.errorMessage || null,
-            },
-        });
-
-        // Auto-select if this is the first successful generation
-        if (params.autoSelect !== false && status === "SUCCESS") {
-            const panel = await prisma.panel.findUnique({
-                where: { id: params.panelId },
-                select: { selectedImageGenerationId: true },
-            });
-
-            if (!panel?.selectedImageGenerationId) {
-                await this.selectGeneration(params.panelId, generation.id, "image");
-            }
+        if (!panel) {
+            return null;
         }
 
-        logger.debug(
-            `[GenerationService] Created image generation ${generation.id} for panel ${params.panelId} (attempt ${attemptNumber})`
-        );
-
-        return { id: generation.id, attemptNumber };
-    }
-
-    /**
-     * Create a video generation record
-     */
-    static async createVideoGeneration(
-        params: CreateVideoGenerationParams
-    ): Promise<{ id: string; attemptNumber: number; type: GenerationType }> {
-        const status = params.status || "SUCCESS";
-
-        // Determine generation type based on which URLs are provided
-        let generationType: GenerationType = "video";
-        if (params.aiVideoUrl && !params.videoUrl) {
-            generationType = "aiVideo";
+        if (type === "image") {
+            return panel.selectedImageGeneration?.imageUrl || panel.imageUrl || null;
+        } else if (type === "video") {
+            return panel.selectedVideoGeneration?.videoUrl || panel.videoUrl || null;
+        } else if (type === "aiVideo") {
+            return panel.selectedAiVideoGeneration?.aiVideoUrl || panel.aiVideoUrl || null;
         }
 
-        const attemptNumber = await this.getNextAttemptNumber(params.panelId, generationType);
-
-        const generation = await prisma.generationHistory.create({
-            data: {
-                panelId: params.panelId,
-                attemptNumber,
-                generationType,
-                videoUrl: params.videoUrl || null,
-                aiVideoUrl: params.aiVideoUrl || null,
-                videoDuration: params.videoDuration || null,
-                videoModel: params.videoModel || null,
-                prompt: params.prompt || null,
-                metadata: params.metadata ? JSON.stringify(params.metadata) : null,
-                status,
-            },
-        });
-
-        // Auto-select if this is the first successful generation
-        if (params.autoSelect !== false && status === "SUCCESS") {
-            const panel = await prisma.panel.findUnique({
-                where: { id: params.panelId },
-                select: {
-                    selectedVideoGenerationId: true,
-                    selectedAiVideoGenerationId: true,
-                },
-            });
-
-            if (generationType === "video" && !panel?.selectedVideoGenerationId) {
-                await this.selectGeneration(params.panelId, generation.id, "video");
-            } else if (generationType === "aiVideo" && !panel?.selectedAiVideoGenerationId) {
-                await this.selectGeneration(params.panelId, generation.id, "aiVideo");
-            }
-        }
-
-        logger.debug(
-            `[GenerationService] Created ${generationType} generation ${generation.id} for panel ${params.panelId} (attempt ${attemptNumber})`
-        );
-
-        return { id: generation.id, attemptNumber, type: generationType };
+        return null;
     }
 
     /**
      * Select a generation to use for a panel
+     * 
+     * @deprecated Use ImageArtifactService.setActiveImageArtifact or VideoArtifactService.setActiveVideoArtifact instead
      */
     static async selectGeneration(
         panelId: string,
         generationId: string,
         type: GenerationType
     ): Promise<void> {
-        // Verify the generation exists and belongs to the panel
+        // This method is deprecated - use ArtifactHistory system instead
+        // Keeping for backward compatibility but should not be used in new code
+        logger.warn(
+            `[GenerationService] selectGeneration is deprecated. Use ArtifactService instead. Panel: ${panelId}, Generation: ${generationId}, Type: ${type}`
+        );
+
+        // Try to find in new ArtifactHistory system
+        if (type === "image") {
+            const artifact = await prisma.imageArtifactHistory.findUnique({
+                where: { id: generationId },
+                select: {
+                    resourceType: true,
+                    resourceId: true,
+                },
+            });
+
+            if (artifact && artifact.resourceId === panelId) {
+                const { ImageArtifactService } = await import("./imageArtifactService");
+                await ImageArtifactService.setActiveImageArtifact(
+                    artifact.resourceType as "character" | "location" | "item" | "panel" | "scene" | "episode" | "series",
+                    artifact.resourceId,
+                    generationId
+                );
+
+                // Update panel
+                const imageArtifact = await prisma.imageArtifactHistory.findUnique({
+                    where: { id: generationId },
+                    select: { imageUrl: true },
+                });
+                if (imageArtifact) {
+                    await prisma.panel.update({
+                        where: { id: panelId },
+                        data: {
+                            selectedImageGenerationId: generationId,
+                            imageUrl: imageArtifact.imageUrl,
+                        },
+                    });
+                }
+                return;
+            }
+        } else {
+            const artifact = await prisma.videoArtifactHistory.findUnique({
+                where: { id: generationId },
+                select: {
+                    resourceType: true,
+                    resourceId: true,
+                },
+            });
+
+            if (artifact && artifact.resourceId === panelId) {
+                const { VideoArtifactService } = await import("./videoArtifactService");
+                await VideoArtifactService.setActiveVideoArtifact(
+                    artifact.resourceType as "panel" | "episode",
+                    artifact.resourceId,
+                    generationId
+                );
+
+                // Update panel
+                const videoArtifact = await prisma.videoArtifactHistory.findUnique({
+                    where: { id: generationId },
+                    select: {
+                        videoUrl: true,
+                        aiVideoUrl: true,
+                        duration: true,
+                        model: true,
+                    },
+                });
+                if (videoArtifact) {
+                    const updateData: {
+                        selectedVideoGenerationId?: string | null;
+                        selectedAiVideoGenerationId?: string | null;
+                        videoUrl?: string | null;
+                        aiVideoUrl?: string | null;
+                        videoDuration?: number | null;
+                        videoModel?: string | null;
+                    } = {};
+
+                    if (type === "video" && videoArtifact.videoUrl) {
+                        updateData.selectedVideoGenerationId = generationId;
+                        updateData.videoUrl = videoArtifact.videoUrl;
+                        updateData.videoDuration = videoArtifact.duration || null;
+                        updateData.videoModel = videoArtifact.model || null;
+                    } else if (type === "aiVideo" && videoArtifact.aiVideoUrl) {
+                        updateData.selectedAiVideoGenerationId = generationId;
+                        updateData.aiVideoUrl = videoArtifact.aiVideoUrl;
+                        updateData.videoDuration = videoArtifact.duration || null;
+                        updateData.videoModel = videoArtifact.model || null;
+                    }
+
+                    await prisma.panel.update({
+                        where: { id: panelId },
+                        data: updateData,
+                    });
+                }
+                return;
+            }
+        }
+
+        // Fallback: try old GenerationHistory (for migration period)
         const generation = await prisma.generationHistory.findFirst({
             where: {
                 id: generationId,
@@ -179,11 +180,6 @@ export class GenerationService {
 
         if (generation.status !== "SUCCESS") {
             throw new Error(`Cannot select a generation with status ${generation.status}`);
-        }
-
-        // For image generations, ensure imageUrl exists
-        if (type === "image" && !generation.imageUrl) {
-            throw new Error(`Cannot select an image generation without an imageUrl`);
         }
 
         // Update panel with selected generation
@@ -219,46 +215,202 @@ export class GenerationService {
         });
 
         logger.debug(
-            `[GenerationService] Selected ${type} generation ${generationId} for panel ${panelId}`
+            `[GenerationService] Selected ${type} generation ${generationId} for panel ${panelId} (DEPRECATED - use ArtifactService)`
         );
     }
 
     /**
-     * Get the selected media URL for a panel
+     * Get all generations for a panel, optionally filtered by type
+     * 
+     * @deprecated Use ImageArtifactService.getImageArtifactHistory or VideoArtifactService.getVideoArtifactHistory instead
      */
-    static async getSelectedMediaUrl(
+    static async getPanelGenerations(
         panelId: string,
-        type: GenerationType
-    ): Promise<string | null> {
-        const panel = await prisma.panel.findUnique({
-            where: { id: panelId },
-            include: {
-                selectedImageGeneration: type === "image",
-                selectedVideoGeneration: type === "video",
-                selectedAiVideoGeneration: type === "aiVideo",
+        type?: GenerationType
+    ): Promise<Array<{
+        id: string;
+        attemptNumber: number;
+        generationType: string;
+        imageUrl: string | null;
+        videoUrl: string | null;
+        aiVideoUrl: string | null;
+        videoDuration: number | null;
+        videoModel: string | null;
+        similarityScore: number | null;
+        status: string;
+        errorMessage: string | null;
+        prompt: string | null;
+        metadata: string | null;
+        createdAt: Date;
+    }>> {
+        // This method is deprecated - use ArtifactHistory system instead
+        logger.warn(
+            `[GenerationService] getPanelGenerations is deprecated. Use ArtifactService instead. Panel: ${panelId}, Type: ${type || "all"}`
+        );
+
+        // Try to get from new ArtifactHistory system first
+        try {
+            const { ImageArtifactService } = await import("./imageArtifactService");
+            const { VideoArtifactService } = await import("./videoArtifactService");
+
+            const generations: Array<{
+                id: string;
+                attemptNumber: number;
+                generationType: string;
+                imageUrl: string | null;
+                videoUrl: string | null;
+                aiVideoUrl: string | null;
+                videoDuration: number | null;
+                videoModel: string | null;
+                similarityScore: number | null;
+                status: string;
+                errorMessage: string | null;
+                prompt: string | null;
+                metadata: string | null;
+                createdAt: Date;
+            }> = [];
+
+            if (!type || type === "image") {
+                const imageHistory = await ImageArtifactService.getImageArtifactHistory({
+                    resourceType: "panel",
+                    resourceId: panelId,
+                    artifactType: "PANEL_IMAGE",
+                    limit: 100,
+                });
+
+                for (const artifact of imageHistory.artifacts) {
+                    let similarityScore: number | null = null;
+                    if (artifact.metadata) {
+                        try {
+                            const parsed = JSON.parse(artifact.metadata);
+                            if (typeof parsed === "object" && parsed !== null && typeof parsed.similarityScore === "number") {
+                                similarityScore = parsed.similarityScore;
+                            }
+                        } catch {
+                            // Ignore parse errors
+                        }
+                    }
+
+                    generations.push({
+                        id: artifact.id,
+                        attemptNumber: artifact.generationIndex || 1,
+                        generationType: "image",
+                        imageUrl: artifact.imageUrl,
+                        videoUrl: null,
+                        aiVideoUrl: null,
+                        videoDuration: null,
+                        videoModel: null,
+                        similarityScore,
+                        status: "SUCCESS",
+                        errorMessage: null,
+                        prompt: artifact.prompt || null,
+                        metadata: artifact.metadata || null,
+                        createdAt: artifact.createdAt,
+                    });
+                }
+            }
+
+            if (!type || type === "video" || type === "aiVideo") {
+                const videoHistory = await VideoArtifactService.getVideoArtifactHistory({
+                    resourceType: "panel",
+                    resourceId: panelId,
+                    artifactType: type === "video" ? "VIDEO" : type === "aiVideo" ? "AI_VIDEO" : undefined,
+                    limit: 100,
+                });
+
+                for (const artifact of videoHistory.artifacts) {
+                    generations.push({
+                        id: artifact.id,
+                        attemptNumber: artifact.generationIndex || 1,
+                        generationType: artifact.artifactType === "AI_VIDEO" ? "aiVideo" : "video",
+                        imageUrl: null,
+                        videoUrl: artifact.videoUrl || null,
+                        aiVideoUrl: artifact.aiVideoUrl || null,
+                        videoDuration: artifact.duration || null,
+                        videoModel: artifact.model || null,
+                        similarityScore: null,
+                        status: "SUCCESS",
+                        errorMessage: null,
+                        prompt: artifact.prompt || null,
+                        metadata: artifact.metadata || null,
+                        createdAt: artifact.createdAt,
+                    });
+                }
+            }
+
+            generations.sort((a, b) => {
+                const dateA = new Date(a.createdAt).getTime();
+                const dateB = new Date(b.createdAt).getTime();
+                return dateB - dateA;
+            });
+
+            return generations;
+        } catch (error) {
+            logger.warn("[GenerationService] Failed to get from ArtifactHistory, falling back to GenerationHistory:", error);
+        }
+
+        // Fallback to old GenerationHistory (for migration period)
+        const generations = await prisma.generationHistory.findMany({
+            where: {
+                panelId,
+                ...(type ? { generationType: type } : {}),
+            },
+            orderBy: {
+                createdAt: "desc",
             },
         });
 
-        if (!panel) {
-            return null;
-        }
-
-        if (type === "image") {
-            return panel.selectedImageGeneration?.imageUrl || panel.imageUrl || null;
-        } else if (type === "video") {
-            return panel.selectedVideoGeneration?.videoUrl || panel.videoUrl || null;
-        } else if (type === "aiVideo") {
-            return panel.selectedAiVideoGeneration?.aiVideoUrl || panel.aiVideoUrl || null;
-        }
-
-        return null;
+        return generations;
     }
 
     /**
      * Delete a generation record
-     * If it's the currently selected generation, selects the latest successful generation or clears selection
+     * 
+     * @deprecated Use ImageArtifactService.deleteImageArtifact or VideoArtifactService.deleteVideoArtifact instead
      */
     static async deleteGeneration(generationId: string): Promise<void> {
+        logger.warn(
+            `[GenerationService] deleteGeneration is deprecated. Use ArtifactService instead. Generation: ${generationId}`
+        );
+
+        // Try to delete from new ArtifactHistory system first
+        const imageArtifact = await prisma.imageArtifactHistory.findUnique({
+            where: { id: generationId },
+            select: {
+                resourceType: true,
+                resourceId: true,
+            },
+        });
+
+        const videoArtifact = await prisma.videoArtifactHistory.findUnique({
+            where: { id: generationId },
+            select: {
+                resourceType: true,
+                resourceId: true,
+            },
+        });
+
+        if (imageArtifact) {
+            const { ImageArtifactService } = await import("./imageArtifactService");
+            await ImageArtifactService.deleteImageArtifact(
+                imageArtifact.resourceType as "character" | "location" | "item" | "panel" | "scene" | "episode" | "series",
+                imageArtifact.resourceId,
+                generationId
+            );
+            return;
+        }
+
+        if (videoArtifact) {
+            const { VideoArtifactService } = await import("./videoArtifactService");
+            await VideoArtifactService.deleteVideoArtifact(
+                videoArtifact.resourceType as "panel" | "episode",
+                videoArtifact.resourceId,
+                generationId
+            );
+            return;
+        }
+
+        // Fallback to old GenerationHistory
         const generation = await prisma.generationHistory.findUnique({
             where: { id: generationId },
             include: {
@@ -298,7 +450,7 @@ export class GenerationService {
             });
 
             if (replacement) {
-                await this.selectGeneration(panel.id, replacement.id, replacement.generationType as GenerationType);
+                await GenerationService.selectGeneration(panel.id, replacement.id, replacement.generationType as GenerationType);
             } else {
                 // No replacement found, clear selection
                 const updateData: {
@@ -333,41 +485,6 @@ export class GenerationService {
             where: { id: generationId },
         });
 
-        logger.debug(`[GenerationService] Deleted generation ${generationId}`);
-    }
-
-    /**
-     * Get all generations for a panel, optionally filtered by type
-     */
-    static async getPanelGenerations(
-        panelId: string,
-        type?: GenerationType
-    ): Promise<Array<{
-        id: string;
-        attemptNumber: number;
-        generationType: string;
-        imageUrl: string | null;
-        videoUrl: string | null;
-        aiVideoUrl: string | null;
-        videoDuration: number | null;
-        videoModel: string | null;
-        similarityScore: number | null;
-        status: string;
-        errorMessage: string | null;
-        prompt: string | null;
-        metadata: string | null;
-        createdAt: Date;
-    }>> {
-        const generations = await prisma.generationHistory.findMany({
-            where: {
-                panelId,
-                ...(type ? { generationType: type } : {}),
-            },
-            orderBy: {
-                createdAt: "desc",
-            },
-        });
-
-        return generations;
+        logger.debug(`[GenerationService] Deleted generation ${generationId} (DEPRECATED - use ArtifactService)`);
     }
 }

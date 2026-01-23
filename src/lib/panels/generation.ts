@@ -15,7 +15,6 @@ import { getAIConfig } from "@/lib/config/server";
 import { type StyleContext, shouldAnalyzeAction } from "@/lib/style/composer";
 import type { Character, ReferenceImage, Panel, Scene, EpisodeItem, SeriesItem } from "@prisma/client";
 import { updateEpisodeStatusFromPanels } from "@/lib/panels/utils";
-import { GenerationService } from "@/lib/episode/services/generationService";
 import { getSceneLocationSetting, getSceneMood } from "@/lib/scene/utils";
 
 // Types
@@ -677,16 +676,36 @@ export async function processSinglePanel(
                 // Skip consistency check, immediately approve
                 console.log(`[panels/generate] Panel ${panel.id}: Skipping consistency check (user opted out)`);
 
-                // Record in history with a note that check was skipped
-                await GenerationService.createImageGeneration({
-                    panelId: panel.id,
-                    imageUrl,
-                    imageData: finalImageData ? Buffer.from(finalImageData, "base64") : null,
-                    similarityScore: 1.0, // Placeholder
-                    prompt: latestImagePrompt || null,
-                    status: "SUCCESS",
-                    autoSelect: true, // Auto-select first successful generation
-                });
+                // Save to artifact history (for "抽卡" backtracking)
+                try {
+                    const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
+                    // Note: batchId and generationIndex would come from task metadata if available
+                    const batchId = undefined; // Could be passed from task metadata if available
+                    const generationIndex = undefined;
+                    
+                    await ImageArtifactService.saveImageArtifact({
+                        artifactType: "PANEL_IMAGE",
+                        resourceId: panel.id,
+                        resourceType: "panel",
+                        imageUrl: imageUrl,
+                        thumbnailUrl: null, // Panel images typically don't have separate thumbnails
+                        imageData: finalImageData ? Buffer.from(finalImageData, "base64") : null,
+                        prompt: latestImagePrompt || null,
+                        model: imageGenModel || null,
+                        metadata: {
+                            attempt: attempts + 1,
+                            consistencyCheckSkipped: true,
+                        },
+                        episodeId: episodeId,
+                        seriesId: undefined, // Will be loaded if needed
+                        batchId: batchId || null,
+                        generationIndex: generationIndex || null,
+                        setActive: false, // Let user manually select from history
+                    });
+                } catch (error) {
+                    // Log error but don't fail the generation
+                    console.error("[processSinglePanel] Failed to save artifact history:", error);
+                }
 
                 status = "APPROVED";
                 rejectionReason = null;
@@ -706,18 +725,39 @@ export async function processSinglePanel(
                 similarityScore = consistencyResult.similarityResult.combined;
                 needsManualReview = consistencyResult.needsManualReview;
 
-                // Record in history using GenerationService
-                const generationStatus = consistencyResult.passed ? "SUCCESS" : "RETRY";
-                await GenerationService.createImageGeneration({
-                    panelId: panel.id,
-                    imageUrl,
-                    imageData: finalImageData ? Buffer.from(finalImageData, "base64") : null,
-                    similarityScore,
-                    prompt: latestImagePrompt || null,
-                    status: generationStatus,
-                    errorMessage: consistencyResult.passed ? null : (consistencyResult.rejectionReason || null),
-                    autoSelect: consistencyResult.passed, // Auto-select if passed
-                });
+                // Save to artifact history (for "抽卡" backtracking) - only for successful generations
+                if (consistencyResult.passed && imageUrl) {
+                    try {
+                        const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
+                        // Note: batchId and generationIndex would come from task metadata if available
+                        const batchId = undefined; // Could be passed from task metadata if available
+                        const generationIndex = undefined;
+                        
+                        await ImageArtifactService.saveImageArtifact({
+                            artifactType: "PANEL_IMAGE",
+                            resourceId: panel.id,
+                            resourceType: "panel",
+                            imageUrl: imageUrl,
+                            thumbnailUrl: null,
+                            imageData: finalImageData ? Buffer.from(finalImageData, "base64") : null,
+                            prompt: latestImagePrompt || null,
+                            model: imageGenModel || null,
+                            metadata: {
+                                attempt: attempts + 1,
+                                similarityScore: similarityScore || undefined,
+                                consistencyCheckPassed: true,
+                            },
+                            episodeId: episodeId,
+                            seriesId: undefined,
+                            batchId: batchId || null,
+                            generationIndex: generationIndex || null,
+                            setActive: false, // Let user manually select from history
+                        });
+                    } catch (error) {
+                        // Log error but don't fail the generation
+                        console.error("[processSinglePanel] Failed to save artifact history:", error);
+                    }
+                }
 
                 if (consistencyResult.passed) {
                     status = "APPROVED";
@@ -738,13 +778,8 @@ export async function processSinglePanel(
             const errorMessage = genError instanceof Error ? genError.message : "Unknown error";
             console.error(`[panels/generate] Panel ${panel.id} generation attempt ${attempts} failed:`, errorMessage);
 
-            await GenerationService.createImageGeneration({
-                panelId: panel.id,
-                imageUrl: null, // Failed generation has no URL
-                status: "FAILED",
-                errorMessage: errorMessage,
-                autoSelect: false,
-            });
+            // Failed generations are not saved to artifact history
+            // Only successful generations are tracked
 
             // If this was the last attempt and it failed with exception, Record it.
             // Safe retry logic will kick in after the loop if needed.

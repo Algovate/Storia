@@ -125,6 +125,38 @@ export async function processEndFrameTask(task: AsyncTask, metadata: Record<stri
         data: updateData
     });
 
+    // Save to artifact history (for "抽卡" backtracking)
+    try {
+        const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
+        const batchId = (metadata.batchId as string | undefined) || undefined;
+        const generationIndex = typeof metadata.generationIndex === "number" ? metadata.generationIndex : undefined;
+        
+        await ImageArtifactService.saveImageArtifact({
+            artifactType: "END_FRAME",
+            resourceId: panelId,
+            resourceType: "panel",
+            imageUrl: imageUrl,
+            thumbnailUrl: null, // End frames typically don't have thumbnails
+            prompt: result.prompt || null,
+            model: imageGenModel || null,
+            metadata: {
+                keyframeId: nextKeyframeId,
+                timeRatio: ratio,
+                timeSec: timeSec || undefined,
+                duration: duration || undefined,
+                cameraMotion: cameraMotion || undefined,
+            },
+            episodeId: task.episodeId,
+            seriesId: episode.seriesId || null,
+            batchId: batchId || null,
+            generationIndex: generationIndex || null,
+            setActive: false, // Let user manually select from history
+        });
+    } catch (error) {
+        // Log error but don't fail the task
+        console.error("[processEndFrameTask] Failed to save artifact history:", error);
+    }
+
     // Update Task
     const endFrameMetadata = redactMetadataPrompt(metadata);
     await prisma.asyncTask.update({

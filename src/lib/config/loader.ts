@@ -53,6 +53,39 @@ export interface AudioConfig {
     enabled: boolean; // Audio features enabled/disabled
 }
 
+export interface ArtifactCleanupConfig {
+    auto_cleanup: boolean;
+    cleanup_on_save: boolean;
+    batch_cleanup_interval: number;
+    preserve_active: boolean;
+    preserve_recent_days: number;
+    preserve_favorites: boolean;
+}
+
+export interface ArtifactLimitsConfig {
+    character_reference: number;
+    scene_reference: number;
+    location_reference: number;
+    item_reference: number;
+    panel_image: number;
+    end_frame: number;
+    grid_image: number;
+    video: number;
+    ai_video: number;
+    episode_thumbnail: number;
+    style_reference: number;
+}
+
+export interface ArtifactManagementConfig {
+    enabled: boolean;
+    limits: ArtifactLimitsConfig;
+    cleanup: ArtifactCleanupConfig;
+}
+
+export interface ArtifactConfig {
+    artifact_management: ArtifactManagementConfig;
+}
+
 export interface AppConfig {
     server: ServerConfig;
     storage: StorageConfig;
@@ -437,6 +470,7 @@ let _aiConfig: AIConfig | null = null;
 let _audioConfig: AudioConfig | null = null;
 let _analysisConfig: AnalysisConfig | null = null;
 let _loggingConfig: LoggingConfig | null = null;
+let _artifactConfig: ArtifactConfig | null = null;
 let _soraTemplatesConfig: SoraTemplatesConfig | null = null;
 let _standardTemplatesConfig: StandardTemplatesConfig | null = null;
 let _storyParseTemplatesConfig: StoryParseTemplatesConfig | null = null;
@@ -479,6 +513,16 @@ export function getAudioConfig(): AudioConfig {
         _audioConfig = loadYaml<AudioConfig>("audio.yaml");
     }
     return _audioConfig;
+}
+
+/**
+ * Get artifact management configuration
+ */
+export function getArtifactConfig(): ArtifactConfig {
+    if (!_artifactConfig) {
+        _artifactConfig = loadYaml<ArtifactConfig>("artifact.yaml");
+    }
+    return _artifactConfig;
 }
 
 /**
@@ -905,6 +949,7 @@ export function reloadConfig(): void {
     _audioConfig = null;
     _analysisConfig = null;
     _loggingConfig = null;
+    _artifactConfig = null;
     _modelsConfig = null;
     _soraTemplatesConfig = null;
     _standardTemplatesConfig = null;

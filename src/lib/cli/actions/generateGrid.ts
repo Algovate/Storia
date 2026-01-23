@@ -215,6 +215,33 @@ export async function generateGridAction(
                 // Save grid image and update panel
                 const savedImage = await saveGridImage(result.imageData, panel.id);
 
+                // Save to artifact history (for "抽卡" backtracking)
+                try {
+                    const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
+                    // Note: batchId and generationIndex would come from metadata if available
+                    await ImageArtifactService.saveImageArtifact({
+                        artifactType: "GRID_IMAGE",
+                        resourceId: panel.id,
+                        resourceType: "panel",
+                        imageUrl: savedImage.url,
+                        thumbnailUrl: null,
+                        prompt: result.prompt || null,
+                        model: targetModel || null,
+                        metadata: {
+                            layout: layout || undefined,
+                            prependBlackFrame: prependBlackFrame || undefined,
+                        },
+                        episodeId: episode.id,
+                        seriesId: episode.seriesId || null,
+                        batchId: null, // Could be passed from metadata if available
+                        generationIndex: null,
+                        setActive: false, // Let user manually select from history
+                    });
+                } catch (error) {
+                    // Log error but don't fail the generation
+                    console.error("[generateGridAction] Failed to save artifact history:", error);
+                }
+
                 // Log success with file details
                 const elapsed = formatElapsedTime(startTime);
                 success(formatSuccessMessage('Grid saved', savedImage.fileSizeMB, elapsed));

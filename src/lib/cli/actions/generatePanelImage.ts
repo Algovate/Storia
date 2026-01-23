@@ -241,16 +241,31 @@ async function saveGeneratedImage(
         filename
     );
 
-    // Create generation history record using GenerationService
-    const { GenerationService } = await import('@/lib/episode/services/generationService');
-    await GenerationService.createImageGeneration({
-        panelId: panel.id,
-        imageUrl: savedImage.url,
-        imageData: Buffer.from(imageResult.imageData, "base64"),
-        prompt: imageResult.prompt || null,
-        status: "SUCCESS",
-        autoSelect: true, // Auto-select for CLI generation
-    });
+    // Save to artifact history (for "抽卡" backtracking)
+    try {
+        const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
+        await ImageArtifactService.saveImageArtifact({
+            artifactType: "PANEL_IMAGE",
+            resourceId: panel.id,
+            resourceType: "panel",
+            imageUrl: savedImage.url,
+            thumbnailUrl: null,
+            imageData: Buffer.from(imageResult.imageData, "base64"),
+            prompt: imageResult.prompt || null,
+            model: undefined, // Could be extracted from panel/episode config if needed
+            metadata: {
+                source: "cli",
+            },
+            episodeId: panel.episodeId,
+            seriesId: undefined,
+            batchId: null,
+            generationIndex: null,
+            setActive: false, // Let user manually select from history
+        });
+    } catch (error) {
+        // Log error but don't fail the generation
+        console.error("[saveGeneratedImage] Failed to save artifact history:", error);
+    }
 
     // Update panel imageUrl for backward compatibility
     panel.imageUrl = savedImage.url;

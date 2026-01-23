@@ -1,4 +1,4 @@
-import {
+import type {
     ImageGenerationResult,
 } from "./config";
 import { getEffectiveModel, getAIConfig } from "@/lib/config/server";
@@ -10,6 +10,10 @@ import { unifiedAI } from "./unifiedClient";
 import { sanitizeGenerationText, sanitizePromptConstraints } from "./generationSanitizer";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 import { getStrictNegativePrompt, getStrictNoTextInstruction, getStyleReferenceExclusionPrompt } from "./prompts";
+
+// ============================================================================
+// Utility Functions
+// ============================================================================
 
 async function logImageAudit(
     episodeId: string | undefined,
@@ -23,7 +27,7 @@ async function logImageAudit(
         // Extract durationMs and startTime from metadata
         const durationMs = metadata?.durationMs as number | undefined;
         if (!durationMs) {
-            // No duration tracking, fall back to old behavior
+            // Use director audit when duration tracking is not available
             const { logDirectorAudit } = await import("@/lib/audit/directorAudit");
             logDirectorAudit({
                 episodeId,
@@ -48,16 +52,466 @@ async function logImageAudit(
     }
 }
 
-
 /**
  * Helper to determine model override from input string
  */
 function getTargetModel(imageGenModel?: string): string {
-    // Use provided model or default
-    const targetModel = imageGenModel || DEFAULT_IMAGE_MODEL;
+    return imageGenModel || DEFAULT_IMAGE_MODEL;
+}
+
+/**
+ * Prepare style reference images array from string array
+ */
+function prepareStyleReferenceImages(
+    styleReferenceImages?: string[],
+    maxImages?: number
+): Array<{ data: string; mimeType: string; label: string }> | undefined {
+    if (!styleReferenceImages || styleReferenceImages.length === 0) {
+        return undefined;
+    }
+
+    const effectiveImages = maxImages
+        ? styleReferenceImages.slice(0, maxImages)
+        : styleReferenceImages;
+
+    return effectiveImages.map((img, idx) => ({
+        data: img,
+        mimeType: "image/png",
+        label: `style_ref_${idx}`
+    }));
+}
+
+/**
+ * Sanitize multiple text inputs in parallel
+ */
+async function sanitizeTexts(
+    texts: Array<{ value: string | null | undefined; key: string }>
+): Promise<Record<string, string>> {
+    const sanitized = await Promise.all(
+        texts.map(({ value, key }) =>
+            value ? sanitizeGenerationText(value).then(s => ({ key, value: s || value })) : Promise.resolve({ key, value: value || "" })
+        )
+    );
+
+    return sanitized.reduce((acc, { key, value }) => {
+        acc[key] = value;
+        return acc;
+    }, {} as Record<string, string>);
+}
+
+/**
+ * Build base negative prompt with common restrictions
+ */
+function buildBaseNegativePrompt(includeStyleExclusion = false): string {
+    const parts = [getStrictNegativePrompt()];
+    if (includeStyleExclusion) {
+        parts.push(getStyleReferenceExclusionPrompt());
+    }
+    parts.push(getStrictNoTextInstruction());
+    return parts.join("\n- ");
+}
+
+/**
+ * Build style reference instructions for prompts
+ */
+function buildStyleReferenceInstructions(
+    hasReferences: boolean,
+    referenceCount: number,
+    strength: "light" | "medium" | "strong" = "light",
+    featureExclusion = true
+): string {
+    if (!hasReferences) return "";
+
+    const strengthInstructions = {
+        light: "Use the reference image(s) ONLY as a subtle artistic style guide. Minimize visual influence.",
+        medium: "Use the reference image(s) for artistic style reference. Maintain clear separation from reference character features.",
+        strong: "Use the reference image(s) for artistic style reference, but strictly avoid copying any character features."
+    };
+
+    const strengthInstruction = strengthInstructions[strength] || strengthInstructions.light;
+    const featureExclusionText = featureExclusion
+        ? `
+CRITICAL - FEATURE EXCLUSION:
+- DO NOT copy ANY physical features from the reference image(s): horns, antlers, wings, tails, special hairstyles, facial features, body proportions, accessories, clothing details, or any visual elements.
+- DO NOT copy the character's appearance, gender, age, species, or any identifying characteristics.
+- ONLY reference artistic techniques: line weight, coloring method, shading style, rendering approach.
+- The character MUST be created entirely from the "Appearance" description above, using ONLY the artistic style from the reference image(s).`
+        : "";
+
+    return `
+IMPORTANT - STYLE REFERENCE USAGE:
+The provided reference image(s) ${referenceCount > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style, rendering technique).
+${strengthInstruction}
+${featureExclusionText}
+
+YOU MUST DRAW A COMPLETELY NEW CHARACTER matching the "Appearance" description above, but rendered in the artistic "Style" of the reference image(s).`;
+}
+
+/**
+ * Build style reference instructions for non-character items (locations, scenes, items)
+ */
+function buildItemStyleReferenceInstructions(
+    hasReferences: boolean,
+    referenceCount: number,
+    itemType: "location" | "scene" | "item"
+): string {
+    if (!hasReferences) return "";
+
+    const itemTypeMap = {
+        location: {
+            singular: "location",
+            plural: "locations",
+            exclusion: "location layout, specific architecture, or environment content"
+        },
+        scene: {
+            singular: "scene",
+            plural: "scenes",
+            exclusion: "scene composition, environment layout, specific objects, or scene content"
+        },
+        item: {
+            singular: "item",
+            plural: "items",
+            exclusion: "the item from the reference image(s)"
+        }
+    };
+
+    const typeInfo = itemTypeMap[itemType];
+    const itemText = referenceCount > 1 ? typeInfo.plural : typeInfo.singular;
+
+    return `
+IMPORTANT - STYLE REFERENCE USAGE:
+The provided reference image(s) ${referenceCount > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style).
+DO NOT COPY ${itemType === "item" ? typeInfo.exclusion : `the ${itemText} from the reference image(s)`}.
+YOU MUST DRAW A NEW ${itemType.toUpperCase()} matching the "Description" above, but rendered in the "Style" of the reference image(s).`;
+}
+
+/**
+ * Build scene context section for prompts
+ */
+function buildSceneContextPrompt(sceneContext?: SceneContext | null): string {
+    if (!sceneContext) return "";
+
+    const parts: string[] = [];
+    if (sceneContext.description) parts.push(`Setting: ${sceneContext.description}`);
+    if (sceneContext.location) parts.push(`Location: ${sceneContext.location}`);
+    if (sceneContext.mood) parts.push(`Atmosphere: ${sceneContext.mood}`);
+
+    return parts.length > 0 ? `\n${parts.join("\n")}` : "";
+}
+
+/**
+ * Build style context section for prompts
+ */
+function buildStyleContextPrompt(styleContext?: StyleContext | null): string {
+    if (!styleContext) return "";
+
+    const parts: string[] = [];
+    if (styleContext.toneGuideline) parts.push(`Tone: ${styleContext.toneGuideline}`);
+    if (styleContext.lightingStyle) parts.push(`Lighting: ${styleContext.lightingStyle}`);
+
+    if (styleContext.colorPalette) {
+        const colorDesc = styleContext.colorPalette.name
+            ? `${styleContext.colorPalette.name} color palette (${styleContext.colorPalette.hex?.join(", ") || ""})`
+            : styleContext.colorPalette.hex?.length
+                ? `Color palette: ${styleContext.colorPalette.hex.join(", ")}`
+                : null;
+        if (colorDesc) parts.push(`Color Grade: ${colorDesc}`);
+    }
+
+    if (styleContext.textureStyle) parts.push(`Texture/Film: ${styleContext.textureStyle}`);
+
+    if (styleContext.cinematicStyle) {
+        const cinematicPrompt = getCinematicStylePrompt(styleContext.cinematicStyle);
+        if (cinematicPrompt) parts.push(`Camera Language: ${cinematicPrompt}`);
+    }
+
+    return parts.length > 0 ? `\n\n${parts.join("\n")}` : "";
+}
+
+/**
+ * Build character context hints based on character description
+ */
+function buildCharacterContextHints(characterDescription: string): string {
+    const hints: string[] = [];
+
+    if (characterDescription.includes('Profession:')) {
+        hints.push("Character Context: Consider the character's profession when depicting their appearance, posture, and any relevant props or accessories.");
+    }
+    if (characterDescription.includes('Story role:')) {
+        hints.push("Narrative Context: The character's story role should influence their visual presence and expression in the scene.");
+    }
+    if (characterDescription.includes('Personality:')) {
+        hints.push("Personality Expression: Reflect the character's personality in their facial expression, body language, and overall demeanor.");
+    }
+
+    return hints.length > 0 ? `\n\n${hints.join("\n")}` : "";
+}
+
+/**
+ * Build item contexts section for prompts
+ */
+function buildItemContextsPrompt(itemContexts?: Array<{ name: string; description: string }> | null): string {
+    if (!itemContexts || itemContexts.length === 0) return "";
+
+    let prompt = `\n\n[ITEM/PROP EMPHASIS]:`;
+    itemContexts.forEach((item) => {
+        prompt += `\n- Prop Name: ${item.name}`;
+        prompt += `\n  Description: ${item.description}`;
+        prompt += `\n  Requirement: This item MUST appear in the panel and match the description.`;
+    });
+
+    return prompt;
+}
+
+/**
+ * Build negative constraints section for prompts
+ */
+function buildNegativeConstraintsPrompt(
+    globalNegativePrompt: string | null,
+    style?: { positive: string; negative: string } | null,
+    promptConstraints?: PromptConstraints | null,
+    characterConstraints?: CharacterConstraints | null
+): string {
+    const negativeConstraints = [
+        globalNegativePrompt,
+        style?.negative,
+        ...(promptConstraints?.negative || []),
+        ...(characterConstraints?.exclude || []),
+    ].filter(Boolean);
+
+    return negativeConstraints.length > 0 ? `\nAVOID: ${negativeConstraints.join(", ")}` : "";
+}
+
+/**
+ * Build dry run inputs object with reference images
+ */
+function buildDryRunInputs(
+    aspectRatio: string,
+    referenceImages?: Array<{ data: string; mimeType?: string; label?: string }> | null,
+    additionalInputs?: Record<string, string | number>
+): Record<string, string | number> {
+    const inputs: Record<string, string | number> = {
+        aspectRatio,
+        ...additionalInputs
+    };
+
+    if (referenceImages && referenceImages.length > 0) {
+        referenceImages.forEach((refImg, idx) => {
+            const key = refImg.label || `referenceImage_${idx}`;
+            inputs[key] = refImg.data;
+        });
+    }
+
+    return inputs;
+}
+
+/**
+ * Get target model with high fidelity override support
+ */
+function getTargetModelWithHighFidelity(
+    imageGenModel?: string,
+    highFidelityOptions?: HighFidelityOptions | null
+): string {
+    let targetModel = getTargetModel(imageGenModel);
+
+    if (highFidelityOptions?.enabled) {
+        const hifiModel = getEffectiveModel("high_fidelity_image_generation", "high_fidelity_image");
+        if (hifiModel) {
+            targetModel = hifiModel;
+        }
+    }
+
     return targetModel;
 }
 
+/**
+ * Build assemble payload input from panel generation parameters
+ */
+function buildAssemblePayloadInput(
+    currentAction: string,
+    currentCharDesc: string,
+    currentDialogue: string | null,
+    currentNarration: string | null,
+    currentGlobalNegativePrompt: string | null,
+    currentPromptConstraints: PromptConstraints | null,
+    params: {
+        emotion: string | null;
+        cameraType: string | null;
+        cameraAngle: string | null;
+        charactersOnScreen?: string[] | null;
+        characterConstraints?: CharacterConstraints | null;
+        actionSemantic?: {
+            category: string;
+            phase: string;
+            intensity: string;
+            camera: string;
+            fx_profile: string;
+        } | null;
+        styleContext?: StyleContext;
+        retryAttempt?: number;
+        referenceImageData?: string;
+        sceneReferenceImageData?: string;
+        previousPanelData?: string;
+        sceneContext?: SceneContext | null;
+        itemContexts?: Array<{
+            name: string;
+            description: string;
+            referenceImage?: string;
+        }> | null;
+        panelCinematicPrompt: string | null;
+        allCharacterRefs?: CharacterReferenceInput[] | null;
+        imageGenModel?: string;
+    }
+): AssemblePayloadInput {
+    return {
+        action: currentAction,
+        emotion: params.emotion,
+        cameraType: params.cameraType,
+        cameraAngle: params.cameraAngle,
+        dialogue: currentDialogue,
+        characterDescription: currentCharDesc,
+        narration: currentNarration,
+        charactersOnScreen: params.charactersOnScreen || null,
+        characterConstraints: params.characterConstraints || null,
+        promptConstraints: currentPromptConstraints,
+        actionSemantic: params.actionSemantic,
+        styleContext: params.styleContext,
+        retryAttempt: params.retryAttempt,
+        globalNegativePrompt: currentGlobalNegativePrompt,
+        referenceImageData: params.referenceImageData,
+        sceneReferenceImageData: params.sceneReferenceImageData,
+        previousPanelData: params.previousPanelData,
+        sceneContext: params.sceneContext,
+        itemContexts: params.itemContexts,
+        panelCinematicPrompt: params.panelCinematicPrompt,
+        allCharacterRefs: params.allCharacterRefs || null,
+        imageGenModel: params.imageGenModel
+    };
+}
+
+/**
+ * Generate panel cinematic prompt from parameters
+ */
+async function generatePanelCinematicPrompt(
+    panelCinematicParams?: {
+        timeOfDay?: string | null;
+        focalLength?: string | null;
+        depthOfField?: string | null;
+    } | null
+): Promise<string | null> {
+    if (!panelCinematicParams) return null;
+
+    const { getPanelCinematicPrompt } = await import('@/types/cinematic');
+    return getPanelCinematicPrompt({
+        timeOfDay: (panelCinematicParams.timeOfDay ?? undefined) as Parameters<typeof getPanelCinematicPrompt>[0]['timeOfDay'],
+        focalLength: (panelCinematicParams.focalLength ?? undefined) as Parameters<typeof getPanelCinematicPrompt>[0]['focalLength'],
+        depthOfField: (panelCinematicParams.depthOfField ?? undefined) as Parameters<typeof getPanelCinematicPrompt>[0]['depthOfField']
+    });
+}
+
+/**
+ * Sanitize panel generation inputs
+ */
+async function sanitizePanelInputs(
+    action: string,
+    characterDescription: string,
+    dialogue: string | null | undefined,
+    narration: string | null | undefined,
+    episodeConfig?: EpisodeSanitizationConfig | null,
+    seriesConfig?: SeriesSanitizationConfig | null
+): Promise<{
+    action: string;
+    characterDescription: string;
+    dialogue: string | null;
+    narration: string | null;
+}> {
+    const [safeAction, safeCharDesc, safeDialogue, safeNarration] = await Promise.all([
+        sanitizeGenerationText(action, episodeConfig, seriesConfig),
+        sanitizeGenerationText(characterDescription, episodeConfig, seriesConfig),
+        dialogue ? sanitizeGenerationText(dialogue, episodeConfig, seriesConfig) : Promise.resolve(null),
+        narration ? sanitizeGenerationText(narration, episodeConfig, seriesConfig) : Promise.resolve(null)
+    ]);
+
+    return {
+        action: safeAction || action,
+        characterDescription: safeCharDesc || characterDescription,
+        dialogue: safeDialogue || dialogue || null,
+        narration: safeNarration || narration || null
+    };
+}
+
+/**
+ * Sanitize inputs for retry after sensitive content error
+ */
+async function sanitizeInputsForRetry(
+    action: string,
+    characterDescription: string,
+    dialogue: string | null | undefined,
+    narration: string | null | undefined,
+    globalNegativePrompt: string | null | undefined,
+    promptConstraints: PromptConstraints | null | undefined,
+    episodeConfig?: EpisodeSanitizationConfig | null,
+    seriesConfig?: SeriesSanitizationConfig | null
+): Promise<{
+    action: string;
+    characterDescription: string;
+    dialogue: string | null;
+    narration: string | null;
+    globalNegativePrompt: string | null;
+    promptConstraints: PromptConstraints | null;
+}> {
+    const [rsAction, rsCharDesc, rsDialogue, rsNarration, rsGlobalNegative] = await Promise.all([
+        sanitizeGenerationText(action, episodeConfig, seriesConfig),
+        sanitizeGenerationText(characterDescription, episodeConfig, seriesConfig),
+        dialogue ? sanitizeGenerationText(dialogue, episodeConfig, seriesConfig) : Promise.resolve(null),
+        narration ? sanitizeGenerationText(narration, episodeConfig, seriesConfig) : Promise.resolve(null),
+        globalNegativePrompt ? sanitizeGenerationText(globalNegativePrompt, episodeConfig, seriesConfig) : Promise.resolve(null)
+    ]);
+
+    const retrySanitizedConstraints = promptConstraints
+        ? await sanitizePromptConstraints(promptConstraints, episodeConfig, seriesConfig)
+        : null;
+
+    return {
+        action: rsAction || action,
+        characterDescription: rsCharDesc || characterDescription,
+        dialogue: rsDialogue || dialogue || null,
+        narration: rsNarration || narration || null,
+        globalNegativePrompt: rsGlobalNegative || globalNegativePrompt || null,
+        promptConstraints: retrySanitizedConstraints
+    };
+}
+
+/**
+ * Wrapper for image generation with audit logging and timing
+ */
+async function generateImageWithAudit<T extends { prompt: string }>(
+    generationFn: () => Promise<T>,
+    options: {
+        episodeId?: string;
+        action: string;
+        model: string;
+        additionalMetadata?: Record<string, unknown>;
+    }
+): Promise<T> {
+    const startTime = Date.now();
+    const result = await generationFn();
+    const durationMs = Date.now() - startTime;
+
+    await logImageAudit(
+        options.episodeId,
+        options.action,
+        result.prompt,
+        "Image generated",
+        {
+            model: options.model,
+            durationMs,
+            ...options.additionalMetadata
+        }
+    );
+
+    return result;
+}
 
 export async function generateReferenceImage(
     characterName: string,
@@ -65,119 +519,101 @@ export async function generateReferenceImage(
     clothing: string,
     colors: string,
     styleContext: StyleContext,
-    styleReferenceImages?: string[], // Changed to array to support multiple reference images
+    styleReferenceImages?: string[],
     imageGenModel?: string,
     improvementNote?: string,
     episodeId?: string
 ): Promise<ImageGenerationResult> {
     const style = await composeStylePrompt(styleContext);
+    
     // Merge improvement note into appearance if provided
     const finalAppearance = improvementNote
         ? `${appearance}。改进要求：${improvementNote}`
         : appearance;
-    const safeAppearance = (await sanitizeGenerationText(finalAppearance)) || finalAppearance;
-    const safeClothing = (await sanitizeGenerationText(clothing)) || clothing;
-    const safeColors = (await sanitizeGenerationText(colors)) || colors;
-    let prompt = `Create a character reference sheet.
-Name: ${characterName}
-Appearance: ${safeAppearance}
-Clothing: ${safeClothing}
-Colors: ${safeColors}
 
-Style: ${style.positive}.
-Avoid: ${style.negative}.
+    // Sanitize inputs in parallel
+    const sanitized = await sanitizeTexts([
+        { value: finalAppearance, key: "appearance" },
+        { value: clothing, key: "clothing" },
+        { value: colors, key: "colors" }
+    ]);
 
-NEGATIVE PROMPT / RESTRICTIONS:
-- ${getStrictNegativePrompt()}
-- ${getStrictNoTextInstruction()}
-
-Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
+    const safeAppearance = sanitized.appearance || finalAppearance;
+    const safeClothing = sanitized.clothing || clothing;
+    const safeColors = sanitized.colors || colors;
 
     // Get style reference configuration
     const styleRefConfig = getAIConfig().image_generation.style_reference;
     const maxImages = styleRefConfig?.max_images_for_character ?? styleReferenceImages?.length ?? 0;
     const featureExclusion = styleRefConfig?.feature_exclusion ?? true;
-    const strength = styleRefConfig?.strength ?? "light";
+    const strength = (styleRefConfig?.strength ?? "light") as "light" | "medium" | "strong";
 
-    // Limit reference images if configured
-    const effectiveStyleRefImages = styleReferenceImages && styleReferenceImages.length > 0
-        ? styleReferenceImages.slice(0, maxImages)
-        : undefined;
+    // Prepare reference images
+    const referenceImages = prepareStyleReferenceImages(styleReferenceImages, maxImages);
+    const hasReferences = referenceImages && referenceImages.length > 0;
 
-    if (effectiveStyleRefImages && effectiveStyleRefImages.length > 0) {
-        // Build strength-based instruction
-        const strengthInstructions = {
-            light: "Use the reference image(s) ONLY as a subtle artistic style guide. Minimize visual influence.",
-            medium: "Use the reference image(s) for artistic style reference. Maintain clear separation from reference character features.",
-            strong: "Use the reference image(s) for artistic style reference, but strictly avoid copying any character features."
-        };
-        const strengthInstruction = strengthInstructions[strength] || strengthInstructions.light;
-
-        // Build feature exclusion instructions
-        const featureExclusionText = featureExclusion
-            ? `
-CRITICAL - FEATURE EXCLUSION:
-- DO NOT copy ANY physical features from the reference image(s): horns, antlers, wings, tails, special hairstyles, facial features, body proportions, accessories, clothing details, or any visual elements.
-- DO NOT copy the character's appearance, gender, age, species, or any identifying characteristics.
-- ONLY reference artistic techniques: line weight, coloring method, shading style, rendering approach.
-- The character MUST be created entirely from the "Appearance" description above, using ONLY the artistic style from the reference image(s).`
-            : "";
-
-        prompt = `Create a character reference sheet.
+    // Build prompt
+    let prompt = `Create a character reference sheet.
 Name: ${characterName}
 Appearance: ${safeAppearance}
 Clothing: ${safeClothing}
-Colors: ${safeColors}
+Colors: ${safeColors}`;
 
-IMPORTANT - STYLE REFERENCE USAGE:
-The provided reference image(s) ${effectiveStyleRefImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style, rendering technique).
-${strengthInstruction}
-${featureExclusionText}
-
-YOU MUST DRAW A COMPLETELY NEW CHARACTER matching the "Appearance" description above, but rendered in the artistic "Style" of the reference image(s).
+    if (hasReferences && referenceImages) {
+        prompt += buildStyleReferenceInstructions(
+            true,
+            referenceImages.length,
+            strength,
+            featureExclusion
+        );
+        prompt += `
 
 Style: ${style.positive}.
 Avoid: ${style.negative}.
 
 NEGATIVE PROMPT / RESTRICTIONS:
-- ${getStrictNegativePrompt()}
-- ${getStyleReferenceExclusionPrompt()}
+- ${buildBaseNegativePrompt(true)}
 - DO NOT include any text, names, or labels from the reference image(s).
 - DO NOT make the character look like the reference character(s).
 - DO NOT copy horns, antlers, wings, tails, or any decorative features from the reference image(s).
-- NO watermarks, NO signature.
-- ${getStrictNoTextInstruction()}
+- NO watermarks, NO signature.`;
+    } else {
+        prompt += `
 
-Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
+Style: ${style.positive}.
+Avoid: ${style.negative}.
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- ${buildBaseNegativePrompt()}`;
     }
 
-    const referenceImages = effectiveStyleRefImages && effectiveStyleRefImages.length > 0
-        ? effectiveStyleRefImages.map((img, idx) => ({
-            data: img,
-            mimeType: "image/png",
-            label: `style_ref_${idx}`
-        }))
-        : undefined;
+    prompt += `
+
+Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
 
     const targetModel = getTargetModel(imageGenModel);
-    const startTime = Date.now();
 
-    const result = await unifiedAI.models.generateImage({
-        prompt,
-        referenceImages,
-        usageContext: "character_reference",
-        modelOverride: targetModel
-        // Note: aspectRatio not specified - adapter will use model defaults
-        // Character references are typically square by default
-    });
+    return generateImageWithAudit(
+        async () => {
+            const result = await unifiedAI.models.generateImage({
+                prompt,
+                referenceImages,
+                usageContext: "character_reference",
+                modelOverride: targetModel
+            });
 
-    const res = {
-        imageData: result.imageData,
-        mimeType: result.mimeType,
-        prompt,
-    };
-    await logImageAudit(episodeId, "generate_character_ref", prompt, "Image generated", { model: targetModel, durationMs: Date.now() - startTime });
-    return res;
+            return {
+                imageData: result.imageData,
+                mimeType: result.mimeType,
+                prompt,
+            };
+        },
+        {
+            episodeId,
+            action: "generate_character_ref",
+            model: targetModel
+        }
+    );
 }
 
 /**
@@ -200,34 +636,39 @@ export async function editReferenceImage(
     let finalPrompt = safeInstruction;
     if (styleContext) {
         const style = await composeStylePrompt(styleContext);
-        // Strengthened prompt for consistency
         finalPrompt = `保持原图人物、构图和细节完全不变，仅执行以下修改：${safeInstruction}。
 注意：这是对现有图片的局部修改，不要重绘整个图片。
 风格上下文：${style.positive}`;
     } else {
-        // Even without style context, we want consistency
         finalPrompt = `保持原图人物、构图和细节完全不变，仅执行以下修改：${safeInstruction}。
 注意：这是对现有图片的局部修改，不要重绘整个图片。`;
     }
 
     console.log(`[editReferenceImage] Editing with instruction: "${finalPrompt}"`);
 
-    const startTime = Date.now();
-    const result = await unifiedAI.models.editImage({
-        sourceImage: sourceImageData,
-        prompt: finalPrompt,
-        modelOverride: targetModel,
-        size: "adaptive",
-        guidanceScale: 5.5
-    });
+    return generateImageWithAudit(
+        async () => {
+            const result = await unifiedAI.models.editImage({
+                sourceImage: sourceImageData,
+                prompt: finalPrompt,
+                modelOverride: targetModel,
+                size: "adaptive",
+                guidanceScale: 5.5
+            });
 
-    const res = {
-        imageData: result.imageData,
-        mimeType: result.mimeType,
-        prompt: finalPrompt,
-    };
-    await logImageAudit(episodeId, "edit_character_ref", finalPrompt, "Image edited", { model: targetModel, editInstruction, durationMs: Date.now() - startTime });
-    return res;
+            return {
+                imageData: result.imageData,
+                mimeType: result.mimeType,
+                prompt: finalPrompt,
+            };
+        },
+        {
+            episodeId,
+            action: "edit_character_ref",
+            model: targetModel,
+            additionalMetadata: { editInstruction }
+        }
+    );
 }
 
 export async function generateLocationImage(
@@ -239,14 +680,28 @@ export async function generateLocationImage(
     imageGenModel?: string,
     aspectRatio?: string,
     episodeId?: string,
-    styleReferenceImages?: string[] // Added: support for multiple style reference images
+    styleReferenceImages?: string[]
 ): Promise<ImageGenerationResult> {
     const style = styleContext ? await composeStylePrompt(styleContext) : null;
-    const safeName = (await sanitizeGenerationText(locationName)) || locationName;
-    const safeDescription = (await sanitizeGenerationText(description)) || description;
-    const safeSetting = (await sanitizeGenerationText(setting)) || setting;
-    const safeMood = (await sanitizeGenerationText(mood)) || mood;
+    
+    // Sanitize inputs in parallel
+    const sanitized = await sanitizeTexts([
+        { value: locationName, key: "name" },
+        { value: description, key: "description" },
+        { value: setting, key: "setting" },
+        { value: mood, key: "mood" }
+    ]);
 
+    const safeName = sanitized.name || locationName;
+    const safeDescription = sanitized.description || description;
+    const safeSetting = sanitized.setting || setting;
+    const safeMood = sanitized.mood || mood;
+
+    // Prepare reference images
+    const referenceImages = prepareStyleReferenceImages(styleReferenceImages);
+    const hasReferences = referenceImages && referenceImages.length > 0;
+
+    // Build prompt
     let prompt = `Create a background/environment illustration for a location.
 
 Location name: ${safeName}`;
@@ -255,8 +710,9 @@ Location name: ${safeName}`;
     if (safeSetting) prompt += `\nLocation type/Setting: ${safeSetting}`;
     if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
 
-    if (styleReferenceImages && styleReferenceImages.length > 0) {
-        prompt += `\n\nSTYLE REFERENCE GUIDELINES:\nThe provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ARTISTIC STYLE REFERENCE ONLY.\nExtract and apply: line weight, coloring technique, shading method, texture style, lighting approach.\nDO NOT copy: location layout, specific architecture, or environment content.\nCreate a completely new location matching the description above, but rendered in the visual style of the reference(s).`;
+    if (hasReferences && referenceImages) {
+        prompt += buildItemStyleReferenceInstructions(true, referenceImages.length, "location");
+        prompt += `\nExtract and apply: line weight, coloring technique, shading method, texture style, lighting approach.`;
     }
 
     if (style) {
@@ -274,38 +730,34 @@ Requirements:
 - This location may be reused across multiple scenes, so create a versatile and consistent visual reference
 
 NEGATIVE PROMPT / RESTRICTIONS:
-${styleReferenceImages && styleReferenceImages.length > 0 ? "- DO NOT copy location layout, architecture, or environment content from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference location - only use its artistic style\n" : ""}- ${getStrictNegativePrompt()}
-- NO signs, NO labels
-- ${getStrictNoTextInstruction()}`;
+${hasReferences ? "- DO NOT copy location layout, architecture, or environment content from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference location - only use its artistic style\n" : ""}- ${buildBaseNegativePrompt()}
+- NO signs, NO labels`;
 
     const targetAspectRatio = aspectRatio || getAIConfig().image_generation.default_aspect_ratio;
     const targetModel = getTargetModel(imageGenModel);
-    const startTime = Date.now();
 
-    // Prepare reference images array
-    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
-        ? styleReferenceImages.map((img, idx) => ({
-            data: img,
-            mimeType: "image/png",
-            label: `style_ref_${idx}`
-        }))
-        : undefined;
+    return generateImageWithAudit(
+        async () => {
+            const result = await unifiedAI.models.generateImage({
+                prompt,
+                referenceImages,
+                usageContext: "location_reference",
+                modelOverride: targetModel,
+                aspectRatio: targetAspectRatio
+            });
 
-    const result = await unifiedAI.models.generateImage({
-        prompt,
-        referenceImages,
-        usageContext: "location_reference",
-        modelOverride: targetModel,
-        aspectRatio: targetAspectRatio
-    });
-
-    const res = {
-        imageData: result.imageData,
-        mimeType: result.mimeType,
-        prompt,
-    };
-    await logImageAudit(episodeId, "generate_location_ref", prompt, "Image generated", { model: targetModel, durationMs: Date.now() - startTime });
-    return res;
+            return {
+                imageData: result.imageData,
+                mimeType: result.mimeType,
+                prompt,
+            };
+        },
+        {
+            episodeId,
+            action: "generate_location_ref",
+            model: targetModel
+        }
+    );
 }
 
 export async function generateSceneImage(
@@ -316,12 +768,26 @@ export async function generateSceneImage(
     imageGenModel?: string,
     aspectRatio?: string,
     episodeId?: string,
-    styleReferenceImages?: string[] // Added: support for multiple style reference images
+    styleReferenceImages?: string[]
 ): Promise<ImageGenerationResult> {
     const style = styleContext ? await composeStylePrompt(styleContext) : null;
-    const safeDescription = (await sanitizeGenerationText(description)) || description;
-    const safeSetting = (await sanitizeGenerationText(setting)) || setting;
-    const safeMood = (await sanitizeGenerationText(mood)) || mood;
+    
+    // Sanitize inputs in parallel
+    const sanitized = await sanitizeTexts([
+        { value: description, key: "description" },
+        { value: setting, key: "setting" },
+        { value: mood, key: "mood" }
+    ]);
+
+    const safeDescription = sanitized.description || description;
+    const safeSetting = sanitized.setting || setting;
+    const safeMood = sanitized.mood || mood;
+
+    // Prepare reference images
+    const referenceImages = prepareStyleReferenceImages(styleReferenceImages);
+    const hasReferences = referenceImages && referenceImages.length > 0;
+
+    // Build prompt
     let prompt = `Create a background/environment illustration for a scene.
 
 Scene description: ${safeDescription}`;
@@ -329,18 +795,16 @@ Scene description: ${safeDescription}`;
     if (safeSetting) prompt += `\nLocation: ${safeSetting}`;
     if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
 
-    if (styleReferenceImages && styleReferenceImages.length > 0) {
-        prompt += `\n\nSTYLE REFERENCE GUIDELINES:
-The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ARTISTIC STYLE REFERENCE ONLY.
-Extract and apply: line weight, coloring technique, shading method, texture style, lighting approach.
-DO NOT copy: scene composition, environment layout, specific objects, or scene content.
-Create a completely new scene matching the description above, but rendered in the visual style of the reference(s).`;
+    if (hasReferences && referenceImages) {
+        prompt += buildItemStyleReferenceInstructions(true, referenceImages.length, "scene");
+        prompt += `\nExtract and apply: line weight, coloring technique, shading method, texture style, lighting approach.`;
     }
 
     if (style) {
         prompt += `\n\nStyle: ${style.positive}.
 Avoid: ${style.negative}.`;
     }
+
     prompt += `
   
 Requirements:
@@ -350,38 +814,40 @@ Requirements:
 - Professional quality background art suitable for story panels
 
 NEGATIVE PROMPT / RESTRICTIONS:
-${styleReferenceImages && styleReferenceImages.length > 0 ? "- DO NOT copy scene content, composition, or layout from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference scene - only use its artistic style\n" : ""}- ${getStrictNegativePrompt()}
-- NO signs, NO labels
-- ${getStrictNoTextInstruction()}`;
+${hasReferences ? "- DO NOT copy scene content, composition, or layout from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference scene - only use its artistic style\n" : ""}- ${buildBaseNegativePrompt()}
+- NO signs, NO labels`;
 
     const targetAspectRatio = aspectRatio || getAIConfig().image_generation.default_aspect_ratio;
     const targetModel = getTargetModel(imageGenModel);
-    const startTime = Date.now();
 
-    // Prepare reference images array
-    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
-        ? styleReferenceImages.map((img, idx) => ({
-            data: img,
-            mimeType: "image/png",
-            label: `style_ref_${idx}`
-        }))
-        : undefined;
+    const finalPrompt = style ? `${safeDescription}, ${style.positive} --ar ${aspectRatio || "16:9"}` : safeDescription;
 
-    const result = await unifiedAI.models.generateImage({
-        prompt,
-        referenceImages,
-        usageContext: "scene_reference",
-        modelOverride: targetModel,
-        aspectRatio: targetAspectRatio
-    });
+    return generateImageWithAudit(
+        async () => {
+            const result = await unifiedAI.models.generateImage({
+                prompt,
+                referenceImages,
+                usageContext: "scene_reference",
+                modelOverride: targetModel,
+                aspectRatio: targetAspectRatio
+            });
 
-    const res = {
-        imageData: result.imageData,
-        mimeType: result.mimeType,
-        prompt: style ? `${safeDescription}, ${style.positive} --ar ${aspectRatio || "16:9"}` : safeDescription,
-    };
-    await logImageAudit(episodeId, "generate_scene", res.prompt, "Image generated", { model: targetModel, durationMs: Date.now() - startTime, setting: setting || "none", mood: mood || "none" });
-    return res;
+            return {
+                imageData: result.imageData,
+                mimeType: result.mimeType,
+                prompt: finalPrompt,
+            };
+        },
+        {
+            episodeId,
+            action: "generate_scene",
+            model: targetModel,
+            additionalMetadata: {
+                setting: setting || "none",
+                mood: mood || "none"
+            }
+        }
+    );
 }
 
 function strengthenPrompt(basePrompt: string, characterDescription: string, attempt: number): string {
@@ -420,7 +886,6 @@ export interface HighFidelityOptions {
     enabled: boolean;
     resolution?: "1K" | "2K" | "4K";
 }
-
 
 export interface SceneContext {
     description?: string | null;
@@ -501,7 +966,8 @@ export async function assembleGenerationPayload(input: AssemblePayloadInput): Pr
     let finalPrompt = prompt;
 
     // 1. Character References
-    if (input.charactersOnScreen && input.charactersOnScreen.length > 0) {
+    if (input.charactersOnScreen && input.charactersOnScreen.length > 0 && input.allCharacterRefs) {
+        // Modern multi-character API
         const effectiveCamera = input.actionSemantic?.camera || input.cameraType;
         const selectedRefs = selectCharacterReferenceImages(
             input.allCharacterRefs,
@@ -514,11 +980,9 @@ export async function assembleGenerationPayload(input: AssemblePayloadInput): Pr
         if (selectedRefs.promptSuffix) {
             finalPrompt += selectedRefs.promptSuffix;
         }
-    } else {
-        // Fallback: Legacy/Single Main Character flow
-        if (input.referenceImageData) {
-            images.push({ data: input.referenceImageData, mimeType: "image/png", label: "ref_main" });
-        }
+    } else if (input.referenceImageData) {
+        // Legacy single character API - maintained for CLI compatibility
+        images.push({ data: input.referenceImageData, mimeType: "image/png", label: "ref_main" });
     }
 
     // 2. Scene Reference
@@ -545,19 +1009,6 @@ export async function assembleGenerationPayload(input: AssemblePayloadInput): Pr
         referenceImages: images
     };
 }
-
-// Helper to make style synchronous if possible, or just build the object manually since composeStylePrompt is async
-// Actually `composeStylePrompt` simply formats strings. Let's check `buildPanelPrompt` signature.
-// `buildPanelPrompt` takes `style: { positive: string; negative: string } | null`.
-// We should accept the composed style or perform the composition before calling this.
-// To avoid changing async signature of this helper too much or making it async, let's assume the caller passes the resolved style object OR we make this async.
-// Given `preparePanelGenerationContext` and `generatePanelImage` are async, making this async is fine.
-// BUT `buildPanelPrompt` expects the style object, not context.
-// Let's change `assembleGenerationPayload` to be async or take the composed style.
-// Since `composeStylePrompt` is imported, let's check if it does any heavy lifting. It calls `getStylePreset` etc. which might be async if dynamic imports used (checked before: it is async).
-// So `assembleGenerationPayload` should be async.
-
-// Re-defining with async
 
 /**
  * Detect lighting conditions from scene description text
@@ -749,17 +1200,10 @@ export async function buildPanelPrompt(
 Scene: ${action}
 Character: ${characterDescription}`;
 
-    // Inject Scene Context (Environment/Atmosphere)
-    if (sceneContext?.description) {
-        prompt += `\nSetting: ${sceneContext.description}`;
-    }
-    if (sceneContext?.location) {
-        prompt += `\nLocation: ${sceneContext.location}`;
-    }
-    if (sceneContext?.mood) {
-        prompt += `\nAtmosphere: ${sceneContext.mood}`;
-    }
+    // Add scene context
+    prompt += buildSceneContextPrompt(sceneContext);
 
+    // Add character constraints
     if (charactersOnScreen && charactersOnScreen.length > 0) {
         prompt += `\nCharacters on screen: ${charactersOnScreen.join(", ")}`;
     }
@@ -777,12 +1221,14 @@ Character: ${characterDescription}`;
     const cameraPrompt = calculateCameraPrompt(actionSemantic, cameraType, cameraAngle);
     if (cameraPrompt) prompt += `\n${cameraPrompt}`;
 
+    // Add dialogue or narration
     if (narration) {
         prompt += `\nStory Context (VISUAL REFERENCE ONLY): ${narration}\n(Note: This is for atmosphere. DO NOT render text/caption.)`;
     } else if (dialogue) {
         prompt += `\nCharacter Acting Context: The character is saying lines implying "${dialogue}"\n(Instruction: Depict the appropriate facial expression and body language matching this line. DO NOT generate speech bubbles or text.)`;
     }
 
+    // Add action semantic
     if (actionSemantic) {
         prompt += `\n\nAction Emphasis:
 - Action category: ${actionSemantic.category}
@@ -790,56 +1236,16 @@ Character: ${characterDescription}`;
 - Dynamic composition: Emphasize movement and impact`;
     }
 
-    if (characterDescription.includes('Profession:')) {
-        prompt += `\n\nCharacter Context: Consider the character's profession when depicting their appearance, posture, and any relevant props or accessories.`;
-    }
-    if (characterDescription.includes('Story role:')) {
-        prompt += `\n\nNarrative Context: The character's story role should influence their visual presence and expression in the scene.`;
-    }
-    if (characterDescription.includes('Personality:')) {
-        prompt += `\n\nPersonality Expression: Reflect the character's personality in their facial expression, body language, and overall demeanor.`;
-    }
+    // Add character context hints
+    prompt += buildCharacterContextHints(characterDescription);
 
-    if (itemContexts && itemContexts.length > 0) {
-        prompt += `\n\n[ITEM/PROP EMPHASIS]:`;
-        itemContexts.forEach((item) => {
-            prompt += `\n- Prop Name: ${item.name}`;
-            prompt += `\n  Description: ${item.description}`;
-            prompt += `\n  Requirement: This item MUST appear in the panel and match the description.`;
-        });
-    }
+    // Add item contexts
+    prompt += buildItemContextsPrompt(itemContexts);
 
-    // Explicitly add visual style parameters if available
-    if (styleContext?.toneGuideline) {
-        prompt += `\n\nTone: ${styleContext.toneGuideline}`;
-    }
+    // Add style context
+    prompt += buildStyleContextPrompt(styleContext);
 
-    if (styleContext?.lightingStyle) {
-        prompt += `\nLighting: ${styleContext.lightingStyle}`;
-    }
-
-    if (styleContext?.colorPalette) {
-        const colorDesc = styleContext.colorPalette.name
-            ? `${styleContext.colorPalette.name} color palette (${styleContext.colorPalette.hex?.join(", ") || ""})`
-            : styleContext.colorPalette.hex?.length
-                ? `Color palette: ${styleContext.colorPalette.hex.join(", ")}`
-                : null;
-        if (colorDesc) {
-            prompt += `\nColor Grade: ${colorDesc}`;
-        }
-    }
-
-    if (styleContext?.textureStyle) {
-        prompt += `\nTexture/Film: ${styleContext.textureStyle}`;
-    }
-
-    if (styleContext?.cinematicStyle) {
-        const cinematicPrompt = getCinematicStylePrompt(styleContext.cinematicStyle);
-        if (cinematicPrompt) {
-            prompt += `\nCamera Language: ${cinematicPrompt}`;
-        }
-    }
-
+    // Add style
     if (style) {
         prompt += `\n\nStyle: ${style.positive}.
 Avoid: ${style.negative}.`;
@@ -858,21 +1264,14 @@ Avoid: ${style.negative}.`;
         prompt += `\nIMPORTANT: Use the provided scene reference image for the background/environment. Adapt the angle/perspective as needed for the shot, but keep the architectural/environmental details consistent.`;
     }
 
+    // Add negative prompt section
     prompt += `\n\nNEGATIVE PROMPT / RESTRICTIONS:
-- ${getStrictNegativePrompt()}
-- ${getStrictNoTextInstruction()}`;
+- ${buildBaseNegativePrompt()}`;
 
-    const negativeConstraints = [
-        globalNegativePrompt,
-        style?.negative,
-        ...(promptConstraints?.negative || []),
-        ...(characterConstraints?.exclude || []),
-    ].filter(Boolean);
+    // Add negative constraints
+    prompt += buildNegativeConstraintsPrompt(globalNegativePrompt, style, promptConstraints, characterConstraints);
 
-    if (negativeConstraints.length > 0) {
-        prompt += `\nAVOID: ${negativeConstraints.join(", ")}`;
-    }
-
+    // Strengthen prompt on retry
     if (retryAttempt && retryAttempt > 1) {
         prompt = strengthenPrompt(prompt, characterDescription, retryAttempt);
     }
@@ -899,7 +1298,6 @@ export async function generatePanelImage(
     } | null,
     styleContext?: StyleContext,
     retryAttempt?: number,
-    usePreviousPanel?: boolean,
     aspectRatio?: string,
     narration?: string | null,
     globalNegativePrompt?: string | null,
@@ -931,18 +1329,9 @@ export async function generatePanelImage(
         referenceImages?: Array<{ data: string; mimeType: string; label: string }>;
     }
 ): Promise<ImageGenerationResult> {
-    const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
-    const style = styleContext ? await composeStylePrompt(styleContext) : null;
+    const panelCinematicPrompt = await generatePanelCinematicPrompt(panelCinematicParams);
 
-    // Generate panel-specific cinematic prompt
-    let panelCinematicPrompt: string | null = null;
-    if (panelCinematicParams) {
-        const { getPanelCinematicPrompt } = await import('@/types/cinematic');
-
-        panelCinematicPrompt = getPanelCinematicPrompt(panelCinematicParams as any);
-    }
-
-    // Helper to run generation (removed pre-sanitize, will sanitize on error only)
+    // Helper to run generation
     const executeGeneration = async (
         currentAction: string,
         currentCharDesc: string,
@@ -951,98 +1340,83 @@ export async function generatePanelImage(
         currentGlobalNegativePrompt: string | null,
         currentPromptConstraints: PromptConstraints | null
     ) => {
-        let assembled;
+        let assembled: AssembledPayload;
 
         if (overrides?.prompt) {
             assembled = {
                 prompt: overrides.prompt,
-                referenceImages: overrides?.referenceImages || [] // If custom prompt is provided, we default to custom references or empty if not provided.
-                // However, if only prompt is overridden but references are NOT, should we keep original refs?
-                // Dry run UX suggests we are "editing" so we probably want full control.
-                // If user provides custom references, use them. If they provide ONLY custom prompt,
-                // the dialog logic sends both usually.
-                // Let's fallback to original assembly calculation for references if overrides.referenceImages is undefined, 
-                // BUT usually the caller will pass both if one is customized in a "Run" action from dialog.
-                // For safety: if overrides.referenceImages is defined, use it.
+                referenceImages: overrides?.referenceImages || []
             };
 
-            // If prompt is overridden but references are NOT provided in overrides, checking if we should re-assemble them is tricky without re-running assembly.
-            // But simplest logic: overrides take precedence. If override refs are provided, use them. 
-            // If not provided, we might want to still assemble standard refs? 
-            // Usage pattern in Dry Run Dialog: We will pass BOTH prompt and references from the dialog state.
-
+            // If prompt is overridden but references are not, re-assemble to get standard references
             if (!overrides.referenceImages) {
-                // Fallback: assemble just for references
-                const standardMap = await assembleGenerationPayload({
-                    action: currentAction,
+                const payloadInput = buildAssemblePayloadInput(
+                    currentAction,
+                    currentCharDesc,
+                    currentDialogue,
+                    currentNarration,
+                    currentGlobalNegativePrompt,
+                    currentPromptConstraints,
+                    {
+                        emotion,
+                        cameraType,
+                        cameraAngle,
+                        charactersOnScreen,
+                        characterConstraints,
+                        actionSemantic,
+                        styleContext,
+                        retryAttempt,
+                        referenceImageData,
+                        sceneReferenceImageData,
+                        previousPanelData,
+                        sceneContext,
+                        itemContexts,
+                        panelCinematicPrompt,
+                        allCharacterRefs,
+                        imageGenModel
+                    }
+                );
+                const standardMap = await assembleGenerationPayload(payloadInput);
+                assembled.referenceImages = standardMap.referenceImages;
+            } else {
+                assembled.referenceImages = overrides.referenceImages;
+            }
+        } else {
+            const payloadInput = buildAssemblePayloadInput(
+                currentAction,
+                currentCharDesc,
+                currentDialogue,
+                currentNarration,
+                currentGlobalNegativePrompt,
+                currentPromptConstraints,
+                {
                     emotion,
                     cameraType,
                     cameraAngle,
-                    dialogue: currentDialogue,
-                    characterDescription: currentCharDesc,
-                    narration: currentNarration,
-                    charactersOnScreen: charactersOnScreen || null,
-                    characterConstraints: characterConstraints || null,
-                    promptConstraints: currentPromptConstraints,
+                    charactersOnScreen,
+                    characterConstraints,
                     actionSemantic,
                     styleContext,
                     retryAttempt,
-                    globalNegativePrompt: currentGlobalNegativePrompt,
                     referenceImageData,
                     sceneReferenceImageData,
                     previousPanelData,
                     sceneContext,
                     itemContexts,
                     panelCinematicPrompt,
-                    allCharacterRefs: allCharacterRefs || null,
+                    allCharacterRefs,
                     imageGenModel
-                });
-                assembled.referenceImages = standardMap.referenceImages;
-            } else {
-                assembled.referenceImages = overrides.referenceImages;
-            }
-
-        } else {
-            assembled = await assembleGenerationPayload({
-                action: currentAction,
-                emotion,
-                cameraType,
-                cameraAngle,
-                dialogue: currentDialogue,
-                characterDescription: currentCharDesc,
-                narration: currentNarration,
-                charactersOnScreen: charactersOnScreen || null,
-                characterConstraints: characterConstraints || null,
-                promptConstraints: currentPromptConstraints,
-                actionSemantic,
-                styleContext,
-                retryAttempt,
-                globalNegativePrompt: currentGlobalNegativePrompt,
-                referenceImageData,
-                sceneReferenceImageData,
-                previousPanelData,
-                sceneContext,
-                itemContexts,
-                panelCinematicPrompt,
-                allCharacterRefs: allCharacterRefs || null,
-                imageGenModel
-            });
+                }
+            );
+            assembled = await assembleGenerationPayload(payloadInput);
+            
             // Apply reference override even if prompt is not overridden (unlikely case but possible)
             if (overrides?.referenceImages) {
                 assembled.referenceImages = overrides.referenceImages;
             }
         }
 
-        let targetModel = getTargetModel(imageGenModel);
-
-        if (highFidelityOptions?.enabled) {
-            const hifiModel = getEffectiveModel("high_fidelity_image_generation", "high_fidelity_image");
-            if (hifiModel) {
-                targetModel = hifiModel;
-            }
-        }
-
-        // Determine resolution: highFidelityOptions takes precedence
+        const targetModel = getTargetModelWithHighFidelity(imageGenModel, highFidelityOptions);
         const resolution = highFidelityOptions?.enabled ? highFidelityOptions.resolution : undefined;
 
         const result = await unifiedAI.models.generateImage({
@@ -1069,31 +1443,36 @@ export async function generatePanelImage(
     const { enableLazySanitize, enabled: sanitizeEnabled } = effectiveSanitizeConfig;
 
     // Pre-sanitize if lazy sanitize is disabled AND sanitization is enabled
-    let sanitizedAction = action;
-    let sanitizedCharDesc = characterDescription;
-    let sanitizedDialogue = dialogue;
-    let sanitizedNarration = narration;
-    let sanitizedGlobalNegativePrompt = globalNegativePrompt;
-    let sanitizedConstraints = promptConstraints;
+    let sanitizedInputs = {
+        action,
+        characterDescription,
+        dialogue: dialogue || null,
+        narration: narration || null,
+        globalNegativePrompt: globalNegativePrompt || null,
+        promptConstraints: promptConstraints || null
+    };
 
     if (!enableLazySanitize && sanitizeEnabled) {
         const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
         debug("[generatePanelImage] Pre-sanitizing inputs (enableLazySanitize = false)");
+        
         const [sAction, sCharDesc, sDialogue, sNarration, sGlobalNegative, sConstraints] = await Promise.all([
             sanitizeGenerationText(action, episodeConfig, seriesConfig),
             sanitizeGenerationText(characterDescription, episodeConfig, seriesConfig),
             dialogue ? sanitizeGenerationText(dialogue, episodeConfig, seriesConfig) : Promise.resolve(null),
             narration ? sanitizeGenerationText(narration, episodeConfig, seriesConfig) : Promise.resolve(null),
             globalNegativePrompt ? sanitizeGenerationText(globalNegativePrompt, episodeConfig, seriesConfig) : Promise.resolve(null),
-            promptConstraints ? sanitizePromptConstraints(promptConstraints, episodeConfig, seriesConfig) : Promise.resolve(null),
+            promptConstraints ? sanitizePromptConstraints(promptConstraints, episodeConfig, seriesConfig) : Promise.resolve(null)
         ]);
 
-        sanitizedAction = sAction || action;
-        sanitizedCharDesc = sCharDesc || characterDescription;
-        sanitizedDialogue = sDialogue || dialogue;
-        sanitizedNarration = sNarration || narration;
-        sanitizedGlobalNegativePrompt = sGlobalNegative || globalNegativePrompt;
-        sanitizedConstraints = sConstraints || promptConstraints;
+        sanitizedInputs = {
+            action: sAction || action,
+            characterDescription: sCharDesc || characterDescription,
+            dialogue: sDialogue || dialogue || null,
+            narration: sNarration || narration || null,
+            globalNegativePrompt: sGlobalNegative || globalNegativePrompt || null,
+            promptConstraints: sConstraints || promptConstraints || null
+        };
     }
 
     const targetModel = getTargetModel(imageGenModel);
@@ -1102,12 +1481,12 @@ export async function generatePanelImage(
     try {
         // Use pre-sanitized inputs if lazy sanitize is disabled, otherwise use original inputs
         const result = await executeGeneration(
-            sanitizedAction,
-            sanitizedCharDesc,
-            sanitizedDialogue || null,
-            sanitizedNarration || null,
-            sanitizedGlobalNegativePrompt || null,
-            sanitizedConstraints || null
+            sanitizedInputs.action,
+            sanitizedInputs.characterDescription,
+            sanitizedInputs.dialogue,
+            sanitizedInputs.narration,
+            sanitizedInputs.globalNegativePrompt,
+            sanitizedInputs.promptConstraints
         );
         // Debug logging
         const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
@@ -1131,34 +1510,27 @@ export async function generatePanelImage(
             console.warn("[generatePanelImage] Sensitive content detected. Sanitizing inputs and retrying...");
 
             try {
-                const [rsAction, rsCharDesc, rsDialogue, rsNarration, rsGlobalNegative] = await Promise.all([
-                    sanitizeGenerationText(action, episodeConfig, seriesConfig),
-                    sanitizeGenerationText(characterDescription, episodeConfig, seriesConfig),
-                    dialogue ? sanitizeGenerationText(dialogue, episodeConfig, seriesConfig) : Promise.resolve(null),
-                    narration ? sanitizeGenerationText(narration, episodeConfig, seriesConfig) : Promise.resolve(null),
-                    globalNegativePrompt ? sanitizeGenerationText(globalNegativePrompt, episodeConfig, seriesConfig) : Promise.resolve(null),
-                ]);
+                const sanitized = await sanitizeInputsForRetry(
+                    action,
+                    characterDescription,
+                    dialogue,
+                    narration,
+                    globalNegativePrompt,
+                    promptConstraints,
+                    episodeConfig,
+                    seriesConfig
+                );
 
-                const retrySanitizedAction = rsAction || action;
-                const retrySanitizedCharDesc = rsCharDesc || characterDescription;
-                const retrySanitizedDialogue = rsDialogue || dialogue;
-                const retrySanitizedNarration = rsNarration || narration;
-                const retrySanitizedGlobalNegativePrompt = rsGlobalNegative || globalNegativePrompt;
-
-                // Also sanitize positive prompts if they exist
-                const retrySanitizedConstraints = promptConstraints ? await sanitizePromptConstraints(promptConstraints, episodeConfig, seriesConfig) : null;
-
-                // Also sanitize positive prompts if they exist
                 const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
                 debug("[generatePanelImage] Retrying with sanitized content");
                 const startTime = Date.now();
                 const result = await executeGeneration(
-                    retrySanitizedAction,
-                    retrySanitizedCharDesc,
-                    retrySanitizedDialogue || null,
-                    retrySanitizedNarration || null,
-                    retrySanitizedGlobalNegativePrompt || null,
-                    retrySanitizedConstraints
+                    sanitized.action,
+                    sanitized.characterDescription,
+                    sanitized.dialogue || null,
+                    sanitized.narration || null,
+                    sanitized.globalNegativePrompt || null,
+                    sanitized.promptConstraints
                 );
                 await logImageAudit(episodeId, "generate_panel", result.prompt || "unknown", "Image generated (retry)", { model: targetModel, durationMs: Date.now() - startTime, attempt: retryAttempt, sanitized: true });
                 return result;
@@ -1172,8 +1544,6 @@ export async function generatePanelImage(
         }
         throw error;
     }
-
-
 }
 
 /**
@@ -1221,29 +1591,19 @@ export async function preparePanelGenerationContext(
     const style = styleContext ? await composeStylePrompt(styleContext) : null;
     const targetModel = getTargetModel(imageGenModel);
 
-    // Generate panel-specific cinematic prompt
-    let panelCinematicPrompt: string | null = null;
-    if (panelCinematicParams) {
-        const { getPanelCinematicPrompt } = await import('@/types/cinematic');
+    const panelCinematicPrompt = await generatePanelCinematicPrompt(panelCinematicParams);
 
-        panelCinematicPrompt = getPanelCinematicPrompt(panelCinematicParams as any);
-    }
-
-    // Sanitize inputs (using defaults for Dry Run to be safe, or skip if we assume trusted preview)
-    // For Dry Run, we use "Simple Sanitize" to mimic real flow without heavy retries
-    const safeAction = (await sanitizeGenerationText(action)) || action;
-    const safeCharDesc = (await sanitizeGenerationText(characterDescription)) || characterDescription;
-    const safeDialogue = dialogue ? ((await sanitizeGenerationText(dialogue)) ?? null) : null;
-    const safeNarration = narration ? ((await sanitizeGenerationText(narration)) ?? null) : null;
+    // Sanitize inputs for Dry Run preview
+    const sanitized = await sanitizePanelInputs(action, characterDescription, dialogue, narration);
 
     const assembled = await assembleGenerationPayload({
-        action: safeAction,
+        action: sanitized.action,
         emotion,
         cameraType,
         cameraAngle,
-        dialogue: safeDialogue,
-        characterDescription: safeCharDesc,
-        narration: safeNarration,
+        dialogue: sanitized.dialogue,
+        characterDescription: sanitized.characterDescription,
+        narration: sanitized.narration,
         charactersOnScreen: charactersOnScreen || null,
         characterConstraints: characterConstraints || null,
         promptConstraints: promptConstraints || null,
@@ -1260,27 +1620,14 @@ export async function preparePanelGenerationContext(
         imageGenModel
     });
 
-    // Build inputs object for Dry Run display
-    const inputs: Record<string, any> = {
-        aspectRatio: aspectRatio || getAIConfig().image_generation.default_aspect_ratio,
-    };
-
-    // Add reference images to inputs for display in Dry Run dialog
-    if (assembled.referenceImages && assembled.referenceImages.length > 0) {
-        assembled.referenceImages.forEach((refImg, idx) => {
-            // Use the label as the key, or generate one if missing
-            const key = refImg.label || `referenceImage_${idx}`;
-            // The data field contains either a URL or base64 string
-            // For display, we use it directly (DryRunDialog handles both)
-            inputs[key] = refImg.data;
-        });
-    }
+    const targetAspectRatio = aspectRatio || getAIConfig().image_generation.default_aspect_ratio;
+    const inputs = buildDryRunInputs(targetAspectRatio, assembled.referenceImages);
 
     return {
         prompt: assembled.prompt,
         referenceImages: assembled.referenceImages,
         model: targetModel,
-        aspectRatio: aspectRatio || getAIConfig().image_generation.default_aspect_ratio,
+        aspectRatio: targetAspectRatio,
         styleContext: style,
         inputs
     };
@@ -1301,10 +1648,19 @@ export async function prepareLocationGenerationContext(
     aspectRatio?: string
 ) {
     const style = styleContext ? await composeStylePrompt(styleContext) : null;
-    const safeName = (await sanitizeGenerationText(locationName)) || locationName;
-    const safeDescription = (await sanitizeGenerationText(description)) || description;
-    const safeSetting = (await sanitizeGenerationText(setting)) || setting;
-    const safeMood = (await sanitizeGenerationText(mood)) || mood;
+    
+    // Sanitize inputs in parallel
+    const sanitized = await sanitizeTexts([
+        { value: locationName, key: "name" },
+        { value: description, key: "description" },
+        { value: setting, key: "setting" },
+        { value: mood, key: "mood" }
+    ]);
+
+    const safeName = sanitized.name || locationName;
+    const safeDescription = sanitized.description || description;
+    const safeSetting = sanitized.setting || setting;
+    const safeMood = sanitized.mood || mood;
 
     let prompt = `Create a background/environment illustration for a location.
 
@@ -1314,8 +1670,13 @@ Location name: ${safeName}`;
     if (safeSetting) prompt += `\nLocation type/Setting: ${safeSetting}`;
     if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
 
-    if (styleReferenceImages && styleReferenceImages.length > 0) {
-        prompt += `\n\nSTYLE REFERENCE GUIDELINES:\nThe provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ARTISTIC STYLE REFERENCE ONLY.\nExtract and apply: line weight, coloring technique, shading method, texture style, lighting approach.\nDO NOT copy: location layout, specific architecture, or environment content.\nCreate a completely new location matching the description above, but rendered in the visual style of the reference(s).`;
+    // Prepare reference images
+    const referenceImages = prepareStyleReferenceImages(styleReferenceImages);
+    const hasReferences = referenceImages && referenceImages.length > 0;
+
+    if (hasReferences && referenceImages) {
+        prompt += buildItemStyleReferenceInstructions(true, referenceImages.length, "location");
+        prompt += `\nExtract and apply: line weight, coloring technique, shading method, texture style, lighting approach.`;
     }
 
     if (style) {
@@ -1333,36 +1694,17 @@ Requirements:
 - This location may be reused across multiple scenes, so create a versatile and consistent visual reference
 
 NEGATIVE PROMPT / RESTRICTIONS:
-${styleReferenceImages && styleReferenceImages.length > 0 ? "- DO NOT copy location layout, architecture, or environment content from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference location - only use its artistic style\n" : ""}- ${getStrictNegativePrompt()}
-- NO signs, NO labels
-- ${getStrictNoTextInstruction()}`;
+${hasReferences ? "- DO NOT copy location layout, architecture, or environment content from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference location - only use its artistic style\n" : ""}- ${buildBaseNegativePrompt()}
+- NO signs, NO labels`;
 
     const targetAspectRatio = aspectRatio || getAIConfig().image_generation.default_aspect_ratio;
     const targetModel = getTargetModel(imageGenModel);
-
-    // Prepare reference images array
-    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
-        ? styleReferenceImages.map((img, idx) => ({
-            data: img,
-            mimeType: "image/png",
-            label: `style_ref_${idx}`
-        }))
-        : [];
-
-    // Build inputs object for Dry Run display
-    const inputs: Record<string, any> = {
-        aspectRatio: targetAspectRatio,
-    };
-
-    // Add reference images to inputs for display in Dry Run dialog
-    referenceImages.forEach((refImg, idx) => {
-        const key = refImg.label || `referenceImage_${idx}`;
-        inputs[key] = refImg.data;
-    });
+    const finalReferenceImages = referenceImages || [];
+    const inputs = buildDryRunInputs(targetAspectRatio, finalReferenceImages);
 
     return {
         prompt,
-        referenceImages,
+        referenceImages: finalReferenceImages,
         model: targetModel,
         aspectRatio: targetAspectRatio,
         styleContext: style,
@@ -1384,9 +1726,17 @@ export async function prepareSceneGenerationContext(
     aspectRatio?: string
 ) {
     const style = styleContext ? await composeStylePrompt(styleContext) : null;
-    const safeDescription = (await sanitizeGenerationText(description)) || description;
-    const safeSetting = (await sanitizeGenerationText(setting)) || setting;
-    const safeMood = (await sanitizeGenerationText(mood)) || mood;
+    
+    // Sanitize inputs in parallel
+    const sanitized = await sanitizeTexts([
+        { value: description, key: "description" },
+        { value: setting, key: "setting" },
+        { value: mood, key: "mood" }
+    ]);
+
+    const safeDescription = sanitized.description || description;
+    const safeSetting = sanitized.setting || setting;
+    const safeMood = sanitized.mood || mood;
     
     let prompt = `Create a background/environment illustration for a scene.
 
@@ -1395,12 +1745,13 @@ Scene description: ${safeDescription}`;
     if (safeSetting) prompt += `\nLocation: ${safeSetting}`;
     if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
 
-    if (styleReferenceImages && styleReferenceImages.length > 0) {
-        prompt += `\n\nSTYLE REFERENCE GUIDELINES:
-The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ARTISTIC STYLE REFERENCE ONLY.
-Extract and apply: line weight, coloring technique, shading method, texture style, lighting approach.
-DO NOT copy: scene composition, environment layout, specific objects, or scene content.
-Create a completely new scene matching the description above, but rendered in the visual style of the reference(s).`;
+    // Prepare reference images
+    const referenceImages = prepareStyleReferenceImages(styleReferenceImages);
+    const hasReferences = referenceImages && referenceImages.length > 0;
+
+    if (hasReferences && referenceImages) {
+        prompt += buildItemStyleReferenceInstructions(true, referenceImages.length, "scene");
+        prompt += `\nExtract and apply: line weight, coloring technique, shading method, texture style, lighting approach.`;
     }
 
     if (style) {
@@ -1417,36 +1768,17 @@ Requirements:
 - Professional quality background art suitable for story panels
 
 NEGATIVE PROMPT / RESTRICTIONS:
-${styleReferenceImages && styleReferenceImages.length > 0 ? "- DO NOT copy scene content, composition, or layout from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference scene - only use its artistic style\n" : ""}- ${getStrictNegativePrompt()}
-- NO signs, NO labels
-- ${getStrictNoTextInstruction()}`;
+${hasReferences ? "- DO NOT copy scene content, composition, or layout from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference scene - only use its artistic style\n" : ""}- ${buildBaseNegativePrompt()}
+- NO signs, NO labels`;
 
     const targetAspectRatio = aspectRatio || getAIConfig().image_generation.default_aspect_ratio;
     const targetModel = getTargetModel(imageGenModel);
-
-    // Prepare reference images array
-    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
-        ? styleReferenceImages.map((img, idx) => ({
-            data: img,
-            mimeType: "image/png",
-            label: `style_ref_${idx}`
-        }))
-        : [];
-
-    // Build inputs object for Dry Run display
-    const inputs: Record<string, any> = {
-        aspectRatio: targetAspectRatio,
-    };
-
-    // Add reference images to inputs for display in Dry Run dialog
-    referenceImages.forEach((refImg, idx) => {
-        const key = refImg.label || `referenceImage_${idx}`;
-        inputs[key] = refImg.data;
-    });
+    const finalReferenceImages = referenceImages || [];
+    const inputs = buildDryRunInputs(targetAspectRatio, finalReferenceImages);
 
     return {
         prompt,
-        referenceImages,
+        referenceImages: finalReferenceImages,
         model: targetModel,
         aspectRatio: targetAspectRatio,
         styleContext: style,
@@ -1470,119 +1802,65 @@ export async function prepareItemGenerationContext(
     const style = await composeStylePrompt(styleContext);
     const safeDescription = (await sanitizeGenerationText(description)) || description;
 
-    let prompt = "";
+    // Prepare reference images
+    const referenceImages = prepareStyleReferenceImages(styleReferenceImages);
+    const hasReferences = referenceImages && referenceImages.length > 0;
+    const isReferenceSheet = generationType === "sheet";
 
-    if (generationType === "sheet") {
-        if (styleReferenceImages && styleReferenceImages.length > 0) {
-            prompt = `Create a professional item reference sheet for a 3D artist.
+    // Build prompt based on type and reference presence
+    const basePrompt = isReferenceSheet
+        ? `Create a professional item reference sheet for a 3D artist.
 Item Name: ${itemName}
 Category: ${category}
-Description: ${safeDescription}
+Description: ${safeDescription}`
+        : `Create a high-quality concept art asset of an item/prop.
+Item Name: ${itemName}
+Category: ${category}
+Description: ${safeDescription}`;
 
-IMPORTANT - STYLE REFERENCE USAGE:
-The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style).
-DO NOT COPY the item from the reference image(s).
-YOU MUST DRAW A NEW ITEM matching the "Description" above, but rendered in the "Style" of the reference image(s).
+    let prompt = basePrompt;
+
+    if (hasReferences && referenceImages) {
+        prompt += buildItemStyleReferenceInstructions(true, referenceImages.length, "item");
+    }
+
+    if (isReferenceSheet) {
+        prompt += `
 
 Requirements:
 - Three distinct views: Isometric perspective, Front view, and Side/Top view.
 - Neutral, plain background (grey or white) for easy asset extraction.
 - Consistent proportions and details across all views.
-- High-quality concept art style.
+- High-quality concept art style.`;
+    }
+
+    prompt += `
 
 Style: ${style.positive}
 Avoid: ${style.negative}
 
 NEGATIVE PROMPT / RESTRICTIONS:
-- DO NOT include any text, names, or labels from the reference image(s).
-- DO NOT make the item look like the reference item(s).
-- ${getStrictNegativePrompt()}
-- ${getStrictNoTextInstruction()}`;
-        } else {
-            prompt = `Create a professional item reference sheet for a 3D artist.
-Item Name: ${itemName}
-Category: ${category}
-Description: ${safeDescription}
+${hasReferences ? "- DO NOT include any text, names, or labels from the reference image(s).\n- DO NOT make the item look like the reference item(s).\n" : ""}- ${buildBaseNegativePrompt()}`;
 
-Requirements:
-- Three distinct views: Isometric perspective, Front view, and Side/Top view.
-- Neutral, plain background (grey or white) for easy asset extraction.
-- Consistent proportions and details across all views.
-- High-quality concept art style.
-
-Style: ${style.positive}
-Avoid: ${style.negative}
-
-NEGATIVE PROMPT / RESTRICTIONS:
-- ${getStrictNegativePrompt()}
-- ${getStrictNoTextInstruction()}`;
-        }
-    } else {
-        if (styleReferenceImages && styleReferenceImages.length > 0) {
-            prompt = `Create a high-quality concept art asset of an item/prop.
-Item Name: ${itemName}
-Category: ${category}
-Description: ${safeDescription}
-
-IMPORTANT - STYLE REFERENCE USAGE:
-The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style).
-DO NOT COPY the item from the reference image(s).
-YOU MUST DRAW A NEW ITEM matching the "Description" above, but rendered in the "Style" of the reference image(s).
-
-Style: ${style.positive}
-Avoid: ${style.negative}
-
-NEGATIVE PROMPT / RESTRICTIONS:
-- DO NOT include any text, names, or labels from the reference image(s).
-- DO NOT make the item look like the reference item(s).
-- ${getStrictNegativePrompt()}
-- ${getStrictNoTextInstruction()}
+    if (!isReferenceSheet) {
+        prompt += `
 - Focus on the item with a neutral background suitable for asset extraction.`;
-        } else {
-            prompt = `Create a high-quality concept art asset of an item/prop.
-Item Name: ${itemName}
-Category: ${category}
-Description: ${safeDescription}
-
-Style: ${style.positive}
-Avoid: ${style.negative}
-
-NEGATIVE PROMPT / RESTRICTIONS:
-- ${getStrictNegativePrompt()}
-- ${getStrictNoTextInstruction()}
-- Focus on the item with a neutral background suitable for asset extraction.`;
-        }
     }
 
     const targetModel = getTargetModel(imageGenModel);
-
-    // Prepare reference images array
-    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
-        ? styleReferenceImages.map((img, idx) => ({
-            data: img,
-            mimeType: "image/png",
-            label: `style_ref_${idx}`
-        }))
-        : [];
-
-    // Build inputs object for Dry Run display
-    const inputs: Record<string, any> = {
-        aspectRatio: generationType === "sheet"
-            ? getAIConfig().image_generation.reference_sheet_aspect_ratio
-            : undefined,
-        generationType: generationType || "single",
-    };
-
-    // Add reference images to inputs for display in Dry Run dialog
-    referenceImages.forEach((refImg, idx) => {
-        const key = refImg.label || `referenceImage_${idx}`;
-        inputs[key] = refImg.data;
+    const targetAspectRatio = isReferenceSheet
+        ? getAIConfig().image_generation.reference_sheet_aspect_ratio
+        : getAIConfig().image_generation.default_aspect_ratio;
+    const finalReferenceImages = referenceImages || [];
+    const inputs = buildDryRunInputs(targetAspectRatio, finalReferenceImages, {
+        generationType: generationType || "single"
     });
 
     return {
         prompt,
-        referenceImages,
+        referenceImages: finalReferenceImages,
         model: targetModel,
+        aspectRatio: targetAspectRatio,
         styleContext: style,
         inputs
     };
@@ -1600,116 +1878,79 @@ export async function prepareCharacterGenerationContext(
     styleContext: StyleContext,
     styleReferenceImages?: string[],
     imageGenModel?: string,
-    improvementNote?: string,
-    hasExistingRef?: boolean
+    improvementNote?: string
 ) {
     const style = await composeStylePrompt(styleContext);
+    
     // Merge improvement note into appearance if provided
     const finalAppearance = improvementNote
         ? `${appearance}。改进要求：${improvementNote}`
         : appearance;
-    const safeAppearance = (await sanitizeGenerationText(finalAppearance)) || finalAppearance;
-    const safeClothing = (await sanitizeGenerationText(clothing)) || clothing;
-    const safeColors = (await sanitizeGenerationText(colors)) || colors;
-    
-    let prompt = `Create a character reference sheet.
-Name: ${characterName}
-Appearance: ${safeAppearance}
-Clothing: ${safeClothing}
-Colors: ${safeColors}
 
-Style: ${style.positive}.
-Avoid: ${style.negative}.
+    // Sanitize inputs in parallel
+    const sanitized = await sanitizeTexts([
+        { value: finalAppearance, key: "appearance" },
+        { value: clothing, key: "clothing" },
+        { value: colors, key: "colors" }
+    ]);
 
-NEGATIVE PROMPT / RESTRICTIONS:
-- ${getStrictNegativePrompt()}
-- ${getStrictNoTextInstruction()}
-
-Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
+    const safeAppearance = sanitized.appearance || finalAppearance;
+    const safeClothing = sanitized.clothing || clothing;
+    const safeColors = sanitized.colors || colors;
 
     // Get style reference configuration
     const styleRefConfig = getAIConfig().image_generation.style_reference;
     const maxImages = styleRefConfig?.max_images_for_character ?? styleReferenceImages?.length ?? 0;
     const featureExclusion = styleRefConfig?.feature_exclusion ?? true;
-    const strength = styleRefConfig?.strength ?? "light";
+    const strength = (styleRefConfig?.strength ?? "light") as "light" | "medium" | "strong";
 
-    // Limit reference images if configured
-    const effectiveStyleRefImages = styleReferenceImages && styleReferenceImages.length > 0
-        ? styleReferenceImages.slice(0, maxImages)
-        : undefined;
+    // Prepare reference images
+    const referenceImages = prepareStyleReferenceImages(styleReferenceImages, maxImages);
+    const hasReferences = referenceImages && referenceImages.length > 0;
 
-    if (effectiveStyleRefImages && effectiveStyleRefImages.length > 0) {
-        // Build strength-based instruction
-        const strengthInstructions = {
-            light: "Use the reference image(s) ONLY as a subtle artistic style guide. Minimize visual influence.",
-            medium: "Use the reference image(s) for artistic style reference. Maintain clear separation from reference character features.",
-            strong: "Use the reference image(s) for artistic style reference, but strictly avoid copying any character features."
-        };
-        const strengthInstruction = strengthInstructions[strength] || strengthInstructions.light;
-
-        // Build feature exclusion instructions
-        const featureExclusionText = featureExclusion
-            ? `
-CRITICAL - FEATURE EXCLUSION:
-- DO NOT copy ANY physical features from the reference image(s): horns, antlers, wings, tails, special hairstyles, facial features, body proportions, accessories, clothing details, or any visual elements.
-- DO NOT copy the character's appearance, gender, age, species, or any identifying characteristics.
-- ONLY reference artistic techniques: line weight, coloring method, shading style, rendering approach.
-- The character MUST be created entirely from the "Appearance" description above, using ONLY the artistic style from the reference image(s).`
-            : "";
-
-        prompt = `Create a character reference sheet.
+    // Build prompt
+    let prompt = `Create a character reference sheet.
 Name: ${characterName}
 Appearance: ${safeAppearance}
 Clothing: ${safeClothing}
-Colors: ${safeColors}
+Colors: ${safeColors}`;
 
-IMPORTANT - STYLE REFERENCE USAGE:
-The provided reference image(s) ${effectiveStyleRefImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style, rendering technique).
-${strengthInstruction}
-${featureExclusionText}
-
-YOU MUST DRAW A COMPLETELY NEW CHARACTER matching the "Appearance" description above, but rendered in the artistic "Style" of the reference image(s).
+    if (hasReferences && referenceImages) {
+        prompt += buildStyleReferenceInstructions(true, referenceImages.length, strength, featureExclusion);
+        prompt += `
 
 Style: ${style.positive}.
 Avoid: ${style.negative}.
 
 NEGATIVE PROMPT / RESTRICTIONS:
-- ${getStrictNegativePrompt()}
-- ${getStyleReferenceExclusionPrompt()}
+- ${buildBaseNegativePrompt(true)}
 - DO NOT include any text, names, or labels from the reference image(s).
 - DO NOT make the character look like the reference character(s).
 - DO NOT copy horns, antlers, wings, tails, or any decorative features from the reference image(s).
-- NO watermarks, NO signature.
-- ${getStrictNoTextInstruction()}
+- NO watermarks, NO signature.`;
+    } else {
+        prompt += `
 
-Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
+Style: ${style.positive}.
+Avoid: ${style.negative}.
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- ${buildBaseNegativePrompt()}`;
     }
 
+    prompt += `
+
+Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
+
     const targetModel = getTargetModel(imageGenModel);
-
-    // Prepare reference images array
-    const referenceImages = effectiveStyleRefImages && effectiveStyleRefImages.length > 0
-        ? effectiveStyleRefImages.map((img, idx) => ({
-            data: img,
-            mimeType: "image/png",
-            label: `style_ref_${idx}`
-        }))
-        : [];
-
-    // Build inputs object for Dry Run display
-    const inputs: Record<string, any> = {
-        imageType: "sheet", // Default to sheet for character references
-    };
-
-    // Add reference images to inputs for display in Dry Run dialog
-    referenceImages.forEach((refImg, idx) => {
-        const key = refImg.label || `referenceImage_${idx}`;
-        inputs[key] = refImg.data;
+    const finalReferenceImages = referenceImages || [];
+    const inputs = buildDryRunInputs("", finalReferenceImages, {
+        imageType: "sheet" // Default to sheet for character references
     });
 
     return {
         prompt,
-        referenceImages,
+        referenceImages: finalReferenceImages,
         model: targetModel,
         styleContext: style,
         inputs
@@ -1872,121 +2113,81 @@ export async function generateItemImage(
     imageGenModel?: string,
     episodeId?: string,
     options?: ItemGenerationOptions,
-    styleReferenceImages?: string[] // Added: support for multiple style reference images
+    styleReferenceImages?: string[]
 ): Promise<ImageGenerationResult> {
     const style = await composeStylePrompt(styleContext);
     const safeDescription = (await sanitizeGenerationText(description)) || description;
 
-    let prompt = "";
+    // Prepare reference images
+    const referenceImages = prepareStyleReferenceImages(styleReferenceImages);
+    const hasReferences = referenceImages && referenceImages.length > 0;
 
-    if (options?.asReferenceSheet) {
-        if (styleReferenceImages && styleReferenceImages.length > 0) {
-            prompt = `Create a professional item reference sheet for a 3D artist.
+    // Build prompt based on type and reference presence
+    const isReferenceSheet = options?.asReferenceSheet;
+    const basePrompt = isReferenceSheet
+        ? `Create a professional item reference sheet for a 3D artist.
 Item Name: ${itemName}
 Category: ${category}
-Description: ${safeDescription}
+Description: ${safeDescription}`
+        : `Create a high-quality concept art asset of an item/prop.
+Item Name: ${itemName}
+Category: ${category}
+Description: ${safeDescription}`;
 
-IMPORTANT - STYLE REFERENCE USAGE:
-The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style).
-DO NOT COPY the item from the reference image(s).
-YOU MUST DRAW A NEW ITEM matching the "Description" above, but rendered in the "Style" of the reference image(s).
+    let prompt = basePrompt;
+
+    if (hasReferences && referenceImages) {
+        prompt += buildItemStyleReferenceInstructions(true, referenceImages.length, "item");
+    }
+
+    if (isReferenceSheet) {
+        prompt += `
 
 Requirements:
 - Three distinct views: Isometric perspective, Front view, and Side/Top view.
 - Neutral, plain background (grey or white) for easy asset extraction.
 - Consistent proportions and details across all views.
-- High-quality concept art style.
+- High-quality concept art style.`;
+    }
+
+    prompt += `
 
 Style: ${style.positive}
 Avoid: ${style.negative}
 
 NEGATIVE PROMPT / RESTRICTIONS:
-- DO NOT include any text, names, or labels from the reference image(s).
-- DO NOT make the item look like the reference item(s).
-- ${getStrictNegativePrompt()}
-- ${getStrictNoTextInstruction()}`;
-        } else {
-            prompt = `Create a professional item reference sheet for a 3D artist.
-Item Name: ${itemName}
-Category: ${category}
-Description: ${safeDescription}
+${hasReferences ? "- DO NOT include any text, names, or labels from the reference image(s).\n- DO NOT make the item look like the reference item(s).\n" : ""}- ${buildBaseNegativePrompt()}`;
 
-Requirements:
-- Three distinct views: Isometric perspective, Front view, and Side/Top view.
-- Neutral, plain background (grey or white) for easy asset extraction.
-- Consistent proportions and details across all views.
-- High-quality concept art style.
-
-Style: ${style.positive}
-Avoid: ${style.negative}
-
-NEGATIVE PROMPT / RESTRICTIONS:
-- ${getStrictNegativePrompt()}
-- ${getStrictNoTextInstruction()}`;
-        }
-    } else {
-        if (styleReferenceImages && styleReferenceImages.length > 0) {
-            prompt = `Create a high-quality concept art asset of an item/prop.
-Item Name: ${itemName}
-Category: ${category}
-Description: ${safeDescription}
-
-IMPORTANT - STYLE REFERENCE USAGE:
-The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style).
-DO NOT COPY the item from the reference image(s).
-YOU MUST DRAW A NEW ITEM matching the "Description" above, but rendered in the "Style" of the reference image(s).
-
-Style: ${style.positive}
-Avoid: ${style.negative}
-
-NEGATIVE PROMPT / RESTRICTIONS:
-- DO NOT include any text, names, or labels from the reference image(s).
-- DO NOT make the item look like the reference item(s).
-- ${getStrictNegativePrompt()}
-- ${getStrictNoTextInstruction()}
+    if (!isReferenceSheet) {
+        prompt += `
 - Focus on the item with a neutral background suitable for asset extraction.`;
-        } else {
-            prompt = `Create a high-quality concept art asset of an item/prop.
-Item Name: ${itemName}
-Category: ${category}
-Description: ${safeDescription}
-
-Style: ${style.positive}
-Avoid: ${style.negative}
-
-NEGATIVE PROMPT / RESTRICTIONS:
-- ${getStrictNegativePrompt()}
-- ${getStrictNoTextInstruction()}
-- Focus on the item with a neutral background suitable for asset extraction.`;
-        }
     }
 
     const targetModel = getTargetModel(imageGenModel);
-    const startTime = Date.now();
-
-    // Prepare reference images array
-    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
-        ? styleReferenceImages.map((img, idx) => ({
-            data: img,
-            mimeType: "image/png",
-            label: `style_ref_${idx}`
-        }))
+    const aspectRatio = isReferenceSheet
+        ? getAIConfig().image_generation.reference_sheet_aspect_ratio
         : undefined;
 
-    const result = await unifiedAI.models.generateImage({
-        prompt,
-        referenceImages,
-        modelOverride: targetModel,
-        aspectRatio: options?.asReferenceSheet
-            ? getAIConfig().image_generation.reference_sheet_aspect_ratio
-            : undefined // Default is handled by provider or default config
-    });
+    return generateImageWithAudit(
+        async () => {
+            const result = await unifiedAI.models.generateImage({
+                prompt,
+                referenceImages,
+                modelOverride: targetModel,
+                aspectRatio
+            });
 
-    const res = {
-        imageData: result.imageData,
-        mimeType: result.mimeType,
-        prompt,
-    };
-    await logImageAudit(episodeId, "generate_reference_item", prompt, "Image generated", { model: targetModel, durationMs: Date.now() - startTime, isReferenceSheet: options?.asReferenceSheet });
-    return res;
+            return {
+                imageData: result.imageData,
+                mimeType: result.mimeType,
+                prompt,
+            };
+        },
+        {
+            episodeId,
+            action: "generate_reference_item",
+            model: targetModel,
+            additionalMetadata: { isReferenceSheet }
+        }
+    );
 }
