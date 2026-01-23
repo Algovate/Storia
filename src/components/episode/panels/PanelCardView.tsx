@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import type { Panel, Character, EpisodeItem } from "@/types/episode";
 import { cn } from "@/lib/infra/utils";
 import { ImageIcon, User, Package } from "lucide-react";
 import { PanelNumberBadge } from "./PanelNumberBadge";
 import { parseAndMatchCharacters } from "@/lib/panels/utils";
+import { VideoPopup } from "./VideoPopup";
+import { VideoThumbnail } from "./VideoThumbnail";
 
 interface PanelCardViewProps {
     panels: Panel[];
@@ -33,6 +35,7 @@ export function PanelCardView({
 }: PanelCardViewProps) {
     const gridRef = useRef<HTMLDivElement>(null);
     const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
+    const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
 
     // Auto-scroll to selected item if needed
     useEffect(() => {
@@ -71,12 +74,22 @@ export function PanelCardView({
                                 className="relative w-full bg-muted/20 overflow-hidden"
                                 style={{ aspectRatio: ratio }}
                             >
-                                {panel.imageUrl ? (
+                                {panel.videoUrl ? (
+                                    <VideoThumbnail
+                                        videoUrl={panel.videoUrl}
+                                        posterUrl={panel.imageUrl}
+                                        onClick={() => setPlayingVideoId(panel.id)}
+                                        playButtonSize="lg"
+                                    />
+                                ) : panel.imageUrl ? (
                                     <Image
                                         src={panel.imageUrl}
                                         alt={`Panel ${index + 1}`}
                                         fill
                                         className="object-cover group-hover:scale-105 transition-transform duration-200"
+                                        style={{
+                                            filter: "contrast(1.1) saturate(1.15) brightness(1.03)",
+                                        }}
                                         sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, (max-width: 1280px) 25vw, 20vw"
                                     />
                                 ) : (
@@ -194,6 +207,20 @@ export function PanelCardView({
                     <p>暂无分镜</p>
                 </div>
             )}
+
+            {/* Video Popup Overlay */}
+            {playingVideoId && (() => {
+                const playingPanel = panels.find(p => p.id === playingVideoId);
+                if (!playingPanel?.videoUrl) return null;
+                
+                return (
+                    <VideoPopup
+                        videoUrl={playingPanel.videoUrl}
+                        posterUrl={playingPanel.imageUrl}
+                        onClose={() => setPlayingVideoId(null)}
+                    />
+                );
+            })()}
         </div>
     );
 }

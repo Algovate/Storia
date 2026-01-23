@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Panel, Character, EpisodeItem, Scene, EpisodeLocation } from "@/types/episode";
 import { PanelListItem } from "./PanelListItem";
 import { cn } from "@/lib/infra/utils";
+import { VideoPopup } from "./VideoPopup";
 
 interface PanelListViewProps {
     panels: (Panel & { scene?: (Scene & { episodeLocation?: EpisodeLocation | null }) | null })[];
@@ -30,6 +31,7 @@ export function PanelListView({
 }: PanelListViewProps) {
     const listRef = useRef<HTMLDivElement>(null);
     const itemRefs = useRef<(HTMLDivElement | null)[]>([]); // To track item elements for auto-scroll
+    const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
 
     // Auto-scroll to selected item if needed
     // Note: We might only want to do this if the selection wasn't triggered by clicking in the list itself 
@@ -57,6 +59,7 @@ export function PanelListView({
                         items={items}
                         onInspectCharacter={onInspectCharacter}
                         onInspectItem={onInspectItem}
+                        onPlayVideo={() => setPlayingVideoId(panel.id)}
                     />
                 </div>
             ))}
@@ -67,6 +70,20 @@ export function PanelListView({
                     <p>暂无分镜</p>
                 </div>
             )}
+
+            {/* Video Popup Overlay */}
+            {playingVideoId && (() => {
+                const playingPanel = panels.find(p => p.id === playingVideoId);
+                if (!playingPanel?.videoUrl) return null;
+                
+                return (
+                    <VideoPopup
+                        videoUrl={playingPanel.videoUrl}
+                        posterUrl={playingPanel.imageUrl}
+                        onClose={() => setPlayingVideoId(null)}
+                    />
+                );
+            })()}
         </div>
     );
 }

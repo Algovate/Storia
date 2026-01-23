@@ -5,6 +5,7 @@ import { cn } from "@/lib/infra/utils";
 import type { Panel, Character, EpisodeItem, Scene, EpisodeLocation } from "@/types/episode";
 import { ImageIcon, User, Package, MapPin, Film } from "lucide-react";
 import { parseAndMatchCharacters } from "@/lib/panels/utils";
+import { VideoThumbnail } from "./VideoThumbnail";
 
 interface PanelListItemProps {
     panel: Panel & { scene?: (Scene & { episodeLocation?: EpisodeLocation | null }) | null };
@@ -16,6 +17,7 @@ interface PanelListItemProps {
     items?: EpisodeItem[];
     onInspectCharacter?: (charId: string) => void;
     onInspectItem?: (itemId: string) => void;
+    onPlayVideo?: () => void;
 }
 
 export function PanelListItem({
@@ -27,7 +29,8 @@ export function PanelListItem({
     characters = [],
     items = [],
     onInspectCharacter,
-    onInspectItem
+    onInspectItem,
+    onPlayVideo
 }: PanelListItemProps) {
     // Determine aspect ratio for the thumbnail container
     const ratio = aspectRatio.includes(":") ? aspectRatio.replace(":", "/") : aspectRatio;
@@ -62,12 +65,26 @@ export function PanelListItem({
                 className="shrink-0 relative w-32 bg-muted/20 rounded-md overflow-hidden border border-border/20"
                 style={{ aspectRatio: ratio }}
             >
-                {panel.imageUrl ? (
+                {panel.videoUrl ? (
+                    <VideoThumbnail
+                        videoUrl={panel.videoUrl}
+                        posterUrl={panel.imageUrl}
+                        onClick={() => {
+                            if (onPlayVideo) {
+                                onPlayVideo();
+                            }
+                        }}
+                        playButtonSize="md"
+                    />
+                ) : panel.imageUrl ? (
                     <Image
                         src={panel.imageUrl}
                         alt={`Panel ${index + 1}`}
                         fill
                         className="object-cover"
+                        style={{
+                            filter: "contrast(1.1) saturate(1.15) brightness(1.03)",
+                        }}
                         sizes="128px"
                     />
                 ) : (
