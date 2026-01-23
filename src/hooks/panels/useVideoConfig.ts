@@ -75,16 +75,39 @@ function useShotTimelineControls({
 
     // Load saved shot timeline data when panel changes
     useEffect(() => {
-        if (selectedPanel) {
-            if (selectedPanel.shotTimelineGridImageUrl) {
-                if (selectedPanel.shotTimelineGridImageUrl !== shotTimelineGridImage) {
-                    setShotTimelineGridImage(selectedPanel.shotTimelineGridImageUrl);
-                }
-            } else if (!selectedPanel.shotTimeline) {
-                // If panel has no saved data, keep in-memory data until user切换分镜
-            }
+        if (!selectedPanel) {
+            // Clear state when no panel is selected
+            setShotTimelineGridImage(null);
+            setShotTimelinePlan(null);
+            return;
         }
-    }, [selectedPanel, shotTimelineGridImage]);
+
+        // Sync grid image from panel
+        if (selectedPanel.shotTimelineGridImageUrl) {
+            setShotTimelineGridImage(selectedPanel.shotTimelineGridImageUrl);
+        } else {
+            // Clear grid image when switching to a panel without one
+            setShotTimelineGridImage(null);
+        }
+
+        // Sync plan from panel
+        if (selectedPanel.shotTimelinePlanJson) {
+            try {
+                const parsedPlan = JSON.parse(selectedPanel.shotTimelinePlanJson);
+                if (parsedPlan && typeof parsedPlan.phaseCount === 'number') {
+                    setShotTimelinePlan(parsedPlan);
+                } else {
+                    setShotTimelinePlan(null);
+                }
+            } catch (error) {
+                console.error("[useShotTimelineControls] Failed to parse saved plan JSON:", error);
+                setShotTimelinePlan(null);
+            }
+        } else if (!selectedPanel.shotTimeline) {
+            // Clear plan when switching to a panel without saved timeline data
+            setShotTimelinePlan(null);
+        }
+    }, [selectedPanel?.id, selectedPanel?.shotTimelineGridImageUrl, selectedPanel?.shotTimelinePlanJson, selectedPanel?.shotTimeline]);
 
     const handleGenerateShotTimelinePlan = useCallback(
         async (

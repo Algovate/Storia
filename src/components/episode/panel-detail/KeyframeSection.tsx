@@ -60,6 +60,11 @@ export function KeyframeSection({
                 setLocalShotTimelineGridImage(panel.shotTimelineGridImageUrl);
             }
             setShowShotTimeline(true);
+        } else {
+            // Clear grid image when switching to a panel without one
+            if (localShotTimelineGridImage !== null) {
+                setLocalShotTimelineGridImage(null);
+            }
         }
     }, [panel.shotTimelineGridImageUrl, localShotTimelineGridImage]);
 

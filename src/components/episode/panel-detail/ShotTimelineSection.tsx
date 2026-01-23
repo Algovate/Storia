@@ -43,12 +43,19 @@ export function ShotTimelineSection({
 
     // Load saved data when panel changes
     useEffect(() => {
+        // Sync grid image from panel
         if (panel.shotTimelineGridImageUrl) {
             if (panel.shotTimelineGridImageUrl !== localShotTimelineGridImage) {
                 setLocalShotTimelineGridImage(panel.shotTimelineGridImageUrl);
             }
+        } else {
+            // Clear grid image when switching to a panel without one
+            if (localShotTimelineGridImage !== null) {
+                setLocalShotTimelineGridImage(null);
+            }
         }
 
+        // Sync plan from panel
         if (panel.shotTimelinePlanJson && !localShotTimelinePlan && !shotTimelinePlan) {
             try {
                 const parsedPlan = JSON.parse(panel.shotTimelinePlanJson) as ShotTimelinePlan;
@@ -56,8 +63,13 @@ export function ShotTimelineSection({
             } catch (error) {
                 console.error("[ShotTimelineSection] Failed to parse saved plan JSON:", error);
             }
+        } else if (!panel.shotTimelinePlanJson && !panel.shotTimeline) {
+            // Clear plan when switching to a panel without saved timeline data
+            if (localShotTimelinePlan !== null && !shotTimelinePlan) {
+                setLocalShotTimelinePlan(null);
+            }
         }
-    }, [panel.shotTimelineGridImageUrl, panel.shotTimelinePlanJson, localShotTimelineGridImage, localShotTimelinePlan, shotTimelinePlan]);
+    }, [panel.shotTimelineGridImageUrl, panel.shotTimelinePlanJson, panel.shotTimeline, localShotTimelineGridImage, localShotTimelinePlan, shotTimelinePlan]);
 
     // Update local state when props change
     useEffect(() => {
