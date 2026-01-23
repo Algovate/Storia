@@ -61,7 +61,7 @@ async function migrateGenerationHistory() {
                                   migrated: true,
                                   originalId: gen.id,
                                   attemptNumber: gen.attemptNumber,
-                                  similarityScore: gen.similarityScore || undefined,
+                                  similarityScore: gen.similarityScore != null ? gen.similarityScore : undefined,
                                   status: gen.status,
                               }
                             : {

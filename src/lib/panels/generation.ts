@@ -635,7 +635,6 @@ export async function processSinglePanel(
                 actionSemantic,
                 styleContext,
                 attempts,
-                usePreviousPanel,
                 aspectRatio,
                 panel.narration,
                 globalNegativePrompt,

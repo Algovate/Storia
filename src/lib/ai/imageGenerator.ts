@@ -306,6 +306,175 @@ function buildDryRunInputs(
 }
 
 /**
+ * Get sanitization configuration
+ */
+async function getSanitizationConfig(
+    sanitizationConfig?: {
+        episode?: EpisodeSanitizationConfig | null;
+        series?: SeriesSanitizationConfig | null;
+    }
+): Promise<{
+    episodeConfig?: EpisodeSanitizationConfig | null;
+    seriesConfig?: SeriesSanitizationConfig | null;
+    enableLazySanitize: boolean;
+    sanitizeEnabled: boolean;
+}> {
+    const episodeConfig = sanitizationConfig?.episode;
+    const seriesConfig = sanitizationConfig?.series;
+    const { getEffectiveSanitizationConfig } = await import("./contentSanitizer");
+    const effectiveSanitizeConfig = getEffectiveSanitizationConfig(episodeConfig, seriesConfig);
+    const { enableLazySanitize, enabled: sanitizeEnabled } = effectiveSanitizeConfig;
+
+    return {
+        episodeConfig,
+        seriesConfig,
+        enableLazySanitize,
+        sanitizeEnabled
+    };
+}
+
+/**
+ * Pre-sanitize panel inputs if lazy sanitize is disabled
+ */
+async function preSanitizePanelInputs(
+    action: string,
+    characterDescription: string,
+    dialogue: string | null | undefined,
+    narration: string | null | undefined,
+    globalNegativePrompt: string | null | undefined,
+    promptConstraints: PromptConstraints | null | undefined,
+    episodeConfig?: EpisodeSanitizationConfig | null,
+    seriesConfig?: SeriesSanitizationConfig | null,
+    enableLazySanitize?: boolean,
+    sanitizeEnabled?: boolean
+): Promise<{
+    action: string;
+    characterDescription: string;
+    dialogue: string | null;
+    narration: string | null;
+    globalNegativePrompt: string | null;
+    promptConstraints: PromptConstraints | null;
+}> {
+    let sanitizedInputs = {
+        action,
+        characterDescription,
+        dialogue: dialogue || null,
+        narration: narration || null,
+        globalNegativePrompt: globalNegativePrompt || null,
+        promptConstraints: promptConstraints || null
+    };
+
+    if (!enableLazySanitize && sanitizeEnabled) {
+        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
+        debug("[generatePanelImage] Pre-sanitizing inputs (enableLazySanitize = false)");
+        
+        const [sAction, sCharDesc, sDialogue, sNarration, sGlobalNegative, sConstraints] = await Promise.all([
+            sanitizeGenerationText(action, episodeConfig, seriesConfig),
+            sanitizeGenerationText(characterDescription, episodeConfig, seriesConfig),
+            dialogue ? sanitizeGenerationText(dialogue, episodeConfig, seriesConfig) : Promise.resolve(null),
+            narration ? sanitizeGenerationText(narration, episodeConfig, seriesConfig) : Promise.resolve(null),
+            globalNegativePrompt ? sanitizeGenerationText(globalNegativePrompt, episodeConfig, seriesConfig) : Promise.resolve(null),
+            promptConstraints ? sanitizePromptConstraints(promptConstraints, episodeConfig, seriesConfig) : Promise.resolve(null)
+        ]);
+
+        sanitizedInputs = {
+            action: sAction || action,
+            characterDescription: sCharDesc || characterDescription,
+            dialogue: sDialogue || dialogue || null,
+            narration: sNarration || narration || null,
+            globalNegativePrompt: sGlobalNegative || globalNegativePrompt || null,
+            promptConstraints: sConstraints || promptConstraints || null
+        };
+    }
+
+    return sanitizedInputs;
+}
+
+/**
+ * Check if error is a sensitive content error
+ */
+function isSensitiveContentError(error: Error): boolean {
+    return !!(
+        error.message?.includes("SensitiveContent") ||
+        error.message?.includes("sensitive information") ||
+        error.message?.includes("400")
+    );
+}
+
+/**
+ * Handle generation with retry on sensitive content error
+ */
+async function generateWithRetry<T>(
+    generationFn: () => Promise<T>,
+    retryFn: () => Promise<T>,
+    options: {
+        enableLazySanitize: boolean;
+        sanitizeEnabled: boolean;
+        episodeId?: string;
+        targetModel: string;
+        retryAttempt?: number;
+        action: string;
+    }
+): Promise<T> {
+    const startTime = Date.now();
+
+    try {
+        const result = await generationFn();
+        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
+        const resultObj = result as { prompt?: string; [key: string]: unknown };
+        debug(`[${options.action}] Generation successful. Result keys: ${Object.keys(resultObj).join(',')}`);
+        await logImageAudit(
+            options.episodeId,
+            options.action,
+            resultObj.prompt || "unknown",
+            "Image generated",
+            { model: options.targetModel, durationMs: Date.now() - startTime, attempt: options.retryAttempt }
+        );
+        return result;
+    } catch (error) {
+        const err = error as Error;
+        
+        // Check for sensitive content error
+        if (isSensitiveContentError(err)) {
+            // If we already pre-sanitized and still got an error, don't retry
+            if (!options.enableLazySanitize || !options.sanitizeEnabled) {
+                if (!options.sanitizeEnabled) {
+                    console.warn(`[${options.action}] Content blocked but sanitization is disabled, cannot retry`);
+                } else {
+                    console.warn(`[${options.action}] Content blocked even after pre-sanitization`);
+                }
+                throw error;
+            }
+
+            console.warn(`[${options.action}] Sensitive content detected. Sanitizing inputs and retrying...`);
+
+            try {
+                const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
+                debug(`[${options.action}] Retrying with sanitized content`);
+                const retryStartTime = Date.now();
+                const result = await retryFn();
+                const retryResultObj = result as { prompt?: string; [key: string]: unknown };
+                await logImageAudit(
+                    options.episodeId,
+                    options.action,
+                    retryResultObj.prompt || "unknown",
+                    "Image generated (retry)",
+                    { model: options.targetModel, durationMs: Date.now() - retryStartTime, attempt: options.retryAttempt, sanitized: true }
+                );
+                return result;
+            } catch (retryErr) {
+                // Only log error message to avoid leaking base64 data
+                const retryErrorMessage = retryErr instanceof Error ? retryErr.message : String(retryErr);
+                console.error(`[${options.action}] Retry with sanitized content failed:`, retryErrorMessage);
+                throw error; // Throw original error if retry fails
+            }
+        }
+        
+        throw error;
+    }
+}
+
+/**
  * Get target model with high fidelity override support
  */
 function getTargetModelWithHighFidelity(
@@ -1435,115 +1604,64 @@ export async function generatePanelImage(
         };
     };
 
-    // Check sanitization config
-    const episodeConfig = sanitizationConfig?.episode;
-    const seriesConfig = sanitizationConfig?.series;
-    const { getEffectiveSanitizationConfig } = await import("./contentSanitizer");
-    const effectiveSanitizeConfig = getEffectiveSanitizationConfig(episodeConfig, seriesConfig);
-    const { enableLazySanitize, enabled: sanitizeEnabled } = effectiveSanitizeConfig;
+    // Get sanitization configuration
+    const sanitizeConfig = await getSanitizationConfig(sanitizationConfig);
 
     // Pre-sanitize if lazy sanitize is disabled AND sanitization is enabled
-    let sanitizedInputs = {
+    const sanitizedInputs = await preSanitizePanelInputs(
         action,
         characterDescription,
-        dialogue: dialogue || null,
-        narration: narration || null,
-        globalNegativePrompt: globalNegativePrompt || null,
-        promptConstraints: promptConstraints || null
-    };
-
-    if (!enableLazySanitize && sanitizeEnabled) {
-        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
-        debug("[generatePanelImage] Pre-sanitizing inputs (enableLazySanitize = false)");
-        
-        const [sAction, sCharDesc, sDialogue, sNarration, sGlobalNegative, sConstraints] = await Promise.all([
-            sanitizeGenerationText(action, episodeConfig, seriesConfig),
-            sanitizeGenerationText(characterDescription, episodeConfig, seriesConfig),
-            dialogue ? sanitizeGenerationText(dialogue, episodeConfig, seriesConfig) : Promise.resolve(null),
-            narration ? sanitizeGenerationText(narration, episodeConfig, seriesConfig) : Promise.resolve(null),
-            globalNegativePrompt ? sanitizeGenerationText(globalNegativePrompt, episodeConfig, seriesConfig) : Promise.resolve(null),
-            promptConstraints ? sanitizePromptConstraints(promptConstraints, episodeConfig, seriesConfig) : Promise.resolve(null)
-        ]);
-
-        sanitizedInputs = {
-            action: sAction || action,
-            characterDescription: sCharDesc || characterDescription,
-            dialogue: sDialogue || dialogue || null,
-            narration: sNarration || narration || null,
-            globalNegativePrompt: sGlobalNegative || globalNegativePrompt || null,
-            promptConstraints: sConstraints || promptConstraints || null
-        };
-    }
+        dialogue,
+        narration,
+        globalNegativePrompt,
+        promptConstraints,
+        sanitizeConfig.episodeConfig,
+        sanitizeConfig.seriesConfig,
+        sanitizeConfig.enableLazySanitize,
+        sanitizeConfig.sanitizeEnabled
+    );
 
     const targetModel = getTargetModel(imageGenModel);
-    const startTime = Date.now();
 
-    try {
-        // Use pre-sanitized inputs if lazy sanitize is disabled, otherwise use original inputs
-        const result = await executeGeneration(
+    // Generate with retry on sensitive content error
+    return generateWithRetry(
+        () => executeGeneration(
             sanitizedInputs.action,
             sanitizedInputs.characterDescription,
             sanitizedInputs.dialogue,
             sanitizedInputs.narration,
             sanitizedInputs.globalNegativePrompt,
             sanitizedInputs.promptConstraints
-        );
-        // Debug logging
-        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
-        debug(`[generatePanelImage] Generation successful. Result keys: ${Object.keys(result).join(',')}, Prompt length: ${result.prompt?.length}`);
-        await logImageAudit(episodeId, "generate_panel", result.prompt || "unknown", "Image generated", { model: targetModel, durationMs: Date.now() - startTime, attempt: retryAttempt });
-        return result;
-    } catch (error) {
-        const err = error as Error;
-        // Check for sensitive content error - sanitize and retry (only if lazy sanitize was enabled AND sanitization is enabled, otherwise inputs were already sanitized or sanitization is disabled)
-        if (err.message?.includes("SensitiveContent") || err.message?.includes("sensitive information") || err.message?.includes("400")) {
-            // If we already pre-sanitized and still got an error, don't retry (would be redundant)
-            if (!enableLazySanitize || !sanitizeEnabled) {
-                if (!sanitizeEnabled) {
-                    console.warn("[generatePanelImage] Content blocked but sanitization is disabled, cannot retry");
-                } else {
-                    console.warn("[generatePanelImage] Content blocked even after pre-sanitization");
-                }
-                throw error;
-            }
-
-            console.warn("[generatePanelImage] Sensitive content detected. Sanitizing inputs and retrying...");
-
-            try {
-                const sanitized = await sanitizeInputsForRetry(
-                    action,
-                    characterDescription,
-                    dialogue,
-                    narration,
-                    globalNegativePrompt,
-                    promptConstraints,
-                    episodeConfig,
-                    seriesConfig
-                );
-
-                const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
-                debug("[generatePanelImage] Retrying with sanitized content");
-                const startTime = Date.now();
-                const result = await executeGeneration(
-                    sanitized.action,
-                    sanitized.characterDescription,
-                    sanitized.dialogue || null,
-                    sanitized.narration || null,
-                    sanitized.globalNegativePrompt || null,
-                    sanitized.promptConstraints
-                );
-                await logImageAudit(episodeId, "generate_panel", result.prompt || "unknown", "Image generated (retry)", { model: targetModel, durationMs: Date.now() - startTime, attempt: retryAttempt, sanitized: true });
-                return result;
-
-            } catch (retryErr) {
-                // Only log error message to avoid leaking base64 data
-                const retryErrorMessage = retryErr instanceof Error ? retryErr.message : String(retryErr);
-                console.error("[generatePanelImage] Retry with sanitized content failed:", retryErrorMessage);
-                throw error; // Throw original error if retry fails
-            }
+        ),
+        async () => {
+            const sanitized = await sanitizeInputsForRetry(
+                action,
+                characterDescription,
+                dialogue,
+                narration,
+                globalNegativePrompt,
+                promptConstraints,
+                sanitizeConfig.episodeConfig,
+                sanitizeConfig.seriesConfig
+            );
+            return executeGeneration(
+                sanitized.action,
+                sanitized.characterDescription,
+                sanitized.dialogue || null,
+                sanitized.narration || null,
+                sanitized.globalNegativePrompt || null,
+                sanitized.promptConstraints
+            );
+        },
+        {
+            enableLazySanitize: sanitizeConfig.enableLazySanitize,
+            sanitizeEnabled: sanitizeConfig.sanitizeEnabled,
+            episodeId,
+            targetModel,
+            retryAttempt,
+            action: "generate_panel"
         }
-        throw error;
-    }
+    );
 }
 
 /**

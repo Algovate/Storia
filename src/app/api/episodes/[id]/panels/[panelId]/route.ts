@@ -202,24 +202,29 @@ export async function GET(
         });
 
         // Parse soundDesignSpec/keyframes if present
-        const response = { 
+        const parsedSoundDesignSpec = panel.soundDesignSpec ? (() => {
+            try {
+                return JSON.parse(panel.soundDesignSpec);
+            } catch {
+                return panel.soundDesignSpec;
+            }
+        })() : undefined;
+
+        const parsedKeyframes = panel.keyframes ? (() => {
+            try {
+                return JSON.parse(panel.keyframes);
+            } catch {
+                return panel.keyframes;
+            }
+        })() : undefined;
+
+        // Build response with proper typing (panel doesn't include generations in the query)
+        const response = {
             ...panel,
-            generations, // Replace with new system data
-        } as typeof panel & { soundDesignSpec?: unknown; keyframes?: unknown; generations: typeof generations };
-        if (panel.soundDesignSpec) {
-            try {
-                response.soundDesignSpec = JSON.parse(panel.soundDesignSpec);
-            } catch {
-                // If parsing fails, keep as string
-            }
-        }
-        if (panel.keyframes) {
-            try {
-                response.keyframes = JSON.parse(panel.keyframes);
-            } catch {
-                // If parsing fails, keep as string
-            }
-        }
+            generations,
+            ...(parsedSoundDesignSpec !== undefined && { soundDesignSpec: parsedSoundDesignSpec }),
+            ...(parsedKeyframes !== undefined && { keyframes: parsedKeyframes }),
+        };
 
         return successResponse(response);
     } catch (error) {

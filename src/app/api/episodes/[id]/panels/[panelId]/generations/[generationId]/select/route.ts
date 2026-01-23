@@ -57,12 +57,12 @@ export async function POST(
                 },
             });
 
-            if (!artifact || artifact.resourceId !== panelId) {
+            if (!artifact || artifact.resourceId !== panelId || artifact.resourceType !== "panel") {
                 return notFoundResponse("Generation");
             }
 
             await ImageArtifactService.setActiveImageArtifact(
-                artifact.resourceType as "panel",
+                artifact.resourceType,
                 artifact.resourceId,
                 generationId
             );
@@ -75,12 +75,12 @@ export async function POST(
                 },
             });
 
-            if (!artifact || artifact.resourceId !== panelId) {
+            if (!artifact || artifact.resourceId !== panelId || artifact.resourceType !== "panel") {
                 return notFoundResponse("Generation");
             }
 
             await VideoArtifactService.setActiveVideoArtifact(
-                artifact.resourceType as "panel",
+                artifact.resourceType,
                 artifact.resourceId,
                 generationId
             );

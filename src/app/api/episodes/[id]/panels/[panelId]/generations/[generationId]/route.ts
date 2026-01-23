@@ -11,7 +11,7 @@ import prisma from "@/lib/infra/db";
  * NOTE: This endpoint now uses the new ArtifactHistory system via compatibility layer
  */
 export async function DELETE(
-    request: NextRequest,
+    _request: NextRequest,
     { params }: { params: Promise<{ id: string; panelId: string; generationId: string }> }
 ) {
     try {
@@ -52,20 +52,20 @@ export async function DELETE(
 
         // Delete the generation using new ArtifactHistory system
         if (imageArtifact) {
-            if (imageArtifact.resourceId !== panelId) {
+            if (imageArtifact.resourceId !== panelId || imageArtifact.resourceType !== "panel") {
                 return notFoundResponse("Generation");
             }
             await ImageArtifactService.deleteImageArtifact(
-                imageArtifact.resourceType as "panel",
+                imageArtifact.resourceType,
                 imageArtifact.resourceId,
                 generationId
             );
         } else if (videoArtifact) {
-            if (videoArtifact.resourceId !== panelId) {
+            if (videoArtifact.resourceId !== panelId || videoArtifact.resourceType !== "panel") {
                 return notFoundResponse("Generation");
             }
             await VideoArtifactService.deleteVideoArtifact(
-                videoArtifact.resourceType as "panel",
+                videoArtifact.resourceType,
                 videoArtifact.resourceId,
                 generationId
             );

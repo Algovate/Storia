@@ -168,8 +168,7 @@ export async function POST(
                 styleContext,
                 processedStyleReferenceImages.length > 0 ? processedStyleReferenceImages : undefined,
                 episode.series?.imageGenModel || undefined,
-                improvementNote,
-                character.referenceImages.length > 0
+                improvementNote
             );
 
             return successResponse({
