@@ -68,9 +68,7 @@ export function KeyframeSection({
     }, [localShotTimelineGridImage, panel.shotTimelineGridImageUrl, localShotTimelinePlan]);
 
     useEffect(() => {
-        if (shouldShowShotTimeline) {
-            setShowShotTimeline(true);
-        }
+        setShowShotTimeline(shouldShowShotTimeline);
     }, [shouldShowShotTimeline]);
 
 
