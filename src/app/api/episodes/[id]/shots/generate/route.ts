@@ -61,15 +61,13 @@ export async function POST(
             select: { videoModel: true }
         });
         
-        // Get panel's video model if generating for a single panel
-        const panel = panelId ? await prisma.panel.findUnique({
-            where: { id: panelId },
-            select: { videoModel: true }
-        }) : null;
-        
-        // Priority: API param > Panel.videoModel > Episode.videoModel > default
         const { DEFAULT_VIDEO_MODEL } = await import("@/lib/config/constants");
-        const selectedModel = model || panel?.videoModel || episode?.videoModel || DEFAULT_VIDEO_MODEL;
+        
+        // Helper to determine model for each panel
+        // Priority: API param > Panel.videoModel > Episode.videoModel > default
+        const getModelForPanel = (panel: typeof panels[0]) => {
+            return model || panel.videoModel || episode?.videoModel || DEFAULT_VIDEO_MODEL;
+        };
 
         // Create batch identifier for grouping child tasks
         const { generateBatchId } = await import("@/lib/tasks/handlers/batchUtils");
@@ -80,17 +78,20 @@ export async function POST(
             const dryRunResults = [];
 
             for (const panel of panels) {
+                const panelModel = getModelForPanel(panel);
                 try {
-                    const context = await prepareVideoGenerationContext(panel.id, selectedModel, skipInference);
+                    const context = await prepareVideoGenerationContext(panel.id, panelModel, skipInference);
                     dryRunResults.push({
                         panelId: panel.id,
-                        ...context
+                        ...context,
+                        model: panelModel, // Override context.model if present
                     });
                 } catch (e: any) {
                     console.error("Dry run failed for panel", panel.id, e);
                     dryRunResults.push({
                         panelId: panel.id,
-                        error: e.message || "Unknown error"
+                        error: e.message || "Unknown error",
+                        model: panelModel,
                     });
                 }
             }
@@ -104,30 +105,39 @@ export async function POST(
         let tasks: any[] = [];
         if (panels.length > 0) {
             const createdTasks = await prisma.$transaction(
-                panels.map(panel => prisma.asyncTask.create({
-                    data: {
-                        episodeId,
-                        panelId: panel.id,
-                        type: AsyncTaskType.VIDEO_GENERATION,
-                        status: AsyncTaskStatus.PENDING,
-                        model: selectedModel,
-                        metadata: JSON.stringify({
-                            batchId,
-                            model: selectedModel,
-                            skipInference,
-                            total: panels.length
-                        })
-                    }
-                }))
+                panels.map(panel => {
+                    const panelModel = getModelForPanel(panel);
+                    return prisma.asyncTask.create({
+                        data: {
+                            episodeId,
+                            panelId: panel.id,
+                            type: AsyncTaskType.VIDEO_GENERATION,
+                            status: AsyncTaskStatus.PENDING,
+                            model: panelModel,
+                            metadata: JSON.stringify({
+                                batchId,
+                                model: panelModel,
+                                skipInference,
+                                total: panels.length
+                            })
+                        }
+                    });
+                })
             );
             tasks = createdTasks;
         }
+
+        // Collect unique models used
+        const modelsUsed = [...new Set(panels.map(p => getModelForPanel(p)))];
+        const modelMessage = modelsUsed.length === 1 
+            ? `using ${modelsUsed[0]}`
+            : `using models: ${modelsUsed.join(', ')}`;
 
         return successResponse({
             batchId,
             queued: panels.length,
             tasks: tasks,
-            message: `Queued ${panels.length} videos using ${selectedModel}`,
+            message: `Queued ${panels.length} videos ${modelMessage}`,
         });
 
     } catch (error) {

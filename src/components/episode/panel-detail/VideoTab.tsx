@@ -7,7 +7,6 @@ import { StartFrameSection } from "./StartFrameSection";
 import { ShotTimelineSection } from "./ShotTimelineSection";
 import { VideoEffectsSection } from "./VideoEffectsSection";
 import { PanelModelSelector } from "./PanelModelSelector";
-import { ModelCustomizationBanner } from "./ModelCustomizationBanner";
 
 
 interface VideoConfig {
@@ -54,9 +53,10 @@ export function VideoTab({
     shotTimelinePlan,
     shotTimelineGridImage,
 }: VideoTabProps) {
-    // Get full model capabilities
-    const modelCapabilities = useVideoModelCapabilities(videoModel);
-    
+    // Get full model capabilities - use panel's custom model if set, otherwise episode default
+    const effectiveVideoModel = panel.videoModel || videoModel;
+    const modelCapabilities = useVideoModelCapabilities(effectiveVideoModel);
+
     // Extract commonly used capabilities
     const supportsMultiShotNarrative = modelCapabilities?.supportsMultiShotNarrative ?? false;
 
@@ -70,26 +70,21 @@ export function VideoTab({
         <div className="space-y-4 pt-1 px-1">
             {/* Video Model Selector - Show if episodeVideoModel is provided */}
             {episodeVideoModel && onPanelUpdate && (
-                <>
-                    <div className="flex items-center justify-between py-2 px-3 bg-muted/30 rounded-lg">
-                        <div className="text-sm font-medium">视频生成模型</div>
-                        <PanelModelSelector
-                            panel={panel}
-                            modelType="video"
-                            episodeDefaultModel={episodeVideoModel}
-                            onModelChange={updateModel}
-                        />
-                    </div>
-
-                    {/* Info banner if using custom model */}
-                    {panel.videoModel && <ModelCustomizationBanner modelType="video" />}
-                </>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span>模型:</span>
+                    <PanelModelSelector
+                        panel={panel}
+                        modelType="video"
+                        episodeDefaultModel={episodeVideoModel}
+                        onModelChange={updateModel}
+                    />
+                </div>
             )}
             {/* Start Frame Section - Always show if panel has image or end frame */}
             <StartFrameSection
                 panel={panel}
                 episodeId={episodeId}
-                videoModel={videoModel}
+                videoModel={effectiveVideoModel}
                 modelCapabilities={modelCapabilities}
                 onStartFrameChange={onStartFrameChange}
                 onPreviewImageChange={onPreviewImageChange}
@@ -102,7 +97,7 @@ export function VideoTab({
             {supportsMultiShotNarrative && (
                 <ShotTimelineSection
                     panel={panel}
-                    videoModel={videoModel}
+                    videoModel={effectiveVideoModel}
                     modelCapabilities={modelCapabilities}
                     onPreviewImageChange={onPreviewImageChange}
                     onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}

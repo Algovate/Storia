@@ -18,7 +18,6 @@ import { CameraSection } from "./sections/CameraSection";
 import { AtmosphereSection } from "./sections/AtmosphereSection";
 import { FxSection } from "./sections/FxSection";
 import { PanelModelSelector } from "./PanelModelSelector";
-import { ModelCustomizationBanner } from "./ModelCustomizationBanner";
 import { isFxEnabled } from "@/lib/fx/utils";
 
 interface ImageTabProps {
@@ -44,11 +43,11 @@ export function ImageTab({
 
     return (
         <div className="h-full pt-1 px-1 flex flex-col">
-            {/* Image Model Selector - Show if episodeImageModel is provided */}
-            {episodeImageModel && onPanelUpdate && (
-                <div className="mb-2 px-1 space-y-2">
-                    <div className="flex items-center justify-between py-2 px-3 bg-muted/30 rounded-lg">
-                        <div className="text-sm font-medium">图像生成模型</div>
+            {/* Compact header: Model Selector + History Button */}
+            <div className="mb-3 px-1 flex items-center justify-between gap-2">
+                {episodeImageModel && onPanelUpdate ? (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>模型:</span>
                         <PanelModelSelector
                             panel={panel}
                             modelType="image"
@@ -56,14 +55,9 @@ export function ImageTab({
                             onModelChange={updateModel}
                         />
                     </div>
-
-                    {/* Info banner if using custom model */}
-                    {panel.imageGenModel && <ModelCustomizationBanner modelType="image" />}
-                </div>
-            )}
-
-            {/* History Button */}
-            <div className="mb-2 px-1">
+                ) : (
+                    <div />
+                )}
                 <ArtifactHistoryButton
                     resourceType="panel"
                     resourceId={panel.id}
@@ -71,7 +65,6 @@ export function ImageTab({
                     variant="button"
                     size="sm"
                     resourceName={`分镜 ${panel.order + 1}`}
-                    className="w-full"
                 />
             </div>
 
@@ -81,53 +74,53 @@ export function ImageTab({
                     defaultValue={["description", "photography"]}
                     className="w-full space-y-2"
                 >
-                {/* 1. Description */}
-                <AccordionItem value="description" className="border rounded-md bg-muted/20 dark:bg-muted/30 px-2 data-[state=open]:pb-2">
-                    <AccordionTrigger className="py-2 text-xs hover:no-underline">
-                        <div className="flex items-center gap-2">
-                            <Type className="h-3.5 w-3.5 text-purple-500" />
-                            <span>画面描述</span>
-                        </div>
-                    </AccordionTrigger>
-                    <AccordionContent className="pb-0" forceMount>
-                        <ActionSection panel={panel} onPanelChange={onPanelChange} />
-                    </AccordionContent>
-                </AccordionItem>
+                    {/* 1. Description */}
+                    <AccordionItem value="description" className="border rounded-md bg-muted/20 dark:bg-muted/30 px-2 data-[state=open]:pb-2">
+                        <AccordionTrigger className="py-2 text-xs hover:no-underline">
+                            <div className="flex items-center gap-2">
+                                <Type className="h-3.5 w-3.5 text-purple-500" />
+                                <span>画面描述</span>
+                            </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="pb-0" forceMount>
+                            <ActionSection panel={panel} onPanelChange={onPanelChange} />
+                        </AccordionContent>
+                    </AccordionItem>
 
-                {/* 2. Photography (Cinematic + Camera) */}
-                <AccordionItem value="photography" className="border rounded-md bg-muted/20 dark:bg-muted/30 px-2 data-[state=open]:pb-2">
-                    <AccordionTrigger className="py-2 text-xs hover:no-underline">
-                        <div className="flex items-center gap-2">
-                            <Camera className="h-3.5 w-3.5 text-blue-500" />
-                            <span>摄影与镜头</span>
-                        </div>
-                    </AccordionTrigger>
-                    <AccordionContent className="pb-0 space-y-3">
-                        <CinematicSection panel={panel} onPanelChange={onPanelChange} />
-                        <div className="mx-1 h-px bg-border/40" />
-                        <CameraSection panel={panel} onPanelChange={onPanelChange} />
-                    </AccordionContent>
-                </AccordionItem>
+                    {/* 2. Photography (Cinematic + Camera) */}
+                    <AccordionItem value="photography" className="border rounded-md bg-muted/20 dark:bg-muted/30 px-2 data-[state=open]:pb-2">
+                        <AccordionTrigger className="py-2 text-xs hover:no-underline">
+                            <div className="flex items-center gap-2">
+                                <Camera className="h-3.5 w-3.5 text-blue-500" />
+                                <span>摄影与镜头</span>
+                            </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="pb-0 space-y-3">
+                            <CinematicSection panel={panel} onPanelChange={onPanelChange} />
+                            <div className="mx-1 h-px bg-border/40" />
+                            <CameraSection panel={panel} onPanelChange={onPanelChange} />
+                        </AccordionContent>
+                    </AccordionItem>
 
-                {/* 3. Mood & FX */}
-                <AccordionItem value="mood" className="border rounded-md bg-muted/20 dark:bg-muted/30 px-2 data-[state=open]:pb-2">
-                    <AccordionTrigger className="py-2 text-xs hover:no-underline">
-                        <div className="flex items-center gap-2">
-                            <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
-                            <span>氛围与特效</span>
-                            {fxOn && (
-                                <Badge variant="secondary" className="h-4 px-1 text-[9px] font-normal text-emerald-600 bg-emerald-500/10 border-0">
-                                    FX ON
-                                </Badge>
-                            )}
-                        </div>
-                    </AccordionTrigger>
-                    <AccordionContent className="pb-0 space-y-3">
-                        <AtmosphereSection panel={panel} onPanelChange={onPanelChange} />
-                        <div className="mx-1 h-px bg-border/40" />
-                        <FxSection panel={panel} onPanelChange={onPanelChange} />
-                    </AccordionContent>
-                </AccordionItem>
+                    {/* 3. Mood & FX */}
+                    <AccordionItem value="mood" className="border rounded-md bg-muted/20 dark:bg-muted/30 px-2 data-[state=open]:pb-2">
+                        <AccordionTrigger className="py-2 text-xs hover:no-underline">
+                            <div className="flex items-center gap-2">
+                                <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
+                                <span>氛围与特效</span>
+                                {fxOn && (
+                                    <Badge variant="secondary" className="h-4 px-1 text-[9px] font-normal text-emerald-600 bg-emerald-500/10 border-0">
+                                        FX ON
+                                    </Badge>
+                                )}
+                            </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="pb-0 space-y-3">
+                            <AtmosphereSection panel={panel} onPanelChange={onPanelChange} />
+                            <div className="mx-1 h-px bg-border/40" />
+                            <FxSection panel={panel} onPanelChange={onPanelChange} />
+                        </AccordionContent>
+                    </AccordionItem>
                 </Accordion>
             </div>
         </div>

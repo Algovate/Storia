@@ -1,6 +1,6 @@
 "use client";
 
-import { ToolbarStats, ToolbarActions, ModelSelectors } from "@/components/episode/toolbar";
+import { ToolbarStats, ToolbarActions } from "@/components/episode/toolbar";
 import type { Episode, Panel, BatchProgress } from "@/types/episode";
 import type { ExportFormat } from "@/lib/config/constants";
 import { Square, CheckSquare, LayoutGrid, List, Grid3x3 } from "lucide-react";
@@ -38,10 +38,6 @@ interface TopToolbarProps {
     onOpenPlan: () => void;
     onDeleteSelected: () => void;
     onExport: (format: ExportFormat, options?: { panelIds?: string[] }) => Promise<void>;
-
-    // Model Changes
-    onVideoModelChange: (model: string) => Promise<void>;
-    onImageModelChange: (model: string) => Promise<void>;
     onBatchEnhanceDetails: () => void;
 
     // View Mode
@@ -74,8 +70,6 @@ export function TopToolbar({
     onOpenPlan,
     onDeleteSelected,
     onExport,
-    onVideoModelChange,
-    onImageModelChange,
     onBatchEnhanceDetails,
     viewMode,
     onViewModeChange,
@@ -142,13 +136,6 @@ export function TopToolbar({
                     </div>
 
                     <div className="h-6 w-px bg-border/50 mx-1" />
-
-                    {/* Model Selectors */}
-                    <ModelSelectors
-                        episode={episode}
-                        onVideoModelChange={onVideoModelChange}
-                        onImageModelChange={onImageModelChange}
-                    />
 
                     {/* Single Clip Mode Indicator */}
                     {episode && (

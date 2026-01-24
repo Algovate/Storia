@@ -369,8 +369,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     const {
         handleTargetDurationChange,
-        handleVideoModelChange,
-        handleImageModelChange,
     } = usePanelsConfigActions({
         episodeId,
         onEpisodeUpdate: setEpisode,
@@ -532,8 +530,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                 }
                             }}
                             onExport={handleExport}
-                            onVideoModelChange={handleVideoModelChange}
-                            onImageModelChange={handleImageModelChange}
                             onBatchEnhanceDetails={handleBatchEnhanceDetails}
                             viewMode={viewMode}
                             onViewModeChange={(mode) => {
