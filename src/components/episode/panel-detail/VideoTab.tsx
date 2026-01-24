@@ -73,7 +73,11 @@ export function VideoTab({
     // Memoize the target duration change callback to prevent unnecessary re-renders
     const handleTargetDurationChange = useCallback(
         (duration: number | null) => {
-            onVideoConfigChange?.("targetDuration", duration ?? 0);
+            // Only update if duration is a valid number (not null)
+            // Avoid setting to 0 which is invalid (models enforce min 4s)
+            if (duration !== null) {
+                onVideoConfigChange?.("targetDuration", duration);
+            }
         },
         [onVideoConfigChange]
     );
