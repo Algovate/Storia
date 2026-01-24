@@ -105,7 +105,7 @@ export function VideoTab({
                     />
                 </div>
             )}
-            {/* Start Frame Section - Always show if panel has image or end frame */}
+            {/* Start Frame Section - Handles initial frame and grid generation */}
             <StartFrameSection
                 panel={panel}
                 episodeId={episodeId}
@@ -118,17 +118,11 @@ export function VideoTab({
                 isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
             />
 
-            {/* Shot Timeline Section - Only show if model supports multi-shot narrative */}
+            {/* Shot Timeline Section - Displays multi-shot narrative plan (read-only) */}
             {supportsMultiShotNarrative && (
                 <ShotTimelineSection
                     panel={panel}
-                    videoModel={effectiveVideoModel}
-                    modelCapabilities={modelCapabilities}
-                    onPreviewImageChange={onPreviewImageChange}
-                    onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
-                    isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
                     shotTimelinePlan={shotTimelinePlan}
-                    shotTimelineGridImage={shotTimelineGridImage}
                 />
             )}
 

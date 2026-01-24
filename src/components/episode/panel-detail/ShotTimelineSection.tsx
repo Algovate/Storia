@@ -1,71 +1,33 @@
 import { useState, useEffect, useMemo } from "react";
-import { ChevronDown, ChevronRight, Sparkles, RefreshCw, CheckCircle2, Clock, Camera, Mic, AlertTriangle, Clapperboard, Maximize2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Sparkles, Clock, Camera, Mic, Clapperboard, Maximize2 } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import type { ShotTimelinePlan, ShotTimelinePhase } from "@/types/keyframes";
-import type { VideoModelCapabilities } from "@/lib/modelCapabilities/types";
-import { cn } from "@/lib/infra/utils";
 import { useShotTimelineStateSync } from "@/hooks/panels/useShotTimelineStateSync";
-import { canGenerateGrid } from "@/lib/modelCapabilities/gridSupport";
 
 interface ShotTimelineSectionProps {
     panel: Panel;
-    videoModel?: string | null;
-    modelCapabilities?: VideoModelCapabilities | null;
-    onPreviewImageChange?: (url: string | null) => void;
-    onGenerateShotTimelineGrid?: (options?: { saveToPanel?: boolean; regeneratePlan?: boolean }) => Promise<{ plan: ShotTimelinePlan; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
-    isGeneratingShotTimelineGrid?: boolean;
     shotTimelinePlan?: ShotTimelinePlan | null;
-    shotTimelineGridImage?: string | null;
 }
 
 export function ShotTimelineSection({
     panel,
-    videoModel,
-    modelCapabilities,
-    onPreviewImageChange,
-    onGenerateShotTimelineGrid,
-    isGeneratingShotTimelineGrid = false,
     shotTimelinePlan,
-    shotTimelineGridImage,
 }: ShotTimelineSectionProps) {
-    // Determine if Grid image features should be available
-    const supportsGrid = useMemo(() => canGenerateGrid(modelCapabilities), [modelCapabilities]);
-
     // Use custom hook for state synchronization
-    const { plan: localShotTimelinePlan, gridImage: localShotTimelineGridImage, setGridImage: setLocalShotTimelineGridImage } = useShotTimelineStateSync({
+    const { plan } = useShotTimelineStateSync({
         panel,
         shotTimelinePlan,
-        shotTimelineGridImage,
     });
 
-    // Derived states
-    const activePlan = localShotTimelinePlan;
-    const activeGridImage = localShotTimelineGridImage || panel.shotTimelineGridImageUrl;
-    
     // Check if section has content
-    const hasContent = useMemo(() => {
-        return !!(activePlan || activeGridImage);
-    }, [activePlan, activeGridImage]);
+    const hasContent = useMemo(() => !!plan, [plan]);
 
     // Auto-collapse if no content, otherwise expand
     const [isExpanded, setIsExpanded] = useState(hasContent);
     
     useEffect(() => {
-        if (!hasContent) {
-            setIsExpanded(false);
-        } else {
-            // Auto-expand when content becomes available
-            setIsExpanded(true);
-        }
+        setIsExpanded(hasContent);
     }, [hasContent]);
-
-    // Derived states (re-computed after state updates)
-    const planUpdatedAt = panel.shotTimelineUpdatedAt;
-    const gridUpdatedAt = panel.shotTimelineGridUpdatedAt;
-    const isGridOutdated = planUpdatedAt && gridUpdatedAt && new Date(gridUpdatedAt) < new Date(planUpdatedAt);
-
-    // Empty state check
-    const isEmpty = !activePlan && !activeGridImage;
 
     return (
         <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
@@ -75,115 +37,41 @@ export function ShotTimelineSection({
                 onClick={() => setIsExpanded(!isExpanded)}
             >
                 <div className="flex items-center gap-1.5">
-                    {isExpanded ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
-                    <span className="text-xs font-semibold">多镜头叙事</span>
-                    {activePlan && (
-                        <span className="text-[9px] bg-primary/10 text-primary px-1 py-0.5 rounded-full font-medium">
-                            {activePlan.phases?.length || 0} 镜头
-                        </span>
+                    {isExpanded ? (
+                        <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                    ) : (
+                        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                     )}
-                    {activePlan && !supportsGrid && (
-                        <span className="text-[9px] text-muted-foreground/70">
-                            计划已生成
+                    <span className="text-xs font-semibold">多镜头叙事</span>
+                    {plan && (
+                        <span className="text-[9px] bg-primary/10 text-primary px-1 py-0.5 rounded-full font-medium">
+                            {plan.phases?.length || 0} 镜头
                         </span>
                     )}
                 </div>
-
-                {/* Header Actions (Only show generate if expanded to avoid clutter, or always show if empty?) */}
-                {/* Actually, let's keep header clean and put main actions inside or only show a mini status if collapsed */}
             </div>
 
             {isExpanded && (
                 <div className="px-3 pb-3 pt-2 space-y-2.5 bg-background">
-                    {/* Toolbar / Status Area */}
-                    {!isEmpty && supportsGrid && (
-                        <div className="flex items-center justify-between text-[10px]">
-                            <div className="flex items-center gap-1.5 text-muted-foreground">
-                                {isGridOutdated ? (
-                                    <span className="flex items-center gap-1 text-amber-500" title="Grid 图需要更新">
-                                        <AlertTriangle className="h-2.5 w-2.5" /> Grid 已过期
-                                    </span>
-                                ) : activeGridImage ? (
-                                    <span className="flex items-center gap-1 text-emerald-500">
-                                        <CheckCircle2 className="h-2.5 w-2.5" /> Grid 已就绪
-                                    </span>
-                                ) : (
-                                    <span>等待生成 Grid...</span>
-                                )}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Main Content Area: Split View or Stacked */}
-                    {/* We use a stacked approach: Timeline List -> Grid Preview */}
-
-                    {/* 1. Timeline List (List View) */}
-                    {activePlan ? (
+                    {plan ? (
                         <div className="border rounded-md bg-muted/5 divide-y divide-border/30">
                             <div className="max-h-[280px] overflow-y-auto scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
-                                {(() => {
-                                    const phases = activePlan.phases || [];
-                                    return phases.map((phase, index) => (
-                                        <TimelinePhaseListItem
-                                            key={index}
-                                            phase={phase}
-                                            index={index}
-                                        />
-                                    ));
-                                })()}
+                                {plan.phases?.map((phase, index) => (
+                                    <TimelinePhaseListItem
+                                        key={index}
+                                        phase={phase}
+                                        index={index}
+                                    />
+                                ))}
                             </div>
                         </div>
                     ) : (
-                        // Empty State for Plan - No generation button, just show message
                         <div className="flex flex-col items-center justify-center py-6 px-3 text-center border-2 border-dashed rounded-lg border-muted-foreground/20 bg-muted/5">
                             <Sparkles className="h-6 w-6 text-muted-foreground/30 mb-1.5" />
                             <p className="text-[10px] text-muted-foreground">暂无多镜头叙事计划</p>
                             <p className="text-[9px] text-muted-foreground/70 mt-1.5">计划将在批量生成时自动创建</p>
                         </div>
                     )}
-
-                    {/* 2. Grid Generation Button - Grid preview moved to StartFrameSection */}
-                    {activePlan && (
-                        <div className="pt-1.5 border-t border-border/50">
-                            {supportsGrid && onGenerateShotTimelineGrid ? (
-                                <>
-                                    <div className="flex items-center justify-between">
-                                        <h4 className="text-[10px] font-medium text-foreground flex items-center gap-1">
-                                            <div className="h-1 w-1 rounded-full bg-indigo-500" />
-                                            Grid 生成
-                                        </h4>
-                                        <button
-                                            onClick={() => onGenerateShotTimelineGrid({ regeneratePlan: false, saveToPanel: true }).then(res => {
-                                                if (res?.gridImage?.imageData) setLocalShotTimelineGridImage(res.gridImage.imageData);
-                                                else if (res?.gridImageUrl) setLocalShotTimelineGridImage(res.gridImageUrl);
-                                            })}
-                                            disabled={isGeneratingShotTimelineGrid}
-                                            className="text-[9px] flex items-center gap-0.5 text-muted-foreground hover:text-primary transition-colors"
-                                        >
-                                            <RefreshCw className={cn("h-2.5 w-2.5", isGeneratingShotTimelineGrid && "animate-spin")} />
-                                            {activeGridImage ? "重新生成" : "生成 Grid"}
-                                        </button>
-                                    </div>
-                                    {isGridOutdated && (
-                                        <div className="mt-1.5 rounded-md border border-amber-200/70 bg-amber-50/50 dark:bg-amber-950/30 dark:border-amber-800 px-2 py-1 text-[9px] text-amber-700 dark:text-amber-300">
-                                            <p className="flex items-center gap-1">
-                                                <AlertTriangle className="h-2.5 w-2.5" />
-                                                Grid 图已过期，建议重新生成
-                                            </p>
-                                        </div>
-                                    )}
-                                </>
-                            ) : (
-                                <div className="rounded-md border border-muted-foreground/20 bg-muted/5 px-2 py-1.5 text-[9px] text-muted-foreground/70">
-                                    <p className="flex items-center gap-1">
-                                        <AlertTriangle className="h-2.5 w-2.5" />
-                                        当前模型不支持参考图像，无法生成 Grid 图
-                                    </p>
-                                </div>
-                            )}
-                        </div>
-                    )}
-
                 </div>
             )}
         </div>
@@ -233,7 +121,7 @@ function TimelinePhaseListItem({ phase, index }: { phase: ShotTimelinePhase; ind
                     <span className="text-[9px] text-muted-foreground/60 font-mono">
                         {duration.toFixed(1)}s
                     </span>
-                    <ChevronDown className={cn("h-3 w-3 text-muted-foreground/40 transition-transform duration-200", isExpanded && "rotate-180")} />
+                    <ChevronDown className={`h-3 w-3 text-muted-foreground/40 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`} />
                 </div>
             </div>
 
@@ -299,8 +187,16 @@ function TimelinePhaseListItem({ phase, index }: { phase: ShotTimelinePhase; ind
                                     <span>台词</span>
                                 </div>
                                 <div className="pl-4 space-y-0.5">
-                                    {phase.dialogue && <p className="text-[9px] italic text-foreground/70">&ldquo;{phase.dialogue}&rdquo;</p>}
-                                    {phase.narration && <p className="text-[9px] italic text-muted-foreground/60">(旁白) {phase.narration}</p>}
+                                    {phase.dialogue && (
+                                        <p className="text-[9px] italic text-foreground/70">
+                                            &ldquo;{phase.dialogue}&rdquo;
+                                        </p>
+                                    )}
+                                    {phase.narration && (
+                                        <p className="text-[9px] italic text-muted-foreground/60">
+                                            (旁白) {phase.narration}
+                                        </p>
+                                    )}
                                 </div>
                             </div>
                         )}
