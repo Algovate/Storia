@@ -1,0 +1,52 @@
+---
+config:
+  layout: elk
+---
+flowchart TB
+ subgraph s1["好剧工坊"]
+        A["故事<br>Story"]
+        B["节拍<br>Beat"]
+        C["场景<br>Scene"]
+        D["角色,道具<br>Character"]
+        P["故事摘要<br>StoryDigest"]
+        F["分镜<br>Storyboard"]
+        G["多镜头叙事<br>Multi-shot Narrative"]
+        H["视频片段<br>Video Clips"]
+  end
+ subgraph s2["后期制作"]
+        I["音效<br>Sound Effects"]
+        J["BGM<br>Background Music"]
+        K["旁白<br>Narration"]
+        L["对话<br>Dialogue"]
+        M["对口型<br>Lip Sync"]
+        N["合成<br>Composition"]
+        Q["时间线<br>Timeline"]
+        R["字幕<br>SubTitle"]
+  end
+    A --> B & C & D & P & F & G
+    B --> F & G
+    C --> F & H
+    F --> G
+    D --> H
+
+    H --> Q
+    M --> Q
+
+    L --> R
+    K --> R
+    Q --> R
+
+    G --> H
+    P --> H
+    H --> I & J & K & L & N
+    L --> N
+    J --> N
+    K --> N
+    I --> N
+
+    style A fill:#e1f5ff
+    style F fill:#fff4e1
+    style G fill:#fff4e1
+    style H fill:#e8f5e9
+    style M fill:#f3e5f5
+    style N fill:#ffebee
