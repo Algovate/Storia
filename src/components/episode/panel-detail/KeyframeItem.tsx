@@ -16,7 +16,7 @@ interface KeyframeItemProps {
     onUpdateAction: (id: string, value: string) => void;
     onUpdateLabel?: (id: string, value: string) => void;
     onGenerate?: (options: { timeRatio: number; timeSec?: number; keyframeId?: string; action?: string }) => void;
-    onPreviewImageChange?: (url: string | null) => void;
+    onOpenImageLightbox?: (url: string, title: string) => void;
 }
 
 export function KeyframeItem({
@@ -31,19 +31,21 @@ export function KeyframeItem({
     onUpdateAction,
     onUpdateLabel,
     onGenerate,
-    onPreviewImageChange,
+    onOpenImageLightbox,
 }: KeyframeItemProps) {
     return (
         <div className="rounded-md border border-border/60 bg-background/50 overflow-hidden shadow-sm hover:shadow-md transition-all">
             <div className="flex gap-3 p-2.5">
                 {/* Left: Larger Thumbnail with Overlay Buttons */}
-                <div className="relative group shrink-0">
+                <div 
+                    className="relative group shrink-0 cursor-pointer"
+                    onClick={() => frame.imageUrl && onOpenImageLightbox?.(frame.imageUrl, `关键帧 ${frame.label || index + 1}`)}
+                >
                     <div className="w-40">
                         {frame.imageUrl ? (
                             <FrameDisplay
                                 imageUrl={frame.imageUrl}
                                 alt={`Keyframe ${index + 1}`}
-                                onPreview={onPreviewImageChange}
                             />
                         ) : (
                             <div className="relative aspect-video rounded-md border-2 border-dashed border-border/40 bg-muted/10 flex items-center justify-center">

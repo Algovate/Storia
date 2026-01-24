@@ -52,7 +52,7 @@ interface PanelDetailTabsProps {
     onStartFrameChange?: (url: string | null) => void;
     isAnalyzingVideo?: boolean;
     onKeyframesChange?: (frames: PanelKeyframe[]) => void;
-    onPreviewImageChange?: (url: string | null) => void;
+    onOpenImageLightbox?: (url: string, title: string) => void;
     onCollapse?: () => void;
     // Shot Timeline props
     onGenerateShotTimelineGrid?: (options?: { saveToPanel?: boolean; regeneratePlan?: boolean }) => Promise<{ plan: any; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
@@ -94,7 +94,7 @@ export function PanelDetailTabs({
     onStartFrameChange,
     isAnalyzingVideo = false,
     onKeyframesChange,
-    onPreviewImageChange,
+    onOpenImageLightbox,
     onCollapse,
     currentTotalDuration,
     recommendedTotalDuration,
@@ -250,7 +250,7 @@ export function PanelDetailTabs({
                             episodeVideoModel={episodeVideoModel}
                             onVideoConfigChange={onVideoConfigChange}
                             onStartFrameChange={onStartFrameChange}
-                            onPreviewImageChange={onPreviewImageChange}
+                            onOpenImageLightbox={onOpenImageLightbox}
                             onPanelUpdate={onPanelUpdate}
                             singleClipMode={singleClipMode}
                             onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
@@ -276,7 +276,7 @@ export function PanelDetailTabs({
                             onKeyframesChange={onKeyframesChange}
                             onAIPlan={handleAIPlan}
                             isAIPlanLoading={isAIPlanLoading}
-                            onPreviewImageChange={onPreviewImageChange}
+                            onOpenImageLightbox={onOpenImageLightbox}
                         />
                     </div>
                 )}

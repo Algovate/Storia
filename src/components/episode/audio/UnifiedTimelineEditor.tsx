@@ -16,7 +16,7 @@ interface UnifiedTimelineEditorProps {
     onKeyframesChange?: (frames: PanelKeyframe[]) => void;
     onAIPlan?: () => void;
     isAIPlanLoading?: boolean;
-    onPreviewImageChange?: (url: string | null) => void;
+    onOpenImageLightbox?: (url: string, title: string) => void;
     onTimelineDurationChange?: (actualDuration: number) => void; // Callback for actual timeline duration
     readOnly?: boolean;
 }
@@ -39,7 +39,7 @@ export function UnifiedTimelineEditor({
     onKeyframesChange,
     onAIPlan,
     isAIPlanLoading,
-    onPreviewImageChange,
+    onOpenImageLightbox,
     onTimelineDurationChange,
     readOnly
 }: UnifiedTimelineEditorProps) {
@@ -320,7 +320,7 @@ export function UnifiedTimelineEditor({
                         onUpdateKeyframe={handleUpdateKeyframe}
                         onUpdateSfx={handleUpdateSfx}
                         onUpdateTrack={handleUpdateTrack}
-                        onPreviewImageChange={onPreviewImageChange}
+                        onOpenImageLightbox={onOpenImageLightbox}
                     />
                 </div>
             </div>

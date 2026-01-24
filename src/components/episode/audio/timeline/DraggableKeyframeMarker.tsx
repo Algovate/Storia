@@ -8,11 +8,11 @@ import Image from "next/image";
 interface DraggableKeyframeMarkerProps {
     frame: PanelKeyframe;
     onUpdateStartTime: (id: string, time: number) => void;
-    onPreview?: (url: string | null) => void;
+    onOpenImageLightbox?: (url: string, title: string) => void;
     readOnly?: boolean;
 }
 
-export function DraggableKeyframeMarker({ frame, onUpdateStartTime, onPreview, readOnly }: DraggableKeyframeMarkerProps) {
+export function DraggableKeyframeMarker({ frame, onUpdateStartTime, onOpenImageLightbox, readOnly }: DraggableKeyframeMarkerProps) {
 
     return (
         <DraggableBlock
@@ -21,11 +21,18 @@ export function DraggableKeyframeMarker({ frame, onUpdateStartTime, onPreview, r
             topOffset={12} // Centered in 56px height track
             onUpdate={(time) => onUpdateStartTime(frame.id, time)}
             readOnly={readOnly}
-            onHover={(hover) => onPreview?.(hover ? (frame.imageUrl || null) : null)}
             className="flex flex-col items-center justify-center !overflow-visible w-auto" // Override width
             style={{ width: 'auto' }} // Override inline width style
         >
-            <div className="relative group">
+            <div 
+                className="relative group cursor-pointer"
+                onClick={(e) => {
+                    e.stopPropagation();
+                    if (frame.imageUrl) {
+                        onOpenImageLightbox?.(frame.imageUrl, `关键帧 ${frame.label || ''} (${(frame.timeSec || 0).toFixed(1)}s)`);
+                    }
+                }}
+            >
                 {/* Current position marker */}
                 <div className="absolute -top-1 left-1/2 -translate-x-1/2 text-[10px] font-mono text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 rounded px-1 -mt-4 whitespace-nowrap z-50 pointer-events-none">
                     {frame.label ? `${frame.label} - ` : ''}{(frame.timeSec || 0).toFixed(1)}s

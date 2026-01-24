@@ -4,7 +4,7 @@ import { useVideoModelCapabilities } from "@/hooks/useVideoModelCapabilities";
 import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
 
 // Sub-components
-import { StartFrameSection } from "./StartFrameSection";
+import { VisualReferenceSection } from "./visual-reference";
 import { ShotTimelineSection } from "./ShotTimelineSection";
 import { VideoEffectsSection } from "./VideoEffectsSection";
 import { PanelModelSelector } from "./PanelModelSelector";
@@ -31,7 +31,7 @@ interface VideoTabProps {
     episodeVideoModel?: string; // Episode's default video model
     onVideoConfigChange?: (field: string, value: string | number | boolean) => void;
     onStartFrameChange?: (url: string | null) => void;
-    onPreviewImageChange?: (url: string | null) => void;
+    onOpenImageLightbox?: (url: string, title: string) => void;
     onPanelUpdate?: (updates: Partial<Panel>) => Promise<void>; // For updating panel fields like videoModel
     singleClipMode?: boolean; // For warning when duration exceeds model limit
     // Shot Timeline props
@@ -49,7 +49,7 @@ export function VideoTab({
     episodeVideoModel,
     onVideoConfigChange,
     onStartFrameChange,
-    onPreviewImageChange,
+    onOpenImageLightbox,
     onPanelUpdate,
     singleClipMode,
     onGenerateShotTimelineGrid,
@@ -105,14 +105,14 @@ export function VideoTab({
                     />
                 </div>
             )}
-            {/* Start Frame Section - Handles initial frame and grid generation */}
-            <StartFrameSection
+            {/* Visual Reference Section - Handles start frame, end frame, and grid */}
+            <VisualReferenceSection
                 panel={panel}
                 episodeId={episodeId}
                 videoModel={effectiveVideoModel}
                 modelCapabilities={modelCapabilities}
                 onStartFrameChange={onStartFrameChange}
-                onPreviewImageChange={onPreviewImageChange}
+                onOpenImageLightbox={onOpenImageLightbox}
                 shotTimelineGridImage={shotTimelineGridImage}
                 onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
                 isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}

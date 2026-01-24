@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useState } from "react";
 import Image from "next/image";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -34,6 +34,9 @@ export function ImageLightbox({
     currentIndex = 0,
     onNavigate,
 }: ImageLightboxProps) {
+    // Opening protection period to prevent immediate closure from event bubbling
+    const [isOpening, setIsOpening] = useState(true);
+
     // Handle ESC key press
     const handleKeyDown = useCallback((e: KeyboardEvent) => {
         if (e.key === "Escape") {
@@ -47,6 +50,19 @@ export function ImageLightbox({
 
     useEffect(() => {
         if (image) {
+            // Set opening protection period - using RAF + timeout for reliable protection
+            setIsOpening(true);
+            
+            // Wait for DOM to be fully rendered before allowing close
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    // Double RAF to ensure rendering is complete
+                    setTimeout(() => {
+                        setIsOpening(false);
+                    }, 1500); // 1.5s protection period to prevent accidental closure
+                });
+            });
+
             document.addEventListener("keydown", handleKeyDown);
             // Prevent body scroll when lightbox is open
             document.body.style.overflow = "hidden";
@@ -57,7 +73,9 @@ export function ImageLightbox({
         }
     }, [image, handleKeyDown]);
 
-    if (!image) return null;
+    if (!image) {
+        return null;
+    }
 
     const hasPrev = images && currentIndex > 0;
     const hasNext = images && currentIndex < images.length - 1;
@@ -65,12 +83,36 @@ export function ImageLightbox({
     return (
         <div
             className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
-            onClick={onClose}
+            onClick={(e) => {
+                // Ignore clicks during opening protection period
+                if (isOpening) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                }
+                // Only close on background click, not on any child element
+                if (e.target === e.currentTarget) {
+                    onClose();
+                }
+            }}
         >
             {/* Close button */}
             <button
-                onClick={onClose}
-                className="absolute top-4 right-4 h-10 w-10 rounded-full bg-white/10 backdrop-blur-sm hover:bg-white/20 flex items-center justify-center transition-colors z-10"
+                onMouseDown={(e) => {
+                    if (isOpening) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                }}
+                onClick={(e) => {
+                    e.stopPropagation();
+                    if (isOpening) {
+                        return;
+                    }
+                    onClose();
+                }}
+                disabled={isOpening}
+                className="absolute top-4 right-4 h-10 w-10 rounded-full bg-white/10 backdrop-blur-sm hover:bg-white/20 flex items-center justify-center transition-colors z-10 disabled:opacity-50 disabled:cursor-not-allowed"
                 aria-label="关闭"
             >
                 <X className="h-5 w-5 text-white" />

@@ -14,7 +14,7 @@ interface TimelineTracksProps {
     onUpdateKeyframe: (id: string, time: number) => void;
     onUpdateSfx: (index: number, time: number) => void;
     onUpdateTrack: (id: string, time: number) => void;
-    onPreviewImageChange?: (url: string | null) => void;
+    onOpenImageLightbox?: (url: string, title: string) => void;
 }
 
 export function TimelineTracks({
@@ -25,7 +25,7 @@ export function TimelineTracks({
     onUpdateKeyframe,
     onUpdateSfx,
     onUpdateTrack,
-    onPreviewImageChange
+    onOpenImageLightbox
 }: TimelineTracksProps) {
     return (
         <div className="p-2 space-y-3 z-10 relative">
@@ -39,7 +39,7 @@ export function TimelineTracks({
                         key={frame.id}
                         frame={frame}
                         onUpdateStartTime={onUpdateKeyframe}
-                        onPreview={onPreviewImageChange}
+                        onOpenImageLightbox={onOpenImageLightbox}
                         readOnly={readOnly}
                     />
                 ))}

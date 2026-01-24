@@ -5,7 +5,6 @@ interface FrameDisplayProps {
     imageUrl: string | null;
     alt: string;
     isLocked?: boolean;
-    onPreview?: (url: string | null) => void;
     onRemove?: () => void;
 }
 
@@ -16,7 +15,6 @@ export function FrameDisplay({
     imageUrl,
     alt,
     isLocked = false,
-    onPreview,
     onRemove,
 }: FrameDisplayProps) {
     if (!imageUrl) return null;
@@ -29,7 +27,6 @@ export function FrameDisplay({
         <div
             className={containerClasses}
             style={{ aspectRatio: '16 / 9', maxWidth: '100%' }}
-            onClick={() => onPreview?.(imageUrl)}
         >
             <Image
                 src={imageUrl}

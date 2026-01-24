@@ -17,6 +17,7 @@ import { PlanDrawer } from "@/components/episode/PlanDrawer";
 import { TaskQueueMiniBar } from "@/components/episode/TaskQueueMiniBar";
 import { ChevronLeft, Loader2, LayoutGrid, Library } from "lucide-react";
 import { ResourceLibraryDialog } from "@/components/episode/resources/ResourceLibraryDialog";
+import { ImageLightbox, type LightboxImage } from "@/components/common/ImageLightbox";
 
 import type { Episode, Panel } from "@/types/episode";
 import type { PanelUpdatePayload, BatchProgressPayload, TaskUpdatePayload } from "@/types/socket";
@@ -55,7 +56,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const { id: episodeId } = use(params);
 
     // Core state
-    const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+    const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(null);
 
     const {
         isPlanDrawerOpen,
@@ -327,10 +328,14 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         : null;
     const targetDuration = episode?.targetDuration ?? null;
 
+    const handlePreviewReset = useCallback(() => {
+        setLightboxImage(null);
+    }, []);
+
     const { isVideoPlaying, setIsVideoPlaying } = usePanelsPlaybackState({
         selectedPanelId: selectedPanel?.id,
         selectedPanelIndex,
-        onPreviewReset: () => setPreviewImageUrl(null),
+        onPreviewReset: handlePreviewReset,
     });
 
     useEffect(() => {
@@ -607,7 +612,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     aspectRatio={episode?.aspectRatio}
                                                     episodeVideoModel={episode?.videoModel}
                                                     episodeImageModel={episode?.imageGenModel}
-                                                    previewImageUrl={previewImageUrl}
                                                     isGenerating={isGenerating}
                                                     regeneratingPanel={regeneratingPanel}
                                                     isVideoPlaying={isVideoPlaying}
@@ -715,7 +719,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     onStartFrameChange={handleStartFrameChange}
                                                     isAnalyzingVideo={isAnalyzingVideo}
                                                     onKeyframesChange={handleKeyframesChange}
-                                                    onPreviewImageChange={setPreviewImageUrl}
+                            onOpenImageLightbox={(url, title) => {
+                                setLightboxImage({ src: url, alt: title, title });
+                            }}
                                                     onCollapse={() => setIsDetailPanelOpen(false)}
                                                     onGenerateShotTimelineGrid={handleGenerateShotTimelineGrid}
                                                     isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
@@ -802,6 +808,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             }
                         }}
                     />
+
+                    {/* Image Lightbox */}
+            <ImageLightbox
+                image={lightboxImage}
+                onClose={() => setLightboxImage(null)}
+            />
                 </main >
             </div >
         </div >

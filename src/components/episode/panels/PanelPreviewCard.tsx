@@ -49,7 +49,6 @@ interface PanelPreviewCardProps {
     onDeletePanel?: () => Promise<void>;
     isDeletingPanel?: boolean;
     generationProgress?: number;
-    previewImageUrl?: string | null;
     onPanelChange?: (field: string, value: string, targetPanelId?: string) => void;
     onSavePanel?: (manual?: boolean) => Promise<void>;
     hasUnsavedChanges?: boolean;
@@ -72,7 +71,6 @@ export function PanelPreviewCard({
     generatingVideoPanel,
     selectedGenerationModel,
     generationProgress,
-    previewImageUrl = null,
     onPanelChange,
     onSavePanel,
     hasUnsavedChanges = false,
@@ -104,9 +102,8 @@ export function PanelPreviewCard({
     const dragStateRef = useRef<{ startX: number; startY: number; startXPercent: number; startYPercent: number } | null>(null);
     const [toolbarPos, setToolbarPos] = useState({ x: 50, y: 82 });
     const resolvedAudioUrl = panel ? resolvePanelAudioUrl(panel) : null;
-    const displayImageUrl = previewImageUrl || panel?.imageUrl;
+    const displayImageUrl = panel?.imageUrl;
     const hasDisplayImage = !!displayImageUrl;
-    const isKeyframePreview = !!previewImageUrl;
     const normalizedAspectRatio = aspectRatio?.includes(":") ? aspectRatio.replace(":", "/") : aspectRatio;
     const previewAspectRatio = normalizedAspectRatio || "16/9";
     const scriptRows = [

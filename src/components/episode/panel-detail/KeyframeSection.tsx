@@ -15,7 +15,7 @@ interface KeyframeSectionProps {
     onKeyframesChange?: (frames: PanelKeyframe[]) => void;
     onGenerateKeyframe?: (options: { timeRatio: number; timeSec?: number; keyframeId?: string; action?: string }) => void;
     isGeneratingKeyframe?: boolean;
-    onPreviewImageChange?: (url: string | null) => void;
+    onOpenImageLightbox?: (url: string, title: string) => void;
     // Shot Timeline props
     onGenerateShotTimeline?: (generateGrid?: boolean, saveToPanel?: boolean) => Promise<{ plan: ShotTimelinePlan; formattedTimeline: string; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean }>;
     isGeneratingShotTimeline?: boolean;
@@ -34,7 +34,7 @@ export function KeyframeSection({
     onKeyframesChange,
     onGenerateKeyframe,
     isGeneratingKeyframe,
-    onPreviewImageChange,
+    onOpenImageLightbox,
     onGenerateShotTimeline,
     isGeneratingShotTimeline = false,
     shotTimelinePlan,
@@ -233,13 +233,12 @@ export function KeyframeSection({
                             <div className="flex gap-3 p-2.5">
                                 <div
                                     className="relative group shrink-0 cursor-pointer"
-                                    onClick={() => onPreviewImageChange?.(panel.imageUrl)}
+                                    onClick={() => panel.imageUrl && onOpenImageLightbox?.(panel.imageUrl, "起始帧 (Start Frame)")}
                                 >
                                     <div className="w-40">
                                         <FrameDisplay
                                             imageUrl={panel.imageUrl}
                                             alt="Start frame"
-                                            onPreview={onPreviewImageChange}
                                             onRemove={() => onStartFrameChange?.(null)}
                                         />
                                     </div>
@@ -299,7 +298,7 @@ export function KeyframeSection({
                                         height={0}
                                         sizes="100vw"
                                         className="w-full h-auto rounded-md border border-border/60 cursor-pointer hover:opacity-90 transition-opacity"
-                                        onClick={() => onPreviewImageChange?.(localShotTimelineGridImage || panel.shotTimelineGridImageUrl || null)}
+                                        onClick={() => onOpenImageLightbox?.(localShotTimelineGridImage || panel.shotTimelineGridImageUrl || "", "Grid - Shot Timeline")}
                                         unoptimized
                                     />
                                     <p className="text-xs text-muted-foreground mt-1">点击查看大图</p>
@@ -373,7 +372,7 @@ export function KeyframeSection({
                                     onUpdateAction={handleUpdateAction}
                                     onUpdateLabel={handleUpdateLabel}
                                     onGenerate={onGenerateKeyframe}
-                                    onPreviewImageChange={onPreviewImageChange}
+                                    onOpenImageLightbox={onOpenImageLightbox}
                                 />
                             ))}
                         </div>

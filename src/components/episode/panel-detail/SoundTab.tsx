@@ -25,7 +25,7 @@ interface SoundTabProps {
     onKeyframesChange?: (frames: PanelKeyframe[]) => void;
     onAIPlan: () => Promise<void>;
     isAIPlanLoading: boolean;
-    onPreviewImageChange?: (url: string | null) => void;
+    onOpenImageLightbox?: (url: string, title: string) => void;
 }
 
 export function SoundTab({
@@ -41,7 +41,7 @@ export function SoundTab({
     onKeyframesChange,
     onAIPlan,
     isAIPlanLoading,
-    onPreviewImageChange,
+    onOpenImageLightbox,
 }: SoundTabProps) {
     const [isBatchGenerating, setIsBatchGenerating] = useState(false);
 
@@ -128,7 +128,7 @@ export function SoundTab({
                         onKeyframesChange={onKeyframesChange}
                         onAIPlan={onAIPlan}
                         isAIPlanLoading={isAIPlanLoading}
-                        onPreviewImageChange={onPreviewImageChange}
+                        onOpenImageLightbox={onOpenImageLightbox}
                     />
                 </div>
 
