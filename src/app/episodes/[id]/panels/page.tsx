@@ -41,7 +41,6 @@ import {
 import { useActionExpansion } from "@/hooks/panels/useActionExpansion";
 import { useVideoConfig } from "@/hooks/panels/useVideoConfig";
 import { PanelPreviewCard, PanelListView, PanelCardView } from "@/components/episode/panels";
-import { calculatePanelStatistics } from "@/lib/panels/utils";
 import { useLocations } from "@/hooks/useLocations";
 import { useItems } from "@/hooks/useItems";
 import { useCharacters } from "@/hooks/useCharacters";
@@ -75,7 +74,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const toastRef = useRef(toast);
 
     const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
-    const onBatchTaskUpdateRef = useRef<(payload: TaskUpdatePayload) => void>(() => {});
+    const onBatchTaskUpdateRef = useRef<(payload: TaskUpdatePayload) => void>(() => { });
 
     const {
         isLoading,
@@ -143,9 +142,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     });
 
     const skipConsistencyCheck = episode?.skipConsistencyCheck ?? true;
-
-    const panelStats = useMemo(() => calculatePanelStatistics(panels), [panels]);
-    const { generatedCount, panelsWithAudio, panelsWithVideo, panelsWithSfx } = panelStats;
 
     const {
         videoConfigs,
@@ -468,10 +464,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         <TopToolbar
                             episode={episode}
                             panels={panels}
-                            generatedCount={generatedCount}
-                            panelsWithAudio={panelsWithAudio}
-                            panelsWithSfx={panelsWithSfx}
-                            panelsWithVideo={panelsWithVideo}
                             isGenerating={isGenerating}
                             currentGeneratingPanelOrder={currentGeneratingPanelOrder}
                             isBatchOperating={isBatchOperating}
@@ -613,61 +605,61 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
                                         {/* Main preview */}
                                         <div className="flex-1 relative flex items-center justify-center p-6 overflow-hidden min-h-0">
-                                        <div className="absolute inset-0">
-                                            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.18),_transparent_60%)]" />
-                                            <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom,_rgba(16,185,129,0.12),_transparent_55%)]" />
-                                        </div>
-                                        <div className="relative w-full h-full">
-                                            <div className="absolute left-6 right-6 top-0 h-px bg-gradient-to-r from-transparent via-emerald-200/80 to-transparent" />
-                                            <PanelPreviewCard
+                                            <div className="absolute inset-0">
+                                                <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(148,163,184,0.18),_transparent_60%)]" />
+                                                <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom,_rgba(16,185,129,0.12),_transparent_55%)]" />
+                                            </div>
+                                            <div className="relative w-full h-full">
+                                                <div className="absolute left-6 right-6 top-0 h-px bg-gradient-to-r from-transparent via-emerald-200/80 to-transparent" />
+                                                <PanelPreviewCard
 
-                                                panel={selectedPanel}
-                                                panelIndex={selectedPanelIndex}
-                                                totalPanels={panels.length}
-                                                aspectRatio={episode?.aspectRatio}
-                                                episodeVideoModel={episode?.videoModel}
-                                                episodeImageModel={episode?.imageGenModel}
-                                                previewImageUrl={previewImageUrl}
-                                                isGenerating={isGenerating}
-                                                regeneratingPanel={regeneratingPanel}
-                                                isVideoPlaying={isVideoPlaying}
-                                                generatingAudioPanel={generatingAudioPanel}
-                                                generatingVideoPanel={generatingVideoPanel}
-                                                selectedGenerationModel={episode?.videoModel || DEFAULT_VIDEO_MODEL}
-                                                onPrevPanel={() => {
-                                                    if (selectedPanelIndex > 0) {
-                                                        handleSelectPanelIndex(Math.max(0, selectedPanelIndex - 1));
-                                                        setIsVideoPlaying(false);
-                                                    }
-                                                }}
-                                                onNextPanel={() => {
-                                                    if (selectedPanelIndex < panels.length - 1) {
-                                                        handleSelectPanelIndex(Math.min(panels.length - 1, selectedPanelIndex + 1));
-                                                        setIsVideoPlaying(false);
-                                                    }
-                                                }}
-                                                onSetVideoPlaying={setIsVideoPlaying}
-                                                onGenerateAudio={handleGenerateAudio}
-                                                onGenerateVideo={(model) => handleGenerateVideo(model)}
-                                                generationProgress={selectedPanel ? taskProgressMap[selectedPanel.id] : undefined}
-                                                onPlayAudio={() => {
-                                                    if (!selectedPanel?.audioUrl) return;
-                                                    const audio = new Audio(selectedPanel.audioUrl);
-                                                    audio.play();
-                                                    toastRef.current.info("播放配音");
-                                                }}
-                                                onRegenerateImage={handleRegeneratePanel}
-                                                isRegeneratingImage={regeneratingPanel === selectedPanel?.id}
-                                                onDeletePanel={handleDeletePanel}
-                                                isDeletingPanel={deletingPanel === selectedPanel?.id}
-                                                onPanelChange={handlePanelChange}
-                                                onSavePanel={handleSavePanel}
-                                                hasUnsavedChanges={selectedPanelHasUnsavedChanges}
-                                                isSaving={isSavingSelectedPanel}
-                                                onEnhanceAction={handleEnhanceAction}
-                                                isEnhancingAction={isEnhancingAction}
-                                            />
-                                        </div>
+                                                    panel={selectedPanel}
+                                                    panelIndex={selectedPanelIndex}
+                                                    totalPanels={panels.length}
+                                                    aspectRatio={episode?.aspectRatio}
+                                                    episodeVideoModel={episode?.videoModel}
+                                                    episodeImageModel={episode?.imageGenModel}
+                                                    previewImageUrl={previewImageUrl}
+                                                    isGenerating={isGenerating}
+                                                    regeneratingPanel={regeneratingPanel}
+                                                    isVideoPlaying={isVideoPlaying}
+                                                    generatingAudioPanel={generatingAudioPanel}
+                                                    generatingVideoPanel={generatingVideoPanel}
+                                                    selectedGenerationModel={episode?.videoModel || DEFAULT_VIDEO_MODEL}
+                                                    onPrevPanel={() => {
+                                                        if (selectedPanelIndex > 0) {
+                                                            handleSelectPanelIndex(Math.max(0, selectedPanelIndex - 1));
+                                                            setIsVideoPlaying(false);
+                                                        }
+                                                    }}
+                                                    onNextPanel={() => {
+                                                        if (selectedPanelIndex < panels.length - 1) {
+                                                            handleSelectPanelIndex(Math.min(panels.length - 1, selectedPanelIndex + 1));
+                                                            setIsVideoPlaying(false);
+                                                        }
+                                                    }}
+                                                    onSetVideoPlaying={setIsVideoPlaying}
+                                                    onGenerateAudio={handleGenerateAudio}
+                                                    onGenerateVideo={(model) => handleGenerateVideo(model)}
+                                                    generationProgress={selectedPanel ? taskProgressMap[selectedPanel.id] : undefined}
+                                                    onPlayAudio={() => {
+                                                        if (!selectedPanel?.audioUrl) return;
+                                                        const audio = new Audio(selectedPanel.audioUrl);
+                                                        audio.play();
+                                                        toastRef.current.info("播放配音");
+                                                    }}
+                                                    onRegenerateImage={handleRegeneratePanel}
+                                                    isRegeneratingImage={regeneratingPanel === selectedPanel?.id}
+                                                    onDeletePanel={handleDeletePanel}
+                                                    isDeletingPanel={deletingPanel === selectedPanel?.id}
+                                                    onPanelChange={handlePanelChange}
+                                                    onSavePanel={handleSavePanel}
+                                                    hasUnsavedChanges={selectedPanelHasUnsavedChanges}
+                                                    isSaving={isSavingSelectedPanel}
+                                                    onEnhanceAction={handleEnhanceAction}
+                                                    isEnhancingAction={isEnhancingAction}
+                                                />
+                                            </div>
                                         </div>
 
                                         {/* Timeline */}
