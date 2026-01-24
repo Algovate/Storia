@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { LayoutDashboard, ListCheck, Settings, ShieldAlert, Database, Play, ChevronLeft, ChevronRight, Users } from "lucide-react";
+import { LayoutDashboard, ListCheck, Settings, ShieldAlert, Database, Play, ChevronLeft, ChevronRight, Users, Sparkles } from "lucide-react";
 import { UserMenu } from "@/components/auth/UserMenu";
+import { cn } from "@/lib/infra/utils";
 
 export default function AdminLayout({
     children,
@@ -15,7 +16,7 @@ export default function AdminLayout({
     return (
         <div className="min-h-screen flex bg-muted/20">
             {/* Sidebar */}
-            <aside className={`${isCollapsed ? 'w-16' : 'w-64'} bg-card border-r flex flex-col shrink-0 transition-all duration-300`}>
+            <aside className={cn("bg-card border-r flex flex-col shrink-0 transition-all duration-300", isCollapsed ? "w-16" : "w-64")}>
                 <div className="h-14 border-b flex items-center px-4 font-semibold gap-2 justify-between">
                     {!isCollapsed && (
                         <>
@@ -39,6 +40,31 @@ export default function AdminLayout({
                 </div>
 
                 <nav className="flex-1 p-4 space-y-1">
+                    {/* 好剧工坊工作台 */}
+                    <Link
+                        href="/"
+                        className={cn(
+                            "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all",
+                            isCollapsed 
+                                ? "justify-center hover:bg-muted" 
+                                : "bg-primary/10 hover:bg-primary/15 border border-primary/20"
+                        )}
+                        title={isCollapsed ? "好剧工坊" : ""}
+                    >
+                        <div className={cn(
+                            "rounded-lg bg-primary flex items-center justify-center shrink-0",
+                            isCollapsed ? "w-8 h-8" : "w-10 h-10"
+                        )}>
+                            <Sparkles className={cn("text-white", isCollapsed ? "h-4 w-4" : "h-5 w-5")} />
+                        </div>
+                        {!isCollapsed && (
+                            <div className="flex flex-col min-w-0">
+                                <span className="text-sm font-semibold text-foreground">好剧工坊</span>
+                                <span className="text-xs text-muted-foreground truncate">让好故事动起来</span>
+                            </div>
+                        )}
+                    </Link>
+                    
                     <Link
                         href="/admin"
                         className="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted transition-colors text-foreground/80 hover:text-foreground"
