@@ -13,7 +13,6 @@ import {
     SmartVideoConfigDialog,
     TopToolbar,
 } from "@/components/episode";
-import { PanelTimelineSection } from "@/components/episode/panel-detail/PanelTimelineSection";
 import { PlanDrawer } from "@/components/episode/PlanDrawer";
 import { TaskQueueMiniBar } from "@/components/episode/TaskQueueMiniBar";
 import { ChevronLeft, Loader2, LayoutGrid, Library } from "lucide-react";
@@ -592,17 +591,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                     />
                                 ) : (
                                     <>
-                                        {/* Timeline & Duration section */}
-                                        {selectedPanel && (
-                                            <PanelTimelineSection
-                                                panel={selectedPanel}
-                                                videoConfig={selectedVideoConfig}
-                                                videoModel={episode?.videoModel}
-                                                onVideoConfigChange={handleVideoConfigChange}
-                                                singleClipMode={episode?.videoGenerationConfig?.singleClipMode}
-                                            />
-                                        )}
-
                                         {/* Main preview */}
                                         <div className="flex-1 relative flex items-center justify-center p-6 overflow-hidden min-h-0">
                                             <div className="absolute inset-0">
