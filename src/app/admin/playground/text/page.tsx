@@ -8,6 +8,7 @@ import { PlaygroundLayout } from "@/components/admin/playground/PlaygroundLayout
 import { usePlaygroundModels } from "@/hooks/usePlaygroundModels";
 import { useDebugInfo } from "@/hooks/useDebugInfo";
 import { useRequireAdmin } from "@/hooks/useRequireAdmin";
+import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 
 interface TextCapabilities {
     contextWindow?: number;
@@ -27,7 +28,7 @@ interface ConversationMessage {
 }
 
 export default function TextPlaygroundPage() {
-    useRequireAdmin(); // Protect this page
+    const { isLoading: isVerifying } = useRequireAdmin();
 
     // Use shared hooks
     const { models, isLoading, selectedModel, setSelectedModel, error, setError } = usePlaygroundModels({ type: "text" });
@@ -167,6 +168,14 @@ export default function TextPlaygroundPage() {
         if (count >= 1000) return `${(count / 1000).toFixed(1)}K`;
         return count.toString();
     };
+
+    if (isVerifying) {
+        return (
+            <div className="flex items-center justify-center min-h-screen">
+                <LoadingSpinner size="lg" text="正在验证权限..." />
+            </div>
+        );
+    }
 
     if (isLoading) {
         return (

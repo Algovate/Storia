@@ -14,6 +14,7 @@ import { PlaygroundLayout } from "@/components/admin/playground/PlaygroundLayout
 import { usePlaygroundModels } from "@/hooks/usePlaygroundModels";
 import { useDebugInfo } from "@/hooks/useDebugInfo";
 import { useRequireAdmin } from "@/hooks/useRequireAdmin";
+import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 
 interface CapabilityProps {
     supportsStartFrame?: boolean;
@@ -187,7 +188,7 @@ const PROMPT_TEMPLATES = [
 ];
 
 export default function VideoPlaygroundPage() {
-    useRequireAdmin(); // Protect this page
+    const { isLoading: isVerifying } = useRequireAdmin();
 
     // Use shared hooks
     const { models, isLoading, selectedModel, setSelectedModel, error, setError } = usePlaygroundModels({ type: "video" });
@@ -388,6 +389,13 @@ export default function VideoPlaygroundPage() {
         setPrompt(template.prompt);
     };
 
+    if (isVerifying) {
+        return (
+            <div className="flex items-center justify-center min-h-screen">
+                <LoadingSpinner size="lg" text="正在验证权限..." />
+            </div>
+        );
+    }
 
     if (isLoading) {
         return (

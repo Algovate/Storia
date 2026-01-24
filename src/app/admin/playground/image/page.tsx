@@ -10,6 +10,7 @@ import { PlaygroundLayout } from "@/components/admin/playground/PlaygroundLayout
 import { usePlaygroundModels } from "@/hooks/usePlaygroundModels";
 import { useDebugInfo } from "@/hooks/useDebugInfo";
 import { useRequireAdmin } from "@/hooks/useRequireAdmin";
+import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 
 interface ImageCapabilityProps {
     supportsAspectRatio?: boolean;
@@ -73,7 +74,7 @@ function ReferenceImageSlot({ index, value, onChange, onDelete }: {
 }
 
 export default function ImagePlaygroundPage() {
-    useRequireAdmin(); // Protect this page
+    const { isLoading: isVerifying } = useRequireAdmin();
 
     // Use shared hooks - image page needs both "image" and "image_edit" types
     const { models, isLoading, selectedModel, setSelectedModel, error, setError } = usePlaygroundModels({ type: "image" });
@@ -210,10 +211,10 @@ export default function ImagePlaygroundPage() {
         link.click();
     };
 
-    if (isLoading) {
+    if (isVerifying) {
         return (
             <div className="flex items-center justify-center min-h-screen">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <LoadingSpinner size="lg" text="正在验证权限..." />
             </div>
         );
     }

@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { Switch } from "@/components/ui/switch";
 import { Loader2, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
 import { useRequireAdmin } from "@/hooks/useRequireAdmin";
+import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 
 interface ModelDefinition {
     id: string;
@@ -22,7 +23,7 @@ interface ModelDefinition {
 }
 
 export default function ModelsAdminPage() {
-    useRequireAdmin(); // Protect this page
+    const { isLoading: isVerifying } = useRequireAdmin();
     
     const [models, setModels] = useState<ModelDefinition[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -198,6 +199,14 @@ export default function ModelsAdminPage() {
             </div>
         );
     };
+
+    if (isVerifying) {
+        return (
+            <div className="flex items-center justify-center h-full">
+                <LoadingSpinner size="lg" text="正在验证权限..." />
+            </div>
+        );
+    }
 
     if (isLoading) {
         return <div className="flex items-center justify-center p-12"><Loader2 className="h-8 w-8 animate-spin" /></div>;

@@ -4,9 +4,18 @@ import Link from "next/link";
 import { Image as ImageIcon, Video, Mic, MessageSquare, ArrowRight } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useRequireAdmin } from "@/hooks/useRequireAdmin";
+import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 
 export default function PlaygroundLandingPage() {
-    useRequireAdmin(); // Protect this page
+    const { isLoading } = useRequireAdmin();
+
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center min-h-screen">
+                <LoadingSpinner size="lg" text="正在验证权限..." />
+            </div>
+        );
+    }
 
     const categories = [
         {

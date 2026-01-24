@@ -14,6 +14,7 @@ import {
 import { format } from "date-fns";
 import { useToast } from "@/components/ui/Toast";
 import { useRequireAdmin } from "@/hooks/useRequireAdmin";
+import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import {
     Card,
     CardContent,
@@ -54,7 +55,7 @@ interface Pagination {
 }
 
 export default function UserManagementPage() {
-    useRequireAdmin(); // Protect this page
+    const { isLoading: isVerifying } = useRequireAdmin();
     
     const [users, setUsers] = useState<User[]>([]);
     const [pagination, setPagination] = useState<Pagination | null>(null);
@@ -146,6 +147,14 @@ export default function UserManagementPage() {
 
     // State for confirm dialog
     const [deleteId, setDeleteId] = useState<string | null>(null);
+
+    if (isVerifying) {
+        return (
+            <div className="flex items-center justify-center h-full">
+                <LoadingSpinner size="lg" text="正在验证权限..." />
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-6">

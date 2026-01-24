@@ -9,6 +9,7 @@ import { PlaygroundLayout } from "@/components/admin/playground/PlaygroundLayout
 import { usePlaygroundModels } from "@/hooks/usePlaygroundModels";
 import { useDebugInfo } from "@/hooks/useDebugInfo";
 import { useRequireAdmin } from "@/hooks/useRequireAdmin";
+import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 
 interface TTSCapabilities {
     maxTextLength?: number;
@@ -24,7 +25,7 @@ interface TTSCapabilities {
 }
 
 export default function TtsPlaygroundPage() {
-    useRequireAdmin(); // Protect this page
+    const { isLoading: isVerifying } = useRequireAdmin();
 
     // Use shared hooks
     const { models, isLoading, selectedModel, setSelectedModel, error, setError } = usePlaygroundModels({ type: "tts" });
@@ -109,6 +110,14 @@ export default function TtsPlaygroundPage() {
         if (length >= 1000) return `${(length / 1000).toFixed(0)}K`;
         return length.toString();
     };
+
+    if (isVerifying) {
+        return (
+            <div className="flex items-center justify-center min-h-screen">
+                <LoadingSpinner size="lg" text="正在验证权限..." />
+            </div>
+        );
+    }
 
     if (isLoading) {
         return (
