@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/Button";
 interface TopToolbarProps {
     episode: Episode | null;
     panels: Panel[];
-    generatedCount: number;
 
     // Status
     isGenerating: boolean;
@@ -45,7 +44,6 @@ interface TopToolbarProps {
 export function TopToolbar({
     episode,
     panels,
-    generatedCount,
     isGenerating,
     currentGeneratingPanelOrder,
     isBatchOperating,
@@ -76,7 +74,9 @@ export function TopToolbar({
         if (isBatchOperating && batchProgress.total > 0) {
             return (batchProgress.current / batchProgress.total) * 100;
         }
-        if (panels.length > 0) {
+        // Show progress based on generated panels when generating individually
+        if (isGenerating && panels.length > 0) {
+            const generatedCount = panels.filter(p => p.imageUrl).length;
             return (generatedCount / panels.length) * 100;
         }
         return 0;

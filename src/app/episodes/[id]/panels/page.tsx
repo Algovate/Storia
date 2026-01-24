@@ -45,7 +45,6 @@ import { useItems } from "@/hooks/useItems";
 import { useCharacters } from "@/hooks/useCharacters";
 import { getSingleClipModeFromEpisode } from "@/lib/video/utils/videoConfigUtils";
 import { DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
-import { calculatePanelStatistics } from "@/lib/panels/utils";
 
 
 interface PanelsPageProps {
@@ -142,9 +141,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     });
 
     const skipConsistencyCheck = episode?.skipConsistencyCheck ?? true;
-
-    const panelStats = useMemo(() => calculatePanelStatistics(panels), [panels]);
-    const { generatedCount } = panelStats;
 
     const {
         videoConfigs,
@@ -467,7 +463,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         <TopToolbar
                             episode={episode}
                             panels={panels}
-                            generatedCount={generatedCount}
                             isGenerating={isGenerating}
                             currentGeneratingPanelOrder={currentGeneratingPanelOrder}
                             isBatchOperating={isBatchOperating}

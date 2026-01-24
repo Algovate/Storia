@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Clock, Check, ChevronDown } from "lucide-react";
+import { Clock, Check, ChevronDown, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import type { VideoModelCapabilities } from "@/lib/modelCapabilities/types";
 
@@ -10,6 +10,7 @@ interface PanelTargetDurationSelectorProps {
     modelCapabilities: VideoModelCapabilities | null;
     targetDuration: number | null;
     onTargetDurationChange?: (duration: number | null) => void;
+    singleClipMode?: boolean;
 }
 
 export function PanelTargetDurationSelector({
@@ -17,6 +18,7 @@ export function PanelTargetDurationSelector({
     modelCapabilities,
     targetDuration,
     onTargetDurationChange,
+    singleClipMode,
 }: PanelTargetDurationSelectorProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [isUpdating, setIsUpdating] = useState(false);
@@ -26,6 +28,9 @@ export function PanelTargetDurationSelector({
     const maxDuration = modelCapabilities?.maxDuration ?? 12;
     const defaultDuration = modelCapabilities?.maxDuration ?? 12; // Use max as default
     const supportedDurations = modelCapabilities?.supportedDurations;
+    
+    // Check if single clip mode is active (follows same logic as PanelTimelineSection)
+    const isSingleClipModeActive = singleClipMode !== false; // true if true or undefined
 
     // Generate duration options
     const durationOptions = supportedDurations && supportedDurations.length > 0
@@ -54,7 +59,7 @@ export function PanelTargetDurationSelector({
             onTargetDurationChange(defaultDuration);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [videoModel, supportedDurations?.join(',')]); // Trigger on model or capabilities change
+    }, [videoModel, supportedDurations?.join(','), targetDuration]); // Trigger on model, capabilities, or targetDuration change
 
     const handleDurationChange = async (duration: number) => {
         if (isUpdating) return;

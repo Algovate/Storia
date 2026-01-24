@@ -56,7 +56,8 @@ export function PanelModelSelector({
     // Determine display model: Panel's custom model or Episode's default
     const panelModel = panel[config.fieldName];
     const displayModel = panelModel || episodeDefaultModel || config.defaultConstant;
-    const isUsingCustomModel = panelModel !== null && panelModel !== undefined;
+    // Only consider it custom if panel model is explicitly set AND different from episode default
+    const isUsingCustomModel = panelModel !== null && panelModel !== undefined && panelModel !== episodeDefaultModel;
 
     const selectedModelData = activeModels.find((m) => m.id === displayModel);
     const selectedLabel = selectedModelData?.name || displayModel;
