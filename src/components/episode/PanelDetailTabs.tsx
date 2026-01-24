@@ -21,6 +21,8 @@ interface PanelDetailTabsProps {
     panel: Panel;
     episodeId: string;
     videoModel?: string | null;
+    episodeVideoModel?: string; // Episode's default video model
+    episodeImageModel?: string; // Episode's default image model
     characters?: Character[]; // For sound design
     seriesItems?: SeriesItem[];
     episodeItems?: EpisodeItem[];
@@ -30,7 +32,7 @@ interface PanelDetailTabsProps {
     onSavePanel: (manual?: boolean) => Promise<void>;
     hasUnsavedChanges: boolean;
     isSaving: boolean;
-    onPanelUpdate?: (updatedPanel: Panel) => void;
+    onPanelUpdate?: (updates: Partial<Panel>) => Promise<void>;
     // Manual approval
     onApprove?: () => Promise<void>;
     isApproving?: boolean;
@@ -73,6 +75,8 @@ export function PanelDetailTabs({
     episodeId,
     characters,
     videoModel,
+    episodeVideoModel,
+    episodeImageModel,
     seriesItems = [],
     episodeItems = [],
     storySummary,
@@ -229,7 +233,9 @@ export function PanelDetailTabs({
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <ImageTab
                             panel={panel}
+                            episodeImageModel={episodeImageModel}
                             onPanelChange={onPanelChange}
+                            onPanelUpdate={onPanelUpdate}
                         />
                     </div>
                 )}
@@ -241,9 +247,11 @@ export function PanelDetailTabs({
                             episodeId={episodeId}
                             videoConfig={videoConfig}
                             videoModel={videoModel}
+                            episodeVideoModel={episodeVideoModel}
                             onVideoConfigChange={onVideoConfigChange}
                             onStartFrameChange={onStartFrameChange}
                             onPreviewImageChange={onPreviewImageChange}
+                            onPanelUpdate={onPanelUpdate}
                             onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
                             isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
                             shotTimelinePlan={shotTimelinePlan}

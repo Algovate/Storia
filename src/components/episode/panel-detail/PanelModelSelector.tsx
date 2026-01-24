@@ -1,39 +1,72 @@
 "use client";
 
 import { useState } from "react";
-import { Film, Check, Loader2 } from "lucide-react";
+import { Film, Palette, Check, Loader2 } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import { useActiveModels } from "@/hooks/useActiveModels";
-import { DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
+import { DEFAULT_VIDEO_MODEL, DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
 import { cn } from "@/lib/infra/utils";
 
-interface PanelVideoModelSelectorProps {
+type ModelType = "video" | "image";
+
+interface PanelModelSelectorProps {
     panel: Panel;
-    episodeVideoModel: string;
+    modelType: ModelType;
+    episodeDefaultModel: string;
     onModelChange: (model: string | null) => Promise<void>;
 }
 
-export function PanelVideoModelSelector({
+const MODEL_CONFIG = {
+    video: {
+        icon: Film,
+        defaultConstant: DEFAULT_VIDEO_MODEL,
+        fieldName: "videoModel" as const,
+        label: "视频生成模型",
+        customBadgeClass: "bg-blue-500/90 hover:bg-blue-600",
+        customButtonClass: "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
+    },
+    image: {
+        icon: Palette,
+        defaultConstant: DEFAULT_IMAGE_MODEL,
+        fieldName: "imageGenModel" as const,
+        label: "图像生成模型",
+        customBadgeClass: "bg-purple-500/90 hover:bg-purple-600",
+        customButtonClass: "border-purple-500 bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300",
+    },
+} as const;
+
+export function PanelModelSelector({
     panel,
-    episodeVideoModel,
+    modelType,
+    episodeDefaultModel,
     onModelChange,
-}: PanelVideoModelSelectorProps) {
+}: PanelModelSelectorProps) {
     const [isUpdating, setIsUpdating] = useState(false);
     const [isOpen, setIsOpen] = useState(false);
 
-    // Fetch active video models with capabilities
-    const { models: activeVideoModels, isLoading } = useActiveModels("video", { withCapabilities: true });
+    const config = MODEL_CONFIG[modelType];
+    const Icon = config.icon;
+
+    // Fetch active models with capabilities for video
+    const { models: activeModels, isLoading } = useActiveModels(
+        modelType,
+        modelType === "video" ? { withCapabilities: true } : undefined
+    );
 
     // Determine display model: Panel's custom model or Episode's default
-    const displayModel = panel.videoModel || episodeVideoModel || DEFAULT_VIDEO_MODEL;
-    const isUsingCustomModel = panel.videoModel !== null && panel.videoModel !== undefined;
+    const panelModel = panel[config.fieldName];
+    const displayModel = panelModel || episodeDefaultModel || config.defaultConstant;
+    const isUsingCustomModel = panelModel !== null && panelModel !== undefined;
 
-    const selectedModelData = activeVideoModels.find(m => m.id === displayModel);
+    const selectedModelData = activeModels.find((m) => m.id === displayModel);
     const selectedLabel = selectedModelData?.name || displayModel;
 
-    // Get duration info for display
-    const getDurationInfo = (model: typeof activeVideoModels[0]) => {
-        const caps = model.detailedCapabilities as { maxDuration?: number; supportedDurations?: number[] } | undefined;
+    // Get duration info for video models
+    const getDurationInfo = (model: (typeof activeModels)[0]) => {
+        if (modelType !== "video") return "";
+        const caps = model.detailedCapabilities as
+            | { maxDuration?: number; supportedDurations?: number[] }
+            | undefined;
         if (caps?.supportedDurations && caps.supportedDurations.length > 0) {
             return caps.supportedDurations.join("/") + "s";
         }
@@ -55,6 +88,8 @@ export function PanelVideoModelSelector({
         }
     };
 
+    const durationInfo = selectedModelData ? getDurationInfo(selectedModelData) : "";
+
     return (
         <div className="relative">
             <button
@@ -62,22 +97,20 @@ export function PanelVideoModelSelector({
                 disabled={isUpdating || isLoading}
                 className={cn(
                     "flex items-center gap-1.5 px-2 py-1 rounded text-xs border transition-colors",
-                    isUsingCustomModel 
-                        ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300" 
+                    isUsingCustomModel
+                        ? config.customButtonClass
                         : "border-border bg-background hover:bg-accent",
                     (isUpdating || isLoading) && "opacity-50 cursor-not-allowed"
                 )}
                 type="button"
             >
-                <Film className="w-3 h-3" />
+                <Icon className="w-3 h-3" />
                 <span className="font-medium">{selectedLabel}</span>
-                {selectedModelData && getDurationInfo(selectedModelData) && (
-                    <span className="text-[10px] opacity-70">
-                        ({getDurationInfo(selectedModelData)})
-                    </span>
+                {durationInfo && (
+                    <span className="text-[10px] opacity-70">({durationInfo})</span>
                 )}
                 {isUsingCustomModel && (
-                    <span className="text-[9px] px-1 py-0.5 bg-blue-600 text-white rounded">
+                    <span className="text-[9px] px-1 py-0.5 bg-current text-white rounded opacity-90">
                         自定义
                     </span>
                 )}
@@ -87,11 +120,8 @@ export function PanelVideoModelSelector({
             {isOpen && (
                 <>
                     {/* Backdrop */}
-                    <div 
-                        className="fixed inset-0 z-40" 
-                        onClick={() => setIsOpen(false)}
-                    />
-                    
+                    <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
+
                     {/* Dropdown */}
                     <div className="absolute right-0 mt-1 w-64 bg-popover border border-border rounded-md shadow-lg z-50 max-h-80 overflow-y-auto">
                         {/* Use Episode Default Option */}
@@ -103,14 +133,16 @@ export function PanelVideoModelSelector({
                             )}
                             type="button"
                         >
-                            <Check className={cn(
-                                "w-4 h-4",
-                                !isUsingCustomModel ? "opacity-100" : "opacity-0"
-                            )} />
+                            <Check
+                                className={cn(
+                                    "w-4 h-4",
+                                    !isUsingCustomModel ? "opacity-100" : "opacity-0"
+                                )}
+                            />
                             <div className="flex-1">
                                 <div className="font-medium">使用剧集默认</div>
                                 <div className="text-xs text-muted-foreground">
-                                    {episodeVideoModel || DEFAULT_VIDEO_MODEL}
+                                    {episodeDefaultModel || config.defaultConstant}
                                 </div>
                             </div>
                         </button>
@@ -118,22 +150,26 @@ export function PanelVideoModelSelector({
                         <div className="h-px bg-border my-1" />
 
                         {/* Model Options */}
-                        {activeVideoModels.map((model) => {
-                            const durationInfo = getDurationInfo(model);
+                        {activeModels.map((model) => {
+                            const modelDurationInfo = getDurationInfo(model);
+                            const isSelected = isUsingCustomModel && panelModel === model.id;
+
                             return (
                                 <button
                                     key={model.id}
                                     onClick={() => handleModelChange(model.id)}
                                     className={cn(
                                         "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors flex items-center gap-2",
-                                        isUsingCustomModel && panel.videoModel === model.id && "bg-accent"
+                                        isSelected && "bg-accent"
                                     )}
                                     type="button"
                                 >
-                                    <Check className={cn(
-                                        "w-4 h-4",
-                                        isUsingCustomModel && panel.videoModel === model.id ? "opacity-100" : "opacity-0"
-                                    )} />
+                                    <Check
+                                        className={cn(
+                                            "w-4 h-4",
+                                            isSelected ? "opacity-100" : "opacity-0"
+                                        )}
+                                    />
                                     <div className="flex-1">
                                         <div className="flex items-center gap-1.5">
                                             <span className="font-medium">{model.name}</span>
@@ -143,9 +179,9 @@ export function PanelVideoModelSelector({
                                                 </span>
                                             )}
                                         </div>
-                                        {durationInfo && (
+                                        {modelDurationInfo && (
                                             <div className="text-xs text-muted-foreground">
-                                                {durationInfo}
+                                                {modelDurationInfo}
                                             </div>
                                         )}
                                     </div>
@@ -153,7 +189,7 @@ export function PanelVideoModelSelector({
                             );
                         })}
 
-                        {activeVideoModels.length === 0 && !isLoading && (
+                        {activeModels.length === 0 && !isLoading && (
                             <div className="px-3 py-2 text-sm text-muted-foreground text-center">
                                 无可用模型
                             </div>

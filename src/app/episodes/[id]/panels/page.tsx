@@ -36,6 +36,7 @@ import {
     usePanelsBatchActions,
     usePanelsDialogs,
     usePanelsSelectionRouting,
+    usePanelUpdate,
 } from "@/hooks/panels";
 import { useActionExpansion } from "@/hooks/panels/useActionExpansion";
 import { useVideoConfig } from "@/hooks/panels/useVideoConfig";
@@ -133,11 +134,13 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         refetchEpisode();
     }, [refetchEpisode]);
 
-    // Update a single panel without refreshing the entire page (for generation history selection)
-    const handlePanelRefresh = useCallback((updatedPanel: Panel) => {
-        setPanels(prev => prev.map(p => p.id === updatedPanel.id ? updatedPanel : p));
-        setOriginalPanels(prev => prev.map(p => p.id === updatedPanel.id ? updatedPanel : p));
-    }, [setPanels, setOriginalPanels]);
+    // Use custom hook for panel updates
+    const { updatePanelViaAPI, refreshPanel } = usePanelUpdate({
+        episodeId,
+        selectedPanel,
+        setPanels,
+        setOriginalPanels,
+    });
 
     const skipConsistencyCheck = episode?.skipConsistencyCheck ?? true;
 
@@ -626,6 +629,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                 panelIndex={selectedPanelIndex}
                                                 totalPanels={panels.length}
                                                 aspectRatio={episode?.aspectRatio}
+                                                episodeVideoModel={episode?.videoModel}
+                                                episodeImageModel={episode?.imageGenModel}
                                                 previewImageUrl={previewImageUrl}
                                                 isGenerating={isGenerating}
                                                 regeneratingPanel={regeneratingPanel}
@@ -716,6 +721,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     panel={selectedPanel}
                                                     episodeId={episodeId}
                                                     videoModel={episode?.videoModel}
+                                                    episodeVideoModel={episode?.videoModel}
+                                                    episodeImageModel={episode?.imageGenModel}
                                                     characters={episode?.characters || []}
                                                     seriesItems={episode?.series?.items || []}
                                                     episodeItems={items.items}
@@ -744,7 +751,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     isPlaying={isVideoPlaying}
                                                     onPlayChange={setIsVideoPlaying}
                                                     singleClipMode={getSingleClipModeFromEpisode(episode)}
-                                                    onPanelUpdate={handlePanelRefresh}
+                                                    onPanelUpdate={updatePanelViaAPI}
                                                 />
                                             </div>
                                         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Type, Camera, Sparkles, Info } from "lucide-react";
+import { Type, Camera, Sparkles } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import {
     Accordion,
@@ -8,15 +8,17 @@ import {
     AccordionItem,
     AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Badge, useToast } from "@/components/ui";
+import { Badge } from "@/components/ui";
 import { ArtifactHistoryButton } from "@/components/artifacts";
+import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
 
 import { ActionSection } from "./sections/ActionSection";
 import { CinematicSection } from "./sections/CinematicSection";
 import { CameraSection } from "./sections/CameraSection";
 import { AtmosphereSection } from "./sections/AtmosphereSection";
 import { FxSection } from "./sections/FxSection";
-import { PanelImageModelSelector } from "./PanelImageModelSelector";
+import { PanelModelSelector } from "./PanelModelSelector";
+import { ModelCustomizationBanner } from "./ModelCustomizationBanner";
 import { isFxEnabled } from "@/lib/fx/utils";
 
 interface ImageTabProps {
@@ -32,49 +34,31 @@ export function ImageTab({
     onPanelChange,
     onPanelUpdate,
 }: ImageTabProps) {
-    const { success, error: showError } = useToast();
     const fxOn = isFxEnabled(panel.fxConfig);
 
-    // Handle image model change
-    const handleImageModelChange = async (newModel: string | null) => {
-        if (!onPanelUpdate) {
-            showError("Panel更新功能不可用");
-            return;
-        }
-
-        try {
-            await onPanelUpdate({ imageGenModel: newModel });
-            success(newModel 
-                ? `已切换到自定义模型: ${newModel}` 
-                : "已恢复使用剧集默认模型"
-            );
-        } catch (error) {
-            console.error("Failed to update image model:", error);
-            showError("无法更新图像模型，请重试");
-        }
-    };
+    // Use custom hook for model updates
+    const { updateModel } = usePanelModelUpdate({
+        modelType: "image",
+        onPanelUpdate,
+    });
 
     return (
         <div className="h-full pt-1 px-1 flex flex-col">
             {/* Image Model Selector - Show if episodeImageModel is provided */}
             {episodeImageModel && onPanelUpdate && (
-                <div className="mb-2 px-1">
+                <div className="mb-2 px-1 space-y-2">
                     <div className="flex items-center justify-between py-2 px-3 bg-muted/30 rounded-lg">
                         <div className="text-sm font-medium">图像生成模型</div>
-                        <PanelImageModelSelector
+                        <PanelModelSelector
                             panel={panel}
-                            episodeImageModel={episodeImageModel}
-                            onModelChange={handleImageModelChange}
+                            modelType="image"
+                            episodeDefaultModel={episodeImageModel}
+                            onModelChange={updateModel}
                         />
                     </div>
-                    
-                    {/* Info message if using custom model */}
-                    {panel.imageGenModel && (
-                        <div className="mt-2 flex items-center gap-2 px-3 py-2 bg-purple-50 dark:bg-purple-950 text-purple-700 dark:text-purple-300 rounded-lg text-sm">
-                            <Info className="h-4 w-4 flex-shrink-0" />
-                            <span>此分镜使用自定义图像模型，覆盖剧集默认设置</span>
-                        </div>
-                    )}
+
+                    {/* Info banner if using custom model */}
+                    {panel.imageGenModel && <ModelCustomizationBanner modelType="image" />}
                 </div>
             )}
 

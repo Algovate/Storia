@@ -15,5 +15,6 @@ export { usePanelsPlaybackState } from './usePanelsPlaybackState';
 export { usePanelsBatchActions } from './usePanelsBatchActions';
 export { usePanelsDialogs } from './usePanelsDialogs';
 export { usePanelsSelectionRouting } from './usePanelsSelectionRouting';
+export { usePanelUpdate } from './usePanelUpdate';
 export type { ButtonState, ButtonStates, ButtonAction } from './useButtonStates';
 export type { TaskInfo, TaskResult, ProcessTasksOptions } from './useBatchTaskProcessor';
