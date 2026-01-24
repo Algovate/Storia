@@ -7,6 +7,7 @@ import { StartFrameSection } from "./StartFrameSection";
 import { ShotTimelineSection } from "./ShotTimelineSection";
 import { VideoEffectsSection } from "./VideoEffectsSection";
 import { PanelModelSelector } from "./PanelModelSelector";
+import { PanelTargetDurationSelector } from "./PanelTargetDurationSelector";
 
 
 interface VideoConfig {
@@ -68,7 +69,7 @@ export function VideoTab({
 
     return (
         <div className="space-y-4 pt-1 px-1">
-            {/* Video Model Selector - Show if episodeVideoModel is provided */}
+            {/* Video Model Selector & Target Duration - Show if episodeVideoModel is provided */}
             {episodeVideoModel && onPanelUpdate && (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span>模型:</span>
@@ -77,6 +78,14 @@ export function VideoTab({
                         modelType="video"
                         episodeDefaultModel={episodeVideoModel}
                         onModelChange={updateModel}
+                    />
+                    
+                    {/* Target Duration Selector */}
+                    <PanelTargetDurationSelector
+                        videoModel={effectiveVideoModel}
+                        modelCapabilities={modelCapabilities}
+                        targetDuration={videoConfig?.targetDuration ?? null}
+                        onTargetDurationChange={(duration) => onVideoConfigChange?.("targetDuration", duration ?? 0)}
                     />
                 </div>
             )}

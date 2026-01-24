@@ -1,0 +1,148 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { Clock, Check, ChevronDown } from "lucide-react";
+import { cn } from "@/lib/infra/utils";
+import type { VideoModelCapabilities } from "@/lib/modelCapabilities/types";
+
+interface PanelTargetDurationSelectorProps {
+    videoModel?: string | null;
+    modelCapabilities: VideoModelCapabilities | null;
+    targetDuration: number | null;
+    onTargetDurationChange?: (duration: number | null) => void;
+}
+
+export function PanelTargetDurationSelector({
+    videoModel,
+    modelCapabilities,
+    targetDuration,
+    onTargetDurationChange,
+}: PanelTargetDurationSelectorProps) {
+    const [isOpen, setIsOpen] = useState(false);
+    const [isUpdating, setIsUpdating] = useState(false);
+
+    // Get duration options from model capabilities
+    const minDuration = modelCapabilities?.minDuration ?? 4;
+    const maxDuration = modelCapabilities?.maxDuration ?? 12;
+    const defaultDuration = modelCapabilities?.maxDuration ?? 12; // Use max as default
+    const supportedDurations = modelCapabilities?.supportedDurations;
+
+    // Generate duration options
+    const durationOptions = supportedDurations && supportedDurations.length > 0
+        ? supportedDurations.sort((a, b) => a - b)
+        : (() => {
+            // For continuous models, generate options from min to max
+            const options: number[] = [];
+            for (let i = minDuration; i <= maxDuration; i++) {
+                options.push(i);
+            }
+            return options;
+        })();
+
+    // Auto-select default duration when model changes
+    useEffect(() => {
+        if (!videoModel || !onTargetDurationChange) return;
+        
+        // Only auto-select if current targetDuration is null or doesn't match model capabilities
+        if (targetDuration === null) {
+            onTargetDurationChange(defaultDuration);
+        } else if (supportedDurations && supportedDurations.length > 0 && !supportedDurations.includes(targetDuration)) {
+            // If target duration is not in supported list, reset to default
+            onTargetDurationChange(defaultDuration);
+        } else if (targetDuration < minDuration || targetDuration > maxDuration) {
+            // If target duration is out of range, reset to default
+            onTargetDurationChange(defaultDuration);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [videoModel]); // Only trigger on model change
+
+    const handleDurationChange = async (duration: number) => {
+        if (isUpdating) return;
+        setIsUpdating(true);
+        setIsOpen(false);
+        try {
+            onTargetDurationChange?.(duration);
+        } finally {
+            setIsUpdating(false);
+        }
+    };
+
+    const displayDuration = targetDuration ?? defaultDuration;
+    const durationLabel = `${displayDuration}s`;
+
+    return (
+        <div className="relative">
+            <button
+                onClick={() => !isUpdating && setIsOpen(!isOpen)}
+                disabled={isUpdating}
+                className={cn(
+                    "flex items-center gap-1.5 px-2 py-1 rounded text-xs border transition-colors",
+                    "border-border bg-background hover:bg-accent",
+                    isUpdating && "opacity-50 cursor-not-allowed"
+                )}
+                type="button"
+            >
+                <Clock className="w-3 h-3 text-muted-foreground" />
+                <span className="font-medium">目标时长</span>
+                <span className="font-mono text-[11px] opacity-70">{durationLabel}</span>
+                <ChevronDown className={cn(
+                    "w-3 h-3 transition-transform",
+                    isOpen && "rotate-180"
+                )} />
+            </button>
+
+            {isOpen && (
+                <>
+                    {/* Backdrop */}
+                    <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
+
+                    {/* Dropdown */}
+                    <div className="absolute left-0 mt-1 w-48 bg-popover border border-border rounded-md shadow-lg z-50 max-h-64 overflow-y-auto">
+                        <div className="px-2 py-1.5 text-[10px] text-muted-foreground border-b border-border">
+                            选择目标时长
+                        </div>
+                        
+                        {/* Duration Options */}
+                        {durationOptions.map((duration) => {
+                            const isSelected = displayDuration === duration;
+
+                            return (
+                                <button
+                                    key={duration}
+                                    onClick={() => handleDurationChange(duration)}
+                                    className={cn(
+                                        "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors flex items-center justify-between gap-2",
+                                        isSelected && "bg-accent"
+                                    )}
+                                    type="button"
+                                >
+                                    <span className="font-mono">{duration}s</span>
+                                    {isSelected && (
+                                        <Check className="w-4 h-4 text-primary" />
+                                    )}
+                                </button>
+                            );
+                        })}
+
+                        {durationOptions.length === 0 && (
+                            <div className="px-3 py-2 text-sm text-muted-foreground text-center">
+                                无可用时长选项
+                            </div>
+                        )}
+
+                        {/* Model capability hint */}
+                        {supportedDurations && supportedDurations.length > 0 ? (
+                            <div className="px-2 py-1.5 text-[10px] text-muted-foreground border-t border-border">
+                                模型支持: {supportedDurations.join(', ')}s
+                            </div>
+                        ) : (
+                            <div className="px-2 py-1.5 text-[10px] text-muted-foreground border-t border-border">
+                                模型支持: {minDuration}-{maxDuration}s (连续)
+                            </div>
+                        )}
+                    </div>
+                </>
+            )}
+        </div>
+    );
+}
