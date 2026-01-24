@@ -497,7 +497,8 @@ export interface Panel {
     motionPrompt?: string | null;     // AI-derived motion/action description
     negativePrompt?: string | null;   // Negative prompt for video generation
     shotSpecJson?: string | null;     // Full ShotSpec JSON for export/import
-    videoModel?: string | null;       // Video model: local-ffmpeg | seedance-1-5-pro | sora-beta
+    videoModel?: string | null;       // Video model override: seedance-1-5-pro | sora-2 | local-ffmpeg (null = use Episode default)
+    imageGenModel?: string | null;    // Image model override: flux-pro-1.1 | gemini | doubao (null = use Episode default)
     shotTimeline?: string | null;     // Formatted Shot Timeline string (Optimized Shot List format for Sora)
     shotTimelinePlanJson?: string | null; // JSON: ShotTimelinePlan object (for displaying Phase list)
     shotTimelineGridImageUrl?: string | null; // URL to the generated timeline grid image (4/6/9-grid)

@@ -119,7 +119,7 @@ model Episode {
   styleDetail                  String? // Custom style detail prompt
   aspectRatio                  String             @default("16:9") // Aspect ratio for all panels in this episode
   videoResolution              String? // Video resolution override (inherits from Series if null)
-  videoModel                   String             @default("local-ffmpeg") // Video generation model: "local-ffmpeg" | "volcengine-v2"
+  videoModel                   String             @default("seedance-1-5-pro") // Video generation model: "seedance-1-5-pro" | "sora-2" | "local-ffmpeg"
   ttsModel                     String             @default("volcengine") // TTS engine: "volcengine" | "gemini"
   narratorVoiceConfig          String? // JSON: VoiceConfig for episode-level narrator voice
   narrationPreference          String             @default("auto") // Narration density: "auto" | "low" | "none"
@@ -705,7 +705,8 @@ model Panel {
   motionPrompt              String? // AI-derived motion/action description
   negativePrompt            String? // Negative prompt for video generation
   shotSpecJson              String? // Full ShotSpec JSON for export/import
-  videoModel                String? // Video model: local-ffmpeg | volcengine-seedance | sora-beta
+  videoModel                String? // Video model override: seedance-1-5-pro | sora-2 | local-ffmpeg (null = use Episode default)
+  imageGenModel             String? // Image model override: flux-pro-1.1 | gemini | doubao (null = use Episode default)
   shotTimeline              String? // Formatted Shot Timeline string (Optimized Shot List format for Sora)
   shotTimelinePlanJson      String? // JSON: ShotTimelinePlan object (for displaying Phase list)
   shotTimelineGridImageUrl  String? // URL to the generated timeline grid image (4/6/9-grid)

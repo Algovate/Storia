@@ -50,6 +50,15 @@ const updatePanelSchema = z.object({
     durationLocked: z.boolean().optional(),
     cameraMotion: z.string().optional().nullable(),
     transitionType: z.string().optional().nullable(),
+    // Model overrides (null = use Episode default)
+    videoModel: z.preprocess(
+        (val) => (val === "" ? null : val),
+        z.string().optional().nullable()
+    ),
+    imageGenModel: z.preprocess(
+        (val) => (val === "" ? null : val),
+        z.string().optional().nullable()
+    ),
     keyframes: z.preprocess(
         (val) => {
             if (val === null || val === undefined) return null;

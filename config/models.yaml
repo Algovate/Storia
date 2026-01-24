@@ -219,7 +219,7 @@ video_models:
     max_reference_images: 4
     min_duration: 4
     max_duration: 12
-    default_duration: 5
+    default_duration: 12
     supported_durations: null  # null 表示连续值
     async_generation: true
     resolutions:
@@ -242,7 +242,7 @@ video_models:
     supports_reference_image: false
     min_duration: 4
     max_duration: 10
-    default_duration: 5
+    default_duration: 10
     supported_durations: null
     async_generation: true
     resolutions:

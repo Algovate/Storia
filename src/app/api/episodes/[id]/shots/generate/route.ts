@@ -60,7 +60,16 @@ export async function POST(
             where: { id: episodeId },
             select: { videoModel: true }
         });
-        const selectedModel = model || episode?.videoModel || 'local-ffmpeg';
+        
+        // Get panel's video model if generating for a single panel
+        const panel = panelId ? await prisma.panel.findUnique({
+            where: { id: panelId },
+            select: { videoModel: true }
+        }) : null;
+        
+        // Priority: API param > Panel.videoModel > Episode.videoModel > default
+        const { DEFAULT_VIDEO_MODEL } = await import("@/lib/config/constants");
+        const selectedModel = model || panel?.videoModel || episode?.videoModel || DEFAULT_VIDEO_MODEL;
 
         // Create batch identifier for grouping child tasks
         const { generateBatchId } = await import("@/lib/tasks/handlers/batchUtils");

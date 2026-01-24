@@ -262,7 +262,8 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             skipConsistencyCheck,
             allCharacterRefs.length > 0 ? allCharacterRefs : null,
             highFidelityOptions,
-            episode.imageGenModel,
+            // Priority: Panel.imageGenModel > Episode.imageGenModel > Series default
+            panel.imageGenModel || episode.imageGenModel || (episode.series as any)?.imageGenModel,
             {
                 episode: episodeSanitizationConfig,
                 series: seriesSanitizationConfig,

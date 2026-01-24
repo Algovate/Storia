@@ -1,11 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { Button, ConfirmDialog, useToast } from "@/components/ui";
+import { Button, ConfirmDialog, useToast, Badge } from "@/components/ui";
 import {
     Loader2, ChevronLeft, ChevronRight,
     LayoutGrid, XCircle, Wand2,
-    Eye, EyeOff
+    Eye, EyeOff, Film, Palette
 } from "lucide-react";
 import { useState, useRef } from "react";
 import { FloatingMediaToolbar } from './FloatingMediaToolbar';
@@ -22,6 +22,8 @@ interface PanelPreviewCardProps {
     panelIndex: number;
     totalPanels: number;
     aspectRatio?: string;
+    episodeVideoModel?: string; // Episode's default video model for comparison
+    episodeImageModel?: string; // Episode's default image model for comparison
 
     // State
     isGenerating: boolean;
@@ -60,6 +62,8 @@ export function PanelPreviewCard({
     panelIndex,
     totalPanels,
     aspectRatio,
+    episodeVideoModel,
+    episodeImageModel,
     isGenerating,
     regeneratingPanel,
     isVideoPlaying,
@@ -288,6 +292,33 @@ export function PanelPreviewCard({
                             />
                             {/* Panel Number Badge */}
                             <PanelNumberBadge panelNumber={panel.order + 1} />
+                            
+                            {/* Model Override Indicators */}
+                            {(panel.videoModel || panel.imageGenModel) && (
+                                <div className="absolute bottom-2 left-2 flex gap-1 z-10">
+                                    {panel.videoModel && (
+                                        <Badge 
+                                            variant="secondary" 
+                                            className="text-[9px] h-5 px-1.5 bg-blue-500/90 text-white border-0 hover:bg-blue-600 cursor-help"
+                                            title={`视频模型: ${panel.videoModel} (默认: ${episodeVideoModel || '未知'})`}
+                                        >
+                                            <Film className="w-2.5 h-2.5 mr-0.5" />
+                                            自定义
+                                        </Badge>
+                                    )}
+                                    {panel.imageGenModel && (
+                                        <Badge 
+                                            variant="secondary" 
+                                            className="text-[9px] h-5 px-1.5 bg-purple-500/90 text-white border-0 hover:bg-purple-600 cursor-help"
+                                            title={`图像模型: ${panel.imageGenModel} (默认: ${episodeImageModel || '未知'})`}
+                                        >
+                                            <Palette className="w-2.5 h-2.5 mr-0.5" />
+                                            自定义
+                                        </Badge>
+                                    )}
+                                </div>
+                            )}
+                            
                             {/* Regenerating overlay */}
                             {regeneratingPanel === panel.id && (
                                 <div className="absolute inset-0 bg-background/50 backdrop-blur-sm flex items-center justify-center">
