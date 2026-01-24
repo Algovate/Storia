@@ -4,6 +4,12 @@ import { PanelData } from "@/types/episode";
 // Subtitle Generation
 // ============================================================================
 
+/**
+ * Generate SRT (SubRip) subtitle file content from panels
+ * Creates time-synchronized subtitles based on panel video durations
+ * @param panels Panel data with dialogue/narration and video durations
+ * @returns SRT format string with subtitle entries
+ */
 export function generateSrtContent(panels: PanelData[]): string {
     let srt = "";
     let currentTime = 0;
@@ -41,6 +47,12 @@ function pad2(num: number): string {
     return String(num).padStart(2, "0");
 }
 
+/**
+ * Generate plain text subtitle script from panels
+ * Simple text format with panel numbers and dialogue
+ * @param panels Panel data with dialogue/narration
+ * @returns Plain text string with panel subtitles
+ */
 export function generateTextSubtitles(panels: PanelData[]): string {
     return panels
         .map((p, i) => `Panel ${i + 1}:\n${p.dialogue || p.narration || "(No text)"}\n`)

@@ -10,7 +10,19 @@ import { downloadFile } from "@/lib/infra/utils/fileUtils";
 // ZIP Export Functions
 // ============================================================================
 
-// Create a ZIP file containing panel images and subtitle files
+/**
+ * Create a ZIP file containing panel images and subtitle files
+ * @param panelUrls Array of panel image URLs
+ * @param outputPath Destination file path for the ZIP
+ * @param episodeName Sanitized episode name for file naming
+ * @param panels Panel data for metadata and subtitles
+ * @param _width Target image width (for metadata)
+ * @param _height Target image height (for metadata)
+ * @param episodeId Optional episode ID
+ * @param episodeDetails Optional episode description and thumbnail
+ * @param onProgress Optional progress callback (0-100)
+ * @throws Error if ZIP creation fails
+ */
 export async function createPanelsZip(
     panelUrls: string[],
     outputPath: string,
@@ -19,7 +31,8 @@ export async function createPanelsZip(
     _width: number = 1024,
     _height: number = 1024,
     episodeId?: string,
-    episodeDetails?: { description?: string | null; thumbnailUrl?: string | null }
+    episodeDetails?: { description?: string | null; thumbnailUrl?: string | null },
+    onProgress?: (progress: number) => void
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const output = fs.createWriteStream(outputPath);
@@ -33,12 +46,28 @@ export async function createPanelsZip(
         archive.on("error", (err) => reject(err));
         archive.pipe(output);
 
+        // Track progress: images (0-80%), metadata (80-100%)
+        const totalSteps = panelUrls.length + (panels.length > 0 ? 2 : 0); // images + metadata + subtitles
+        let completedSteps = 0;
+
+        const updateProgress = () => {
+            if (onProgress) {
+                const progress = Math.min(100, Math.floor((completedSteps / totalSteps) * 100));
+                onProgress(progress);
+            }
+        };
+
         // Add panel images
-        addPanelImages(archive, panelUrls, episodeName)
+        addPanelImages(archive, panelUrls, episodeName, (index) => {
+            completedSteps++;
+            updateProgress();
+        })
             .then(() => {
                 // Add metadata/subtitles if panels provided
                 if (panels && panels.length > 0) {
                     addSubtitleFiles(archive, panels, episodeName);
+                    completedSteps++;
+                    updateProgress();
 
                     // Add metadata.json
                     const metadata = {
@@ -53,6 +82,8 @@ export async function createPanelsZip(
                         }))
                     };
                     archive.append(JSON.stringify(metadata, null, 2), { name: "metadata.json" });
+                    completedSteps++;
+                    updateProgress();
                 }
 
                 archive.finalize();
@@ -64,7 +95,8 @@ export async function createPanelsZip(
 async function addPanelImages(
     archive: archiver.Archiver,
     panelUrls: string[],
-    episodeName: string
+    episodeName: string,
+    onFileAdded?: (index: number) => void
 ): Promise<number> {
     const fetchPromises = panelUrls.map(async (url, index) => {
         try {
@@ -75,6 +107,7 @@ async function addPanelImages(
                 const filePath = path.join(process.cwd(), 'public', url);
                 if (fs.existsSync(filePath)) {
                     archive.file(filePath, { name: filename });
+                    if (onFileAdded) onFileAdded(index);
                     return 1;
                 } else {
                     console.error(`Local file not found: ${filePath}`);
@@ -90,6 +123,7 @@ async function addPanelImages(
             const buffer = Buffer.from(arrayBuffer);
 
             archive.append(buffer, { name: filename });
+            if (onFileAdded) onFileAdded(index);
             return 1;
         } catch (error) {
             console.error(`Failed to add panel ${index + 1} to zip:`, error);
@@ -101,11 +135,19 @@ async function addPanelImages(
     return results.reduce((a: number, b: number) => a + b, 0);
 }
 
-// Create a ZIP file containing audio files
+/**
+ * Create a ZIP file containing audio files
+ * @param audioPanels Array of panel audio data with order and URL
+ * @param outputPath Destination file path for the ZIP
+ * @param episodeName Sanitized episode name for file naming
+ * @param onProgress Optional progress callback (0-100)
+ * @throws Error if ZIP creation fails or no audio files available
+ */
 export async function createAudioZip(
     audioPanels: { order: number; url: string }[],
     outputPath: string,
-    episodeName: string
+    episodeName: string,
+    onProgress?: (progress: number) => void
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const output = fs.createWriteStream(outputPath);
@@ -115,6 +157,9 @@ export async function createAudioZip(
         archive.on("error", reject);
         archive.pipe(output);
 
+        let completed = 0;
+        const total = audioPanels.length;
+
         const promises = audioPanels.map(async (p) => {
             try {
                 const res = await fetch(p.url);
@@ -122,9 +167,17 @@ export async function createAudioZip(
                     const buf = Buffer.from(await res.arrayBuffer());
                     const name = `${episodeName}_audio_${String(p.order).padStart(3, "0")}.mp3`;
                     archive.append(buf, { name });
+                    completed++;
+                    if (onProgress) {
+                        onProgress(Math.min(100, Math.floor((completed / total) * 100)));
+                    }
                 }
             } catch (e) {
                 console.error(`Failed to add audio for panel ${p.order}`, e);
+                completed++;
+                if (onProgress) {
+                    onProgress(Math.min(100, Math.floor((completed / total) * 100)));
+                }
             }
         });
 
@@ -132,11 +185,20 @@ export async function createAudioZip(
     });
 }
 
-// Create a ZIP file containing video files
+/**
+ * Create a ZIP file containing video files
+ * Downloads videos to temp directory before adding to ZIP
+ * @param videoPanels Array of panel video data with order and URL
+ * @param outputPath Destination file path for the ZIP
+ * @param episodeName Sanitized episode name for file naming
+ * @param onProgress Optional progress callback (0-100)
+ * @throws Error if ZIP creation fails or no video files available
+ */
 export async function createVideoZip(
     videoPanels: { order: number; url: string }[],
     outputPath: string,
-    episodeName: string
+    episodeName: string,
+    onProgress?: (progress: number) => void
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const output = fs.createWriteStream(outputPath);
@@ -151,6 +213,9 @@ export async function createVideoZip(
             fs.mkdirSync(tempDir, { recursive: true });
         }
 
+        let completed = 0;
+        const total = videoPanels.length;
+
         const promises = videoPanels.map(async (p) => {
             let tempFilePath: string | null = null;
             try {
@@ -162,8 +227,16 @@ export async function createVideoZip(
                 const buf = fs.readFileSync(tempFilePath);
                 const name = `${episodeName}_video_${String(p.order).padStart(3, "0")}.mp4`;
                 archive.append(buf, { name });
+                completed++;
+                if (onProgress) {
+                    onProgress(Math.min(100, Math.floor((completed / total) * 100)));
+                }
             } catch (e) {
                 console.error(`Failed to add video for panel ${p.order}`, e);
+                completed++;
+                if (onProgress) {
+                    onProgress(Math.min(100, Math.floor((completed / total) * 100)));
+                }
             } finally {
                 // Clean up temp file
                 if (tempFilePath && fs.existsSync(tempFilePath)) {
@@ -194,7 +267,15 @@ function addSubtitleFiles(
     archive.append(txtContent, { name: `${episodeName}_script.txt` });
 }
 
-// Create a ZIP file for CapCut Draft Import
+/**
+ * Create a ZIP file for CapCut Draft Import
+ * Generates CapCut-compatible draft files with media assets
+ * @param exportPath Destination file path for the ZIP
+ * @param episodeName Sanitized episode name for file naming
+ * @param panels Panel data for video/image/audio tracks
+ * @param options Export options including width, height, and fps
+ * @throws Error if ZIP creation fails
+ */
 export async function createCapCutZip(
     exportPath: string,
     episodeName: string,

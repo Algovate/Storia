@@ -1,5 +1,6 @@
 import prisma from "@/lib/infra/db";
-import { AsyncTask, AsyncTaskStatus } from "@prisma/client";
+import type { AsyncTask } from "@prisma/client";
+import { AsyncTaskStatus } from "@prisma/client";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
@@ -10,20 +11,30 @@ import {
     cleanupOldExports,
     sanitizeEpisodeName,
     generateWebtoonHtml,
+    stitchVideo,
 } from "@/lib/export/utils";
 import { emitTaskUpdate, emitTaskComplete } from "@/lib/ws";
 import type { PanelData } from "@/types/episode";
 import { claimAsyncTask } from "@/lib/tasks/handlers/taskClaim";
-import { getStorageExportsPath } from "@/lib/config/server";
+import {
+    type ExportTaskMetadata,
+    type ExportFormat,
+    SUPPORTED_EXPORT_FORMATS,
+    buildPanelWhereClause,
+    getPublicExportUrl,
+    setupExportDirectory,
+    validateExportInput,
+    ExportErrors,
+} from "@/lib/export/shared";
 
-interface ExportTaskMetadata {
-    format?: string;
-    width?: number;
-    height?: number;
-}
+const SUPPORTED_FORMATS = new Set<ExportFormat>(SUPPORTED_EXPORT_FORMATS);
 
-const SUPPORTED_FORMATS = new Set(["webtoon", "png", "audio-zip", "video-zip", "capcut"]);
-
+/**
+ * Handle export task processing
+ * Supports all export formats including video-full stitching
+ * @param task AsyncTask with EXPORT_GENERATION type
+ * @returns Task processing result or null if task cannot be processed
+ */
 export async function handleExportTask(task: AsyncTask) {
     if (task.status !== AsyncTaskStatus.PENDING && task.status !== AsyncTaskStatus.RUNNING) {
         return null;
@@ -44,25 +55,19 @@ export async function handleExportTask(task: AsyncTask) {
         metadata = {};
     }
 
-    const format = metadata.format || "webtoon";
+    const format = (metadata.format || "webtoon") as ExportFormat;
     const width = Number(metadata.width || 1024);
     const height = Number(metadata.height || 1024);
+    const panelIds = metadata.panelIds;
+
+    // Validate input
+    const validation = validateExportInput(format, width, height, panelIds);
+    if (!validation.valid) {
+        return await failTask(task, validation.error || ExportErrors.VALIDATION_FAILED, format);
+    }
 
     if (!SUPPORTED_FORMATS.has(format)) {
-        const errorMsg = `Unsupported export format: ${format}`;
-        await prisma.asyncTask.update({
-            where: { id: task.id },
-            data: { status: AsyncTaskStatus.FAILED, error: errorMsg, progress: 100 },
-        });
-        emitTaskComplete({
-            taskId: task.id,
-            episodeId: task.episodeId,
-            panelId: null,
-            status: AsyncTaskStatus.FAILED,
-            error: errorMsg,
-            progress: 100,
-        });
-        return { taskId: task.id, status: AsyncTaskStatus.FAILED, updated: true, error: errorMsg };
+        return await failTask(task, `${ExportErrors.INVALID_FORMAT}: ${format}`, format);
     }
 
     try {
@@ -74,12 +79,15 @@ export async function handleExportTask(task: AsyncTask) {
             progress: 10,
         });
 
+        // Build panel where clause based on format and panelIds
+        const panelWhere = buildPanelWhereClause(format, panelIds);
+
         const episode = await prisma.episode.findUnique({
             where: { id: task.episodeId },
             include: {
                 story: true,
                 panels: {
-                    where: { imageUrl: { not: null } },
+                    where: panelWhere,
                     orderBy: { order: "asc" },
                     select: {
                         id: true,
@@ -99,20 +107,15 @@ export async function handleExportTask(task: AsyncTask) {
         });
 
         if (!episode) {
-            throw new Error("Episode not found");
+            throw new Error(ExportErrors.EPISODE_NOT_FOUND);
         }
 
         if (episode.panels.length === 0) {
-            throw new Error("No panels to export");
+            throw new Error(ExportErrors.NO_PANELS);
         }
 
-        const exportsStoragePath = getStorageExportsPath();
-        const exportsBaseDir = path.join(process.cwd(), exportsStoragePath);
-        const exportDir = path.join(exportsBaseDir, task.episodeId);
-        if (!fs.existsSync(exportDir)) {
-            fs.mkdirSync(exportDir, { recursive: true });
-        }
-
+        // Setup export directory
+        const { exportsBaseDir, exportDir, exportsStoragePath } = setupExportDirectory(task.episodeId);
         cleanupOldExports(exportsBaseDir);
 
         emitTaskUpdate({
@@ -123,14 +126,21 @@ export async function handleExportTask(task: AsyncTask) {
             progress: 30,
         });
 
-        const panelUrls = episode.panels
-            .map((p: { imageUrl?: string | null }) => p.imageUrl || null)
-            .filter(Boolean) as string[];
-
         const safeEpisodeName = sanitizeEpisodeName(episode.name);
         
-        // Calculate public URL path (remove 'public/' prefix from storage path)
-        const publicExportsPath = exportsStoragePath.replace(/^public\/?/, '');
+        // Helper to create progress callback that maps ZIP progress to overall task progress
+        const createProgressCallback = (startProgress: number, endProgress: number) => {
+            return (zipProgress: number) => {
+                const mappedProgress = startProgress + Math.floor(zipProgress * (endProgress - startProgress) / 100);
+                emitTaskUpdate({
+                    taskId: task.id,
+                    episodeId: task.episodeId,
+                    panelId: null,
+                    status: AsyncTaskStatus.RUNNING,
+                    progress: mappedProgress,
+                });
+            };
+        };
         
         let exportUrl: string;
         let filename: string;
@@ -138,19 +148,25 @@ export async function handleExportTask(task: AsyncTask) {
         switch (format) {
             case "webtoon": {
                 filename = `${safeEpisodeName}_webtoon.html`;
+                const panelUrls = episode.panels
+                    .map((p) => p.imageUrl || null)
+                    .filter(Boolean) as string[];
                 const htmlContent = generateWebtoonHtml(
                     episode.name,
                     panelUrls,
                     episode.panels as PanelData[]
                 );
                 fs.writeFileSync(path.join(exportDir, filename), htmlContent);
-                exportUrl = `/${publicExportsPath}/${task.episodeId}/${filename}`;
+                exportUrl = getPublicExportUrl(exportsStoragePath, task.episodeId, filename);
                 break;
             }
 
             case "png": {
                 filename = `${safeEpisodeName}_panels.zip`;
                 const zipPath = path.join(exportDir, filename);
+                const panelUrls = episode.panels
+                    .map((p) => p.imageUrl || null)
+                    .filter(Boolean) as string[];
                 await createPanelsZip(
                     panelUrls,
                     zipPath,
@@ -159,9 +175,10 @@ export async function handleExportTask(task: AsyncTask) {
                     width,
                     height,
                     task.episodeId,
-                    { description: episode.description || episode.story?.rawText || "", thumbnailUrl: episode.thumbnailUrl }
+                    { description: episode.description || episode.story?.rawText || "", thumbnailUrl: episode.thumbnailUrl },
+                    createProgressCallback(30, 90)
                 );
-                exportUrl = `/${publicExportsPath}/${task.episodeId}/${filename}`;
+                exportUrl = getPublicExportUrl(exportsStoragePath, task.episodeId, filename);
                 break;
             }
 
@@ -173,11 +190,16 @@ export async function handleExportTask(task: AsyncTask) {
                     .map((p) => ({ order: p.order, url: p.audioUrl as string }));
 
                 if (audioPanels.length === 0) {
-                    throw new Error("没有可导出的音频文件");
+                    throw new Error(ExportErrors.NO_AUDIO);
                 }
 
-                await createAudioZip(audioPanels, audioZipPath, safeEpisodeName);
-                exportUrl = `/${publicExportsPath}/${task.episodeId}/${filename}`;
+                await createAudioZip(
+                    audioPanels,
+                    audioZipPath,
+                    safeEpisodeName,
+                    createProgressCallback(30, 90)
+                );
+                exportUrl = getPublicExportUrl(exportsStoragePath, task.episodeId, filename);
                 break;
             }
 
@@ -189,11 +211,16 @@ export async function handleExportTask(task: AsyncTask) {
                     .map((p) => ({ order: p.order, url: p.videoUrl as string }));
 
                 if (videoPanels.length === 0) {
-                    throw new Error("没有可导出的视频文件");
+                    throw new Error(ExportErrors.NO_VIDEOS);
                 }
 
-                await createVideoZip(videoPanels, videoZipPath, safeEpisodeName);
-                exportUrl = `/${publicExportsPath}/${task.episodeId}/${filename}`;
+                await createVideoZip(
+                    videoPanels,
+                    videoZipPath,
+                    safeEpisodeName,
+                    createProgressCallback(30, 90)
+                );
+                exportUrl = getPublicExportUrl(exportsStoragePath, task.episodeId, filename);
                 break;
             }
 
@@ -206,56 +233,188 @@ export async function handleExportTask(task: AsyncTask) {
                     episode.panels as PanelData[],
                     { width, height, fps: 30 }
                 );
-                exportUrl = `/${publicExportsPath}/${task.episodeId}/${filename}`;
+                exportUrl = getPublicExportUrl(exportsStoragePath, task.episodeId, filename);
+                break;
+            }
+
+            case "video-full": {
+                // Extract video URLs in order with panel info
+                const panelsWithVideo = episode.panels.filter((p) => p.videoUrl || p.aiVideoUrl);
+                const movieUrls = panelsWithVideo.map((p) => (p.videoUrl ?? p.aiVideoUrl) as string);
+
+                if (movieUrls.length === 0) {
+                    throw new Error(ExportErrors.NO_VIDEOS);
+                }
+
+                filename = `${safeEpisodeName}_full_movie.mp4`;
+                const moviePath = path.join(exportDir, filename);
+
+                // Update progress: starting video stitching
+                emitTaskUpdate({
+                    taskId: task.id,
+                    episodeId: task.episodeId,
+                    panelId: null,
+                    status: AsyncTaskStatus.RUNNING,
+                    progress: 20,
+                });
+
+                // Stitch videos with progress updates
+                const { downloadedVideos } = await stitchVideo(
+                    movieUrls,
+                    moviePath,
+                    task.episodeId,
+                    panelsWithVideo as PanelData[],
+                    async (progress) => {
+                        // Map stitch progress (0-100) to overall task progress (20-85)
+                        const mappedProgress = 20 + Math.floor(progress * 0.65);
+                        await prisma.asyncTask.update({
+                            where: { id: task.id },
+                            data: { progress: mappedProgress },
+                        });
+                        emitTaskUpdate({
+                            taskId: task.id,
+                            episodeId: task.episodeId,
+                            panelId: null,
+                            status: AsyncTaskStatus.RUNNING,
+                            progress: mappedProgress,
+                        });
+                    }
+                );
+
+                // Update database with public URLs for any downloaded videos
+                for (const { panelId, publicPath } of downloadedVideos) {
+                    try {
+                        await prisma.panel.update({
+                            where: { id: panelId },
+                            data: { videoUrl: publicPath },
+                        });
+                    } catch (err) {
+                        console.error(`[Export] Failed to update panel ${panelId}:`, err);
+                    }
+                }
+
+                exportUrl = getPublicExportUrl(exportsStoragePath, task.episodeId, filename);
+
+                // Update episode with full movie URL
+                await prisma.episode.update({
+                    where: { id: task.episodeId },
+                    data: { fullMovieUrl: exportUrl },
+                });
+
+                emitTaskUpdate({
+                    taskId: task.id,
+                    episodeId: task.episodeId,
+                    panelId: null,
+                    status: AsyncTaskStatus.RUNNING,
+                    progress: 90,
+                });
                 break;
             }
 
             default:
-                throw new Error("Unknown export format");
+                throw new Error(`${ExportErrors.INVALID_FORMAT}: ${format}`);
         }
 
-        await prisma.asyncTask.update({
-            where: { id: task.id },
-            data: {
-                status: AsyncTaskStatus.SUCCEEDED,
-                progress: 100,
-                resultUrl: exportUrl,
-            },
-        });
-
-        emitTaskComplete({
-            taskId: task.id,
-            episodeId: task.episodeId,
-            panelId: null,
-            status: AsyncTaskStatus.SUCCEEDED,
-            progress: 100,
-            resultUrl: exportUrl,
-            metadata: { format },
-        });
-
-        return { taskId: task.id, status: AsyncTaskStatus.SUCCEEDED, updated: true };
+        return await succeedTask(task, exportUrl, format);
     } catch (error) {
-        const errorMsg = error instanceof Error ? error.message : "Unknown error";
+        return await handleExportError(task, error, format);
+    }
+}
 
-        await prisma.asyncTask.update({
-            where: { id: task.id },
-            data: {
-                status: AsyncTaskStatus.FAILED,
-                error: errorMsg,
-                progress: 100,
-            },
-        });
+/**
+ * Handle export task error and update task status
+ * @param task AsyncTask
+ * @param error Error object
+ * @param format Export format
+ * @returns Task processing result
+ */
+async function handleExportError(
+    task: AsyncTask,
+    error: unknown,
+    format: ExportFormat
+): Promise<{ taskId: string; status: AsyncTaskStatus; updated: boolean; error: string }> {
+    const errorMsg = error instanceof Error ? error.message : ExportErrors.UNKNOWN_ERROR;
 
-        emitTaskComplete({
-            taskId: task.id,
-            episodeId: task.episodeId,
-            panelId: null,
+    await prisma.asyncTask.update({
+        where: { id: task.id },
+        data: {
             status: AsyncTaskStatus.FAILED,
             error: errorMsg,
             progress: 100,
-            metadata: { format },
-        });
+        },
+    });
 
-        return { taskId: task.id, status: AsyncTaskStatus.FAILED, updated: true, error: errorMsg };
-    }
+    emitTaskComplete({
+        taskId: task.id,
+        episodeId: task.episodeId,
+        panelId: null,
+        status: AsyncTaskStatus.FAILED,
+        error: errorMsg,
+        progress: 100,
+        metadata: { format },
+    });
+
+    return { taskId: task.id, status: AsyncTaskStatus.FAILED, updated: true, error: errorMsg };
+}
+
+/**
+ * Helper to fail task with error message
+ * @param task AsyncTask
+ * @param errorMsg Error message
+ * @param format Export format
+ * @returns Task processing result
+ */
+async function failTask(
+    task: AsyncTask,
+    errorMsg: string,
+    format: ExportFormat
+): Promise<{ taskId: string; status: AsyncTaskStatus; updated: boolean; error: string }> {
+    await prisma.asyncTask.update({
+        where: { id: task.id },
+        data: { status: AsyncTaskStatus.FAILED, error: errorMsg, progress: 100 },
+    });
+    emitTaskComplete({
+        taskId: task.id,
+        episodeId: task.episodeId,
+        panelId: null,
+        status: AsyncTaskStatus.FAILED,
+        error: errorMsg,
+        progress: 100,
+        metadata: { format },
+    });
+    return { taskId: task.id, status: AsyncTaskStatus.FAILED, updated: true, error: errorMsg };
+}
+
+/**
+ * Helper to mark task as succeeded
+ * @param task AsyncTask
+ * @param exportUrl Result URL
+ * @param format Export format
+ * @returns Task processing result
+ */
+async function succeedTask(
+    task: AsyncTask,
+    exportUrl: string,
+    format: ExportFormat
+): Promise<{ taskId: string; status: AsyncTaskStatus; updated: boolean }> {
+    await prisma.asyncTask.update({
+        where: { id: task.id },
+        data: {
+            status: AsyncTaskStatus.SUCCEEDED,
+            progress: 100,
+            resultUrl: exportUrl,
+        },
+    });
+
+    emitTaskComplete({
+        taskId: task.id,
+        episodeId: task.episodeId,
+        panelId: null,
+        status: AsyncTaskStatus.SUCCEEDED,
+        progress: 100,
+        resultUrl: exportUrl,
+        metadata: { format },
+    });
+
+    return { taskId: task.id, status: AsyncTaskStatus.SUCCEEDED, updated: true };
 }

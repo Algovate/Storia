@@ -95,6 +95,10 @@ export interface CapCutExportOptions {
 
 /**
  * Generate CapCut-compatible draft_content.json from panels
+ * Creates a complete CapCut draft structure with video, audio, and text tracks
+ * @param panels Panel data with media URLs and dialogue
+ * @param options Export options including canvas dimensions and frame rate
+ * @returns JSON string of CapCut draft_content structure
  */
 export function generateCapCutDraft(
     panels: ExportPanelData[],
@@ -281,7 +285,11 @@ export function generateCapCutDraft(
 }
 
 /**
- * Generate draft.json (Engineering Grade Episode Config)
+ * Generate draft.json (CapCut draft metadata)
+ * Contains draft ID, canvas dimensions, FPS, and duration
+ * @param options Canvas and FPS configuration
+ * @param draftId Unique draft identifier
+ * @returns JSON string of draft.json structure
  */
 export function generateCapCutDraftJson(
     options: CapCutExportOptions,
@@ -330,8 +338,11 @@ export function generateCapCutDraftJson(
 }
 
 /**
- * Generate draft_info.json (Metadata) - Optional but good for compatibility
- * Kept for legacy or extra metadata support
+ * Generate draft_info.json (CapCut draft metadata)
+ * Optional metadata file for compatibility with CapCut versions
+ * @param episodeName Episode name
+ * @param draftContentId Draft content ID
+ * @returns JSON string of draft_info.json structure
  */
 export function generateCapCutDraftInfo(
     episodeName: string,

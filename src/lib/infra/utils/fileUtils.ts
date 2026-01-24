@@ -266,31 +266,46 @@ export function ensureDirectoryExists(dir: string): void {
 /**
  * Clean up old export files older than maxAge (default 1 hour)
  */
+/**
+ * Clean up old export files and directories
+ * Removes exports older than maxAgeMs (default: 1 hour)
+ * @param exportsDir Directory containing exports
+ * @param maxAgeMs Maximum age in milliseconds (default: 1 hour)
+ * @returns Number of items cleaned up
+ */
 export function cleanupOldExports(
     exportsDir: string,
     maxAgeMs: number = 60 * 60 * 1000
-): void {
+): number {
+    let cleanedCount = 0;
     try {
-        if (!fs.existsSync(exportsDir)) return;
+        if (!fs.existsSync(exportsDir)) return cleanedCount;
 
         const now = Date.now();
         const entries = fs.readdirSync(exportsDir, { withFileTypes: true });
 
         for (const entry of entries) {
             const entryPath = path.join(exportsDir, entry.name);
-            const stats = fs.statSync(entryPath);
+            try {
+                const stats = fs.statSync(entryPath);
 
-            if (now - stats.mtimeMs > maxAgeMs) {
-                if (entry.isDirectory()) {
-                    fs.rmSync(entryPath, { recursive: true, force: true });
-                } else {
-                    fs.unlinkSync(entryPath);
+                if (now - stats.mtimeMs > maxAgeMs) {
+                    if (entry.isDirectory()) {
+                        fs.rmSync(entryPath, { recursive: true, force: true });
+                    } else {
+                        fs.unlinkSync(entryPath);
+                    }
+                    cleanedCount++;
                 }
+            } catch (entryError) {
+                // Log but continue with other entries
+                console.warn(`[Cleanup] Failed to process ${entryPath}:`, entryError);
             }
         }
     } catch (error) {
-        console.error("Error cleaning up exports:", error);
+        console.error("[Cleanup] Error cleaning up exports:", error);
     }
+    return cleanedCount;
 }
 
 /**

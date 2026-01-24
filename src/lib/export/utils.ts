@@ -8,6 +8,7 @@ export * from "../video/videoStitcher";
 export * from "../audio/audioMixer";
 export * from "./zipExporter";
 export * from "./subtitleUtils";
+export * from "./shared";
 
 // ============================================================================
 // Render / Sound Spec Generation / HTML Export
@@ -17,12 +18,24 @@ export * from "./subtitleUtils";
 // or move them to `src/lib/export/formatUtils.ts`.
 // Let's keep them here for now to avoid creating too many tiny files unless requested.
 
+/**
+ * Generate render specification JSON
+ * @param _panels Panel data
+ * @param episodeName Episode name
+ * @returns JSON string with render spec
+ */
 export function generateRenderSpec(_panels: PanelData[], episodeName: string): string {
   // Simplified for now, or keep original logic
   // console.debug(`Generating render spec for ${_panels.length} panels`);
   return JSON.stringify({ episode: episodeName, panelCount: _panels.length }, null, 2);
 }
 
+/**
+ * Generate sound design specification JSON
+ * @param _panels Panel data
+ * @param episodeId Optional episode ID
+ * @returns JSON string with sound design spec
+ */
 export function generateSoundDesignSpec(_panels: PanelData[], episodeId?: string): string {
   return JSON.stringify({ episodeId }, null, 2);
 }
@@ -31,6 +44,14 @@ export function generateSoundDesignSpec(_panels: PanelData[], episodeId?: string
 // Webtoon HTML Export
 // ============================================================================
 
+/**
+ * Generate HTML file for webtoon-style comic viewing
+ * Creates a simple HTML page with all panel images in vertical scroll layout
+ * @param title Episode title
+ * @param panelUrls Array of panel image URLs
+ * @param _panels Panel data (for metadata)
+ * @returns HTML string
+ */
 export function generateWebtoonHtml(
   title: string,
   panelUrls: string[],
