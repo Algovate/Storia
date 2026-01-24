@@ -240,6 +240,7 @@ export function StartFrameSection({
                                                     alt="Start frame"
                                                     onPreview={onPreviewImageChange}
                                                     onRemove={supportsStartFrame && onStartFrameChange ? () => onStartFrameChange(null) : undefined}
+                                                    isLocked={!supportsStartFrame}
                                                 />
                                             </div>
                                             {!supportsStartFrame && (

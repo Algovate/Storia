@@ -691,7 +691,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             {isDetailPanelOpen ? (
                                 <div className="w-[640px] border-l border-border/60 bg-background/95 flex flex-col shrink-0">
                                     {selectedPanel && (
-                                        <div className="flex flex-col gap-3 p-4">
+                                        <div className="flex flex-col gap-3 p-4 flex-1 min-h-0">
                                             <div className="flex-1 rounded-2xl border border-border/60 bg-background shadow-sm overflow-hidden">
                                                 <PanelDetailTabs
                                                     panel={selectedPanel}
