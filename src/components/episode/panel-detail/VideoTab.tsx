@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import type { Panel } from "@/types/episode";
 import { useVideoModelCapabilities } from "@/hooks/useVideoModelCapabilities";
 import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
@@ -69,6 +70,14 @@ export function VideoTab({
         onPanelUpdate,
     });
 
+    // Memoize the target duration change callback to prevent unnecessary re-renders
+    const handleTargetDurationChange = useCallback(
+        (duration: number | null) => {
+            onVideoConfigChange?.("targetDuration", duration ?? 0);
+        },
+        [onVideoConfigChange]
+    );
+
     return (
         <div className="space-y-4 pt-1 px-1">
             {/* Video Model Selector & Target Duration - Show if episodeVideoModel is provided */}
@@ -87,7 +96,7 @@ export function VideoTab({
                         videoModel={effectiveVideoModel}
                         modelCapabilities={modelCapabilities}
                         targetDuration={videoConfig?.targetDuration ?? null}
-                        onTargetDurationChange={(duration) => onVideoConfigChange?.("targetDuration", duration ?? 0)}
+                        onTargetDurationChange={handleTargetDurationChange}
                         singleClipMode={singleClipMode}
                     />
                 </div>
