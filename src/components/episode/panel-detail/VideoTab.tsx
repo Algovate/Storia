@@ -32,6 +32,7 @@ interface VideoTabProps {
     onStartFrameChange?: (url: string | null) => void;
     onPreviewImageChange?: (url: string | null) => void;
     onPanelUpdate?: (updates: Partial<Panel>) => Promise<void>; // For updating panel fields like videoModel
+    singleClipMode?: boolean; // For warning when duration exceeds model limit
     // Shot Timeline props
     onGenerateShotTimelineGrid?: (options?: { saveToPanel?: boolean; regeneratePlan?: boolean }) => Promise<{ plan: any; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
     isGeneratingShotTimelineGrid?: boolean;
@@ -49,6 +50,7 @@ export function VideoTab({
     onStartFrameChange,
     onPreviewImageChange,
     onPanelUpdate,
+    singleClipMode,
     onGenerateShotTimelineGrid,
     isGeneratingShotTimelineGrid,
     shotTimelinePlan,
@@ -86,6 +88,7 @@ export function VideoTab({
                         modelCapabilities={modelCapabilities}
                         targetDuration={videoConfig?.targetDuration ?? null}
                         onTargetDurationChange={(duration) => onVideoConfigChange?.("targetDuration", duration ?? 0)}
+                        singleClipMode={singleClipMode}
                     />
                 </div>
             )}

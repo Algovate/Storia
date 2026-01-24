@@ -58,8 +58,15 @@ export function PanelTargetDurationSelector({
             // If target duration is out of range, reset to default
             onTargetDurationChange(defaultDuration);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [videoModel, supportedDurations?.join(','), targetDuration]); // Trigger on model, capabilities, or targetDuration change
+    }, [
+        videoModel,
+        targetDuration,
+        defaultDuration,
+        minDuration,
+        maxDuration,
+        supportedDurations,
+        onTargetDurationChange,
+    ]);
 
     const handleDurationChange = async (duration: number) => {
         if (isUpdating) return;
@@ -74,79 +81,100 @@ export function PanelTargetDurationSelector({
 
     const displayDuration = targetDuration ?? defaultDuration;
     const durationLabel = `${displayDuration}s`;
+    
+    // Check if target duration exceeds model limit in single clip mode
+    const exceedsModelLimit = isSingleClipModeActive 
+        && maxDuration !== undefined 
+        && maxDuration > 0
+        && displayDuration !== undefined
+        && displayDuration !== null
+        && displayDuration > maxDuration;
 
     return (
-        <div className="relative">
-            <button
-                onClick={() => !isUpdating && setIsOpen(!isOpen)}
-                disabled={isUpdating}
-                className={cn(
-                    "flex items-center gap-1.5 px-2 py-1 rounded text-xs border transition-colors",
-                    "border-border bg-background hover:bg-accent",
-                    isUpdating && "opacity-50 cursor-not-allowed"
-                )}
-                type="button"
-            >
-                <Clock className="w-3 h-3 text-muted-foreground" />
-                <span className="font-medium">目标时长</span>
-                <span className="font-mono text-[11px] opacity-70">{durationLabel}</span>
-                <ChevronDown className={cn(
-                    "w-3 h-3 transition-transform",
-                    isOpen && "rotate-180"
-                )} />
-            </button>
+        <div className="flex items-center gap-2">
+            <div className="relative">
+                <button
+                    onClick={() => !isUpdating && setIsOpen(!isOpen)}
+                    disabled={isUpdating}
+                    className={cn(
+                        "flex items-center gap-1.5 px-2 py-1 rounded text-xs border transition-colors",
+                        "border-border bg-background hover:bg-accent",
+                        isUpdating && "opacity-50 cursor-not-allowed",
+                        exceedsModelLimit && "border-red-300 dark:border-red-700"
+                    )}
+                    type="button"
+                >
+                    <Clock className="w-3 h-3 text-muted-foreground" />
+                    <span className="font-medium">目标时长</span>
+                    <span className="font-mono text-[11px] opacity-70">{durationLabel}</span>
+                    <ChevronDown className={cn(
+                        "w-3 h-3 transition-transform",
+                        isOpen && "rotate-180"
+                    )} />
+                </button>
 
-            {isOpen && (
-                <>
-                    {/* Backdrop */}
-                    <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
+                {isOpen && (
+                    <>
+                        {/* Backdrop */}
+                        <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
 
-                    {/* Dropdown */}
-                    <div className="absolute left-0 mt-1 w-48 bg-popover border border-border rounded-md shadow-lg z-50 max-h-64 overflow-y-auto">
-                        <div className="px-2 py-1.5 text-[10px] text-muted-foreground border-b border-border">
-                            选择目标时长
+                        {/* Dropdown */}
+                        <div className="absolute left-0 mt-1 w-48 bg-popover border border-border rounded-md shadow-lg z-50 max-h-64 overflow-y-auto">
+                            <div className="px-2 py-1.5 text-[10px] text-muted-foreground border-b border-border">
+                                选择目标时长
+                            </div>
+
+                            {/* Duration Options */}
+                            {durationOptions.map((duration) => {
+                                const isSelected = displayDuration === duration;
+
+                                return (
+                                    <button
+                                        key={duration}
+                                        onClick={() => handleDurationChange(duration)}
+                                        className={cn(
+                                            "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors flex items-center justify-between gap-2",
+                                            isSelected && "bg-accent"
+                                        )}
+                                        type="button"
+                                    >
+                                        <span className="font-mono">{duration}s</span>
+                                        {isSelected && (
+                                            <Check className="w-4 h-4 text-primary" />
+                                        )}
+                                    </button>
+                                );
+                            })}
+
+                            {durationOptions.length === 0 && (
+                                <div className="px-3 py-2 text-sm text-muted-foreground text-center">
+                                    无可用时长选项
+                                </div>
+                            )}
+
+                            {/* Model capability hint */}
+                            {supportedDurations && supportedDurations.length > 0 ? (
+                                <div className="px-2 py-1.5 text-[10px] text-muted-foreground border-t border-border">
+                                    模型支持: {supportedDurations.join(', ')}s
+                                </div>
+                            ) : (
+                                <div className="px-2 py-1.5 text-[10px] text-muted-foreground border-t border-border">
+                                    模型支持: {minDuration}-{maxDuration}s (连续)
+                                </div>
+                            )}
                         </div>
-
-                        {/* Duration Options */}
-                        {durationOptions.map((duration) => {
-                            const isSelected = displayDuration === duration;
-
-                            return (
-                                <button
-                                    key={duration}
-                                    onClick={() => handleDurationChange(duration)}
-                                    className={cn(
-                                        "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors flex items-center justify-between gap-2",
-                                        isSelected && "bg-accent"
-                                    )}
-                                    type="button"
-                                >
-                                    <span className="font-mono">{duration}s</span>
-                                    {isSelected && (
-                                        <Check className="w-4 h-4 text-primary" />
-                                    )}
-                                </button>
-                            );
-                        })}
-
-                        {durationOptions.length === 0 && (
-                            <div className="px-3 py-2 text-sm text-muted-foreground text-center">
-                                无可用时长选项
-                            </div>
-                        )}
-
-                        {/* Model capability hint */}
-                        {supportedDurations && supportedDurations.length > 0 ? (
-                            <div className="px-2 py-1.5 text-[10px] text-muted-foreground border-t border-border">
-                                模型支持: {supportedDurations.join(', ')}s
-                            </div>
-                        ) : (
-                            <div className="px-2 py-1.5 text-[10px] text-muted-foreground border-t border-border">
-                                模型支持: {minDuration}-{maxDuration}s (连续)
-                            </div>
-                        )}
-                    </div>
-                </>
+                    </>
+                )}
+            </div>
+            
+            {/* Warning Icon - Show when target duration exceeds model limit in single clip mode */}
+            {exceedsModelLimit && (
+                <div 
+                    className="group relative"
+                    title={`设定的目标时长为 ${displayDuration}秒，但模型最大支持 ${maxDuration}秒。在单片段模式下，超出部分将无法生成或被截断。`}
+                >
+                    <AlertTriangle className="h-4 w-4 text-red-600 dark:text-red-400 animate-pulse" />
+                </div>
             )}
         </div>
     );

@@ -74,9 +74,9 @@ export function TopToolbar({
         if (isBatchOperating && batchProgress.total > 0) {
             return (batchProgress.current / batchProgress.total) * 100;
         }
-        // Show progress based on generated panels when generating individually
+        // Show progress based on generated and approved panels when generating individually
         if (isGenerating && panels.length > 0) {
-            const generatedCount = panels.filter(p => p.imageUrl).length;
+            const generatedCount = panels.filter(p => p.imageUrl && p.status === "APPROVED").length;
             return (generatedCount / panels.length) * 100;
         }
         return 0;

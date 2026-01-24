@@ -150,12 +150,14 @@ export function PanelModelSelector({
 
                         <div className="h-px bg-border my-1" />
 
-                        {/* Model Options */}
-                        {activeModels.map((model) => {
-                            const modelDurationInfo = getDurationInfo(model);
-                            const isSelected = isUsingCustomModel && panelModel === model.id;
+                        {/* Model Options - Filter out the episode default model to avoid duplication */}
+                        {activeModels
+                            .filter((model) => model.id !== episodeDefaultModel)
+                            .map((model) => {
+                                const modelDurationInfo = getDurationInfo(model);
+                                const isSelected = isUsingCustomModel && panelModel === model.id;
 
-                            return (
+                                return (
                                 <button
                                     key={model.id}
                                     onClick={() => handleModelChange(model.id)}
@@ -190,7 +192,7 @@ export function PanelModelSelector({
                             );
                         })}
 
-                        {activeModels.length === 0 && !isLoading && (
+                        {activeModels.filter((m) => m.id !== episodeDefaultModel).length === 0 && !isLoading && (
                             <div className="px-3 py-2 text-sm text-muted-foreground text-center">
                                 无可用模型
                             </div>

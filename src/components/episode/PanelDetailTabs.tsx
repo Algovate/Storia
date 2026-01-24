@@ -252,6 +252,7 @@ export function PanelDetailTabs({
                             onStartFrameChange={onStartFrameChange}
                             onPreviewImageChange={onPreviewImageChange}
                             onPanelUpdate={onPanelUpdate}
+                            singleClipMode={singleClipMode}
                             onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
                             isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
                             shotTimelinePlan={shotTimelinePlan}

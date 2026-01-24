@@ -779,7 +779,17 @@ export function useVideoConfig({
                 actualDuration: selectedPanel.videoDuration || undefined,
                 targetDuration: selectedPanel.targetVideoDuration ?? null,
             };
-            newConfigs.set(selectedPanel.id, { ...current, [field]: value });
+            
+            // When updating targetDuration or duration, keep both fields in sync
+            // since they both represent the same underlying value (targetVideoDuration in DB)
+            // and audio components rely on the duration field
+            const updates: Partial<VideoConfig> = { [field]: value };
+            if (field === "targetDuration" || field === "duration") {
+                updates.duration = value as number;
+                updates.targetDuration = value as number | null;
+            }
+            
+            newConfigs.set(selectedPanel.id, { ...current, ...updates });
             return newConfigs;
         });
 
