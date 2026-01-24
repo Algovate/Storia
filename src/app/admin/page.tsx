@@ -1,7 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Activity, CheckCircle2, LayoutDashboard, Server, Users, XCircle, Zap } from "lucide-react";
-
+import { redirect } from "next/navigation";
 import prisma from "@/lib/infra/db";
+import { getCurrentUser } from "@/lib/auth/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,12 @@ async function getStats() {
 }
 
 export default async function AdminDashboard() {
+    // Verify admin role
+    const user = await getCurrentUser();
+    if (!user || user.role !== "admin") {
+        redirect("/");
+    }
+
     const stats = await getStats();
 
     return (

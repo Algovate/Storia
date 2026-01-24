@@ -11,6 +11,7 @@ import {
     noContentResponse,
     errorResponse,
 } from "@/lib/api/utils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 import { transformCharacters } from "@/lib/characters/utils";
 import {
     referenceImagesQuery,
@@ -214,6 +215,10 @@ export async function GET(
     try {
         const id = await getEpisodeId(params);
 
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(id);
+        if (authResult instanceof NextResponse) return authResult;
+
         const episode = await prisma.episode.findUnique({
             where: { id },
             include: {
@@ -333,6 +338,10 @@ export async function PATCH(
 ) {
     try {
         const id = await getEpisodeId(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(id);
+        if (authResult instanceof NextResponse) return authResult;
 
         let body: unknown;
         try {
@@ -486,6 +495,10 @@ export async function DELETE(
 ) {
     try {
         const id = await getEpisodeId(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(id);
+        if (authResult instanceof NextResponse) return authResult;
 
         // Get episode to check for thumbnail
         const episode = await prisma.episode.findUnique({

@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { Image as ImageIcon, Video, Mic, MessageSquare, ArrowRight } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useRequireAdmin } from "@/hooks/useRequireAdmin";
 
 export default function PlaygroundLandingPage() {
+    useRequireAdmin(); // Protect this page
+
     const categories = [
         {
             id: "image",

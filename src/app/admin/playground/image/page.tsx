@@ -9,6 +9,7 @@ import { ChipSelector } from "@/components/ui/ChipSelector";
 import { PlaygroundLayout } from "@/components/admin/playground/PlaygroundLayout";
 import { usePlaygroundModels } from "@/hooks/usePlaygroundModels";
 import { useDebugInfo } from "@/hooks/useDebugInfo";
+import { useRequireAdmin } from "@/hooks/useRequireAdmin";
 
 interface ImageCapabilityProps {
     supportsAspectRatio?: boolean;
@@ -72,6 +73,8 @@ function ReferenceImageSlot({ index, value, onChange, onDelete }: {
 }
 
 export default function ImagePlaygroundPage() {
+    useRequireAdmin(); // Protect this page
+
     // Use shared hooks - image page needs both "image" and "image_edit" types
     const { models, isLoading, selectedModel, setSelectedModel, error, setError } = usePlaygroundModels({ type: "image" });
     const { showDebugSheet, setShowDebugSheet, aiProviderRequest, aiProviderResponse, extractDebugInfo } = useDebugInfo();

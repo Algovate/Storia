@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { Switch } from "@/components/ui/switch";
 import { Loader2, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
+import { useRequireAdmin } from "@/hooks/useRequireAdmin";
 
 interface ModelDefinition {
     id: string;
@@ -21,6 +22,8 @@ interface ModelDefinition {
 }
 
 export default function ModelsAdminPage() {
+    useRequireAdmin(); // Protect this page
+    
     const [models, setModels] = useState<ModelDefinition[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [testingModel, setTestingModel] = useState<string | null>(null);

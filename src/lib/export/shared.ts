@@ -31,17 +31,29 @@ export function buildPanelWhereClause(
 ): Prisma.PanelWhereInput {
     let panelWhere: Prisma.PanelWhereInput;
 
-    if (format === "video-full") {
-        panelWhere = {
-            OR: [
-                { imageUrl: { not: null } },
-                { videoUrl: { not: null } },
-                { aiVideoUrl: { not: null } },
-            ],
-        };
-    } else {
-        // webtoon, capcut require images
-        panelWhere = { imageUrl: { not: null } };
+    switch (format) {
+        case "video-full":
+            panelWhere = {
+                OR: [
+                    { imageUrl: { not: null } },
+                    { videoUrl: { not: null } },
+                    { aiVideoUrl: { not: null } },
+                ],
+            };
+            break;
+        case "audio-zip":
+            panelWhere = { audioUrl: { not: null } };
+            break;
+        case "video-zip":
+            panelWhere = { videoUrl: { not: null } };
+            break;
+        case "webtoon":
+        case "capcut":
+        case "png":
+        default:
+            // webtoon, capcut, png require images
+            panelWhere = { imageUrl: { not: null } };
+            break;
     }
 
     // Add panelIds filter if provided
@@ -115,6 +127,9 @@ export const SUPPORTED_EXPORT_FORMATS: readonly ExportFormat[] = [
     "webtoon",
     "capcut",
     "video-full",
+    "png",
+    "audio-zip",
+    "video-zip",
 ] as const;
 
 export function validateExportInput(

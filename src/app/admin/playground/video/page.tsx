@@ -13,6 +13,7 @@ import { ChipSelector } from "@/components/ui/ChipSelector";
 import { PlaygroundLayout } from "@/components/admin/playground/PlaygroundLayout";
 import { usePlaygroundModels } from "@/hooks/usePlaygroundModels";
 import { useDebugInfo } from "@/hooks/useDebugInfo";
+import { useRequireAdmin } from "@/hooks/useRequireAdmin";
 
 interface CapabilityProps {
     supportsStartFrame?: boolean;
@@ -186,6 +187,8 @@ const PROMPT_TEMPLATES = [
 ];
 
 export default function VideoPlaygroundPage() {
+    useRequireAdmin(); // Protect this page
+
     // Use shared hooks
     const { models, isLoading, selectedModel, setSelectedModel, error, setError } = usePlaygroundModels({ type: "video" });
     const { showDebugSheet, setShowDebugSheet, aiProviderRequest, aiProviderResponse, extractDebugInfo } = useDebugInfo();

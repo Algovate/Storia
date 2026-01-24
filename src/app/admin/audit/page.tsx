@@ -1,14 +1,22 @@
 import prisma from "@/lib/infra/db";
+import { redirect } from "next/navigation";
 import { AuditLogTable } from "@/components/admin/AuditLogTable";
 import { AuditFilters } from "@/components/admin/AuditFilters";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Activity, LayoutDashboard, ListFilter, Server, Zap } from "lucide-react";
+import { getCurrentUser } from "@/lib/auth/utils";
 
 export const dynamic = "force-dynamic";
 
 export default async function DirectorAuditPage(props: {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+    // Verify admin role
+    const user = await getCurrentUser();
+    if (!user || user.role !== "admin") {
+        redirect("/");
+    }
+
     const params = await props.searchParams;
     const typeFilter = typeof params.type === "string" ? params.type : undefined;
     const rangeParam = typeof params.range === "string" ? params.range : "7d";

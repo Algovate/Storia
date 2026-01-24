@@ -27,6 +27,7 @@ import { formatCommitDate } from "@/lib/utils/gitInfo";
 import { useAdminConfig } from "@/hooks/useAdminConfig";
 import { useAudioSettings } from "@/hooks/useAudioSettings";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+import { useRequireAdmin } from "@/hooks/useRequireAdmin";
 
 interface InfoItemProps {
     icon: React.ComponentType<{ className?: string }>;
@@ -123,9 +124,10 @@ function ConfigSection({ title, data, icon: Icon }: ConfigSectionProps) {
 }
 
 export default function AdminSettingsPage() {
+    const { isLoading: isVerifying } = useRequireAdmin();
     const { data, isLoading, error } = useAdminConfig();
 
-    if (isLoading) {
+    if (isLoading || isVerifying) {
         return (
             <div className="flex items-center justify-center h-full">
                 <LoadingSpinner size="lg" text="正在加载配置..." />

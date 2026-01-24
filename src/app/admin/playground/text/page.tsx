@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PlaygroundLayout } from "@/components/admin/playground/PlaygroundLayout";
 import { usePlaygroundModels } from "@/hooks/usePlaygroundModels";
 import { useDebugInfo } from "@/hooks/useDebugInfo";
+import { useRequireAdmin } from "@/hooks/useRequireAdmin";
 
 interface TextCapabilities {
     contextWindow?: number;
@@ -26,6 +27,8 @@ interface ConversationMessage {
 }
 
 export default function TextPlaygroundPage() {
+    useRequireAdmin(); // Protect this page
+
     // Use shared hooks
     const { models, isLoading, selectedModel, setSelectedModel, error, setError } = usePlaygroundModels({ type: "text" });
     const { showDebugSheet, setShowDebugSheet, aiProviderRequest, aiProviderResponse, extractDebugInfo } = useDebugInfo();

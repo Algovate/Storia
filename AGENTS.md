@@ -82,6 +82,138 @@ This repository powers **Storia** — an AI-first storytelling studio built on N
 - When touching CLI code in `src/bin` or `src/lib/cli`, verify that command-line outputs remain friendly and human-readable.
 - Maintain clarity between frontend and backend responsibilities; for example, keep story parsing/UI hooks under `src/hooks` and backend AI orchestration under `src/lib/tasks`.
 
+### Authentication & Authorization
+Storia uses NextAuth v5 with JWT-based authentication and role-based access control. Follow these patterns to maintain security:
+
+#### Authentication Utilities (`src/lib/auth/utils.ts`)
+- `getCurrentUser()` — Returns authenticated user or null; use when auth is optional
+- `requireAuth()` — Enforces authentication; returns user or 401 response
+- `requireAdmin()` — Enforces admin role; returns user or 401/403 response
+- `requireOwnership(type, id)` — Enforces resource ownership or admin role; returns user or 403 response
+- `requireEpisodeOwnership(id)` — Shorthand for episode ownership check
+- `requireSeriesOwnership(id)` — Shorthand for series ownership check
+
+#### API Route Authorization Patterns
+
+**Pattern 1: Admin-Only Endpoints**
+```typescript
+export async function GET() {
+    const authResult = await requireAdmin();
+    if (authResult instanceof NextResponse) return authResult;
+    // authResult is now CurrentUser with admin role
+    // ... proceed with admin operations
+}
+```
+
+**Pattern 2: List Endpoints with User Filtering**
+```typescript
+export async function GET() {
+    const user = await getCurrentUser();
+    // Build where clause: non-admins see only their own data
+    const whereClause = user && user.role !== "admin"
+        ? { userId: user.id }
+        : {};
+    const items = await prisma.episode.findMany({ where: whereClause });
+    return successResponse(items);
+}
+```
+
+**Pattern 3: Resource Endpoints with Ownership Check**
+```typescript
+export async function GET(
+    _request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
+    const { id } = await params;
+
+    // CRITICAL: Check ownership BEFORE querying resource
+    const authResult = await requireEpisodeOwnership(id);
+    if (authResult instanceof NextResponse) return authResult;
+
+    const episode = await prisma.episode.findUnique({ where: { id } });
+    return successResponse(episode);
+}
+```
+
+**Pattern 4: Create Endpoints with User Assignment**
+```typescript
+export async function POST(request: NextRequest) {
+    const authResult = await requireAuth();
+    if (authResult instanceof NextResponse) return authResult;
+
+    const body = await request.json();
+    const episode = await prisma.episode.create({
+        data: {
+            ...body,
+            userId: authResult.id, // Assign ownership
+        }
+    });
+    return successResponse(episode);
+}
+```
+
+#### Page Component Authorization Patterns
+
+**Server Components (Recommended)**
+```typescript
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth/utils";
+
+export default async function AdminPage() {
+    // Verify admin role at page load
+    const user = await getCurrentUser();
+    if (!user || user.role !== "admin") {
+        redirect("/");
+    }
+
+    // ... render admin content
+}
+```
+
+**Client Components**
+```typescript
+"use client";
+import { useEffect } from "react";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
+
+export default function AdminClientPage() {
+    const { data: session, status } = useSession();
+    const router = useRouter();
+
+    // Verify admin role
+    useEffect(() => {
+        if (status === "loading") return;
+        if (!session?.user || session.user.role !== "admin") {
+            router.push("/");
+        }
+    }, [session, status, router]);
+
+    // ... render admin content
+}
+```
+
+#### Security Checklist for New Features
+When adding new API endpoints or pages:
+1. ✅ **Authentication**: Use `requireAuth()` unless endpoint is intentionally public
+2. ✅ **Authorization**: Check role with `requireAdmin()` for admin-only operations
+3. ✅ **Ownership**: Use `requireEpisodeOwnership()` / `requireSeriesOwnership()` for resource access
+4. ✅ **User Assignment**: Set `userId` when creating user-owned resources
+5. ✅ **Admin Pages**: Add role verification to all `/admin/*` pages (server or client-side)
+6. ✅ **Nested Resources**: Verify parent ownership (e.g., panel belongs to user's episode)
+
+#### Common Anti-Patterns to Avoid
+- ❌ **No ownership check on resource endpoints** — Always verify ownership before GET/PATCH/DELETE
+- ❌ **Trusting client-provided userId** — Use `authResult.id` from session, never from request body
+- ❌ **Skipping auth on "internal" routes** — All routes except public paths must require auth
+- ❌ **Client-side only authorization** — Always enforce on server; client checks are UX only
+- ❌ **Checking resource existence before ownership** — Check ownership first to prevent enumeration
+
+#### Role Types
+- `"admin"` — Full system access; can view/modify all users' data; access to `/admin/*` pages
+- `"user"` — Standard user; can only access own episodes and series
+- `"editor"` — (Reserved for future) Potential intermediate role for content moderation
+
 ## 3. Cursor / Copilot Rules
 - Pull rules from `.cursorrules`: environment configuration decisions must use structured files; minimize general-purpose env vars and reserve `.env` for credentials/passwords. No `.github/copilot-instructions.md` exists, so no additional instructions apply.
 
@@ -99,4 +231,4 @@ This repository powers **Storia** — an AI-first storytelling studio built on N
 6. When touched, ensure UI components declare button `type`s and tailwind classes remain purposeful.
 7. Keep documentation current: update this guide whenever new global commands or conventions appear.
 
-By following these guidelines, agentic engineers minimize friction when contributing to Storia’s ambitious AI storytelling pipeline. Treat this file (and the sources it references) as the source of truth before you change behavior.
+By following these guidelines, agentic engineers minimize friction when contributing to Storia's ambitious AI storytelling pipeline. Treat this file (and the sources it references) as the source of truth before you change behavior.

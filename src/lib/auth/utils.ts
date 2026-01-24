@@ -5,6 +5,7 @@
  */
 import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
+import prisma from "@/lib/infra/db";
 
 /**
  * 当前用户信息
@@ -71,4 +72,104 @@ export async function requireAdmin(): Promise<CurrentUser | NextResponse> {
  */
 export function isAuthError(result: CurrentUser | NextResponse): result is NextResponse {
     return result instanceof NextResponse;
+}
+
+/**
+ * 资源类型
+ */
+export type ResourceType = "episode" | "series";
+
+/**
+ * 检查用户是否拥有指定资源
+ * 管理员可以访问所有资源
+ * 
+ * @param resourceType - 资源类型（"episode" 或 "series"）
+ * @param resourceId - 资源 ID
+ * @param userId - 用户 ID
+ * @returns 如果用户拥有资源或是管理员返回 true
+ */
+export async function checkResourceOwnership(
+    resourceType: ResourceType,
+    resourceId: string,
+    userId: string
+): Promise<boolean> {
+    try {
+        let resource: { userId: string | null } | null = null;
+
+        if (resourceType === "episode") {
+            resource = await prisma.episode.findUnique({
+                where: { id: resourceId },
+                select: { userId: true },
+            });
+        } else if (resourceType === "series") {
+            resource = await prisma.series.findUnique({
+                where: { id: resourceId },
+                select: { userId: true },
+            });
+        }
+
+        if (!resource) {
+            return false; // Resource not found
+        }
+
+        // Allow access if resource has no owner (legacy data) or user owns it
+        return resource.userId === null || resource.userId === userId;
+    } catch (error) {
+        console.error(`Error checking ${resourceType} ownership:`, error);
+        return false;
+    }
+}
+
+/**
+ * 要求用户拥有资源或为管理员
+ * 如果用户未认证、不是资源所有者且不是管理员，返回错误响应
+ * 
+ * @param resourceType - 资源类型（"episode" 或 "series"）
+ * @param resourceId - 资源 ID
+ * @returns 当前用户或错误响应
+ */
+export async function requireOwnership(
+    resourceType: ResourceType,
+    resourceId: string
+): Promise<CurrentUser | NextResponse> {
+    // First check authentication
+    const authResult = await requireAuth();
+    if (authResult instanceof NextResponse) {
+        return authResult;
+    }
+
+    const user = authResult;
+
+    // Admin can access everything
+    if (user.role === "admin") {
+        return user;
+    }
+
+    // Check ownership
+    const hasOwnership = await checkResourceOwnership(resourceType, resourceId, user.id);
+
+    if (!hasOwnership) {
+        return NextResponse.json(
+            { error: "Forbidden - You do not have permission to access this resource" },
+            { status: 403 }
+        );
+    }
+
+    return user;
+}
+
+/**
+ * 要求用户拥有 Episode 或为管理员
+ * 便捷函数，等同于 requireOwnership("episode", episodeId)
+ */
+export async function requireEpisodeOwnership(episodeId: string): Promise<CurrentUser | NextResponse> {
+    return requireOwnership("episode", episodeId);
+}
+
+/**
+ * 要求用户拥有 Series 或为管理员
+ * 便捷函数，等同于 requireOwnership("series", seriesId)
+ */
+export async function requireSeriesOwnership(seriesId: string): Promise<CurrentUser | NextResponse> {
+    return requireOwnership("series", seriesId);
 }

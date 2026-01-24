@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/Button";
 import { TasksTable } from "@/components/admin/TasksTable";
+import { redirect } from "next/navigation";
 import {
     Activity,
     CheckCircle2,
@@ -14,6 +15,7 @@ import {
 import prisma from "@/lib/infra/db";
 import type { AsyncTask } from "@/types/task";
 import { Prisma, AsyncTaskType } from "@prisma/client";
+import { getCurrentUser } from "@/lib/auth/utils";
 
 const PAGE_SIZE = 50;
 const STATUS_FILTERS: AsyncTask["status"][] = ["PENDING", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED"];
@@ -106,6 +108,12 @@ export default async function AdminTasksPage({
 }: {
     searchParams: Promise<{ page?: string; status?: string; type?: string }>;
 }) {
+    // Verify admin role
+    const user = await getCurrentUser();
+    if (!user || user.role !== "admin") {
+        redirect("/");
+    }
+
     const params = await searchParams;
     const page = Number(params.page) || 1;
     const statusFilter = STATUS_FILTERS.find((status) => status === params.status);

@@ -1,7 +1,8 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, notFoundResponse, successResponse, noContentResponse, errorResponse } from "@/lib/api/utils";
 import { updateSeriesSchema } from "@/lib/schemas/seriesSchemas";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 
 function toJsonString(value: unknown) {
     if (value === undefined) return undefined;
@@ -21,6 +22,10 @@ export async function GET(
 ) {
     const { id } = await params;
     try {
+        // Check ownership
+        const authResult = await requireSeriesOwnership(id);
+        if (authResult instanceof NextResponse) return authResult;
+
         const series = await prisma.series.findUnique({
             where: { id },
             include: {
@@ -66,6 +71,10 @@ export async function GET(
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
     try {
+        // Check ownership
+        const authResult = await requireSeriesOwnership(id);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
         const data = updateSeriesSchema.parse(body);
 
@@ -141,6 +150,10 @@ export async function DELETE(
     const force = searchParams.get("force") === "true";
 
     try {
+        // Check ownership
+        const authResult = await requireSeriesOwnership(id);
+        if (authResult instanceof NextResponse) return authResult;
+
         const existing = await prisma.series.findUnique({ where: { id } });
         if (!existing) {
             return notFoundResponse("Series");

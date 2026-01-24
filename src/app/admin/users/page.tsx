@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/components/ui/Toast";
+import { useRequireAdmin } from "@/hooks/useRequireAdmin";
 import {
     Card,
     CardContent,
@@ -53,6 +54,8 @@ interface Pagination {
 }
 
 export default function UserManagementPage() {
+    useRequireAdmin(); // Protect this page
+    
     const [users, setUsers] = useState<User[]>([]);
     const [pagination, setPagination] = useState<Pagination | null>(null);
     const [isLoading, setIsLoading] = useState(true);

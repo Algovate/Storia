@@ -73,7 +73,7 @@ export const EMOTIONS = [
 ] as const;
 
 // Export format options
-export type ExportFormat = "webtoon" | "capcut" | "video-full";
+export type ExportFormat = "webtoon" | "capcut" | "video-full" | "png" | "audio-zip" | "video-zip";
 
 export interface ExportFormatOption {
     value: ExportFormat;
