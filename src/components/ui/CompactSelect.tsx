@@ -25,55 +25,91 @@ export function CompactSelect({
     options,
     onChange,
     disabled,
-    badge
+    badge,
 }: CompactSelectProps) {
     const [isOpen, setIsOpen] = useState(false);
     const selected = options.find(o => o.value === value);
 
     return (
         <div className="relative">
-            <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{label}</label>
-                {badge && <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded">{badge}</span>}
-            </div>
-            <button
-                onClick={() => !disabled && setIsOpen(!isOpen)}
-                disabled={disabled}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-sm transition-all ${disabled
-                    ? "bg-muted/50 text-muted-foreground cursor-not-allowed"
-                    : "bg-background hover:bg-muted/50 border-input"
-                    }`}
-            >
-                <div className="flex items-center gap-2">
-                    <span>{selected?.label || "选择..."}</span>
-                    {selected?.badge && (
-                        <span className="text-[10px] bg-primary/20 text-primary px-1.5 py-0.5 rounded">{selected.badge}</span>
+            {(label || badge) && (
+                <div className="flex items-center justify-between mb-1.5">
+                    {label && (
+                        <label className="text-xs font-medium text-muted-foreground tracking-wide">
+                            {label}
+                        </label>
+                    )}
+                    {badge && (
+                        <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded">
+                            {badge}
+                        </span>
                     )}
                 </div>
-                <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+            )}
+            <button
+                type="button"
+                onClick={() => !disabled && setIsOpen(!isOpen)}
+                disabled={disabled}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-sm transition-all ${
+                    disabled
+                        ? "bg-muted/60 text-muted-foreground cursor-not-allowed border-transparent"
+                        : `bg-card hover:bg-muted/40 border-border shadow-sm hover:shadow-md ${
+                              isOpen ? "ring-1 ring-primary/20 border-primary/60" : ""
+                          }`
+                }`}
+            >
+                <div className="flex items-center gap-2">
+                    <span className="truncate">{selected?.label || "选择..."}</span>
+                    {selected?.badge && (
+                        <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded">
+                            {selected.badge}
+                        </span>
+                    )}
+                </div>
+                <ChevronDown
+                    className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                />
             </button>
             {isOpen && !disabled && (
                 <>
-                    <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
-                    <div className="absolute z-50 mt-1 w-full bg-popover border rounded-lg shadow-lg max-h-60 overflow-auto">
-                        {options.map((option) => (
+                    <div
+                        className="fixed inset-0 z-40"
+                        onClick={() => setIsOpen(false)}
+                        aria-hidden="true"
+                    />
+                    <div className="absolute z-50 mt-2 w-full bg-popover border border-border rounded-2xl shadow-xl ring-1 ring-black/5 max-h-60 overflow-auto py-1">
+                        {options.map(option => (
                             <button
+                                type="button"
                                 key={option.value}
-                                onClick={() => { onChange(option.value); setIsOpen(false); }}
-                                className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-muted/50 text-left ${value === option.value ? "bg-primary/10" : ""}`}
+                                onClick={() => {
+                                    onChange(option.value);
+                                    setIsOpen(false);
+                                }}
+                                className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 text-sm text-left transition-colors ${
+                                    value === option.value ? "bg-primary/5" : "hover:bg-muted/60"
+                                }`}
                             >
-                                <div>
+                                <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2">
-                                        <span>{option.label}</span>
+                                        <span className="font-medium truncate">
+                                            {option.label}
+                                        </span>
                                         {option.badge && (
-                                            <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded">{option.badge}</span>
+                                            <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded">
+                                                {option.badge}
+                                            </span>
                                         )}
                                     </div>
                                     {option.description && (
-                                        <p className="text-xs text-muted-foreground mt-0.5">{option.description}</p>
+                                        <p className="text-xs text-muted-foreground mt-0.5 leading-snug">
+                                            {option.description}
+                                        </p>
                                     )}
                                 </div>
-                                {value === option.value && <Check className="h-4 w-4 text-primary" />}
+                                {value === option.value && (
+                                    <Check className="h-4 w-4 text-primary flex-shrink-0" />
+                                )}
                             </button>
                         ))}
                     </div>

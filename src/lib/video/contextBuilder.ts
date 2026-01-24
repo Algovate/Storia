@@ -14,11 +14,7 @@ import { buildKeyframeSegments, parsePanelKeyframes } from "@/lib/panels/keyfram
 import type { Panel } from "@prisma/client";
 
 // Initialize adapters
-import '@/lib/video/adapters/localAdapter';
-import '@/lib/video/adapters/volcengineAdapter';
-import '@/lib/video/adapters/sora2Adapter';
-import '@/lib/video/adapters/gptproto';
-import '@/lib/video/adapters/yunwu';
+import '@/lib/video/adapters/loadAdapters';
 
 interface ExtendedPanel extends Panel {
     visualEnrichment?: string;

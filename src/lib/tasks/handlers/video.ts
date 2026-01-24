@@ -1,10 +1,6 @@
 import prisma from "@/lib/infra/db";
 import { getVideoAdapter, type VideoAdapter } from "@/lib/video/adapters";
-import "@/lib/video/adapters/localAdapter";
-import "@/lib/video/adapters/volcengineAdapter";
-import "@/lib/video/adapters/sora2Adapter";
-import "@/lib/video/adapters/gptproto";
-import "@/lib/video/adapters/yunwu";
+import "@/lib/video/adapters/loadAdapters";
 import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate } from "@/lib/ws";
 import { downloadEpisodeVideo } from "@/lib/export/utils";
 import { mixVideoForPanel } from "@/lib/video/mixing";
