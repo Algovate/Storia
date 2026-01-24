@@ -6,7 +6,7 @@ import {
     Video, RotateCcw, Check,
     CheckSquare, Square, Trash2 as TrashIcon,
     Volume2, Mic, Download, ChevronDown, ClipboardList,
-    FileArchive, FileVideo, FileAudio, Globe, Sparkles
+    FileArchive, Globe, Sparkles
 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import type { BatchProgress, Panel } from "@/types/episode";
@@ -117,12 +117,6 @@ export function ToolbarActions({
                 return FileArchive;
             case 'webtoon':
                 return Globe;
-            case 'png':
-                return ImageIcon;
-            case 'audio-zip':
-                return FileAudio;
-            case 'video-zip':
-                return FileVideo;
             default:
                 return Download;
         }
@@ -400,15 +394,12 @@ export function ToolbarActions({
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
-                    {EXPORT_FORMATS.map((format, index) => {
+                    {EXPORT_FORMATS.map((format) => {
                         const Icon = getFormatIcon(format);
                         const isAvailable = isFormatAvailable(format);
 
                         return (
                             <div key={format.value}>
-                                {index === 2 && (
-                                    <div className="h-px bg-border my-1 mx-2" />
-                                )}
                                 <DropdownMenuItem
                                     onClick={(e) => {
                                         e.preventDefault();

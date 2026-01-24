@@ -39,12 +39,8 @@ export function buildPanelWhereClause(
                 { aiVideoUrl: { not: null } },
             ],
         };
-    } else if (format === "audio-zip") {
-        panelWhere = { audioUrl: { not: null } };
-    } else if (format === "video-zip") {
-        panelWhere = { videoUrl: { not: null } };
     } else {
-        // webtoon, png, capcut require images
+        // webtoon, capcut require images
         panelWhere = { imageUrl: { not: null } };
     }
 
@@ -117,9 +113,6 @@ export function setupExportDirectory(episodeId: string): {
  */
 export const SUPPORTED_EXPORT_FORMATS: readonly ExportFormat[] = [
     "webtoon",
-    "png",
-    "audio-zip",
-    "video-zip",
     "capcut",
     "video-full",
 ] as const;

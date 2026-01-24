@@ -73,7 +73,7 @@ export const EMOTIONS = [
 ] as const;
 
 // Export format options
-export type ExportFormat = "webtoon" | "png" | "audio-zip" | "video-zip" | "capcut" | "video-full";
+export type ExportFormat = "webtoon" | "capcut" | "video-full";
 
 export interface ExportFormatOption {
     value: ExportFormat;
@@ -94,32 +94,14 @@ export const EXPORT_FORMATS: ExportFormatOption[] = [
     },
     {
         value: "capcut",
-        label: "CapCut 草稿",
-        description: "导出为 CapCut 可导入的草稿文件",
+        label: "剪映工程",
+        description: "导出为剪映可导入的工程文件",
     },
     {
         value: "webtoon",
         label: "Webtoon 预览",
         description: "在线预览 HTML 格式",
         requiresImages: true,
-    },
-    {
-        value: "png",
-        label: "PNG 打包",
-        description: "下载所有分镜图片 ZIP 文件",
-        requiresImages: true,
-    },
-    {
-        value: "audio-zip",
-        label: "音频打包",
-        description: "下载所有分镜音频 ZIP 文件",
-        requiresAudio: true,
-    },
-    {
-        value: "video-zip",
-        label: "视频打包",
-        description: "下载所有分镜视频 ZIP 文件",
-        requiresVideo: true,
     },
 ] as const;
 

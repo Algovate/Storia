@@ -225,7 +225,7 @@ export async function handleExportTask(task: AsyncTask) {
             }
 
             case "capcut": {
-                filename = `${safeEpisodeName}_capcut_draft.zip`;
+                filename = `${safeEpisodeName}_capcut.zip`;
                 const capcutZipPath = path.join(exportDir, filename);
                 await createCapCutZip(
                     capcutZipPath,
