@@ -39,10 +39,10 @@ export function PanelTargetDurationSelector({
             return options;
         })();
 
-    // Auto-select default duration when model changes
+    // Auto-select default duration when model or capabilities change
     useEffect(() => {
         if (!videoModel || !onTargetDurationChange) return;
-        
+
         // Only auto-select if current targetDuration is null or doesn't match model capabilities
         if (targetDuration === null) {
             onTargetDurationChange(defaultDuration);
@@ -54,7 +54,7 @@ export function PanelTargetDurationSelector({
             onTargetDurationChange(defaultDuration);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [videoModel]); // Only trigger on model change
+    }, [videoModel, supportedDurations?.join(',')]); // Trigger on model or capabilities change
 
     const handleDurationChange = async (duration: number) => {
         if (isUpdating) return;
@@ -101,7 +101,7 @@ export function PanelTargetDurationSelector({
                         <div className="px-2 py-1.5 text-[10px] text-muted-foreground border-b border-border">
                             选择目标时长
                         </div>
-                        
+
                         {/* Duration Options */}
                         {durationOptions.map((duration) => {
                             const isSelected = displayDuration === duration;

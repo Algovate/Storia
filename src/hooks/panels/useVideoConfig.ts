@@ -783,30 +783,26 @@ export function useVideoConfig({
             return newConfigs;
         });
 
+        // Map field name to database column name
+        const getDbFieldName = (f: string) =>
+            f === "duration" || f === "targetDuration" ? "targetVideoDuration" : f;
+
+        const dbFieldName = getDbFieldName(field);
+
         // Optimistically update panels state
-        const fieldName = field === "duration"
-            ? "targetVideoDuration"
-            : field === "endImage"
-                ? field
-                : field;
         setPanels((prev) => prev.map((p) => {
             if (p.id === selectedPanel.id) {
-                return { ...p, [fieldName]: value };
+                return { ...p, [dbFieldName]: value };
             }
             return p;
         }));
 
         // Save to database
         try {
-            const fieldName = field === "duration"
-                ? "targetVideoDuration"
-                : field === "endImage"
-                    ? field
-                    : field;
             const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ [fieldName]: value }),
+                body: JSON.stringify({ [dbFieldName]: value }),
             });
             if (!res.ok) {
                 console.error("Failed to save video config");
