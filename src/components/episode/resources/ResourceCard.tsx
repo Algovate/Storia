@@ -39,8 +39,10 @@ interface ResourceCardProps<T> {
     renderDetails?: (resource: T) => ReactNode;
     renderBadges?: (resource: T) => ReactNode;
     editButtonLabel?: string;
+    uploadTooltip?: string;
+    generateTooltip?: string;
     usageApiPath?: string;
-    
+
     // Artifact history
     resourceType?: ResourceType; // For artifact history
     showHistoryButton?: boolean; // Show history button
@@ -63,6 +65,8 @@ export function ResourceCard<T extends Record<string, any>>({
     renderDetails,
     renderBadges,
     editButtonLabel = "编辑资料",
+    uploadTooltip = "上传参考图",
+    generateTooltip, // Will default based on context
     usageApiPath,
     resourceType,
     showHistoryButton = false,
@@ -172,7 +176,7 @@ export function ResourceCard<T extends Record<string, any>>({
                                     document.getElementById(`upload-${resource.id}`)?.click();
                                 }}
                                 disabled={isUploading || isGenerating}
-                                title="上传参考图"
+                                title={uploadTooltip}
                             >
                                 {isUploading ? (
                                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -199,7 +203,7 @@ export function ResourceCard<T extends Record<string, any>>({
                                 }
                             }}
                             disabled={isGenerating || isUploading}
-                            title={hasImage ? "重新生成 (右键预览)" : "AI 生成图片 (右键预览)"}
+                            title={generateTooltip || (hasImage ? "重新生成 (右键预览)" : "AI 生成图片 (右键预览)")}
                         >
                             {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
                         </Button>

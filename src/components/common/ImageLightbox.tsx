@@ -52,12 +52,13 @@ export function ImageLightbox({
         if (image) {
             // Set opening protection period - using RAF + timeout for reliable protection
             setIsOpening(true);
-            
+            let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
             // Wait for DOM to be fully rendered before allowing close
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
                     // Double RAF to ensure rendering is complete
-                    setTimeout(() => {
+                    timeoutId = setTimeout(() => {
                         setIsOpening(false);
                     }, 1500); // 1.5s protection period to prevent accidental closure
                 });
@@ -67,6 +68,7 @@ export function ImageLightbox({
             // Prevent body scroll when lightbox is open
             document.body.style.overflow = "hidden";
             return () => {
+                if (timeoutId != null) clearTimeout(timeoutId);
                 document.removeEventListener("keydown", handleKeyDown);
                 document.body.style.overflow = "";
             };

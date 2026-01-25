@@ -132,6 +132,8 @@ export function SceneCard({
                 }
             }}
             editButtonLabel="编辑场景"
+            uploadTooltip="上传场景氛围图"
+            generateTooltip={hasRef ? "重新生成氛围图" : "生成场景氛围图"}
             renderHeader={(res) => {
                 const resource = res as any;
                 return (
@@ -167,9 +169,9 @@ export function SceneCard({
                                     const hasImage = !!location.imageUrl;
                                     const isConfirmed = location.isConfirmed ?? false;
                                     const statusText = isConfirmed ? "已确认" : hasImage ? "有图片" : "无图片";
-                                    
+
                                     return (
-                                        <div 
+                                        <div
                                             className="flex items-center gap-1.5 text-muted-foreground dark:text-muted-foreground/90 cursor-pointer hover:text-foreground dark:hover:text-foreground transition-colors group/location"
                                             onClick={(e) => {
                                                 e.stopPropagation();
@@ -182,11 +184,11 @@ export function SceneCard({
                                             {/* Location thumbnail */}
                                             <div className="relative h-4 w-4 rounded overflow-hidden border border-border/30 dark:border-border/50 group-hover/location:border-primary/40 dark:group-hover/location:border-primary/60 transition-colors shrink-0">
                                                 {hasImage ? (
-                                                    <Image 
-                                                        src={location.imageUrl!} 
-                                                        alt={location.name} 
-                                                        fill 
-                                                        className="object-cover" 
+                                                    <Image
+                                                        src={location.imageUrl!}
+                                                        alt={location.name}
+                                                        fill
+                                                        className="object-cover"
                                                         sizes="16px"
                                                     />
                                                 ) : (

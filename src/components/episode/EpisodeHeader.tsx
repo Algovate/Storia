@@ -22,13 +22,13 @@ interface EpisodeHeaderProps {
     isUpdating?: boolean;
 }
 
-export function EpisodeHeader({ 
-    episodeId, 
-    episodeName, 
-    seriesId, 
-    seriesName, 
-    className, 
-    center, 
+export function EpisodeHeader({
+    episodeId,
+    episodeName,
+    seriesId,
+    seriesName,
+    className,
+    center,
     children,
     onNameUpdate,
     isUpdating = false
@@ -44,14 +44,14 @@ export function EpisodeHeader({
     const tabs = useMemo(() => [
         {
             id: "story",
-            label: "剧本编辑",
+            label: "剧本创作",
             href: `/episodes/${episodeId}/story`,
             icon: BookText,
             active: pathname.includes("/story"),
         },
         {
             id: "panels",
-            label: "分镜制作",
+            label: "导演分镜",
             href: `/episodes/${episodeId}/panels`,
             icon: LayoutGrid,
             active: pathname.includes("/panels"),
@@ -103,13 +103,13 @@ export function EpisodeHeader({
 
     const handleSave = async () => {
         const trimmedName = editingName.trim();
-        
+
         // Validation
         if (!trimmedName) {
             setError("剧集名称不能为空");
             return;
         }
-        
+
         const MAX_NAME_LENGTH = 100;
         if (trimmedName.length > MAX_NAME_LENGTH) {
             setError(`剧集名称不能超过${MAX_NAME_LENGTH}个字符`);
@@ -159,7 +159,7 @@ export function EpisodeHeader({
             buttonClickRef.current = false;
             return;
         }
-        
+
         // Only auto-save on blur if name has changed and is valid
         const MAX_NAME_LENGTH = 100;
         if (editingName.trim() !== episodeName && editingName.trim().length > 0 && editingName.trim().length <= MAX_NAME_LENGTH) {

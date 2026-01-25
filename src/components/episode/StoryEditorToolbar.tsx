@@ -6,7 +6,7 @@ import { Button, ChipSelector } from "@/components/ui";
 import {
     FileText, Maximize2, Minimize2,
     Sparkles, Wand2, Loader2, Import,
-    Pencil, Eye, ScrollText
+    Pencil, Eye, ScrollText, LayoutGrid
 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import { FullScriptDialog } from "./FullScriptDialog";
@@ -153,12 +153,30 @@ export function StoryEditorToolbar({
                     onChange={(value) => setDetailLevel((value ?? "medium") as ScriptDetailLevel)}
                 />
 
+                {/* Go to Storyboard Action - Only valid if scenes exist */}
+                {hasParsed && sceneCount > 0 && (
+                    <Link href={`/episodes/${episodeId}/panels`}>
+                        <Button
+                            size="sm"
+                            className="h-8 text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 shadow-sm mr-2"
+                        >
+                            <LayoutGrid className="h-3.5 w-3.5 mr-1.5" />
+                            前往分镜制作
+                        </Button>
+                    </Link>
+                )}
+
                 {/* Parse Button - Primary Action */}
                 <Button
                     onClick={handleParse}
                     disabled={isParsing || storyText.length < MIN_STORY_TEXT_LENGTH}
                     size="sm"
-                    className="h-8 text-xs bg-primary hover:bg-primary/90 px-4"
+                    variant={hasParsed ? "outline" : "default"}
+                    className={cn(
+                        "h-8 text-xs px-4",
+                        !hasParsed && "bg-primary hover:bg-primary/90",
+                        hasParsed && "hover:bg-muted"
+                    )}
                 >
                     {isParsing ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -166,7 +184,7 @@ export function StoryEditorToolbar({
                         <Wand2 className="h-3.5 w-3.5" />
                     )}
                     <span className="ml-1.5">
-                        {isParsing ? "解析中..." : (hasParsed ? "重新解析" : "拆解场景")}
+                        {isParsing ? "解析中..." : (hasParsed ? "重新拆解" : "拆解生成分镜")}
                     </span>
                 </Button>
             </div>

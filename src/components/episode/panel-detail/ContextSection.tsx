@@ -74,15 +74,15 @@ function useLocationInfo(panel: Panel): LocationInfo {
 
         if (scene?.referenceImage?.imageUrl) {
             imageUrl = scene.referenceImage.imageUrl;
-            source = "Scene Reference Image";
+            source = "场景氛围图";
         } else if (scene?.episodeLocation?.seriesLocation?.imageUrl) {
             name = scene.episodeLocation.seriesLocation.name;
             imageUrl = scene.episodeLocation.seriesLocation.imageUrl;
-            source = "Series Location";
+            source = "系列地点";
         } else if (scene?.episodeLocation?.imageUrl) {
             name = scene.episodeLocation.name;
             imageUrl = scene.episodeLocation.imageUrl;
-            source = "Episode Location";
+            source = "剧集地点";
         }
 
         return { name, imageUrl: imageUrl || undefined, source };

@@ -76,7 +76,7 @@ export function SceneList({
             <div className="space-y-2">
                 {/* Progress bar */}
                 <div className="flex items-center gap-2 text-xs text-muted-foreground dark:text-muted-foreground/90">
-                    <span>参考图进度</span>
+                    <span>场景氛围进度</span>
                     <span className={cn(
                         "font-medium",
                         hasAllRefs ? "text-green-600 dark:text-green-400" : "text-foreground dark:text-foreground"

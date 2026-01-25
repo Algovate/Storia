@@ -3,9 +3,10 @@
 import { ToolbarStats, ToolbarActions } from "@/components/episode/toolbar";
 import type { Episode, Panel, BatchProgress } from "@/types/episode";
 import type { ExportFormat } from "@/lib/config/constants";
-import { Square, CheckSquare, Scan, List, Grid3x3 } from "lucide-react";
+import { Square, CheckSquare, Scan, List, Grid3x3, ChevronLeft, FileText } from "lucide-react";
 import { getSingleClipModeFromEpisode } from "@/lib/video/utils/videoConfigUtils";
 import { Button } from "@/components/ui/Button";
+import Link from "next/link";
 
 interface TopToolbarProps {
     episode: Episode | null;
@@ -87,6 +88,19 @@ export function TopToolbar({
             <div className="flex items-center justify-between px-4 py-2 gap-4 h-14">
                 {/* LEFT: Identity & Status */}
                 <div className="flex items-center gap-3">
+                    <Link href={`/episodes/${episode?.id}/story`}>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 gap-1.5 text-muted-foreground hover:text-foreground pl-0 pr-2"
+                        >
+                            <ChevronLeft className="h-4 w-4" />
+                            <FileText className="h-4 w-4" />
+                            <span className="text-xs font-medium">剧本</span>
+                        </Button>
+                    </Link>
+                    <div className="h-6 w-px bg-border/50 mx-1" />
+
                     <ToolbarStats
                         episode={episode}
                         panels={panels}
