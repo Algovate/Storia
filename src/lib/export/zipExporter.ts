@@ -36,6 +36,7 @@ export async function createPanelsZip(
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const output = fs.createWriteStream(outputPath);
+        output.setMaxListeners(0);
         const archive = archiver("zip", { zlib: { level: 9 } });
 
         output.on("close", () => {
@@ -151,6 +152,7 @@ export async function createAudioZip(
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const output = fs.createWriteStream(outputPath);
+        output.setMaxListeners(0);
         const archive = archiver("zip", { zlib: { level: 9 } });
 
         output.on("close", resolve);
@@ -202,6 +204,7 @@ export async function createVideoZip(
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const output = fs.createWriteStream(outputPath);
+        output.setMaxListeners(0);
         const archive = archiver("zip", { zlib: { level: 9 } });
 
         output.on("close", resolve);
@@ -284,6 +287,7 @@ export async function createCapCutZip(
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const output = fs.createWriteStream(exportPath);
+        output.setMaxListeners(0);
         const archive = archiver("zip", { zlib: { level: 9 } });
 
         output.on("close", resolve);

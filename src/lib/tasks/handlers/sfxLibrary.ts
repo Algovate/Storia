@@ -39,6 +39,7 @@ async function downloadFile(url: string, destPath: string): Promise<void> {
     if (!res.body) throw new Error(`No body in response from ${url}`);
 
     const fileStream = fs.createWriteStream(destPath);
+    fileStream.setMaxListeners(0);
     // @ts-expect-error: Types conflict between web streams and node streams
     await finished(Readable.fromWeb(res.body).pipe(fileStream));
 }
