@@ -10,6 +10,7 @@ import { StoryEditor } from "@/components/episode/StoryEditor";
 import { CharacterImageModal } from "@/components/episode/CharacterImageModal";
 import { SceneImageModal } from "@/components/episode/SceneImageModal";
 import { NewAssetsPromotionPanel } from "@/components/episode/NewAssetsPromotionPanel";
+import { ReferenceImageGuide } from "@/components/episode/ReferenceImageGuide";
 import { ResourceLibraryDialog } from "@/components/episode/resources/ResourceLibraryDialog";
 
 import { useStoryPageData } from "@/hooks/useStoryPageData";
@@ -214,6 +215,16 @@ export default function StoryPage({ params }: StoryPageProps) {
                     newScenes={state.newScenes}
                     onDismiss={() => actions.setShowNewAssetsPanel(false)}
                     onPromoteComplete={actions.refreshEpisode}
+                />
+            )}
+
+            {/* Reference Image Guide */}
+            {state.showReferenceGuide && state.referenceStatus && (
+                <ReferenceImageGuide
+                    episodeId={episodeId}
+                    referenceStatus={state.referenceStatus}
+                    onDismiss={() => actions.setShowReferenceGuide(false)}
+                    onGenerateComplete={actions.refreshEpisode}
                 />
             )}
         </div>

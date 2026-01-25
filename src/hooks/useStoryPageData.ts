@@ -10,6 +10,7 @@ import { useParseResultSync } from "@/hooks/useParseResultSync";
 import { useLocations } from "@/hooks/useLocations";
 import { useItems } from "@/hooks/useItems";
 import type { ScriptDetailLevel } from "@/types/script";
+import type { ReferenceStatus } from "@/types/reference";
 
 // Type definition for NewAsset
 export interface NewAsset { id: string; name: string; description?: string | null; }
@@ -27,6 +28,10 @@ export function useStoryPageData(episodeId: string) {
     const [newCharacters, setNewCharacters] = useState<NewAsset[]>([]);
     const [newScenes, setNewScenes] = useState<NewAsset[]>([]);
     const [showNewAssetsPanel, setShowNewAssetsPanel] = useState(false);
+
+    // Reference Image Guide State
+    const [referenceStatus, setReferenceStatus] = useState<ReferenceStatus | null>(null);
+    const [showReferenceGuide, setShowReferenceGuide] = useState(false);
 
     // Resource Library State
     const [isResourceLibraryOpen, setIsResourceLibraryOpen] = useState(false);
@@ -124,6 +129,11 @@ export function useStoryPageData(episodeId: string) {
                 setNewScenes(data.newScenes || []);
                 setShowNewAssetsPanel(true);
             }
+            // Check for reference status from parsing
+            if (data.referenceStatus) {
+                setReferenceStatus(data.referenceStatus);
+                setShowReferenceGuide(true);
+            }
             // Refresh items as parsing might have extracted new items
             items.fetchItems();
         },
@@ -192,6 +202,8 @@ export function useStoryPageData(episodeId: string) {
             inspectLocationId,
             inspectCharacterId,
             inspectItemId,
+            referenceStatus,
+            showReferenceGuide,
         },
         actions: {
             setExpandedImage,
@@ -206,7 +218,8 @@ export function useStoryPageData(episodeId: string) {
             handleInspectItem,
             setInspectLocationId,
             setInspectCharacterId,
-            setInspectItemId
+            setInspectItemId,
+            setShowReferenceGuide,
         }
     };
 }

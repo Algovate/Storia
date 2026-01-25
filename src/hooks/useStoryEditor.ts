@@ -7,8 +7,9 @@ import type { TaskUpdatePayload } from "@/types/socket";
 import { useScriptDetailLevel } from "@/hooks/useScriptDetailLevel";
 import type { ScriptResult } from "@/types/script";
 import type { StoryGenerationTaskMetadata, StoryParsingTaskMetadata } from "@/types/task";
+import type { ReferenceStatus } from "@/types/reference";
 import { getUserFriendlyErrorMessage } from "@/lib/utils/errorMessages";
-import { apiPatch, apiPost } from "@/lib/utils/apiClient";
+import { apiPatch, apiPost, apiGet } from "@/lib/utils/apiClient";
 
 interface ParseSuccessData {
     characters?: Character[];
@@ -21,6 +22,8 @@ interface ParseSuccessData {
     newCharacters?: { id: string; name: string; description?: string | null }[];
     newScenes?: { id: string; name: string; setting?: string | null }[];
     script?: ScriptResult;
+    // Reference image status (optional, added after parsing)
+    referenceStatus?: ReferenceStatus;
 }
 
 type ParseStoryResponse = ParseSuccessData & { taskId?: string };
@@ -191,6 +194,25 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
                 setTimeout(() => {
                     toast.info(`发现 ${newItems.join("、")}，可添加至系列库`);
                 }, 800);
+            }
+
+            // Check reference image status after parsing
+            try {
+                const statusResult = await apiGet<{ data: ReferenceStatus }>(
+                    `/api/episodes/${episodeId}/references/status`
+                );
+
+                if (statusResult.success && statusResult.data?.data?.hasAnyMissing) {
+                    // Extend result data with reference status
+                    const extendedData: ParseSuccessData = {
+                        ...resultData,
+                        referenceStatus: statusResult.data.data,
+                    };
+                    onParseSuccess?.(extendedData);
+                }
+            } catch (error) {
+                // Silently fail - reference check is not critical
+                console.warn("Failed to check reference status:", error);
             }
         } catch (err) {
             const message = getUserFriendlyErrorMessage(err);

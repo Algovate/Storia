@@ -14,6 +14,43 @@ import { getStyleContext } from "@/lib/style/composer";
 import { RepresentationType } from "@/lib/style/profiles";
 import { referenceImagesQuery, sceneReferenceImageSelect } from "@/lib/infra/queryBuilders";
 
+/**
+ * Check for missing scene and item references in panels
+ */
+function checkMissingReferences(panels: PanelWithScene[]): {
+    scenes: string[];
+    items: string[];
+} {
+    const scenesWithoutRefs = new Set<string>();
+    const itemsWithoutRefs = new Set<string>();
+
+    for (const panel of panels) {
+        // Check scene reference
+        if (panel.scene) {
+            const hasSceneRef =
+                panel.scene.referenceImage?.isConfirmed ||
+                panel.scene.episodeLocation?.imageUrl;
+            if (!hasSceneRef) {
+                scenesWithoutRefs.add(panel.scene.id);
+            }
+        }
+
+        // Check item references
+        if (panel.items && panel.items.length > 0) {
+            for (const item of panel.items) {
+                if (!item.imageUrl) {
+                    itemsWithoutRefs.add(item.id);
+                }
+            }
+        }
+    }
+
+    return {
+        scenes: Array.from(scenesWithoutRefs),
+        items: Array.from(itemsWithoutRefs),
+    };
+}
+
 const generatePanelSchema = z.object({
     panelId: z.string().optional(),
     generateAll: z.boolean().optional(),
@@ -140,6 +177,22 @@ export async function POST(
         // Determine panels to generate
         const allPanels = episode.panels as PanelWithScene[];
         const panelsToGenerate = determinePanelsToGenerate(allPanels, panelId, generateAll);
+
+        // Check for missing references (warn but don't block)
+        const missingRefs = checkMissingReferences(panelsToGenerate);
+        if (missingRefs.scenes.length > 0 || missingRefs.items.length > 0) {
+            const warnings: string[] = [];
+            if (missingRefs.scenes.length > 0) {
+                warnings.push(`${missingRefs.scenes.length} 个场景缺少参考图`);
+            }
+            if (missingRefs.items.length > 0) {
+                warnings.push(`${missingRefs.items.length} 个物品缺少参考图`);
+            }
+            // Log warning but don't block generation
+            console.warn(
+                `[panels/generate] Missing references: ${warnings.join("、")}. Generation will proceed but visual consistency may be affected.`
+            );
+        }
 
         if (panelsToGenerate.length === 0) {
             const msg = buildNoPanelsMessage(episode.panels as Panel[], panelId, generateAll);

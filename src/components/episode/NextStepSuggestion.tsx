@@ -9,8 +9,23 @@ import Link from "next/link";
 interface NextStepSuggestionProps {
     episodeId: string;
     episode: {
-        story?: { scenes?: unknown[] } | null;
-        characters?: Array<{ referenceImage?: { isConfirmed: boolean } | null }>;
+        story?: {
+            scenes?: Array<{
+                id: string;
+                name?: string | null;
+                referenceImage?: { isConfirmed: boolean } | null;
+            }>;
+        } | null;
+        characters?: Array<{
+            id: string;
+            name: string;
+            referenceImages?: Array<{ isConfirmed: boolean }> | null;
+        }>;
+        items?: Array<{
+            id: string;
+            name: string;
+            imageUrl?: string | null;
+        }>;
         panels?: Array<{ imageUrl?: string | null }>;
     } | null;
 }
@@ -20,9 +35,42 @@ export function NextStepSuggestion({ episodeId, episode }: NextStepSuggestionPro
         if (!episode) return null;
 
         const hasStory = !!episode.story;
-        const hasConfirmedRefs = episode.characters?.some((c) => c.referenceImage?.isConfirmed) ?? false;
         const hasPanels = (episode.panels?.length ?? 0) > 0;
         const hasGeneratedPanels = episode.panels?.some((p) => p.imageUrl) ?? false;
+
+        // Check character references
+        const charactersWithConfirmedRefs =
+            episode.characters?.filter((c) =>
+                c.referenceImages?.some((img) => img.isConfirmed)
+            ) || [];
+        const hasAllCharacterRefs =
+            episode.characters && episode.characters.length > 0
+                ? charactersWithConfirmedRefs.length === episode.characters.length
+                : true;
+
+        // Check scene references
+        const scenesWithConfirmedRefs =
+            episode.story?.scenes?.filter((s) => s.referenceImage?.isConfirmed) || [];
+        const hasAllSceneRefs =
+            episode.story?.scenes && episode.story.scenes.length > 0
+                ? scenesWithConfirmedRefs.length === episode.story.scenes.length
+                : true;
+
+        // Check item references
+        const itemsWithRefs =
+            episode.items?.filter((i) => i.imageUrl) || [];
+        const hasAllItemRefs =
+            episode.items && episode.items.length > 0
+                ? itemsWithRefs.length === episode.items.length
+                : true;
+
+        const missingCharacterCount =
+            (episode.characters?.length || 0) - charactersWithConfirmedRefs.length;
+        const missingSceneCount =
+            (episode.story?.scenes?.length || 0) - scenesWithConfirmedRefs.length;
+        const missingItemCount = (episode.items?.length || 0) - itemsWithRefs.length;
+
+        const totalMissing = missingCharacterCount + missingSceneCount + missingItemCount;
 
         if (!hasStory) {
             return {
@@ -30,15 +78,26 @@ export function NextStepSuggestion({ episodeId, episode }: NextStepSuggestionPro
                 action: "输入故事",
                 href: `/episodes/${episodeId}/story`,
             };
-        } else if (!hasConfirmedRefs) {
+        } else if (!hasAllCharacterRefs || !hasAllSceneRefs || !hasAllItemRefs) {
+            const missingTypes: string[] = [];
+            if (missingCharacterCount > 0) {
+                missingTypes.push(`${missingCharacterCount} 个角色`);
+            }
+            if (missingSceneCount > 0) {
+                missingTypes.push(`${missingSceneCount} 个场景`);
+            }
+            if (missingItemCount > 0) {
+                missingTypes.push(`${missingItemCount} 个物品`);
+            }
+
             return {
-                message: "故事已解析完成，现在需要生成并确认角色母图以确保一致性",
-                action: "管理角色",
-                href: `/episodes/${episodeId}/characters`,
+                message: `发现 ${totalMissing} 个资源缺少参考图（${missingTypes.join("、")}），建议先生成以确保视觉一致性`,
+                action: "生成参考图",
+                href: `/episodes/${episodeId}/story`,
             };
         } else if (!hasPanels) {
             return {
-                message: "角色已确认，现在可以编辑分镜并开始生成漫画格",
+                message: "参考图已确认，现在可以编辑分镜并开始生成漫画格",
                 action: "编辑分镜",
                 href: `/episodes/${episodeId}/panels`,
             };
