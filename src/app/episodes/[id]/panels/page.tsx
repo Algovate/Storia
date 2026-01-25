@@ -12,10 +12,11 @@ import {
     EpisodeHeader,
     SmartVideoConfigDialog,
     TopToolbar,
+    DirectorDialog,
 } from "@/components/episode";
 import { PlanDrawer } from "@/components/episode/PlanDrawer";
 import { TaskQueueMiniBar } from "@/components/episode/TaskQueueMiniBar";
-import { ChevronLeft, Loader2, LayoutGrid, Library } from "lucide-react";
+import { ChevronLeft, Loader2, LayoutGrid, Library, Clapperboard } from "lucide-react";
 import { ResourceLibraryDialog } from "@/components/episode/resources/ResourceLibraryDialog";
 import { ImageLightbox, type LightboxImage } from "@/components/common/ImageLightbox";
 
@@ -46,6 +47,7 @@ import { useItems } from "@/hooks/useItems";
 import { useCharacters } from "@/hooks/useCharacters";
 import { getSingleClipModeFromEpisode } from "@/lib/video/utils/videoConfigUtils";
 import { DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
+import { useDirectorActionMode } from "@/hooks/useDirectorActionMode";
 
 
 interface PanelsPageProps {
@@ -103,6 +105,16 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const { updateName: handleNameUpdate } = useEpisodeNameUpdate({
         episodeId,
         onSuccess: refetchEpisode,
+    });
+
+    const {
+        isDirectorDialogOpen,
+        setIsDirectorDialogOpen,
+        handleInsertPanel
+    } = useDirectorActionMode({
+        episodeId,
+        panels: episode?.panels,
+        refreshEpisode: refetchEpisode
     });
 
     const {
@@ -447,6 +459,16 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             />
                         }
                     >
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            type="button"
+                            onClick={() => setIsDirectorDialogOpen(true)}
+                            className="mr-1 border border-white/10 text-white hover:bg-white/10"
+                        >
+                            <Clapperboard className="mr-1.5 h-4 w-4 text-emerald-400" />
+                            导演检查
+                        </Button>
                         <Button
                             size="sm"
                             variant="ghost"
@@ -804,6 +826,13 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         isApplying={isApplyingVideoConfigs || isBatchOperating}
                         episodeId={episodeId}
                         audioDirectorPlan={episode?.audioDirectorPlan}
+                    />
+                    <DirectorDialog
+                        isOpen={isDirectorDialogOpen}
+                        onOpenChange={setIsDirectorDialogOpen}
+                        episodeId={episodeId}
+                        panels={episode?.panels}
+                        onInsertPanel={handleInsertPanel}
                     />
                     {/* Resource Library Dialog */}
                     <ResourceLibraryDialog

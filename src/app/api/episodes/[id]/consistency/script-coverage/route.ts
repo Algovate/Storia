@@ -1,14 +1,18 @@
-import { NextRequest } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 import { analyzeScriptCoverage } from "@/lib/ai/scriptCoverage";
 
 export async function POST(
-    request: NextRequest,
+    _request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
         const episodeId = await getEpisodeId(params);
+
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
 
         // Fetch Episode with Panels and Story
         const episode = await prisma.episode.findUnique({
