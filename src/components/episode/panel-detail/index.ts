@@ -3,6 +3,4 @@
  * Refactored from the monolithic PanelDetailTabs.tsx
  */
 
-export { ImageTab } from './ImageTab';
-
-export { InfoTab } from './InfoTab';
+export { VisualTab } from './VisualTab';

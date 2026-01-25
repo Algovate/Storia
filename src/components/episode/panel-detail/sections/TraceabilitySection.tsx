@@ -2,7 +2,7 @@
 
 import { Textarea } from "@/components/ui";
 import type { Panel } from "@/types/episode";
-import { parseEvidenceRefs } from "../info-tab/utils";
+import { parseEvidenceRefs } from "../utils";
 
 
 // =============================================================================

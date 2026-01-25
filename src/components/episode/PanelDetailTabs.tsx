@@ -8,14 +8,15 @@ import type { PanelKeyframe } from "@/types/keyframes";
 
 // Sub-components
 // Sub-components
-import { InfoTab } from "./panel-detail/InfoTab";
-import { VideoTab } from "./panel-detail/VideoTab";
+import { MotionTab } from "./panel-detail/MotionTab";
 import { SoundTab } from "./panel-detail/SoundTab";
-import { ImageTab } from "./panel-detail/ImageTab";
+import { VisualTab } from "./panel-detail/VisualTab";
 import { PanelDetailHeader } from "./panel-detail/PanelDetailHeader";
+import { ContextSection } from "./panel-detail/ContextSection";
 
 import { usePanelDetailLogic } from "@/hooks/usePanelDetailLogic";
 import { useAudioSettings } from "@/hooks/useAudioSettings";
+import { usePanelItems } from "@/hooks/usePanelItems";
 
 interface PanelDetailTabsProps {
     panel: Panel;
@@ -68,8 +69,6 @@ interface PanelDetailTabsProps {
     singleClipMode?: boolean;
 }
 
-type TabType = "image" | "video" | "sound" | "info";
-
 export function PanelDetailTabs({
     panel,
     episodeId,
@@ -108,7 +107,7 @@ export function PanelDetailTabs({
     singleClipMode,
 }: PanelDetailTabsProps) {
     const { audioEnabled, isLoading } = useAudioSettings();
-    const [activeTab, setActiveTab] = useState<TabType>("video");
+    const [activeTab, setActiveTab] = useState<"visuals" | "motion" | "audio">("visuals");
     const [showSavedHint, setShowSavedHint] = useState(false);
     const wasSavingRef = useRef(false);
 
@@ -138,6 +137,11 @@ export function PanelDetailTabs({
         onPanelChange
     });
 
+    const { updateItems } = usePanelItems({
+        episodeId,
+        panelId: panel.id
+    });
+
     const hasSfx = (() => {
         try {
             if (!soundDesignSpec) return false;
@@ -147,26 +151,25 @@ export function PanelDetailTabs({
         }
     })();
 
-    const tabs: { id: TabType; label: string; icon: React.ElementType; isReady?: boolean }[] = [
-        { id: "video", label: "视频", icon: Video, isReady: hasVideo },
-        { id: "image", label: "画面", icon: Image, isReady: hasImage },
+    // Updated Tabs: Visuals, Motion, Audio
+    const tabs: { id: "visuals" | "motion" | "audio"; label: string; icon: React.ElementType; isReady?: boolean }[] = [
+        { id: "visuals", label: "视觉", icon: Image, isReady: hasImage },
+        { id: "motion", label: "动态", icon: Video, isReady: hasVideo },
         // Only show sound tab when audio is enabled (and not loading)
-        ...(isLoading ? [] : (audioEnabled ? [{ id: "sound" as TabType, label: "声音", icon: Volume2, isReady: hasAudio || hasSfx }] : [])),
-        { id: "info", label: "上下文", icon: Info },
+        ...(isLoading ? [] : (audioEnabled ? [{ id: "audio" as const, label: "声音", icon: Volume2, isReady: hasAudio || hasSfx }] : [])),
     ];
 
-    // If audio is disabled and we're on the sound tab, switch to video tab
+    // If audio is disabled and we're on the sound tab, switch to visuals
     useEffect(() => {
-        if (!isLoading && !audioEnabled && activeTab === "sound") {
-            setActiveTab("video");
+        if (!isLoading && !audioEnabled && activeTab === "audio") {
+            setActiveTab("visuals");
         }
-        // Only depend on audio state, not tab state - the effect reads current tab value from state
     }, [audioEnabled, isLoading, activeTab]);
 
     return (
         <div className="flex flex-col h-full bg-background relative">
-            {/* Header + Tabs */}
-            <div className="shrink-0 border-b border-border/60 bg-slate-50/80 dark:bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-slate-50/70 dark:supports-[backdrop-filter]:bg-background/85">
+            {/* Header */}
+            <div className="shrink-0 bg-background z-10">
                 <PanelDetailHeader
                     panel={panel}
                     onCollapse={onCollapse}
@@ -175,63 +178,74 @@ export function PanelDetailTabs({
                     targetDuration={targetDuration}
                 />
 
-                {(isSaving || hasUnsavedChanges || showSavedHint) && (
-                    <div className="flex items-center justify-end gap-2 px-2 pb-1 text-[10px] text-muted-foreground">
-                        {isSaving ? (
-                            <>
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                                保存中...
-                            </>
-                        ) : showSavedHint ? (
-                            <>
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                已保存
-                            </>
-                        ) : (
-                            <>
-                                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                                待保存
-                            </>
-                        )}
-                    </div>
-                )}
+                {/* Global Context Section */}
+                <ContextSection
+                    panel={panel}
+                    characters={characters}
+                    episodeItems={episodeItems}
+                    seriesItems={seriesItems}
+                    onPanelChange={onPanelChange}
+                    onItemsChange={updateItems}
+                    storySummary={storySummary}
+                />
 
-                <div className="flex items-center gap-1 px-2 pb-2 overflow-x-auto scrollbar-hide">
-                    {tabs.map((tab) => (
-                        <button
-                            key={tab.id}
-                            onClick={() => setActiveTab(tab.id)}
-                            className={cn(
-                                "flex-1 flex items-center justify-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-medium transition-all whitespace-nowrap min-w-0 h-7 relative",
-                                activeTab === tab.id
-                                    ? "bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700/50"
-                                    : "bg-background/70 dark:bg-background/50 text-muted-foreground border-transparent hover:text-foreground hover:bg-background dark:hover:bg-background/70"
+                <div className="border-b border-border/60 bg-slate-50/80 dark:bg-muted/10">
+                    {(isSaving || hasUnsavedChanges || showSavedHint) && (
+                        <div className="flex items-center justify-end gap-2 px-2 pt-1 text-[10px] text-muted-foreground">
+                            {isSaving ? (
+                                <>
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                    保存中...
+                                </>
+                            ) : showSavedHint ? (
+                                <>
+                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                    已保存
+                                </>
+                            ) : (
+                                <>
+                                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                                    待保存
+                                </>
                             )}
-                            title={tab.label}
-                        >
-                            <div className="flex items-center gap-1">
-                                <tab.icon className="h-3 w-3 shrink-0" />
+                        </div>
+                    )}
+
+                    <div className="flex items-center gap-1 px-2 py-2 overflow-x-auto scrollbar-hide">
+                        {tabs.map((tab) => (
+                            <button
+                                key={tab.id}
+                                onClick={() => setActiveTab(tab.id)}
+                                className={cn(
+                                    "flex-1 flex items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-all whitespace-nowrap min-w-0 relative",
+                                    activeTab === tab.id
+                                        ? "bg-background shadow-sm text-foreground border-border"
+                                        : "bg-transparent text-muted-foreground border-transparent hover:bg-muted/50 hover:text-foreground"
+                                )}
+                                title={tab.label}
+                            >
+                                <tab.icon className="h-3.5 w-3.5 shrink-0" />
                                 <span className="truncate">{tab.label}</span>
-                            </div>
-                            {tab.isReady !== undefined && (
-                                <span
-                                    className={cn(
-                                        "h-1.5 w-1.5 rounded-full",
-                                        tab.isReady ? "bg-emerald-500" : "bg-muted-foreground/30"
-                                    )}
-                                />
-                            )}
-                        </button>
-                    ))}
+                                {tab.isReady !== undefined && (
+                                    <span
+                                        className={cn(
+                                            "absolute top-1 right-1 h-1.5 w-1.5 rounded-full",
+                                            tab.isReady ? "bg-emerald-500" : "bg-transparent"
+                                        )}
+                                    />
+                                )}
+                            </button>
+                        ))}
+                    </div>
                 </div>
             </div>
 
             {/* Tab content */}
-            <div className="flex-1 overflow-y-auto px-3 py-2.5 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
+            <div className="flex-1 overflow-y-auto bg-background/50 scrollbar-thin scrollbar-thumb-muted-foreground/20">
 
-                {activeTab === "image" && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <ImageTab
+                {activeTab === "visuals" && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-200">
+                        <VisualTab
                             panel={panel}
                             episodeImageModel={episodeImageModel}
                             onPanelChange={onPanelChange}
@@ -240,9 +254,9 @@ export function PanelDetailTabs({
                     </div>
                 )}
 
-                {activeTab === "video" && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <VideoTab
+                {activeTab === "motion" && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-200">
+                        <MotionTab
                             panel={panel}
                             episodeId={episodeId}
                             videoConfig={videoConfig}
@@ -261,8 +275,8 @@ export function PanelDetailTabs({
                     </div>
                 )}
 
-                {activeTab === "sound" && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                {activeTab === "audio" && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-200">
                         <SoundTab
                             panel={panel}
                             hasImage={hasImage}
@@ -277,19 +291,6 @@ export function PanelDetailTabs({
                             onAIPlan={handleAIPlan}
                             isAIPlanLoading={isAIPlanLoading}
                             onOpenImageLightbox={onOpenImageLightbox}
-                        />
-                    </div>
-                )}
-
-                {activeTab === "info" && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <InfoTab
-                            panel={panel}
-                            onPanelChange={onPanelChange}
-                            seriesItems={seriesItems}
-                            episodeItems={episodeItems}
-                            characters={characters}
-                            storySummary={storySummary}
                         />
                     </div>
                 )}

@@ -23,7 +23,7 @@ interface VideoConfig {
     characterId?: string;
 }
 
-interface VideoTabProps {
+interface MotionTabProps {
     panel: Panel;
     episodeId: string;
     videoConfig?: VideoConfig;
@@ -41,7 +41,7 @@ interface VideoTabProps {
     shotTimelineGridImage?: string | null;
 }
 
-export function VideoTab({
+export function MotionTab({
     panel,
     episodeId,
     videoConfig,
@@ -56,7 +56,7 @@ export function VideoTab({
     isGeneratingShotTimelineGrid,
     shotTimelinePlan,
     shotTimelineGridImage,
-}: VideoTabProps) {
+}: MotionTabProps) {
     // Get full model capabilities - use panel's custom model if set, otherwise episode default
     const effectiveVideoModel = panel.videoModel || videoModel;
     const modelCapabilities = useVideoModelCapabilities(effectiveVideoModel);
@@ -94,7 +94,7 @@ export function VideoTab({
                         episodeDefaultModel={episodeVideoModel}
                         onModelChange={updateModel}
                     />
-                    
+
                     {/* Target Duration Selector */}
                     <PanelTargetDurationSelector
                         videoModel={effectiveVideoModel}

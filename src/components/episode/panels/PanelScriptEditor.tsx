@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/Dialog";
 import { Loader2 } from "lucide-react";
 import type { Panel } from "@/types/episode";
-import { ImageTab } from "../panel-detail/ImageTab";
+import { VisualTab } from "../panel-detail/VisualTab";
 import { NarrativeContentSection } from "../panel-detail/sections/NarrativeContentSection";
 
 interface PanelScriptEditorProps {
@@ -36,8 +36,8 @@ export function PanelScriptEditor({
                 </DialogHeader>
                 <div className="flex-1 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent space-y-4">
                     <div>
-                        <div className="text-xs text-muted-foreground mb-2">画面与镜头</div>
-                        <ImageTab panel={panel} onPanelChange={onPanelChange || (() => { })} />
+                        <div className="text-xs text-muted-foreground mb-2">视觉与镜头</div>
+                        <VisualTab panel={panel} onPanelChange={onPanelChange || (() => { })} />
                     </div>
                     <div>
                         <div className="text-xs text-muted-foreground mb-2">对白与旁白</div>
