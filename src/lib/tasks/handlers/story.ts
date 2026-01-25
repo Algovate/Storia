@@ -1,6 +1,12 @@
 import prisma from "@/lib/infra/db";
 import type { AsyncTask } from "@prisma/client";
-import { generateStory, improveStory, parseStory, expandPanelActionIfNeeded, expandPanelActionsBatch, assessActionQuality } from "@/lib/ai/storyEngine";
+import {
+    generateStory,
+    improveStory,
+    parseStory,
+    assessStartFrameQuality,
+    expandStartFrameDescriptionsBatch,
+} from "@/lib/ai/storyEngine";
 import { generateScript } from "@/lib/ai/scriptGenerator";
 import { StoryService } from "@/lib/episode/services/storyService";
 import { emitTaskComplete, emitTaskUpdate } from "@/lib/ws";
@@ -45,6 +51,9 @@ interface ParseMetrics {
     actionExpansionTime?: number;
     actionExpansionCount?: number;
     actionExpansionFailed?: number;
+    startFrameExpansionTime?: number;
+    startFrameExpansionCount?: number;
+    startFrameExpansionFailed?: number;
     saveToDbTime?: number;
     totalTime?: number;
 }
@@ -713,6 +722,7 @@ export async function processStoryParsingSync(
                     dialogue?: string;
                     charactersOnScreen?: string[];
                     evidenceRefs?: Array<{ id?: string; content?: string } | string>;
+                    startFrame?: { description?: string; timeOfDay?: string; focalLength?: string; depthOfField?: string };
                 }>;
                 setting?: string;
                 evidenceRefs?: Array<{ id?: string; content?: string } | string>;
@@ -723,32 +733,29 @@ export async function processStoryParsingSync(
         }
 
 
-        // 7. Auto-expand low-quality panel actions if enabled (50-60%)
-        if (analysisConfig.action_expansion?.auto_expand && typedParsedData.scenes) {
-            logger.debug("[StoryTask] Auto-expanding low-quality panel actions...");
+        // 7. Auto-expand low-quality start-frame descriptions if enabled (50-60%)
+        if (analysisConfig.start_frame_expansion?.auto_expand && typedParsedData.scenes) {
+            logger.debug("[StoryTask] Auto-expanding low-quality start-frame descriptions...");
 
-            // Collect all panels that need expansion
             type Scenes = NonNullable<typeof typedParsedData.scenes>;
             type PanelToExpand = {
                 scene: Scenes[0];
-                panel: NonNullable<Scenes[0]['panels']>[0];
+                panel: NonNullable<Scenes[0]["panels"]>[0];
                 sceneIndex: number;
                 panelIndex: number;
             };
 
             const panelsToExpand: PanelToExpand[] = [];
-            for (let sceneIndex = 0; sceneIndex < typedParsedData.scenes.length; sceneIndex++) {
-                const scene = typedParsedData.scenes[sceneIndex];
+            for (let si = 0; si < typedParsedData.scenes.length; si++) {
+                const scene = typedParsedData.scenes[si];
                 if (!scene.panels) continue;
-
-                for (let panelIndex = 0; panelIndex < scene.panels.length; panelIndex++) {
-                    const panel = scene.panels[panelIndex];
-                    if (panel.action) {
-                        // Assess quality to determine if expansion is needed
-                        const assessment = assessActionQuality(panel.action);
-                        if (assessment.needsExpansion) {
-                            panelsToExpand.push({ scene, panel, sceneIndex, panelIndex });
-                        }
+                for (let pi = 0; pi < scene.panels.length; pi++) {
+                    const panel = scene.panels[pi];
+                    const desc = panel.startFrame?.description?.trim();
+                    if (!desc) continue;
+                    const assessment = assessStartFrameQuality(desc);
+                    if (assessment.needsExpansion) {
+                        panelsToExpand.push({ scene, panel, sceneIndex: si, panelIndex: pi });
                     }
                 }
             }
@@ -758,169 +765,90 @@ export async function processStoryParsingSync(
                 let expandedCount = 0;
                 let failedCount = 0;
 
-                // Update progress
                 if (onProgress) {
                     await onProgress(
                         50,
-                        `扩展动作描述 1-${panelsToExpand.length}/${panelsToExpand.length}`,
+                        `扩展首帧描述 1-${panelsToExpand.length}/${panelsToExpand.length}`,
                         undefined,
                         metrics
                     );
                 }
 
                 try {
-                    // Prepare panel data for batch expansion
                     const panelData = panelsToExpand.map(({ scene, panel }) => {
                         let characters: string[] | null = null;
                         try {
-                            const charsValue = panel.charactersOnScreen;
-                            if (Array.isArray(charsValue)) {
-                                // Already an array (from ParsedPanel)
-                                characters = charsValue;
-                            } else if (typeof charsValue === 'string') {
-                                // JSON string (from database)
-                                const parsed: unknown = JSON.parse(charsValue);
-                                if (Array.isArray(parsed) && parsed.every((item): item is string => typeof item === 'string')) {
+                            const cv = panel.charactersOnScreen;
+                            if (Array.isArray(cv)) characters = cv;
+                            else if (typeof cv === "string") {
+                                const parsed = JSON.parse(cv) as unknown;
+                                if (Array.isArray(parsed) && parsed.every((x): x is string => typeof x === "string")) {
                                     characters = parsed;
                                 }
                             }
                         } catch {
                             characters = null;
                         }
-
+                        const desc = panel.startFrame?.description ?? "";
                         return {
-                            action: panel.action || "",
-                            characters: characters,
+                            description: desc,
+                            characters,
                             dialogue: panel.dialogue || null,
                             setting: scene.setting || null,
                         };
                     });
 
-                    // Call batch expansion function
-                    const expansionTimeout = 300000; // 5 minutes for batch processing
-                    const expandedResults: Map<number, string> = await withTimeout(
-                        expandPanelActionsBatch(panelData, {
+                    const expansionTimeout = 300000;
+                    const expandedResults = await withTimeout(
+                        expandStartFrameDescriptionsBatch(panelData, {
                             sanitizationConfig: {
                                 episode: episodeSanitizationConfig,
                                 series: seriesSanitizationConfig,
                             },
                         }),
                         expansionTimeout,
-                        "Batch action expansion timeout"
+                        "Batch start-frame expansion timeout"
                     );
 
-                    // Update panels with expanded actions
                     panelsToExpand.forEach(({ panel }, index) => {
-                        const expandedAction = expandedResults.get(index);
-                        if (expandedAction && expandedAction !== panel.action) {
-                            panel.action = expandedAction;
+                        const sf = panel.startFrame;
+                        const orig = sf?.description ?? "";
+                        const expanded = expandedResults.get(index);
+                        if (sf && expanded && expanded !== orig) {
+                            sf.description = expanded;
                             expandedCount++;
-                        } else if (!expandedAction) {
+                        } else {
                             failedCount++;
-                            logger.warn(`[StoryTask] Failed to expand action for panel at index ${index}`);
                         }
                     });
-
                 } catch (error) {
-                    const errorMsg = error instanceof Error ? error.message : String(error);
-                    logger.error(`[StoryTask] Batch action expansion failed:`, { errorMsg });
-
-                    // Fallback: try individual expansion for remaining panels
-                    logger.warn("[StoryTask] Falling back to individual expansion for failed panels");
+                    logger.error("[StoryTask] Batch start-frame expansion failed:", error as Error);
                     failedCount = panelsToExpand.length;
-
-                    // Try individual expansion as fallback (but don't block the whole process)
-                    for (let i = 0; i < panelsToExpand.length; i++) {
-                        const { scene, panel } = panelsToExpand[i];
-                        if (!panel.action) continue;
-
-                        try {
-                            let characters: string[] | undefined = undefined;
-                            try {
-                                const charsValue = panel.charactersOnScreen;
-                                if (Array.isArray(charsValue)) {
-                                    // Already an array (from ParsedPanel)
-                                    characters = charsValue;
-                                } else if (typeof charsValue === 'string') {
-                                    // JSON string (from database)
-                                    const parsed: unknown = JSON.parse(charsValue);
-                                    if (Array.isArray(parsed) && parsed.every((item): item is string => typeof item === 'string')) {
-                                        characters = parsed;
-                                    }
-                                }
-                            } catch {
-                                // Ignore parse errors
-                            }
-
-                            const expanded = await expandPanelActionIfNeeded(panel.action, {
-                                characters: characters,
-                                dialogue: panel.dialogue || undefined,
-                                setting: scene.setting || undefined,
-                                sanitizationConfig: {
-                                    episode: episodeSanitizationConfig,
-                                    series: seriesSanitizationConfig,
-                                },
-                            });
-                            if (expanded !== panel.action) {
-                                panel.action = expanded;
-                                expandedCount++;
-                                failedCount--;
-                            }
-                        } catch (fallbackError) {
-                            logger.warn(`[StoryTask] Fallback expansion also failed for panel at index ${i}`, fallbackError as Error);
-                        }
-                    }
                 }
 
-                metrics.actionExpansionTime = Date.now() - expansionStartTime;
-                metrics.actionExpansionCount = expandedCount;
-                metrics.actionExpansionFailed = failedCount;
+                metrics.startFrameExpansionTime = Date.now() - expansionStartTime;
+                metrics.startFrameExpansionCount = expandedCount;
+                metrics.startFrameExpansionFailed = failedCount;
 
                 if (expandedCount > 0) {
-                    logger.debug(`[StoryTask] Expanded ${expandedCount} panel actions (${failedCount} failed)`);
+                    logger.debug(
+                        `[StoryTask] Expanded ${expandedCount} start-frame descriptions (${failedCount} failed)`
+                    );
                 }
 
-                // Update progress
                 if (onProgress) {
                     await onProgress(
                         60,
-                        `完成动作描述扩展（${expandedCount} 个成功，${failedCount} 个失败）`,
+                        `完成首帧描述扩展（${expandedCount} 个成功，${failedCount} 个失败）`,
                         {
-                            actionExpansion: {
+                            startFrameExpansion: {
                                 total: panelsToExpand.length,
                                 expanded: expandedCount,
                                 failed: failedCount,
-                                processed: panelsToExpand.length,
-                            }
+                            },
                         },
                         metrics
                     );
-                }
-
-                // Calculate average action length
-                let totalActionLength = 0;
-                let actionCount = 0;
-                for (const scene of typedParsedData.scenes) {
-                    if (scene.panels) {
-                        for (const panel of scene.panels) {
-                            if (panel.action) {
-                                totalActionLength += panel.action.length;
-                                actionCount++;
-                            }
-                        }
-                    }
-                }
-                const averageLength = actionCount > 0 ? totalActionLength / actionCount : 0;
-
-                if (onProgress) {
-                    await onProgress(60, `完成动作描述扩展（${expandedCount} 个成功，${failedCount} 个失败）`, {
-                        actionExpansion: {
-                            total: panelsToExpand.length,
-                            expanded: expandedCount,
-                            failed: failedCount,
-                            averageLength: Math.round(averageLength),
-                        }
-                    }, metrics);
                 }
             }
         }
@@ -1045,19 +973,23 @@ export async function processStoryParsingSync(
         // Log performance metrics (debug level to avoid cluttering console in verbose mode)
         logger.debug(`[StoryTask] Performance metrics:`, {
             totalTime: `${(metrics.totalTime / 1000).toFixed(2)}s`,
-            seriesContext: metrics.seriesContextTime ? `${(metrics.seriesContextTime / 1000).toFixed(2)}s` : 'N/A',
-            scriptGeneration: metrics.scriptGenerationTime ? `${(metrics.scriptGenerationTime / 1000).toFixed(2)}s` : 'N/A',
-            parseStory: metrics.parseStoryTime ? `${(metrics.parseStoryTime / 1000).toFixed(2)}s` : 'N/A',
-            actionExpansion: metrics.actionExpansionTime ? `${(metrics.actionExpansionTime / 1000).toFixed(2)}s (${metrics.actionExpansionCount || 0} expanded)` : 'N/A',
-            saveToDb: metrics.saveToDbTime ? `${(metrics.saveToDbTime / 1000).toFixed(2)}s` : 'N/A',
+            seriesContext: metrics.seriesContextTime ? `${(metrics.seriesContextTime / 1000).toFixed(2)}s` : "N/A",
+            scriptGeneration: metrics.scriptGenerationTime ? `${(metrics.scriptGenerationTime / 1000).toFixed(2)}s` : "N/A",
+            parseStory: metrics.parseStoryTime ? `${(metrics.parseStoryTime / 1000).toFixed(2)}s` : "N/A",
+            startFrameExpansion:
+                metrics.startFrameExpansionTime
+                    ? `${(metrics.startFrameExpansionTime / 1000).toFixed(2)}s (${metrics.startFrameExpansionCount ?? 0} expanded)`
+                    : "N/A",
+            saveToDb: metrics.saveToDbTime ? `${(metrics.saveToDbTime / 1000).toFixed(2)}s` : "N/A",
         });
 
-        // Warn if any step took too long
         if (metrics.parseStoryTime && metrics.parseStoryTime > 300000) {
             logger.warn(`[StoryTask] Parse story took ${(metrics.parseStoryTime / 1000).toFixed(2)}s, consider optimizing`);
         }
-        if (metrics.actionExpansionTime && metrics.actionExpansionTime > 120000) {
-            logger.warn(`[StoryTask] Action expansion took ${(metrics.actionExpansionTime / 1000).toFixed(2)}s, consider increasing batch size`);
+        if (metrics.startFrameExpansionTime && metrics.startFrameExpansionTime > 120000) {
+            logger.warn(
+                `[StoryTask] Start-frame expansion took ${(metrics.startFrameExpansionTime / 1000).toFixed(2)}s, consider increasing batch size`
+            );
         }
 
         // 10. Mark Succeeded (100%)

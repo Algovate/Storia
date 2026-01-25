@@ -808,3 +808,242 @@ export async function expandPanelActionsBatch(
     return fallbackMap;
   }
 }
+
+// -----------------------------------------------------------------------------
+// Start-frame description expansion (for 首帧图生成)
+// -----------------------------------------------------------------------------
+
+export interface StartFrameQualityAssessment {
+  score: number;
+  needsExpansion: boolean;
+  reasons: string[];
+}
+
+/**
+ * Assess start-frame (首帧) description quality. Used to decide whether to expand
+ * for use as first-frame image generation prompt.
+ */
+export function assessStartFrameQuality(description: string): StartFrameQualityAssessment {
+  let score = 1.0;
+  const reasons: string[] = [];
+
+  if (!description || description.trim().length === 0) {
+    return {
+      score: 0,
+      needsExpansion: true,
+      reasons: ["首帧描述为空"],
+    };
+  }
+
+  const len = description.trim().length;
+
+  if (len < 50) {
+    score -= 0.3;
+    reasons.push("描述过短（少于50字符）");
+  } else if (len < 100) {
+    score -= 0.1;
+    reasons.push("描述较短（少于100字符）");
+  }
+
+  const visualKeywords = [
+    "光影",
+    "色彩",
+    "构图",
+    "姿态",
+    "表情",
+    "环境",
+    "氛围",
+    "光线",
+    "阴影",
+    "色调",
+    "角色",
+    "画面",
+  ];
+  const hasVisual = visualKeywords.some((k) => description.includes(k));
+  if (!hasVisual) {
+    score -= 0.2;
+    reasons.push("缺少视觉/氛围关键词");
+  }
+
+  const atmosphereKeywords = ["氛围", "气氛", "环境", "光线", "阴影", "色调"];
+  const hasAtmosphere = atmosphereKeywords.some((k) => description.includes(k));
+  if (!hasAtmosphere && len < 150) {
+    score -= 0.1;
+    reasons.push("缺少氛围描述");
+  }
+
+  score = Math.max(0, Math.min(1, score));
+
+  return {
+    score,
+    needsExpansion: score < 0.7,
+    reasons: reasons.length > 0 ? reasons : [],
+  };
+}
+
+/**
+ * Expand a single start-frame description for use as first-frame image prompt.
+ * On failure, returns the original description (no throw).
+ */
+export async function expandStartFrameDescription(
+  currentDescription: string,
+  context?: {
+    characters?: string[] | null;
+    dialogue?: string | null;
+    setting?: string | null;
+    sanitizationConfig?: {
+      episode?: import("@/types/episode").EpisodeSanitizationConfig | null;
+      series?: import("@/types/episode").SeriesSanitizationConfig | null;
+    };
+    progressInfo?: { current: number; total: number };
+  }
+): Promise<string> {
+  const contextStr = context
+    ? `
+  相关上下文：
+  - 场景环境：${context.setting || "未知"}
+  - 登场角色：${context.characters?.join(", ") || "未知"}
+  - 角色台词：${context.dialogue || "无"}
+  `
+    : "";
+
+  const template = await getTemplate("expandStartFrameDescription");
+  const systemPrompt = buildPrompt(template, {
+    currentDescription,
+    contextStr,
+  });
+  const contents = buildContentArray(systemPrompt);
+
+  try {
+    let businessDescription = "正在扩展首帧描述";
+    if (context?.progressInfo) {
+      businessDescription = `正在扩展首帧描述 ${context.progressInfo.current}/${context.progressInfo.total}`;
+    }
+
+    const response = await genAI.models.generateContent(
+      {
+        model: getEffectiveModel("story_improvement", "text"),
+        contents,
+        config: { safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS },
+      },
+      { caller: "[expandStartFrame]", businessDescription }
+    );
+
+    if (response.promptFeedback?.blockReason) {
+      logger.warn(
+        `[expandStartFrameDescription] Content blocked: ${response.promptFeedback.blockReason}`
+      );
+      return currentDescription;
+    }
+
+    const text = (response.text || "").trim();
+    if (!text) return currentDescription;
+    return text;
+  } catch (error) {
+    logger.warn("[expandStartFrameDescription] AI expansion failed, keeping original", error as Error);
+    return currentDescription;
+  }
+}
+
+/**
+ * Batch expand start-frame descriptions. Returns Map<index, expandedDescription>.
+ * On full batch failure, falls back to per-panel expand (which keeps original on failure).
+ */
+export async function expandStartFrameDescriptionsBatch(
+  panels: Array<{
+    description: string;
+    characters?: string[] | null;
+    dialogue?: string | null;
+    setting?: string | null;
+  }>,
+  options?: {
+    sanitizationConfig?: {
+      episode?: import("@/types/episode").EpisodeSanitizationConfig | null;
+      series?: import("@/types/episode").SeriesSanitizationConfig | null;
+    };
+  }
+): Promise<Map<number, string>> {
+  if (panels.length === 0) return new Map();
+
+  const panelsList = panels
+    .map((p, i) => {
+      const n = i + 1;
+      const ctx = `
+  - 场景环境：${p.setting || "未知"}
+  - 登场角色：${p.characters?.join(", ") || "未知"}
+  - 角色台词：${p.dialogue || "无"}`;
+      return `分镜 ${n}：\n  原首帧描述：${p.description}\n  相关上下文：${ctx}`;
+    })
+    .join("\n\n");
+
+  const template = await getTemplate("expandStartFrameDescriptionsBatch");
+  const systemPrompt = buildPrompt(template, { panelsList });
+  const contents = buildContentArray(systemPrompt);
+
+  try {
+    const response = await genAI.models.generateContent(
+      {
+        model: getEffectiveModel("story_improvement", "text"),
+        contents,
+        config: { safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS },
+      },
+      {
+        caller: "[expandStartFramesBatch]",
+        businessDescription: `正在批量扩展首帧描述 (${panels.length}个分镜)`,
+      }
+    );
+
+    if (response.promptFeedback?.blockReason) {
+      logger.warn(
+        `[expandStartFrameDescriptionsBatch] Content blocked: ${response.promptFeedback.blockReason}`
+      );
+      throw new Error(`Content blocked: ${response.promptFeedback.blockReason}`);
+    }
+
+    const text = (response.text || "").trim();
+    if (!text) throw new Error("Failed to expand start-frame descriptions: Empty response");
+
+    let parsed: Record<string, string>;
+    try {
+      const m = text.match(/```(?:json)?\s*(\{[\s\S]*\})\s*```/) || text.match(/(\{[\s\S]*\})/);
+      const raw = m ? m[1] : text;
+      parsed = JSON.parse(raw);
+    } catch (e) {
+      logger.error("[expandStartFrameDescriptionsBatch] Failed to parse JSON", {
+        error: e,
+        preview: text.slice(0, 400),
+      });
+      throw new Error("Failed to parse AI response as JSON");
+    }
+
+    const result = new Map<number, string>();
+    for (let i = 0; i < panels.length; i++) {
+      const key = `panel_${i + 1}`;
+      const val = parsed[key];
+      if (typeof val === "string" && val.trim()) {
+        result.set(i, val.trim());
+      } else {
+        result.set(i, panels[i].description);
+      }
+    }
+    return result;
+  } catch (err) {
+    logger.warn(
+      "[expandStartFrameDescriptionsBatch] Batch failed, falling back to per-panel expansion",
+      err as Error
+    );
+    const fallback = new Map<number, string>();
+    for (let i = 0; i < panels.length; i++) {
+      const p = panels[i];
+      const expanded = await expandStartFrameDescription(p.description, {
+        characters: p.characters,
+        dialogue: p.dialogue,
+        setting: p.setting,
+        progressInfo: { current: i + 1, total: panels.length },
+        sanitizationConfig: options?.sanitizationConfig,
+      });
+      fallback.set(i, expanded);
+    }
+    return fallback;
+  }
+}

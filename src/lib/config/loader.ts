@@ -362,6 +362,12 @@ export interface ActionExpansionConfig {
     fallback_to_template: boolean;
 }
 
+export interface StartFrameExpansionConfig {
+    auto_expand: boolean;
+    quality_threshold: number;
+    fallback_to_template: boolean;
+}
+
 export interface PerceptionImageConfig {
     enabled: boolean;
     max_width: number;
@@ -395,6 +401,7 @@ export interface AIAnalysisConfig {
     enable_visual_analysis: boolean;
     enrich_panel: EnrichPanelConfig;
     action_expansion?: ActionExpansionConfig;
+    start_frame_expansion?: StartFrameExpansionConfig;
     perception_image: PerceptionImageConfig;
     duration_budget: DurationBudgetConfig;
     script_detail_levels?: ScriptDetailLevelsConfig;
@@ -721,6 +728,8 @@ export function getStoryParseTemplatesConfig(): StoryParseTemplatesConfig {
                 'generate-script.yaml': 'generateScript',
                 'expand-panel-action.yaml': 'expandPanelAction',
                 'expand-panel-actions-batch.yaml': 'expandPanelActionsBatch',
+                'expand-start-frame-description.yaml': 'expandStartFrameDescription',
+                'expand-start-frame-descriptions-batch.yaml': 'expandStartFrameDescriptionsBatch',
             };
 
 

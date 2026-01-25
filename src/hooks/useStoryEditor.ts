@@ -22,7 +22,7 @@ function mapParseStepMessage(message: string | undefined): string {
     if (m === "获取系列上下文") return "正在加载系列设定…";
     if (m === "生成剧本") return "正在生成剧本…";
     if (m === "解析故事") return "正在解析故事与分镜…";
-    if (m.startsWith("扩展动作描述") || m.startsWith("完成动作描述扩展")) return "正在细化分镜描述…";
+    if (m.startsWith("扩展首帧描述") || m.startsWith("完成首帧描述扩展")) return "正在细化首帧描述…";
     if (m.includes("保存") || m.includes("写入")) return "正在保存…";
     if (m === "完成") return "即将完成…";
     return "正在处理…";
