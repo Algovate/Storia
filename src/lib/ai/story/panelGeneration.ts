@@ -1,6 +1,7 @@
 import { buildContentArray } from "../config";
 import { unifiedAI as genAI } from "../unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
+import { getModelsConfig } from "@/lib/config/loader";
 import { getTemplate, buildPrompt } from "./templateUtils";
 import { logger } from "@/lib/infra/logger";
 import { parseJsonFromText } from "../jsonUtils";
@@ -310,6 +311,55 @@ export async function generatePanelsForScene(
 }
 
 /**
+ * Extract panels for a scene from parsed AI output.
+ * Handles: (1) { panels: [...] }, (2) scene value as array directly, (3) nested data/scenes.
+ * Returns panels array or null if missing/invalid.
+ */
+function extractPanelsFromSceneData(
+    root: Record<string, unknown>,
+    sceneKey: string
+): AnalyzedPanel[] | null {
+    const sceneData = root[sceneKey];
+    if (sceneData && typeof sceneData === "object" && !Array.isArray(sceneData)) {
+        const obj = sceneData as Record<string, unknown>;
+        if (Array.isArray(obj.panels)) return obj.panels as AnalyzedPanel[];
+    }
+    if (Array.isArray(sceneData)) return sceneData as AnalyzedPanel[];
+    return null;
+}
+
+/**
+ * Resolve root object from parsed AI response. Handles nested { data: {...} } or { scenes: {...} }.
+ */
+function resolvePanelsRoot(parsed: unknown): Record<string, unknown> {
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+        return {};
+    }
+    const obj = parsed as Record<string, unknown>;
+    const data = obj.data;
+    if (typeof data === "object" && data !== null && !Array.isArray(data)) {
+        return data as Record<string, unknown>;
+    }
+    const scenes = obj.scenes;
+    if (typeof scenes === "object" && scenes !== null && !Array.isArray(scenes)) {
+        return scenes as Record<string, unknown>;
+    }
+    return obj;
+}
+
+/**
+ * Safe summary for logging (avoids huge payloads).
+ */
+function safeSummary(value: unknown, maxLen: number = 400): string {
+    try {
+        const s = JSON.stringify(value);
+        return s.length <= maxLen ? s : `${s.substring(0, maxLen)}...`;
+    } catch {
+        return String(value);
+    }
+}
+
+/**
  * Generate panels for all scenes in a single AI call
  * Returns a map of scene index to panels array
  */
@@ -333,7 +383,7 @@ export async function generatePanelsForAllScenes(
     const totalScenes = scenes.length;
 
     // Calculate scene duration budgets
-    const { sceneBaseDuration, sceneEffectiveDuration } = calculateSceneDurations(
+    const { sceneEffectiveDuration } = calculateSceneDurations(
         baseTargetDuration,
         totalScenes,
         editingBuffer
@@ -379,43 +429,110 @@ export async function generatePanelsForAllScenes(
 
     const contents = buildContentArray(prompt);
 
+    const modelName = getEffectiveModel("story_parse", "text");
+    let maxOutputTokens = 8192;
+    try {
+        const modelsConfig = getModelsConfig();
+        const canonicalModelName = modelName.replace(/^models\//, "");
+        const modelConfig = modelsConfig.text_models?.[canonicalModelName];
+        if (modelConfig?.max_output_tokens) {
+            maxOutputTokens = modelConfig.max_output_tokens;
+        }
+    } catch (error) {
+        logger.warn("[generatePanelsForAllScenes] Failed to get model config, using default maxOutputTokens", {
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+
     try {
         const response = await genAI.models.generateContent({
-            model: getEffectiveModel("story_parse", "text"),
+            model: modelName,
             contents,
             config: {
                 responseMimeType: "application/json",
                 safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
-            }
+                maxOutputTokens,
+            },
         }, {
             caller: "[generatePanelsForAllScenes]",
             businessDescription: `正在批量生成所有场景的分镜 (${totalScenes}个场景)`,
         });
 
         const text = response.text || "";
-        if (!text.trim()) {
-            throw new Error("Empty response from AI");
+        const finishReason = response.candidates?.[0]?.finishReason;
+        if (finishReason === "MAX_TOKENS") {
+            const usageMetadata = response.usageMetadata;
+            const errorMessage =
+                `[generatePanelsForAllScenes] AI response was truncated (MAX_TOKENS). ` +
+                `maxOutputTokens: ${maxOutputTokens}, response length: ${text.length} chars. ` +
+                (usageMetadata ? `Usage: ${JSON.stringify(usageMetadata)}. ` : "") +
+                `Preview: ${text.substring(0, 300)}...`;
+            logger.error(errorMessage, {
+                model: modelName,
+                maxOutputTokens,
+                responseLength: text.length,
+                finishReason,
+                usageMetadata,
+                responsePreview: text.substring(0, 1000),
+            });
+            throw new Error(errorMessage);
         }
 
-        const parsed = parseJsonFromText(text) as Record<string, { panels?: AnalyzedPanel[] }>;
+        if (!text.trim()) {
+            const finishReasonInfo = finishReason ? ` FinishReason: ${finishReason}.` : "";
+            throw new Error(`[generatePanelsForAllScenes] Empty response from AI.${finishReasonInfo}`);
+        }
 
-        // Convert to Map<sceneIndex, panels[]>
+        const parsed = parseJsonFromText(text) as unknown;
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+            logger.error("[generatePanelsForAllScenes] Parsed response is not an object", {
+                responseLength: text.length,
+                responsePreview: text.substring(0, 300),
+                parsedType: typeof parsed,
+            });
+            throw new Error(
+                "[generatePanelsForAllScenes] AI did not return a valid JSON object. " +
+                    `Response preview: ${text.substring(0, 200)}...`
+            );
+        }
+        const root = resolvePanelsRoot(parsed);
+
         const resultMap = new Map<number, AnalyzedPanel[]>();
+        const failed: { sceneKey: string; sceneData: unknown }[] = [];
         for (let i = 0; i < scenes.length; i++) {
             const sceneKey = `scene_${i + 1}`;
-            const sceneData = parsed[sceneKey];
-
-            if (sceneData && Array.isArray(sceneData.panels)) {
-                // Post-process panels: enforce duration limits
+            const panels = extractPanelsFromSceneData(root, sceneKey);
+            if (panels !== null) {
                 const validatedPanels = validatePanelDurations(
-                    sceneData.panels,
+                    panels,
                     `[generatePanelsForAllScenes] scene_${i + 1}`
                 );
                 resultMap.set(i, validatedPanels);
             } else {
-                logger.warn(`[generatePanelsForAllScenes] Missing or invalid result for ${sceneKey}, using empty array`);
+                failed.push({ sceneKey, sceneData: root[sceneKey] });
                 resultMap.set(i, []);
             }
+        }
+
+        if (failed.length > 0) {
+            const keys = Object.keys(root);
+            logger.warn("[generatePanelsForAllScenes] Missing or invalid result for some scenes", {
+                parsedKeys: keys,
+                failedScenes: failed.map((f) => f.sceneKey),
+                responseLength: text.length,
+                responsePreview: text.substring(0, 300),
+                perScene: failed.map((f) => ({
+                    key: f.sceneKey,
+                    received: safeSummary(f.sceneData),
+                })),
+            });
+            for (const { sceneKey } of failed) {
+                logger.warn(`[generatePanelsForAllScenes] Missing or invalid result for ${sceneKey}, using empty array`);
+            }
+            throw new Error(
+                `[generatePanelsForAllScenes] AI returned invalid or missing panels for ${failed.length} scene(s): ${failed.map((f) => f.sceneKey).join(", ")}. ` +
+                    `Parsed keys: [${keys.join(", ")}]. See logs for structure and response preview.`
+            );
         }
 
         return resultMap;

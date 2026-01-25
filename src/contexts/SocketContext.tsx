@@ -113,7 +113,12 @@ export function SocketProvider({
             const attemptInfo = reconnectAttemptsRef.current < maxReconnectAttempts 
                 ? `(attempt ${reconnectAttemptsRef.current}/${maxReconnectAttempts})`
                 : "(max attempts reached)";
-            console.debug("[SocketProvider] Connection error:", err.message, attemptInfo);
+            
+            // Only log first and last attempts to reduce console noise
+            if (reconnectAttemptsRef.current === 1 || reconnectAttemptsRef.current >= maxReconnectAttempts) {
+                console.debug("[SocketProvider] Connection error:", err.message, attemptInfo);
+            }
+            
             setIsConnecting(true); // Set connecting during retry attempts
             
             // Only show error after max attempts to avoid noise
@@ -121,6 +126,10 @@ export function SocketProvider({
                 setIsConnecting(false);
                 setError("WebSocket 连接失败。实时更新功能可能不可用，但应用仍可正常使用。");
                 console.warn("[SocketProvider] Max reconnection attempts reached, stopping reconnection");
+                // Check if we're likely in development (localhost)
+                if (typeof window !== "undefined" && window.location.hostname === "localhost") {
+                    console.info("[SocketProvider] 提示: 在开发环境中，请使用 'npm run dev:ws' 启动带 WebSocket 支持的服务器");
+                }
             } else {
                 setError(null); // Clear error during retry attempts
             }
