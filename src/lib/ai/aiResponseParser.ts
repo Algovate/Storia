@@ -4,8 +4,47 @@
  */
 
 /**
+ * Check if a JSON string appears to be complete (has matching braces/brackets)
+ */
+function isJsonComplete(jsonStr: string): boolean {
+    let braceCount = 0;
+    let bracketCount = 0;
+    let inString = false;
+    let escapeNext = false;
+    
+    for (let i = 0; i < jsonStr.length; i++) {
+        const char = jsonStr[i];
+        
+        if (escapeNext) {
+            escapeNext = false;
+            continue;
+        }
+        
+        if (char === '\\') {
+            escapeNext = true;
+            continue;
+        }
+        
+        if (char === '"' && !escapeNext) {
+            inString = !inString;
+            continue;
+        }
+        
+        if (inString) continue;
+        
+        if (char === '{') braceCount++;
+        else if (char === '}') braceCount--;
+        else if (char === '[') bracketCount++;
+        else if (char === ']') bracketCount--;
+    }
+    
+    return braceCount === 0 && bracketCount === 0;
+}
+
+/**
  * Extract and parse JSON from AI response text
  * Handles cases where response might contain markdown code blocks or extra text
+ * Detects and reports truncated JSON responses
  */
 export function parseAIResponse<T>(
     text: string,
@@ -20,17 +59,46 @@ export function parseAIResponse<T>(
         }
         return parsed as T;
     } catch {
+        // Check if JSON appears incomplete (truncated)
+        const trimmedText = text.trim();
+        if (!isJsonComplete(trimmedText)) {
+            // JSON appears truncated - try to extract what we can, but log a warning
+            console.warn("[parseAIResponse] JSON appears truncated (unmatched braces/brackets)", {
+                textLength: text.length,
+                textPreview: text.substring(0, 500),
+            });
+        }
+        
         // Fallback: try to extract JSON from text (handles markdown code blocks)
         const jsonMatch = text.match(/\[[\s\S]*\]|\{[\s\S]*\}/);
         if (jsonMatch) {
+            const extractedJson = jsonMatch[0];
+            
+            // Check if extracted JSON is complete
+            if (!isJsonComplete(extractedJson)) {
+                console.warn("[parseAIResponse] Extracted JSON appears truncated", {
+                    extractedLength: extractedJson.length,
+                    extractedPreview: extractedJson.substring(0, 500),
+                });
+            }
+            
             try {
-                const parsed = JSON.parse(jsonMatch[0]);
+                const parsed = JSON.parse(extractedJson);
                 if (validator && !validator(parsed)) {
                     return defaultValue;
                 }
                 return parsed as T;
-            } catch {
-                // Parse failed, return default
+            } catch (extractError) {
+                // Parse failed - this might be due to truncation
+                const errorMessage = extractError instanceof Error ? extractError.message : String(extractError);
+                if (errorMessage.includes("Unexpected end") || errorMessage.includes("end of data")) {
+                    console.error("[parseAIResponse] JSON parsing failed - likely truncated response", {
+                        error: errorMessage,
+                        extractedLength: extractedJson.length,
+                        extractedPreview: extractedJson.substring(0, 500),
+                    });
+                }
+                // Return default value
             }
         }
     }
@@ -77,7 +145,7 @@ export function isValidNumber(
     min?: number,
     max?: number
 ): value is number {
-    if (typeof value !== 'number' || isNaN(value)) {
+    if (typeof value !== 'number' || Number.isNaN(value)) {
         return false;
     }
     if (min !== undefined && value < min) return false;

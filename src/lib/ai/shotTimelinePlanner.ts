@@ -4,6 +4,7 @@
  */
 
 import { getEffectiveModel } from "@/lib/config/server";
+import { getModelsConfig } from "@/lib/config/loader";
 import { unifiedAI } from "./unifiedClient";
 import { parseAIResponse } from "./aiResponseParser";
 import { normalizePhase } from "@/lib/video/utils/phaseNormalizer";
@@ -56,6 +57,19 @@ export async function generateShotTimelinePlan(
         } as unknown as ShotTimelinePlan;
     }
 
+    // Get model max_output_tokens from config, default to 8192 for gemini-3-flash
+    let maxOutputTokens = 8192;
+    try {
+        const modelsConfig = getModelsConfig();
+        const canonicalModelName = modelName.replace(/^models\//, ""); // Remove "models/" prefix if present
+        const modelConfig = modelsConfig.text_models?.[canonicalModelName];
+        if (modelConfig?.max_output_tokens) {
+            maxOutputTokens = modelConfig.max_output_tokens;
+        }
+    } catch (error) {
+        console.warn("[ShotTimeline] Failed to get model config, using default maxOutputTokens:", error);
+    }
+
     try {
         const response = await unifiedAI.models.generateContent({
             model: modelName,
@@ -63,15 +77,44 @@ export async function generateShotTimelinePlan(
             config: {
                 temperature: 0.85,
                 responseMimeType: "application/json",
+                maxOutputTokens,
             }
         });
 
         const text = response.text || "";
         
+        // Check for MAX_TOKENS finishReason (response was truncated)
+        const finishReason = response.candidates?.[0]?.finishReason;
+        if (finishReason === "MAX_TOKENS") {
+            const usageMetadata = response.usageMetadata;
+            const errorMessage = `AI response was truncated due to MAX_TOKENS limit. ` +
+                `Current maxOutputTokens: ${maxOutputTokens}. ` +
+                `Response length: ${text.length} characters. ` +
+                (usageMetadata ? `Tokens used: ${JSON.stringify(usageMetadata)}. ` : "") +
+                `Please increase maxOutputTokens or simplify the prompt. ` +
+                `Response preview: ${text.substring(0, 500)}...`;
+            
+            console.error("[ShotTimeline] MAX_TOKENS truncation detected", {
+                model: modelName,
+                maxOutputTokens,
+                responseLength: text.length,
+                finishReason,
+                usageMetadata,
+                responsePreview: text.substring(0, 1000),
+            });
+            
+            throw new Error(errorMessage);
+        }
+        
         // Log raw response for debugging (truncated if too long)
         if (!text.trim()) {
-            console.error("[ShotTimeline] AI returned empty response text");
-            throw new Error("AI returned empty response text");
+            const finishReasonInfo = finishReason ? ` FinishReason: ${finishReason}.` : "";
+            console.error("[ShotTimeline] AI returned empty response text", {
+                model: modelName,
+                finishReason,
+                usageMetadata: response.usageMetadata,
+            });
+            throw new Error(`AI returned empty response text.${finishReasonInfo}`);
         }
         
         // Try to parse and validate
@@ -104,24 +147,33 @@ export async function generateShotTimelinePlan(
         // Validate phases - must not be empty
         if (!parsed.phases || parsed.phases.length === 0) {
             // Log detailed diagnostic information
+            const usageMetadata = response.usageMetadata;
             console.error("[ShotTimeline] AI returned empty phases array", {
+                model: modelName,
+                maxOutputTokens,
+                finishReason,
+                usageMetadata,
                 action: input.action.substring(0, 200),
                 sceneDescription: input.sceneDescription,
                 duration: input.duration,
                 parsedPhaseCount: parsed.phaseCount,
                 parsedPhasesLength: parsed.phases?.length || 0,
+                responseLength: text.length,
                 rawResponsePreview: text.substring(0, 1000),
                 hasPhasesField: 'phases' in parsed,
                 phasesType: typeof parsed.phases,
                 parsedKeys: Object.keys(parsed)
             });
             
-            throw new Error(
-                `AI returned empty phases array for action: "${input.action.substring(0, 100)}...". ` +
+            const errorMessage = `AI returned empty phases array for action: "${input.action.substring(0, 100)}...". ` +
                 `Parsed phaseCount: ${parsed.phaseCount}, phases length: ${parsed.phases?.length || 0}. ` +
                 `This indicates the AI model failed to generate a valid shot timeline plan. ` +
-                `Raw response preview: ${text.substring(0, 300)}...`
-            );
+                (finishReason ? `FinishReason: ${finishReason}. ` : "") +
+                (usageMetadata ? `Tokens used: ${JSON.stringify(usageMetadata)}. ` : "") +
+                `Response length: ${text.length} characters. ` +
+                `Raw response preview: ${text.substring(0, 300)}...`;
+            
+            throw new Error(errorMessage);
         }
 
         // Validate and normalize phases
@@ -186,7 +238,7 @@ function buildShotTimelinePrompt(input: ShotTimelineInput): string {
 - 旁白：${narration || '无'}
 - 视觉增强信息：${visualEnrichment ? JSON.stringify(visualEnrichment) : '无'}`;
 
-    if (startFrameDescription && startFrameDescription.trim()) {
+    if (startFrameDescription?.trim()) {
         prompt += `
 
 **首帧对齐**：Phase 1 须与上述首帧画面描述一致，描述该分镜起始瞬间的静态构图、角色位置与光影，再在后续 Phase 中呈现动作与镜头演变。`;
