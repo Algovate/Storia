@@ -169,9 +169,9 @@ export function serializePanelForSave(panel: Panel): Partial<PrismaPanel> {
         if (value !== undefined) {
             // Handle null to undefined conversion for boolean fields
             if (field === "durationLocked" && value === null) {
-                (serialized as any)[field] = undefined;
+                (serialized as Record<string, unknown>)[field] = undefined;
             } else {
-                (serialized as any)[field] = value;
+                (serialized as Record<string, unknown>)[field] = value;
             }
         }
     }
@@ -189,7 +189,7 @@ export function serializePanelForSave(panel: Panel): Partial<PrismaPanel> {
     for (const field of jsonFields) {
         const value = panel[field];
         if (value !== undefined) {
-            (serialized as any)[field] = serializeJsonField(value);
+            (serialized as Record<string, unknown>)[field] = serializeJsonField(value);
         }
     }
 
@@ -383,4 +383,101 @@ export async function shiftPanelOrders(episodeId: string, newOrder: number): Pro
             })
         )
     );
+}
+
+// ============================================================================
+// Panel Attribute Copying
+// ============================================================================
+
+/**
+ * Copy panel attributes for splitting or duplicating operations
+ * Excludes fields that should not be copied:
+ * - id (new panel will have new ID)
+ * - order (will be set separately)
+ * - action (will be set separately)
+ * - startFrameDescription (should be null for new panels, user can edit later)
+ * - shotTimeline* (should be null for new panels, user needs to regenerate)
+ * - Generated content (imageUrl, videoUrl, etc.)
+ * - Status (should be PENDING for new panels)
+ * - Timeline control (timelineStart, subtitleInTime, subtitleOutTime)
+ * 
+ * @param sourcePanel Source panel to copy from
+ * @param overrides Properties to override in the copied data
+ * @returns Partial PrismaPanel data for creating a new panel
+ */
+export function copyPanelAttributes(
+    sourcePanel: Panel | PrismaPanel,
+    overrides?: Partial<Panel>
+): Partial<PrismaPanel> {
+    const copied: Partial<PrismaPanel> = {};
+
+    // Copy basic attributes
+    if (sourcePanel.sceneId !== undefined) copied.sceneId = sourcePanel.sceneId;
+    if (sourcePanel.cameraType !== undefined) copied.cameraType = sourcePanel.cameraType;
+    if (sourcePanel.cameraAngle !== undefined) copied.cameraAngle = sourcePanel.cameraAngle;
+    if (sourcePanel.emotion !== undefined) copied.emotion = sourcePanel.emotion;
+    if (sourcePanel.rhythmTag !== undefined) copied.rhythmTag = sourcePanel.rhythmTag;
+
+    // Copy character and item references
+    if (sourcePanel.charactersOnScreen !== undefined) copied.charactersOnScreen = sourcePanel.charactersOnScreen;
+    if (sourcePanel.itemsOnScreen !== undefined) copied.itemsOnScreen = sourcePanel.itemsOnScreen;
+    if (sourcePanel.characterConstraints !== undefined) copied.characterConstraints = sourcePanel.characterConstraints;
+    if (sourcePanel.promptConstraints !== undefined) copied.promptConstraints = sourcePanel.promptConstraints;
+
+    // Copy cinematic parameters
+    if (sourcePanel.timeOfDay !== undefined) copied.timeOfDay = sourcePanel.timeOfDay;
+    if (sourcePanel.focalLength !== undefined) copied.focalLength = sourcePanel.focalLength;
+    if (sourcePanel.depthOfField !== undefined) copied.depthOfField = sourcePanel.depthOfField;
+    if (sourcePanel.cameraMotion !== undefined) copied.cameraMotion = sourcePanel.cameraMotion;
+    if (sourcePanel.transitionType !== undefined) copied.transitionType = sourcePanel.transitionType;
+
+    // Copy video configuration
+    if (sourcePanel.videoDuration !== undefined) copied.videoDuration = sourcePanel.videoDuration;
+    if (sourcePanel.targetVideoDuration !== undefined) copied.targetVideoDuration = sourcePanel.targetVideoDuration;
+    if (sourcePanel.durationLocked !== undefined) copied.durationLocked = sourcePanel.durationLocked ?? undefined;
+    if (sourcePanel.videoModel !== undefined) copied.videoModel = sourcePanel.videoModel;
+    if (sourcePanel.imageGenModel !== undefined) copied.imageGenModel = sourcePanel.imageGenModel;
+
+    // Copy evidence and shot reason
+    if (sourcePanel.evidenceRefs !== undefined) copied.evidenceRefs = sourcePanel.evidenceRefs;
+    if (sourcePanel.evidenceNote !== undefined) copied.evidenceNote = sourcePanel.evidenceNote;
+    if (sourcePanel.shotReason !== undefined) copied.shotReason = sourcePanel.shotReason;
+
+    // Copy sound design (serialize if object)
+    if (sourcePanel.soundDesignSpec !== undefined) {
+        if (typeof sourcePanel.soundDesignSpec === "string") {
+            copied.soundDesignSpec = sourcePanel.soundDesignSpec;
+        } else if (sourcePanel.soundDesignSpec !== null) {
+            copied.soundDesignSpec = JSON.stringify(sourcePanel.soundDesignSpec);
+        } else {
+            copied.soundDesignSpec = null;
+        }
+    }
+
+    // Copy dialogue and narration
+    if (sourcePanel.dialogue !== undefined) copied.dialogue = sourcePanel.dialogue;
+    if (sourcePanel.narration !== undefined) copied.narration = sourcePanel.narration;
+
+    // Copy action semantic and FX config
+    if (sourcePanel.actionSemantic !== undefined) copied.actionSemantic = sourcePanel.actionSemantic;
+    if (sourcePanel.fxConfig !== undefined) copied.fxConfig = sourcePanel.fxConfig;
+    if (sourcePanel.sfxConfig !== undefined) copied.sfxConfig = sourcePanel.sfxConfig;
+
+    // Copy motion prompt and negative prompt
+    if (sourcePanel.motionPrompt !== undefined) copied.motionPrompt = sourcePanel.motionPrompt;
+    if (sourcePanel.negativePrompt !== undefined) copied.negativePrompt = sourcePanel.negativePrompt;
+
+    // Explicitly exclude fields that should NOT be copied:
+    // - startFrameDescription: null (user should edit or generate later)
+    // - shotTimeline*: null (user needs to regenerate)
+    // - imageUrl, imageData, videoUrl, aiVideoUrl: null (need to regenerate)
+    // - status: PENDING (new panel)
+    // - timelineStart, subtitleInTime, subtitleOutTime: null (reset)
+
+    // Apply overrides
+    if (overrides) {
+        Object.assign(copied, serializePanelForSave(overrides as Panel));
+    }
+
+    return copied;
 }

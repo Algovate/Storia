@@ -21,6 +21,7 @@ interface PanelListViewProps {
     onRegenerateImage?: (panelId: string) => void;
     onGenerateVideo?: (panelId: string) => void;
     onDelete?: (panelId: string) => void;
+    onSplit?: (panelId: string) => void;
     isGenerating?: boolean;
 }
 
@@ -38,6 +39,7 @@ export function PanelListView({
     onRegenerateImage,
     onGenerateVideo,
     onDelete,
+    onSplit,
     isGenerating
 }: PanelListViewProps) {
     const listRef = useRef<HTMLDivElement>(null);
@@ -75,6 +77,7 @@ export function PanelListView({
                         onRegenerateImage={() => onRegenerateImage?.(panel.id)}
                         onGenerateVideo={() => onGenerateVideo?.(panel.id)}
                         onDelete={() => onDelete?.(panel.id)}
+                        onSplit={() => onSplit?.(panel.id)}
                         isGenerating={isGenerating}
                     />
                 </div>

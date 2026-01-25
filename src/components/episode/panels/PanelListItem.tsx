@@ -29,6 +29,7 @@ interface PanelListItemProps {
     onRegenerateImage?: () => void;
     onGenerateVideo?: () => void;
     onDelete?: () => void;
+    onSplit?: () => void;
     isGenerating?: boolean;
 }
 
@@ -47,6 +48,7 @@ export function PanelListItem({
     onRegenerateImage,
     onGenerateVideo,
     onDelete,
+    onSplit,
     isGenerating
 }: PanelListItemProps) {
     // Determine aspect ratio for the thumbnail container
@@ -279,6 +281,7 @@ export function PanelListItem({
                 onRegenerateImage={onRegenerateImage}
                 onGenerateVideo={onGenerateVideo}
                 onDelete={onDelete}
+                onSplit={onSplit}
                 isGenerating={isGenerating}
             />
         </div>

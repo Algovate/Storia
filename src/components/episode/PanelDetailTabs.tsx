@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/infra/utils";
-import { Video, Info, Volume2, Loader2, Image } from "lucide-react";
+import { Video, Info, Volume2, Loader2, Image, Scissors } from "lucide-react";
 import type { Panel, Character, SeriesItem, EpisodeItem } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
+import { PanelSplitDialog } from "./panels/PanelSplitDialog";
+import { usePanelSplitDialog } from "@/hooks/panels/usePanelSplitDialog";
 
 // Sub-components
 // Sub-components
@@ -67,6 +69,12 @@ interface PanelDetailTabsProps {
     isPlaying?: boolean;
     onPlayChange?: (playing: boolean) => void;
     singleClipMode?: boolean;
+    // Split panel
+    panels?: Panel[];
+    setPanels?: React.Dispatch<React.SetStateAction<Panel[]>>;
+    refreshEpisode?: () => Promise<void>;
+    toast?: { success: (msg: string) => void; error: (msg: string) => void };
+    setSelectedPanelId?: (panelId: string | null) => void;
 }
 
 export function PanelDetailTabs({
@@ -105,7 +113,20 @@ export function PanelDetailTabs({
     shotTimelinePlan,
     shotTimelineGridImage,
     singleClipMode,
+    panels,
+    setPanels,
+    refreshEpisode,
+    toast,
+    setSelectedPanelId,
 }: PanelDetailTabsProps) {
+    const splitDialog = usePanelSplitDialog({
+        episodeId,
+        panels: panels || [],
+        setPanels: setPanels || (() => {}),
+        refreshEpisode: refreshEpisode || (async () => {}),
+        toast: toast || { success: () => {}, error: () => {} },
+        setSelectedPanelId,
+    });
     const { audioEnabled, isLoading } = useAudioSettings();
     const [activeTab, setActiveTab] = useState<"visuals" | "motion" | "audio">("visuals");
     const [showSavedHint, setShowSavedHint] = useState(false);
@@ -176,6 +197,9 @@ export function PanelDetailTabs({
                     currentTotalDuration={currentTotalDuration}
                     recommendedTotalDuration={recommendedTotalDuration}
                     targetDuration={targetDuration}
+                    onSplit={panels && setPanels && refreshEpisode && toast && setSelectedPanelId
+                        ? () => splitDialog.openSplitDialog(panel)
+                        : undefined}
                 />
 
                 {/* Global Context Section */}
@@ -296,6 +320,19 @@ export function PanelDetailTabs({
                 )}
             </div>
 
+            {/* Split Dialog */}
+            {panels && setPanels && refreshEpisode && toast && setSelectedPanelId && splitDialog.splitDialogPanel && (
+                <PanelSplitDialog
+                    isOpen={splitDialog.isOpen}
+                    onOpenChange={(open) => {
+                        if (!open) splitDialog.closeSplitDialog();
+                    }}
+                    panel={splitDialog.splitDialogPanel}
+                    onSplit={splitDialog.handleSplit}
+                    isSplitting={splitDialog.isSplitting}
+                    toast={toast}
+                />
+            )}
         </div>
     );
 }

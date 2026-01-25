@@ -42,6 +42,8 @@ import {
 import { useActionExpansion } from "@/hooks/panels/useActionExpansion";
 import { useVideoConfig } from "@/hooks/panels/useVideoConfig";
 import { PanelPreviewCard, PanelListView, PanelCardView } from "@/components/episode/panels";
+import { PanelSplitDialog } from "@/components/episode/panels/PanelSplitDialog";
+import { usePanelSplitDialog } from "@/hooks/panels/usePanelSplitDialog";
 import { useLocations } from "@/hooks/useLocations";
 import { useItems } from "@/hooks/useItems";
 import { useCharacters } from "@/hooks/useCharacters";
@@ -129,6 +131,16 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         setIsDetailPanelOpen,
     } = usePanelsUIState({
         panels,
+    });
+
+    // Split dialog hook (after all dependencies are declared)
+    const splitDialog = usePanelSplitDialog({
+        episodeId,
+        panels,
+        setPanels,
+        refreshEpisode: refetchEpisode,
+        toast,
+        setSelectedPanelId,
     });
 
     usePanelsSelectionRouting({
@@ -617,6 +629,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             const panel = panels.find(p => p.id === panelId);
                                             if (panel) handleDeletePanel(panel);
                                         }}
+                                        onSplit={(panelId) => {
+                                            const panel = panels.find(p => p.id === panelId);
+                                            if (panel) splitDialog.openSplitDialog(panel);
+                                        }}
                                     />
                                 ) : viewMode === "card" ? (
                                     <PanelCardView
@@ -649,6 +665,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         onDelete={(panelId) => {
                                             const panel = panels.find(p => p.id === panelId);
                                             if (panel) handleDeletePanel(panel);
+                                        }}
+                                        onSplit={(panelId) => {
+                                            const panel = panels.find(p => p.id === panelId);
+                                            if (panel) splitDialog.openSplitDialog(panel);
                                         }}
                                     />
                                 ) : (
@@ -709,6 +729,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     onSavePanel={handleSavePanel}
                                                     hasUnsavedChanges={selectedPanelHasUnsavedChanges}
                                                     isSaving={isSavingSelectedPanel}
+                                                    episodeId={episodeId}
+                                                    panels={panels}
+                                                    setPanels={setPanels}
+                                                    refreshEpisode={refetchEpisode}
+                                                    toast={toast}
+                                                    setSelectedPanelId={setSelectedPanelId}
                                                 />
                                             </div>
                                         </div>
@@ -793,6 +819,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     onPlayChange={setIsVideoPlaying}
                                                     singleClipMode={getSingleClipModeFromEpisode(episode)}
                                                     onPanelUpdate={updatePanelViaAPI}
+                                                    panels={panels}
+                                                    setPanels={setPanels}
+                                                    refreshEpisode={refetchEpisode}
+                                                    toast={toast}
+                                                    setSelectedPanelId={setSelectedPanelId}
                                                 />
                                             </div>
                                         </div>
@@ -834,6 +865,19 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         panels={episode?.panels}
                         onInsertPanel={handleInsertPanel}
                     />
+                    {/* Split Panel Dialog */}
+                    {splitDialog.splitDialogPanel && (
+                        <PanelSplitDialog
+                            isOpen={splitDialog.isOpen}
+                            onOpenChange={(open) => {
+                                if (!open) splitDialog.closeSplitDialog();
+                            }}
+                            panel={splitDialog.splitDialogPanel}
+                            onSplit={splitDialog.handleSplit}
+                            isSplitting={splitDialog.isSplitting}
+                            toast={toast}
+                        />
+                    )}
                     {/* Resource Library Dialog */}
                     <ResourceLibraryDialog
                         isOpen={isResourceLibraryOpen}

@@ -26,6 +26,7 @@ interface PanelCardViewProps {
     onRegenerateImage?: (panelId: string) => void;
     onGenerateVideo?: (panelId: string) => void;
     onDelete?: (panelId: string) => void;
+    onSplit?: (panelId: string) => void;
     isGenerating?: boolean;
 }
 
@@ -43,6 +44,7 @@ export function PanelCardView({
     onRegenerateImage,
     onGenerateVideo,
     onDelete,
+    onSplit,
     isGenerating
 }: PanelCardViewProps) {
     const gridRef = useRef<HTMLDivElement>(null);
@@ -121,6 +123,7 @@ export function PanelCardView({
                                     onRegenerateImage={() => onRegenerateImage?.(panel.id)}
                                     onGenerateVideo={() => onGenerateVideo?.(panel.id)}
                                     onDelete={() => onDelete?.(panel.id)}
+                                    onSplit={() => onSplit?.(panel.id)}
                                     isGenerating={isGenerating}
                                 />
                             </div>

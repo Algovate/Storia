@@ -2,7 +2,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { getEpisodeId, handleApiError, successResponse, badRequestResponse } from "@/lib/api/utils";
-import { resequencePanelOrders, resolveSceneId, shiftPanelOrders } from "@/lib/panels/utils";
+import { resequencePanelOrders, resolveSceneId, shiftPanelOrders, copyPanelAttributes } from "@/lib/panels/utils";
 import { z } from "zod";
 
 const createPanelSchema = z.object({
@@ -43,6 +43,13 @@ export async function POST(
         await shiftPanelOrders(episodeId, validated.order);
 
         // 4. Create the new panel, copying attributes from source if available
+        // Use copyPanelAttributes to ensure startFrameDescription and shotTimeline* are not copied
+        const baseAttributes = sourcePanel 
+            ? copyPanelAttributes(sourcePanel, {
+                action: validated.action || sourcePanel.action || "New Panel",
+            })
+            : {};
+
         const panel = await prisma.panel.create({
             data: {
                 episodeId,
@@ -50,22 +57,16 @@ export async function POST(
                 order: validated.order,
                 imageUrl: validated.imageUrl,
                 action: validated.action || sourcePanel?.action || "New Panel",
-                evidenceRefs: sourcePanel?.evidenceRefs || null,
-                evidenceNote: sourcePanel?.evidenceNote || null,
-                shotReason: sourcePanel?.shotReason || null,
-                charactersOnScreen: sourcePanel?.charactersOnScreen || null,
-                characterConstraints: sourcePanel?.characterConstraints || null,
-                promptConstraints: sourcePanel?.promptConstraints || null,
-                emotion: sourcePanel?.emotion || null,
-                dialogue: sourcePanel?.dialogue || null,
-                cameraType: sourcePanel?.cameraType || "medium_shot",
-                cameraMotion: sourcePanel?.cameraMotion || "static",
-                transitionType: sourcePanel?.transitionType || "cut",
-                videoDuration: sourcePanel?.videoDuration || 4,
-                durationLocked: sourcePanel?.durationLocked || false,
                 status: validated.imageUrl ? "APPROVED" : "PENDING",
-                // Copy sound design
-                soundDesignSpec: sourcePanel?.soundDesignSpec || null,
+                // Explicitly set to null (not copied from source):
+                startFrameDescription: null,
+                shotTimeline: null,
+                shotTimelinePlanJson: null,
+                shotTimelineGridImageUrl: null,
+                shotTimelineUpdatedAt: null,
+                shotTimelineGridUpdatedAt: null,
+                // Copy other attributes from source if available
+                ...baseAttributes,
             }
         });
 

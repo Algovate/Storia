@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/Button";
 import {
     Loader2, Music, Video, RotateCcw,
-    Volume2, ImageIcon, Trash2, GripVertical, Edit2, Play, Eye, EyeOff
+    Volume2, ImageIcon, Trash2, GripVertical, Edit2, Play, Eye, EyeOff, Scissors
 } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import { AudioGuard } from "@/components/common/AudioGuard";
@@ -41,6 +41,7 @@ interface FloatingMediaToolbarProps {
 
     handleDryRun: (type: 'image' | 'video') => void;
     onOpenScriptEditor: () => void;
+    onSplitPanel?: () => void;
 }
 
 export function FloatingMediaToolbar({
@@ -72,7 +73,8 @@ export function FloatingMediaToolbar({
     onToggleSummary,
 
     handleDryRun,
-    onOpenScriptEditor
+    onOpenScriptEditor,
+    onSplitPanel
 }: FloatingMediaToolbarProps) {
     if (!panel.imageUrl) return null;
 
@@ -180,6 +182,22 @@ export function FloatingMediaToolbar({
             >
                 <Edit2 className="h-3.5 w-3.5" />
             </Button>
+
+            {/* Split Panel Control */}
+            {onSplitPanel && (
+                <>
+                    <div className="h-4 w-[1px] bg-white/20" />
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
+                        onClick={onSplitPanel}
+                        title="拆分分镜"
+                    >
+                        <Scissors className="h-3.5 w-3.5" />
+                    </Button>
+                </>
+            )}
 
             <div className="h-4 w-[1px] bg-white/20" />
 

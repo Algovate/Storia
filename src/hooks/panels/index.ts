@@ -16,5 +16,8 @@ export { usePanelsBatchActions } from './usePanelsBatchActions';
 export { usePanelsDialogs } from './usePanelsDialogs';
 export { usePanelsSelectionRouting } from './usePanelsSelectionRouting';
 export { usePanelUpdate } from './usePanelUpdate';
+export { usePanelSplit } from './usePanelSplit';
+export { usePanelSplitDialog } from './usePanelSplitDialog';
 export type { ButtonState, ButtonStates, ButtonAction } from './useButtonStates';
+export type { SplitPanelOptions } from './usePanelSplit';
 export type { TaskInfo, TaskResult, ProcessTasksOptions } from './useBatchTaskProcessor';

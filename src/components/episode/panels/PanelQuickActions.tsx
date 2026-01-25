@@ -1,12 +1,13 @@
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
-import { Scan, RefreshCw, Video, Trash2 } from "lucide-react";
+import { Scan, RefreshCw, Video, Trash2, Scissors } from "lucide-react";
 
 interface PanelQuickActionsProps {
     onPreview?: () => void;
     onRegenerateImage?: () => void;
     onGenerateVideo?: () => void;
     onDelete?: () => void;
+    onSplit?: () => void;
     isGenerating?: boolean;
     className?: string; // Allow custom positioning/styling
 }
@@ -16,10 +17,11 @@ export function PanelQuickActions({
     onRegenerateImage,
     onGenerateVideo,
     onDelete,
+    onSplit,
     isGenerating,
     className
 }: PanelQuickActionsProps) {
-    if (!onPreview && !onRegenerateImage && !onGenerateVideo && !onDelete) {
+    if (!onPreview && !onRegenerateImage && !onGenerateVideo && !onDelete && !onSplit) {
         return null;
     }
 
@@ -61,6 +63,17 @@ export function PanelQuickActions({
                     title="生成视频"
                 >
                     <Video className="h-4 w-4" />
+                </Button>
+            )}
+            {onSplit && (
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 rounded-sm hover:bg-background hover:text-foreground text-muted-foreground"
+                    onClick={(e) => { e.stopPropagation(); onSplit(); }}
+                    title="拆分分镜"
+                >
+                    <Scissors className="h-4 w-4" />
                 </Button>
             )}
             {onDelete && (
