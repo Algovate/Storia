@@ -11,10 +11,11 @@ import { splitScenes, type SplitScenesOptions } from "./story/sceneSegmentation"
 import { buildSplitScenesOptions } from "./story/sceneSegmentationUtils";
 import { safeGenerateContent } from "./safeGenerator";
 import { parseJsonFromText } from "./jsonUtils";
-import type { AnalyzedCharacter, AnalyzedItem, AnalyzedScene } from "./story/types";
+import type { AnalyzedScene } from "./story/types";
 import { generatePanelsForScene, generatePanelsForAllScenes, type GeneratePanelsOptions } from "./story/panelGeneration";
 import { buildEnhancedPrompt } from "@/lib/story/templates.server";
 import { getTemplate, buildPrompt } from "./story/templateUtils";
+import { analyzeResources } from "./story/resourceAnalysis";
 
 import type { SeriesContext, SeriesContextCharacter, SeriesContextLocation } from "./story/types";
 export type { SeriesContext, SeriesContextCharacter, SeriesContextLocation };
@@ -24,81 +25,6 @@ export type { SeriesContext, SeriesContextCharacter, SeriesContextLocation };
 // If they exist in the full document, this would be redundant.
 // type ParsedStoryData = any; // Placeholder
 // type ScriptResult = any; // Placeholder
-
-/**
- * Analyze characters and items in a single AI call
- */
-async function analyzeCharactersAndItems(
-  storyText: string,
-  seriesContext?: SeriesContext,
-  sanitizationConfig?: {
-    episode?: import("@/types/episode").EpisodeSanitizationConfig | null;
-    series?: import("@/types/episode").SeriesSanitizationConfig | null;
-  }
-): Promise<{ characters: AnalyzedCharacter[]; items: AnalyzedItem[] }> {
-  const createPrompt = async (text: string) => {
-    // Build combined series context section
-    let seriesContextSection = "";
-    
-    // Characters section
-    if (seriesContext?.characters && seriesContext.characters.length > 0) {
-      const charList = seriesContext.characters.map(c =>
-        `- **${c.name}**: ${c.description || c.appearance}`
-      ).join('\n');
-
-      seriesContextSection += `
-    **【系列资产库 - 角色】** 本剧集属于一个系列，以下是系列已有的角色：
-    
-    ${charList}
-    
-    **【重要规则 - 角色匹配】**：
-    - **系列资产优先匹配**：请仔细比对故事角色与【系列资产库】。如果故事角色与系列角色匹配（包括名字相同、名字相似、简称、绰号，或根据描述明显是同一人），**必须**设置 \`seriesCharacterRef\` 为对应的**完整系列角色名**。
-    - 例如：如果系列角色是 "Li Meng"，故事中出现 "Officer Li" 或 "Meng"，且描述相符，请设置 \`seriesCharacterRef: "Li Meng"\`。
-    - 只有确认完全无关的新角色，才无需设置 ref 字段。
-    `;
-    }
-
-    // Items section
-    if (seriesContext && seriesContext.items && seriesContext.items.length > 0) {
-      const itemList = seriesContext.items.map(i =>
-        `- **${i.name}**: ${i.description || "无描述"}`
-      ).join('\n');
-
-      seriesContextSection += `
-    
-    **【系列资产库 - 物品】** 本剧集属于一个系列，以下是系列已有的重要物品：
-    
-    ${itemList}
-    
-    **【重要规则 - 物品匹配】**：
-    - **系列资产优先匹配**：请仔细比对故事中出现的物品与【系列资产库】。如果故事物品与系列物品匹配（包括名字相同、别名、或根据描述明显是同一物品），**必须**设置 \`seriesItemRef\` 为对应的**完整系列物品名**。
-    - 只有确认完全无关的新物品，才无需设置 ref 字段。
-    `;
-    }
-
-    const template = await getTemplate('analyzeCharactersAndItems');
-    return buildPrompt(template, {
-      storyText: text,
-      seriesContextSection: seriesContextSection
-    });
-  };
-
-  const responseText = await safeGenerateContent(storyText, createPrompt, {
-    modelKey: "story_parse",
-    logPrefix: "[analyzeCharactersAndItems]",
-    sanitizationConfig: sanitizationConfig
-  });
-
-  const parsed = parseJsonFromText(responseText) as { 
-    characters?: AnalyzedCharacter[]; 
-    items?: AnalyzedItem[] 
-  };
-  
-  return {
-    characters: parsed.characters || [],
-    items: parsed.items || []
-  };
-}
 
 export async function parseStory(
   storyText: string,
@@ -115,14 +41,18 @@ export async function parseStory(
   logger.info("[parseStory] Starting decoupled story parsing...");
 
   // Step 1 & 2: Analyze Characters and Items in a single call
-  const { characters, items } = await analyzeCharactersAndItems(
-    storyText,
-    options?.seriesContext,
-    {
-      episode: undefined, // Can be added if needed
-      series: undefined
-    }
-  );
+  const { characters, items } = await analyzeResources(storyText, {
+    seriesContext: options?.seriesContext,
+    sanitizationConfig: {
+      episode: undefined,
+      series: undefined,
+    },
+    output: {
+      includeCharacters: true,
+      includeLocations: false,
+      includeItems: true,
+    },
+  });
 
   logger.info(`[parseStory] Analyzed ${characters.length} characters and ${items.length} items.`);
 
@@ -425,18 +355,19 @@ export async function expandPanelAction(
     };
   }
 ): Promise<string> {
-  const contextStr = context ? `
-  相关上下文：
+  const contextStr = context
+    ? `
   - 场景环境：${context.setting || "未知"}
   - 登场角色：${context.characters?.join(", ") || "未知"}
-  - 角色台词：${context.dialogue || "无"}
-  ` : "";
+  - 角色台词：${context.dialogue || "无"}`
+    : "";
 
-  const template = await getTemplate('expandPanelAction');
-  const systemPrompt = buildPrompt(template, {
-    currentAction: currentAction,
-    contextStr: contextStr
-  });
+  const panelsList = `分镜 1：
+  原描述：${currentAction}
+  相关上下文：${contextStr || "无"}`;
+
+  const template = await getTemplate('expandPanelActionsBatch');
+  const systemPrompt = buildPrompt(template, { panelsList });
 
 
   const contents = buildContentArray(systemPrompt);
@@ -479,7 +410,16 @@ export async function expandPanelAction(
       throw new Error(`Failed to expand action: Empty response (Finish Reason: ${response.candidates?.[0]?.finishReason || 'Unknown'})`);
     }
 
-    return text.trim();
+    try {
+      const parsed = parseJsonFromText(text) as Record<string, string>;
+      const expanded = parsed.panel_1;
+      if (expanded && expanded.trim()) return expanded.trim();
+      logger.warn("[expandPanelAction] Missing panel_1 in JSON response, using original action");
+      return currentAction;
+    } catch (parseError) {
+      logger.error("[expandPanelAction] Failed to parse JSON response", parseError as Error);
+      return currentAction;
+    }
   } catch (error) {
     const err = error as Error;
     // Retry logic for safety blocks or empty responses
@@ -511,17 +451,17 @@ export async function expandPanelAction(
         }
 
         // Re-build prompt with sanitized content
-        const contextStr = context ? `
-            相关上下文：
-            - 场景环境：${context.setting || "未知"}
-            - 登场角色：${context.characters?.join(", ") || "未知"}
-            - 角色台词：${context.dialogue || "无"}
-            ` : "";
+        const retryContextStr = context
+          ? `
+  - 场景环境：${context.setting || "未知"}
+  - 登场角色：${context.characters?.join(", ") || "未知"}
+  - 角色台词：${context.dialogue || "无"}`
+          : "";
+        const retryPanelsList = `分镜 1：
+  原描述：${sanitizedAction}
+  相关上下文：${retryContextStr || "无"}`;
 
-        const retryPrompt = buildPrompt(template, {
-          currentAction: sanitizedAction,
-          contextStr: contextStr
-        });
+        const retryPrompt = buildPrompt(template, { panelsList: retryPanelsList });
 
         const retryContents = buildContentArray(retryPrompt);
 
@@ -549,7 +489,15 @@ export async function expandPanelAction(
           }
           throw new Error("Retry failed: Empty response");
         }
-        return retryText.trim();
+        try {
+          const parsedRetry = parseJsonFromText(retryText) as Record<string, string>;
+          const expandedRetry = parsedRetry.panel_1;
+          if (expandedRetry && expandedRetry.trim()) return expandedRetry.trim();
+          return currentAction;
+        } catch (parseError) {
+          logger.error("[expandPanelAction] Failed to parse retry JSON response", parseError as Error);
+          return currentAction;
+        }
 
       } catch (retryError) {
         logger.error("[expandPanelAction] Retry failed:", retryError as Error);
@@ -900,18 +848,17 @@ export async function expandStartFrameDescription(
 ): Promise<string> {
   const contextStr = context
     ? `
-  相关上下文：
   - 场景环境：${context.setting || "未知"}
   - 登场角色：${context.characters?.join(", ") || "未知"}
-  - 角色台词：${context.dialogue || "无"}
-  `
+  - 角色台词：${context.dialogue || "无"}`
     : "";
 
-  const template = await getTemplate("expandStartFrameDescription");
-  const systemPrompt = buildPrompt(template, {
-    currentDescription,
-    contextStr,
-  });
+  const panelsList = `分镜 1：
+  原首帧描述：${currentDescription}
+  相关上下文：${contextStr || "无"}`;
+
+  const template = await getTemplate("expandStartFrameDescriptionsBatch");
+  const systemPrompt = buildPrompt(template, { panelsList });
   const contents = buildContentArray(systemPrompt);
 
   try {
@@ -938,7 +885,15 @@ export async function expandStartFrameDescription(
 
     const text = (response.text || "").trim();
     if (!text) return currentDescription;
-    return text;
+    try {
+      const parsed = parseJsonFromText(text) as Record<string, string>;
+      const expanded = parsed.panel_1;
+      if (expanded && expanded.trim()) return expanded.trim();
+      return currentDescription;
+    } catch (parseError) {
+      logger.warn("[expandStartFrameDescription] Failed to parse JSON", parseError as Error);
+      return currentDescription;
+    }
   } catch (error) {
     logger.warn("[expandStartFrameDescription] AI expansion failed, keeping original", error as Error);
     return currentDescription;

@@ -15,7 +15,9 @@ template: |
   1. Remove any explicit violence, hate speech, sexual content, or dangerous activities.
   2. Maintain the core narrative, plot points, and character motivations as much as possible.
   3. Replace graphic descriptions with implied or milder language.
-  4. Return ONLY the sanitized text. Do not add any conversational filler or "Here is the sanitized version".
+  4. Preserve character names, locations, and key objects as-is.
+  5. Keep the original language and tone unless safety edits require softening.
+  6. Return ONLY the sanitized text. Do not add any conversational filler or "Here is the sanitized version".
 
   CONTENT TO SANITIZE:
   {text}

@@ -202,23 +202,30 @@ export async function generatePanelsForScene(
     // User requested explicit default to 10s
     const targetPanelDuration = 10;
 
-    const template = await getTemplate('generatePanelsForScene');
+    const scenesList = `场景 1：
+  - 名称：${scene.name || "场景 1"}
+  - 描述：${scene.description}
+  - 氛围：${scene.mood || "未知"}
+  - 地点：${scene.setting || "未知"}
+  - 作用：${scene.sceneReason || "未知"}`;
+
+    const template = await getTemplate('generatePanelsForAllScenes');
+    const panelRules = await getTemplate('panelRules');
     const prompt = buildPrompt(template, {
-        sceneName: scene.name,
-        sceneDescription: scene.description,
-        sceneMood: scene.mood,
-        sceneSetting: scene.setting || '',
-        sceneReason: scene.sceneReason || '未知',
+        scenesList: scenesList,
         representationLabel: representationLabel,
         characterContext: characterContext,
         itemContext: itemContext,
         scriptContext: scriptContext,
         narrationInstruction: narrationInstruction,
         quantityInstruction: quantityInstruction,
-        targetDuration: sceneBaseDuration.toString(),     // Scene-level target
-        effectiveDuration: sceneEffectiveDuration.toString(), // Scene-level effective (with buffer)
+        targetDuration: sceneBaseDuration.toString(),
+        effectiveDuration: sceneEffectiveDuration.toString(),
         editingBuffer: editingBuffer.toString(),
-        targetPanelDuration: targetPanelDuration.toString() // NEW: Explicit per-panel target
+        sceneCount: totalScenes.toString(),
+        sceneEffectiveDuration: sceneEffectiveDuration.toString(),
+        targetPanelDuration: targetPanelDuration.toString(),
+        panelRules: panelRules
     });
 
     const contents = buildContentArray(prompt);
@@ -247,10 +254,21 @@ export async function generatePanelsForScene(
             throw new Error("Empty response from AI");
         }
 
-        const parsed = parseJsonFromText(text) as { panels: AnalyzedPanel[] };
+        const parsed = parseJsonFromText(text) as unknown;
+        const root = resolvePanelsRoot(parsed);
+        const panels = extractPanelsFromSceneData(root, "scene_1");
+        if (panels) {
+            return validatePanelDurations(panels, "[generatePanelsForScene] scene_1");
+        }
 
-        // Post-processing: Enforce Duration Limits
-        return validatePanelDurations(parsed.panels || [], "[generatePanelsForScene]");
+        if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+            const legacyPanels = (parsed as { panels?: AnalyzedPanel[] }).panels;
+            if (Array.isArray(legacyPanels)) {
+                return validatePanelDurations(legacyPanels, "[generatePanelsForScene] panels");
+            }
+        }
+
+        throw new Error("[generatePanelsForScene] AI did not return a valid panels payload.");
 
     } catch (error) {
         const err = error as Error;
@@ -278,18 +296,28 @@ export async function generatePanelsForScene(
                     options.sanitizationConfig?.series
                 );
                 // Rebuild prompt with sanitized description
+                const sanitizedScenesList = `场景 1：
+  - 名称：${scene.name || "场景 1"}
+  - 描述：${sanitizedDesc}
+  - 氛围：${scene.mood || "未知"}
+  - 地点：${scene.setting || "未知"}
+  - 作用：${scene.sceneReason || "未知"}`;
+                const sanitizedPanelRules = panelRules;
                 const sanitizedPrompt = buildPrompt(template, {
-                    sceneName: scene.name,
-                    sceneDescription: sanitizedDesc,
-                    sceneMood: scene.mood,
-                    sceneSetting: scene.setting || '',
-                    sceneReason: scene.sceneReason || '未知',
+                    scenesList: sanitizedScenesList,
                     representationLabel: representationLabel,
                     characterContext: characterContext,
                     itemContext: itemContext,
                     scriptContext: scriptContext,
                     narrationInstruction: narrationInstruction,
-                    quantityInstruction: quantityInstruction
+                    quantityInstruction: quantityInstruction,
+                    targetDuration: sceneBaseDuration.toString(),
+                    effectiveDuration: sceneEffectiveDuration.toString(),
+                    editingBuffer: editingBuffer.toString(),
+                    sceneCount: totalScenes.toString(),
+                    sceneEffectiveDuration: sceneEffectiveDuration.toString(),
+                    targetPanelDuration: targetPanelDuration.toString(),
+                    panelRules: sanitizedPanelRules
                 });
                 const retryContents = buildContentArray(sanitizedPrompt);
                 const retryResponse = await genAI.models.generateContent({
@@ -299,8 +327,19 @@ export async function generatePanelsForScene(
                 });
                 const retryText = retryResponse.text || "";
                 if (!retryText.trim()) throw new Error("Empty response after sanitization");
-                const parsedRetry = parseJsonFromText(retryText) as { panels: AnalyzedPanel[] };
-                return parsedRetry.panels || [];
+                const parsedRetry = parseJsonFromText(retryText) as unknown;
+                const retryRoot = resolvePanelsRoot(parsedRetry);
+                const retryPanels = extractPanelsFromSceneData(retryRoot, "scene_1");
+                if (retryPanels) {
+                    return validatePanelDurations(retryPanels, "[generatePanelsForScene] retry scene_1");
+                }
+                if (typeof parsedRetry === "object" && parsedRetry !== null && !Array.isArray(parsedRetry)) {
+                    const legacyPanels = (parsedRetry as { panels?: AnalyzedPanel[] }).panels;
+                    if (Array.isArray(legacyPanels)) {
+                        return validatePanelDurations(legacyPanels, "[generatePanelsForScene] retry panels");
+                    }
+                }
+                return [];
             } catch (retryErr) {
                 logger.error("[generatePanelsForScene] Retry failed:", retryErr as Error);
                 throw error;
@@ -399,6 +438,7 @@ export async function generatePanelsForAllScenes(
     const characterContext = buildCharacterContext(characters);
     const itemContext = buildItemContext(options.items || []);
     const scriptContext = buildScriptContext(options.storySummary, options.storyText);
+    const targetPanelDuration = 10;
 
     // Build scenes list
     const scenesList = scenes.map((scene, index) => {
@@ -412,6 +452,7 @@ export async function generatePanelsForAllScenes(
     }).join('\n\n');
 
     const template = await getTemplate('generatePanelsForAllScenes');
+    const panelRules = await getTemplate('panelRules');
     const prompt = buildPrompt(template, {
         scenesList: scenesList,
         representationLabel: representationLabel,
@@ -424,7 +465,9 @@ export async function generatePanelsForAllScenes(
         effectiveDuration: (baseTargetDuration * editingBuffer).toString(),
         editingBuffer: editingBuffer.toString(),
         sceneCount: totalScenes.toString(),
-        sceneEffectiveDuration: sceneEffectiveDuration.toString()
+        sceneEffectiveDuration: sceneEffectiveDuration.toString(),
+        targetPanelDuration: targetPanelDuration.toString(),
+        panelRules: panelRules
     });
 
     const contents = buildContentArray(prompt);

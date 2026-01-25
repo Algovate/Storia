@@ -716,19 +716,14 @@ export function getStoryParseTemplatesConfig(): StoryParseTemplatesConfig {
                 'visual-audio-analysis.yaml': 'visualAudioAnalysis',
                 'episode-shot-timeline-planner.yaml': 'episodeShotTimelinePlanner',
                 'content-sanitizer.yaml': 'contentSanitizer',
+                'panel-rules.yaml': 'panelRules',
 
                 // New mappings for extracted templates
-                'analyze-characters.yaml': 'analyzeCharacters',
-                'analyze-items.yaml': 'analyzeItems',
-                'analyze-characters-and-items.yaml': 'analyzeCharactersAndItems',
                 'analyze-resources.yaml': 'analyzeResources',
                 'split-scenes.yaml': 'splitScenes',
-                'generate-panels-for-scene.yaml': 'generatePanelsForScene',
                 'generate-panels-for-all-scenes.yaml': 'generatePanelsForAllScenes',
                 'generate-script.yaml': 'generateScript',
-                'expand-panel-action.yaml': 'expandPanelAction',
                 'expand-panel-actions-batch.yaml': 'expandPanelActionsBatch',
-                'expand-start-frame-description.yaml': 'expandStartFrameDescription',
                 'expand-start-frame-descriptions-batch.yaml': 'expandStartFrameDescriptionsBatch',
             };
 
@@ -756,7 +751,7 @@ export function getStoryParseTemplatesConfig(): StoryParseTemplatesConfig {
 
         // Validate that all required templates exist
         const requiredTemplates = [
-            'analyzeCharacters', 'analyzeItems', 'splitScenes', 'generatePanelsForScene', 'generateScript', 'expandPanelAction',
+            'analyzeResources', 'splitScenes', 'generatePanelsForAllScenes', 'panelRules', 'generateScript', 'expandPanelActionsBatch',
             'generateStory', 'improveStory', 'comicModeDetector', 'analyzeCharacter', 'actionPlanner', 'panelEnricher',
             'variationGenerator', 'episodeSplitter', 'audioDirectorPlan', 'voiceRecommend', 'narratorRecommend',
             'dialogueAnalysis', 'visualVideoAnalysis', 'visualAudioAnalysis', 'episodeShotTimelinePlanner', 'contentSanitizer'
@@ -895,7 +890,9 @@ export function validateRequiredEnvVars(): { valid: boolean; missing: string[] }
 
     if (missing.length > 0) {
         console.warn("⚠️  Missing required environment variables:");
-        missing.forEach(m => console.warn(`   - ${m}`));
+        for (const missingVar of missing) {
+            console.warn(`   - ${missingVar}`);
+        }
     }
 
     return { valid: missing.length === 0, missing };
