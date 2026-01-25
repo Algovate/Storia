@@ -4,7 +4,7 @@ import { handleApiError, successResponse, errorResponse } from "@/lib/api/utils"
 import { z } from "zod";
 
 const outlineSchema = z.object({
-    logline: z.string().min(1, "Logline is required"),
+    logline: z.string().optional().nullable(),
     genre: z.string().optional().nullable(),
     targetLength: z.number().int().optional().nullable(),
     rawOutline: z.string().optional().nullable(),
@@ -58,14 +58,14 @@ export async function PUT(
             where: { seriesId },
             create: {
                 seriesId,
-                logline: data.logline,
+                logline: data.logline ?? "",
                 genre: data.genre,
                 targetLength: data.targetLength,
                 rawOutline: data.rawOutline,
                 parsedArcs: data.parsedArcs ? JSON.stringify(data.parsedArcs) : null,
             },
             update: {
-                logline: data.logline,
+                logline: data.logline ?? "",
                 genre: data.genre,
                 targetLength: data.targetLength,
                 rawOutline: data.rawOutline,
