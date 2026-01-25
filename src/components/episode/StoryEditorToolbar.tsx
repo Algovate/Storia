@@ -26,6 +26,8 @@ interface StoryEditorToolbarProps {
         setIsSmartAssistantOpen: (open: boolean) => void;
         toggleSmartAssistant: (open: boolean) => void;
         isParsing: boolean;
+        parseProgress: number;
+        parseStep: string;
         handleParse: () => void;
         storyText: string;
         wordCount: number;
@@ -70,6 +72,8 @@ export function StoryEditorToolbar({
         toggleSmartAssistant,
         setIsSmartAssistantOpen,
         isParsing,
+        parseProgress,
+        parseStep,
         handleParse,
         storyText,
         wordCount,
@@ -93,9 +97,10 @@ export function StoryEditorToolbar({
     }, [isSaving, isDirty]);
 
     return (
-        <div className="h-12 border-b flex items-center justify-between px-4 bg-background/80 backdrop-blur z-20">
-            {/* Left Section: Title & Stats */}
-            <div className="flex items-center gap-4">
+        <div className="border-b bg-background/80 backdrop-blur z-20">
+            <div className="h-12 flex items-center justify-between px-4">
+                {/* Left Section: Title & Stats */}
+                <div className="flex items-center gap-4">
                 {/* Title */}
                 <span className="font-semibold text-sm flex items-center text-foreground">
                     <FileText className="h-4 w-4 mr-2 text-muted-foreground" />
@@ -275,6 +280,23 @@ export function StoryEditorToolbar({
                     {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
                 </Button>
             </div>
+            </div>
+
+            {/* Parse progress bar when parsing */}
+            {isParsing && (
+                <div className="px-4 pb-2 flex items-center gap-3">
+                    <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuenow={parseProgress} aria-valuemin={0} aria-valuemax={100}>
+                        <div
+                            className="h-full bg-primary transition-[width] duration-300 ease-out"
+                            style={{ width: `${parseProgress}%` }}
+                        />
+                    </div>
+                    <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
+                        {parseStep || "解析中…"}
+                        {parseProgress > 0 && parseProgress < 100 ? ` · ${parseProgress}%` : ""}
+                    </span>
+                </div>
+            )}
 
             {/* Full Script Dialog */}
             <FullScriptDialog

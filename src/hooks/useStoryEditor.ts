@@ -1,8 +1,9 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useToast } from "@/components/ui";
 import { useDebounce } from "@/hooks/useDebounce";
 import type { Character, Scene } from "@/types/episode";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
+import { useSocket } from "@/hooks/useSocket";
 import type { TaskUpdatePayload } from "@/types/socket";
 import { useScriptDetailLevel } from "@/hooks/useScriptDetailLevel";
 import type { ScriptResult } from "@/types/script";
@@ -10,6 +11,22 @@ import type { StoryGenerationTaskMetadata, StoryParsingTaskMetadata } from "@/ty
 import type { ReferenceStatus } from "@/types/reference";
 import { getUserFriendlyErrorMessage } from "@/lib/utils/errorMessages";
 import { apiPatch, apiPost, apiGet } from "@/lib/utils/apiClient";
+
+const PARSE_POLL_INTERVAL_MS = 4000;
+
+/** Map backend progress message to user-friendly step label */
+function mapParseStepMessage(message: string | undefined): string {
+    if (!message || !message.trim()) return "正在处理…";
+    const m = message.trim();
+    if (m === "初始化") return "正在初始化…";
+    if (m === "获取系列上下文") return "正在加载系列设定…";
+    if (m === "生成剧本") return "正在生成剧本…";
+    if (m === "解析故事") return "正在解析故事与分镜…";
+    if (m.startsWith("扩展动作描述") || m.startsWith("完成动作描述扩展")) return "正在细化分镜描述…";
+    if (m.includes("保存") || m.includes("写入")) return "正在保存…";
+    if (m === "完成") return "即将完成…";
+    return "正在处理…";
+}
 
 interface ParseSuccessData {
     characters?: Character[];
@@ -43,13 +60,33 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
         episodeId,
         resolveResult: (payload) => payload,
     });
-    
+    const parseTaskIdRef = useRef<string | null>(null);
+    const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+    const handleParseProgressUpdate = useCallback((payload: TaskUpdatePayload) => {
+        if (parseTaskIdRef.current !== payload.taskId) return;
+        if (payload.status !== "RUNNING") return;
+        const pct = typeof payload.progress === "number" ? Math.min(100, Math.max(0, payload.progress)) : 0;
+        const meta = payload.metadata as { message?: string } | undefined;
+        const msg = typeof meta?.message === "string" ? meta.message : undefined;
+        setParseProgress(pct);
+        setParseStep(mapParseStepMessage(msg));
+    }, []);
+
+    const { isConnected } = useSocket({
+        episodeId,
+        enabled: true,
+        onTaskUpdate: handleParseProgressUpdate,
+    });
+
     // All state declarations grouped together
     const [storyText, setStoryText] = useState(initialText);
     const [hasReachedRecommendedLength, setHasReachedRecommendedLength] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [lastSavedText, setLastSavedText] = useState(initialText);
     const [isParsing, setIsParsing] = useState(false);
+    const [parseProgress, setParseProgress] = useState(0);
+    const [parseStep, setParseStep] = useState("");
     const [isPreviewMode, setIsPreviewMode] = useState(false);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [isSmartAssistantOpen, setIsSmartAssistantOpen] = useState(false);
@@ -133,6 +170,8 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
 
         setIsParsing(true);
         setScriptPreview(null);
+        setParseProgress(0);
+        setParseStep("");
         toast.info("开始解析故事，请稍候...");
 
         try {
@@ -150,7 +189,32 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
 
             // Handle Async Task
             if (status === 202 && resultData.taskId) {
-                const payload = await waitForTask(resultData.taskId);
+                const taskId = resultData.taskId;
+                parseTaskIdRef.current = taskId;
+                setParseProgress(0);
+                setParseStep(mapParseStepMessage("初始化"));
+
+                if (!isConnected) {
+                    pollIntervalRef.current = setInterval(async () => {
+                        try {
+                            const res = await fetch(`/api/episodes/${episodeId}/tasks`);
+                            const json = await res.json();
+                            const tasks = json?.tasks as Array<{ id: string; status: string; progress?: number | null; metadata?: unknown }> | undefined;
+                            const task = tasks?.find((t) => t.id === taskId);
+                            if (task?.status === "RUNNING") {
+                                const pct = typeof task.progress === "number" ? Math.min(100, Math.max(0, task.progress)) : 0;
+                                const meta = task.metadata as { message?: string } | undefined;
+                                const msg = typeof meta?.message === "string" ? meta.message : undefined;
+                                setParseProgress(pct);
+                                setParseStep(mapParseStepMessage(msg));
+                            }
+                        } catch {
+                            // Ignore polling errors
+                        }
+                    }, PARSE_POLL_INTERVAL_MS);
+                }
+
+                const payload = await waitForTask(taskId);
 
                 // Check for task failure
                 if (payload.status === "FAILED") {
@@ -218,9 +282,16 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
             const message = getUserFriendlyErrorMessage(err);
             toast.error(message);
         } finally {
+            if (pollIntervalRef.current) {
+                clearInterval(pollIntervalRef.current);
+                pollIntervalRef.current = null;
+            }
+            parseTaskIdRef.current = null;
+            setParseProgress(0);
+            setParseStep("");
             setIsParsing(false);
         }
-    }, [storyText, episodeId, toast, onParseSuccess, waitForTask, detailLevel]);
+    }, [storyText, episodeId, toast, onParseSuccess, waitForTask, detailLevel, isConnected]);
 
     const handleSmartGenerate = useCallback(async (type: "create" | "improve") => {
         if (!smartPrompt.trim()) {
@@ -319,6 +390,8 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
         storyText,
         setStoryText,
         isParsing,
+        parseProgress,
+        parseStep,
         isPreviewMode,
         setIsPreviewMode,
         isFullscreen,

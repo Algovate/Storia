@@ -16,6 +16,7 @@ interface TaskWithPanel {
     model: string | null;
     resultUrl: string | null;
     error: string | null;
+    progress: number | null;
     createdAt: Date;
     panel?: {
         id: string;
@@ -83,6 +84,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
                     model: true,
                     resultUrl: true,
                     error: true,
+                    progress: true,
                     createdAt: true,
                     updatedAt: true,
                     panel: {
