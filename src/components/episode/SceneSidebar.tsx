@@ -38,7 +38,7 @@ export function SceneSidebar({ scenes, hasParsed, onCollapse, onImageClick, epis
 
     const handleDryRun = async (sceneId: string) => {
         if (!episodeId) {
-            toast.error("无法预览：缺少剧集ID");
+            toast.error("无法预览：缺少剧集编号");
             return;
         }
 
@@ -70,7 +70,7 @@ export function SceneSidebar({ scenes, hasParsed, onCollapse, onImageClick, epis
         } catch (error) {
             console.error("Dry run error:", error);
             setDryRunData({ error: (error as Error).message });
-            toast.error("预览失败: " + (error as Error).message);
+            toast.error("预览失败：" + (error as Error).message);
         } finally {
             setIsDryRunLoading(false);
         }

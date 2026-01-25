@@ -46,6 +46,13 @@ export interface ParsedPanel {
         action: string;
         cameraMovement: string;
     }>;
+    /** Start frame (首帧) description and params; output by AI at panel split */
+    startFrame?: {
+        description: string;
+        timeOfDay?: string;
+        focalLength?: string;
+        depthOfField?: string;
+    };
 }
 
 export interface ParsedScene {

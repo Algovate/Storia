@@ -67,6 +67,7 @@ export function KeyframeItem({
                                     })}
                                     isGenerating={!!isGeneratingKeyframe}
                                     videoModel={videoModel}
+                                    isEndFrame={(frame.timeRatio ?? 0) >= 0.999}
                                 />
                             </div>
                         )}

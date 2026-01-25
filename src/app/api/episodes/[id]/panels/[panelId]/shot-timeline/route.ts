@@ -97,9 +97,10 @@ export async function POST(
             mood: null, // Can be extracted from enrichment if available
             cameraMotion: panel.cameraMotion || null,
             cameraType: panel.cameraType || null,
-            focalLength: null, // Can be extracted from panel if stored
+            focalLength: panel.focalLength ?? null,
+            startFrameDescription: panel.startFrameDescription ?? null,
             dialogue: panel.dialogue || null,
-            narration: null, // Can be extracted from panel if stored
+            narration: panel.narration ?? null,
             duration,
             visualEnrichment: null, // Can be extracted from panel enrichment if available
             previousPanelContext: previousPanel ? {
@@ -190,6 +191,7 @@ export async function POST(
                     plan?.phases ?? [],
                     {
                         startFrameImageUrl: panel.imageUrl, // Pass URL, provider will convert to base64
+                        startFrameDescription: panel.startFrameDescription ?? undefined,
                         referenceImages,
                         styleContext,
                         characterDescription,

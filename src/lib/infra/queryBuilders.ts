@@ -137,6 +137,7 @@ export const panelSelect = {
     timeOfDay: true,
     focalLength: true,
     depthOfField: true,
+    startFrameDescription: true,
     // Audio/Video Generation
     audioUrl: true,
     videoUrl: true,

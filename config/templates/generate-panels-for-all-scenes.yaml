@@ -13,11 +13,19 @@ template: |
   {scriptContext}
 
   请以 JSON 格式输出，必须为每个场景包含多个分镜（Panels），格式如下：
+  **action**：视频描述（该分镜的视频内容：场景、动作与变化，用于视频生成与 Shot Timeline）。
+  **startFrame**：首帧专用，用于首帧图生成。含 description（首帧静态画面）、timeOfDay、focalLength、depthOfField。
   {
     "scene_1": {
       "panels": [
         {
-          "action": "分镜1：... (Duration <= 10s)",
+          "action": "分镜1 视频描述：... (Duration <= 10s)",
+          "startFrame": {
+            "description": "首帧静态画面：角色站在门口，手放门把手上。晨光从门缝透入...",
+            "timeOfDay": "blue_hour",
+            "focalLength": "35mm",
+            "depthOfField": "medium"
+          },
           "estimatedDuration": 5,
           "charactersOnScreen": ["角色名"],
           "dialogue": "对话内容（可选）",
@@ -39,7 +47,7 @@ template: |
   }
 
   **分镜设计要求**（适用于所有场景）：
-  1. 保持叙事连贯性，Action 必须具象化，可直接用于画面生成。
+  1. **action = 视频描述**：描述该分镜的视频内容（场景、动作、时间变化），用于视频生成与 Shot Timeline。必须具象化。
   2. **严禁剧情越界**：严格基于【场景描述】生成分镜。**绝对禁止**描绘当前场景时间范围之外的剧情。
   3. **Action 纯净性**：Action 字段只能描述画面、动作和神态。**绝对禁止**将 dialogue 或 narration 的具体文本内容抄写到 action 中。
   4. 区分对话和旁白：dialogue 和 narration 互斥。
@@ -70,6 +78,12 @@ template: |
        - 情绪特写使用 `close-up` 或 `extreme-close-up` + `eye-level`
        - 环境展示使用 `wide` 或 `extreme-wide` + `high-angle` 或 `bird-eye`
      - **重要**：这两个字段是必需的，不要留空或标记为"可选"
+  9.5. **首帧视觉参数 (startFrame)**：**必须**为每个分镜输出 `startFrame` 对象，用于首帧图生成：
+     - **description**：首帧的静态画面描述。从 action 提取初始瞬间：角色位置、姿态、表情、环境布局、光影。不含动作过程。例："角色站在门口，手放门把手上。晨光从门缝透入，在地板投下细长光影。"
+     - **timeOfDay**：光影时间（必需）。`golden_hour` | `blue_hour` | `noon` | `night` | `overcast`。据场景时间与情绪推断。
+     - **focalLength**：焦距（必需）。`16mm` | `24mm` | `35mm` | `50mm` | `85mm` | `macro`。与 cameraType 匹配：wide→16–35mm，medium→35–50mm，close-up→50–85mm。
+     - **depthOfField**：景深（必需）。`shallow` | `medium` | `deep` | `bokeh`。特写→shallow/bokeh，对话→medium，环境→deep。
+     - 同一场景、同时段分镜保持 startFrame 光影一致。
   10. **证据引用 (evidenceRefs)**：每个分镜必须包含 `evidenceRefs` 字段：
      - 必须包含原文片段引用（格式：`{ "id": "E1", "content": "原文片段..." }`），用于可追溯性
   11. **软性时间参考 (Soft Budget)**：每个场景的参考时长约为 {sceneEffectiveDuration}s。

@@ -17,6 +17,8 @@ export interface ShotTimelineInput {
     cameraMotion?: string | null;
     cameraType?: string | null;
     focalLength?: string | null;
+    /** 首帧静态画面描述，用于对齐 Phase 1 初始状态 */
+    startFrameDescription?: string | null;
     dialogue?: string | null;
     narration?: string | null;
     duration: number;
@@ -156,6 +158,7 @@ function buildShotTimelinePrompt(input: ShotTimelineInput): string {
         cameraMotion,
         cameraType,
         focalLength,
+        startFrameDescription,
         dialogue,
         narration,
         duration,
@@ -178,9 +181,16 @@ function buildShotTimelinePrompt(input: ShotTimelineInput): string {
 - 镜头运动：${cameraMotion || '未指定'}
 - 景别：${cameraType || '未指定'}
 - 焦距：${focalLength || '未指定'}
+- 首帧画面描述（用于对齐 Phase 1 初始状态）：${startFrameDescription || '未指定'}
 - 对白：${dialogue || '无'}
 - 旁白：${narration || '无'}
 - 视觉增强信息：${visualEnrichment ? JSON.stringify(visualEnrichment) : '无'}`;
+
+    if (startFrameDescription && startFrameDescription.trim()) {
+        prompt += `
+
+**首帧对齐**：Phase 1 须与上述首帧画面描述一致，描述该分镜起始瞬间的静态构图、角色位置与光影，再在后续 Phase 中呈现动作与镜头演变。`;
+    }
 
     if (previousPanelContext) {
         prompt += `\n## 上一个分镜信息（用于连贯性分析）

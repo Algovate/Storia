@@ -680,6 +680,7 @@ model Panel {
   timeOfDay    String? // golden_hour, blue_hour, noon, night, overcast
   focalLength  String? // 16mm, 24mm, 35mm, 50mm, 85mm, macro
   depthOfField String? // shallow, medium, deep, bokeh
+  startFrameDescription String? // 首帧静态画面描述，用于首帧图生成；拆分时由 AI 输出
 
   // Audio/Video Generation
   audioUrl    String? // URL to the generated narration/dialogue audio

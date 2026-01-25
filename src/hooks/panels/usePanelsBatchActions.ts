@@ -62,7 +62,7 @@ export function usePanelsBatchActions({
             setTaskLastUpdate(Date.now());
         } catch (error) {
             const message = error instanceof Error ? error.message : "提交任务失败";
-            toast.error(`批量增强失败: ${message}`);
+            toast.error(`批量增强失败：${message}`);
         }
     }, [episodeId, isBatchMode, selectedPanelIds, panels, toast, setTaskLastUpdate, isBatchOperating]);
 

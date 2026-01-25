@@ -37,6 +37,7 @@ export interface PanelTimelineInput {
     cameraMotion?: string | null;
     cameraType?: string | null;
     focalLength?: string | null;
+    startFrameDescription?: string | null;
     dialogue?: string | null;
     targetVideoDuration?: number | null;
     scene?: {
@@ -58,6 +59,7 @@ export interface PanelForTimelineGeneration {
     cameraMotion?: string | null;
     cameraType?: string | null;
     focalLength?: string | null;
+    startFrameDescription?: string | null;
     dialogue?: string | null;
     targetVideoDuration?: number | null;
 }
@@ -98,7 +100,8 @@ function buildTimelineInput(
         mood: null, // Can be extracted from scene if needed
         cameraMotion: panel.cameraMotion || null,
         cameraType: panel.cameraType || null,
-        focalLength: panel.focalLength || null,
+        focalLength: panel.focalLength ?? null,
+        startFrameDescription: panel.startFrameDescription ?? null,
         dialogue: panel.dialogue || null,
         narration: null,
         duration: panel.targetVideoDuration ?? DEFAULT_DURATION,
@@ -364,6 +367,7 @@ export function convertPanelToTimelineInput(
         cameraMotion: panel.cameraMotion,
         cameraType: panel.cameraType,
         focalLength: panel.focalLength,
+        startFrameDescription: panel.startFrameDescription ?? null,
         dialogue: panel.dialogue,
         targetVideoDuration: panel.targetVideoDuration,
         scene: scene || null,

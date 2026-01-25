@@ -114,7 +114,7 @@ export function SeriesItemEditForm({
                 const result = await res.json();
                 setFormData(prev => ({ ...prev, imageUrl: result.imageUrl || "" }));
                 setIsValidImage(true);
-                toast.success("图片 URL 已更新");
+                toast.success("图片链接已更新");
             } catch (err) {
                 toast.error(err instanceof Error ? err.message : "更新失败");
                 setFormData(prev => ({ ...prev, imageUrl: item.imageUrl || "" }));

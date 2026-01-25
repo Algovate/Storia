@@ -63,7 +63,7 @@ export function usePanelGeneration({
             setTaskLastUpdate(Date.now());
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "重新生成失败";
-            toastRef.current.error(`重新生成失败: ${errorMessage}`);
+            toastRef.current.error(`重新生成失败：${errorMessage}`);
         } finally {
             setRegeneratingPanel(null);
         }
@@ -100,7 +100,7 @@ export function usePanelGeneration({
             toastRef.current.success("分镜已手动批准通过");
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "批准失败";
-            toastRef.current.error(`批准失败: ${errorMessage}`);
+            toastRef.current.error(`批准失败：${errorMessage}`);
         } finally {
             setApprovingPanel(null);
         }
@@ -206,7 +206,7 @@ export function usePanelGeneration({
             }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "重试失败";
-            toastRef.current.error(`重试失败分镜时出错: ${errorMessage}`);
+            toastRef.current.error(`重试失败分镜时出错：${errorMessage}`);
         } finally {
             setIsGenerating(false);
         }

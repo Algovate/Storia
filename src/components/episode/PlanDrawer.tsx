@@ -141,11 +141,11 @@ export function PlanDrawer({
                 };
                 setApplyTask(nextTask);
             } else {
-                toast.success("音频计划幐应用至分镜");
+                toast.success("音频计划已应用至分镜");
             }
         } catch (error) {
             const message = error instanceof Error ? error.message : "应用失败";
-            toast.error(`音频计划应用失败: ${message}`);
+            toast.error(`音频计划应用失败：${message}`);
         } finally {
             setIsApplyingAudioPlan(false);
         }
@@ -168,10 +168,10 @@ export function PlanDrawer({
                 const data = await res.json().catch(() => ({}));
                 throw new Error(data.error || "生成失败");
             }
-            toast.success(`已提交 ${segmentStartPanelIds.length} 个分段的 BGM 生成任务`);
+            toast.success(`已提交 ${segmentStartPanelIds.length} 个分段的背景音乐生成任务`);
         } catch (error) {
             const message = error instanceof Error ? error.message : "生成失败";
-            toast.error(`BGM 生成失败: ${message}`);
+            toast.error(`背景音乐生成失败：${message}`);
         } finally {
             setIsGeneratingAudioBgm(false);
         }

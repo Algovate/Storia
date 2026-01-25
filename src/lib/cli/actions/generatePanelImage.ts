@@ -315,8 +315,9 @@ export async function generatePanelImageAction(
             const targetModel = model || 'default';
             const sceneContext = buildSceneContext(panel);
             
+            const startFrameDesc = (panel.startFrameDescription ?? panel.action) || "";
             const imageResult = await generatePanelImage(
-                panel.action || "",
+                startFrameDesc,
                 panel.emotion || null,
                 panel.cameraType || null,
                 panel.cameraAngle || null,

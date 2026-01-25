@@ -15,7 +15,7 @@ export function usePanelsConfigActions({ episodeId, onEpisodeUpdate, toast }: Us
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ targetDuration: value }),
             });
-            if (!res.ok) throw new Error("Failed to update target duration");
+            if (!res.ok) throw new Error("目标时长更新失败");
             const updated = await res.json();
             onEpisodeUpdate(updated);
             toast.success("目标时长已更新");
@@ -35,11 +35,11 @@ export function usePanelsConfigActions({ episodeId, onEpisodeUpdate, toast }: Us
             });
             if (!res.ok) {
                 const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.error || "Failed to update video model");
+                throw new Error(errorData.error || "视频模型更新失败");
             }
             const updated = await res.json();
             onEpisodeUpdate(updated);
-            toast.success(`视频模型已切换至: ${model}`);
+            toast.success(`视频模型已切换至：${model}`);
         } catch (error) {
             console.error("Failed to update video model:", error);
             const errorMessage = error instanceof Error ? error.message : "视频模型更新失败";
@@ -57,11 +57,11 @@ export function usePanelsConfigActions({ episodeId, onEpisodeUpdate, toast }: Us
             });
             if (!res.ok) {
                 const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.error || "Failed to update image model");
+                throw new Error(errorData.error || "图像模型更新失败");
             }
             const updated = await res.json();
             onEpisodeUpdate(updated);
-            toast.success(`图像模型已切换至: ${model}`);
+            toast.success(`图像模型已切换至：${model}`);
         } catch (error) {
             console.error("Failed to update image model:", error);
             const errorMessage = error instanceof Error ? error.message : "图像模型更新失败";

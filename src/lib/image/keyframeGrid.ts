@@ -73,6 +73,8 @@ export interface TimelineGridOptions {
     characterDescription?: string;
     /** Start frame image URL (primary visual reference) */
     startFrameImageUrl?: string;
+    /** Start frame description (text context for C01 / initial state) */
+    startFrameDescription?: string | null;
     /** Additional reference images (characters, scenes, items) */
     referenceImages?: Array<{ data: string; mimeType: string; label: ReferenceImageLabel }>;
     /** Image generation model override */
@@ -258,6 +260,7 @@ export async function generateTimelineGridDirectly(
         styleContext,
         characterDescription,
         startFrameImageUrl,
+        startFrameDescription,
         referenceImages,
         imageGenModel,
         dryRun = false,
@@ -281,7 +284,8 @@ export async function generateTimelineGridDirectly(
         layout,
         styleContext,
         characterDescription,
-        prependBlackFrame
+        prependBlackFrame,
+        startFrameDescription
     );
 
     // Prepare reference images (required for visual consistency)
@@ -391,7 +395,8 @@ async function buildGridPrompt(
     layout: GridLayout,
     styleContext?: StyleContext,
     characterDescription?: string,
-    prependBlackFrame?: boolean
+    prependBlackFrame?: boolean,
+    startFrameDescription?: string | null
 ): Promise<string> {
     const { columns, rows } = getGridDimensions(layout);
     const gridCount = columns * rows;
@@ -411,6 +416,10 @@ async function buildGridPrompt(
     // Build optional components
     const blackFrameDescription = shouldPrependBlackFrame 
         ? `${gridConfig.blackFrameDescription}\n`
+        : '';
+    
+    const startFrameContext = startFrameDescription && startFrameDescription.trim()
+        ? `START FRAME CONTEXT:\n首帧画面（C01 对应初始状态）：${startFrameDescription.trim()}\n\n`
         : '';
     
     const [styleDesc, charDesc] = await Promise.all([
@@ -435,7 +444,8 @@ async function buildGridPrompt(
             charDesc,
             blackFrameNote,
             blackFrameDescription,
-            phaseDescriptions
+            phaseDescriptions,
+            startFrameContext
         }
     );
     
@@ -562,6 +572,7 @@ interface TemplateVariables {
     blackFrameNote: string;
     blackFrameDescription: string;
     phaseDescriptions: string;
+    startFrameContext: string;
 }
 
 /**
@@ -579,7 +590,8 @@ function substituteTemplateVariables(template: string, variables: TemplateVariab
         .replace(/{characterDescription}/g, variables.charDesc)
         .replace(/{blackFrameNote}/g, variables.blackFrameNote)
         .replace(/{blackFrameDescription}/g, variables.blackFrameDescription)
-        .replace(/{phaseDescriptions}/g, variables.phaseDescriptions);
+        .replace(/{phaseDescriptions}/g, variables.phaseDescriptions)
+        .replace(/{startFrameContext}/g, variables.startFrameContext);
 }
 
 /**

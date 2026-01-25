@@ -7,15 +7,18 @@ interface KeyframeGeneratorProps {
     isGenerating: boolean;
     videoModel?: string | null;
     disabled?: boolean;
+    /** 尾帧（timeRatio >= 1）不支持生成，仅支持上传；主要用于与后续分镜链接 */
+    isEndFrame?: boolean;
 }
 
 export function KeyframeGenerator({
     onGenerate,
     isGenerating,
     videoModel,
-    disabled
+    disabled,
+    isEndFrame = false,
 }: KeyframeGeneratorProps) {
-    const canGenerate = !!videoModel && supportsEndFrame(videoModel);
+    const canGenerate = !!videoModel && supportsEndFrame(videoModel) && !isEndFrame;
 
     if (!canGenerate) return null;
 

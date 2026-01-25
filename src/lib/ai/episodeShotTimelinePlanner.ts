@@ -27,6 +27,8 @@ export interface PanelTimelineInput {
     cameraType?: string | null;
     cameraAngle?: string | null;
     rhythmTag?: string | null;
+    /** 首帧静态画面描述，用于对齐 Phase 1 初始状态 */
+    startFrameDescription?: string | null;
     duration: number;
     items?: string[];
 }
@@ -244,6 +246,7 @@ ${fullStory}
 ### 分镜 ${panel.order}
 - 动作描述：${panel.action}
 - 场景描述：${panel.sceneDescription || '未指定'}
+- 首帧画面描述（用于对齐 Phase 1 初始状态）：${panel.startFrameDescription || '未指定'}
 ${panel.items && panel.items.length > 0 ? `- 关键道具：${panel.items.join(', ')}` : ''}
 - 情绪/气氛：${panel.emotion || '未指定'}
 - 镜头运动：${panel.cameraMotion || '未指定'}

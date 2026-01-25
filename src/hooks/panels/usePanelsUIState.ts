@@ -18,7 +18,7 @@ interface UsePanelsUIStateOptions {
  */
 export function usePanelsUIState({
     panels,
-    defaultViewMode = "card",
+    defaultViewMode = "list",
     initialSelectedPanelId = null,
 }: UsePanelsUIStateOptions) {
     const [viewMode, setViewMode] = useState<"focus" | "list" | "card">(defaultViewMode);

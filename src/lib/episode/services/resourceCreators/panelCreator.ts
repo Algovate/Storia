@@ -50,6 +50,8 @@ export async function createPanels(
             ? panelData.narration
             : null;
 
+        const sf = panelData.startFrame;
+
         return {
             episodeId,
             sceneId,
@@ -73,6 +75,10 @@ export async function createPanels(
             promptConstraints: panelData.promptConstraints
                 ? JSON.stringify(panelData.promptConstraints)
                 : null,
+            startFrameDescription: sf?.description ?? null,
+            timeOfDay: sf?.timeOfDay ?? null,
+            focalLength: sf?.focalLength ?? null,
+            depthOfField: sf?.depthOfField ?? null,
             // Shot timeline fields are now null - will be generated separately
             shotTimeline: null,
             shotTimelinePlanJson: null,

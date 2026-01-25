@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { CheckCircle2, XCircle, AlertCircle, Info, X } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 
@@ -29,46 +29,52 @@ interface ToastProps {
     onClose: (id: string) => void;
 }
 
+const toastIcons = {
+    success: CheckCircle2,
+    error: XCircle,
+    info: Info,
+    warning: AlertCircle,
+};
+
+const toastStyles = {
+    success: "text-green-600 dark:text-green-400 bg-green-50/50 dark:bg-green-950/30 border-green-200/50 dark:border-green-800/50",
+    error: "text-red-600 dark:text-red-400 bg-red-50/50 dark:bg-red-950/30 border-red-200/50 dark:border-red-800/50",
+    info: "text-blue-600 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/30 border-blue-200/50 dark:border-blue-800/50",
+    warning: "text-amber-600 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/30 border-amber-200/50 dark:border-amber-800/50",
+};
+
 function ToastComponent({ toast, onClose }: ToastProps) {
     const [isVisible, setIsVisible] = useState(false);
+    const hasAnimated = useRef(false);
+    const onCloseRef = useRef(onClose);
+    onCloseRef.current = onClose;
 
     useEffect(() => {
+        if (hasAnimated.current) return;
+        hasAnimated.current = true;
+
         // Small delay to allow enter animation
         const enterTimer = setTimeout(() => setIsVisible(true), 10);
 
         const timer = setTimeout(() => {
             setIsVisible(false);
-            setTimeout(() => onClose(toast.id), 300);
+            setTimeout(() => onCloseRef.current(toast.id), 300);
         }, 4000);
 
         return () => {
             clearTimeout(enterTimer);
             clearTimeout(timer);
         };
-    }, [toast.id, onClose]);
+    }, [toast.id]);
 
-    const icons = {
-        success: CheckCircle2,
-        error: XCircle,
-        info: Info,
-        warning: AlertCircle,
-    };
-
-    const styles = {
-        success: "text-green-600 dark:text-green-400 bg-green-50/50 dark:bg-green-950/30 border-green-200/50 dark:border-green-800/50",
-        error: "text-red-600 dark:text-red-400 bg-red-50/50 dark:bg-red-950/30 border-red-200/50 dark:border-red-800/50",
-        info: "text-blue-600 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/30 border-blue-200/50 dark:border-blue-800/50",
-        warning: "text-amber-600 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/30 border-amber-200/50 dark:border-amber-800/50",
-    };
-
-    const Icon = icons[toast.type];
+    const Icon = toastIcons[toast.type];
 
     return (
         <div
             className={cn(
                 "group relative flex items-start gap-3 p-4 pr-10 rounded-xl border backdrop-blur-md shadow-lg transition-all duration-300 min-w-[320px] max-w-[420px] select-none",
                 "bg-white/80 dark:bg-zinc-900/80", // Glass base
-                styles[toast.type],
+                toastStyles[toast.type],
                 isVisible
                     ? "opacity-100 translate-x-0 ml-0"
                     : "opacity-0 translate-x-full ml-8"

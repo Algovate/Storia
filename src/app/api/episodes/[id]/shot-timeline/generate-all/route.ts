@@ -118,6 +118,7 @@ export async function POST(
             cameraType: panel.cameraType || null,
             cameraAngle: panel.cameraAngle || null,
             rhythmTag: panel.rhythmTag || null,
+            startFrameDescription: panel.startFrameDescription ?? null,
             duration: panel.targetVideoDuration ?? panel.videoDuration ?? 4,
         }));
 

@@ -55,11 +55,14 @@ export function usePanelEditor({
             panel.promptConstraints !== original.promptConstraints ||
             panel.emotion !== original.emotion ||
             panel.cameraType !== original.cameraType ||
-            panel.fxConfig !== original.fxConfig ||
-            panel.cameraType !== original.cameraType ||
+            panel.cameraAngle !== original.cameraAngle ||
             panel.fxConfig !== original.fxConfig ||
             panel.dialogue !== original.dialogue ||
-            panel.soundDesignSpec !== original.soundDesignSpec
+            panel.soundDesignSpec !== original.soundDesignSpec ||
+            panel.startFrameDescription !== original.startFrameDescription ||
+            panel.timeOfDay !== original.timeOfDay ||
+            panel.focalLength !== original.focalLength ||
+            panel.depthOfField !== original.depthOfField
         );
     }, [panels, originalPanels]);
 
@@ -144,7 +147,7 @@ export function usePanelEditor({
             }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "删除失败";
-            toastRef.current.error(`删除分镜失败: ${errorMessage}`);
+            toastRef.current.error(`删除分镜失败：${errorMessage}`);
         } finally {
             setDeletingPanel(null);
         }
@@ -185,7 +188,7 @@ export function usePanelEditor({
             toastRef.current.success("分镜顺序已更新");
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "重新排序失败";
-            toastRef.current.error(`重新排序失败: ${errorMessage}`);
+            toastRef.current.error(`重新排序失败：${errorMessage}`);
             // Refresh to get correct order
             const episodeRes = await fetch(`/api/episodes/${episodeId}`);
             if (episodeRes.ok) {

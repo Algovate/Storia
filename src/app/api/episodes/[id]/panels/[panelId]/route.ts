@@ -94,6 +94,23 @@ const updatePanelSchema = z.object({
     // Shot Timeline
     shotTimeline: z.string().optional().nullable(),
     shotTimelineGridImageUrl: z.string().optional().nullable(),
+    // Start-frame (首帧) description and cinematic params
+    startFrameDescription: z.preprocess(
+        (val) => (val === "" ? null : val),
+        z.string().optional().nullable()
+    ),
+    timeOfDay: z.preprocess(
+        (val) => (val === "" ? null : val),
+        z.string().optional().nullable()
+    ),
+    focalLength: z.preprocess(
+        (val) => (val === "" ? null : val),
+        z.string().optional().nullable()
+    ),
+    depthOfField: z.preprocess(
+        (val) => (val === "" ? null : val),
+        z.string().optional().nullable()
+    ),
 });
 
 // GET /api/episodes/[id]/panels/[panelId] - Get panel details

@@ -5,9 +5,15 @@ import { writeFile, mkdir } from "fs/promises";
 import path from "path";
 import { uuidv4Async } from "@/lib/utils/uuid";
 import { AsyncTaskType } from "@prisma/client";
+import {
+    createKeyframeId,
+    parsePanelKeyframes,
+    normalizePanelKeyframes,
+    serializePanelKeyframes,
+} from "@/lib/panels/keyframes";
 
 // POST /api/episodes/[id]/panels/[panelId]/end-frame
-// Generate an end frame (or keyframe) using AI
+// Generate a keyframe using AI. End frame (timeRatio >= 1) is upload-only — not generated.
 export async function POST(
     request: NextRequest,
     context: { params: Promise<{ id: string; panelId: string }> }
@@ -15,7 +21,7 @@ export async function POST(
     const { id: episodeId, panelId } = await context.params;
 
     try {
-        const body = await request.json();
+        const body = await request.json().catch(() => ({}));
         const { timeRatio, timeSec, keyframeId, action } = body;
 
         // Verify panel exists
@@ -31,35 +37,38 @@ export async function POST(
             return badRequestResponse("Panel must have a start image to generate keyframes");
         }
 
-        // Fetch episode to get aspectRatio setting
+        const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
+        const effectiveRatio = typeof timeSec === "number" && duration > 0
+            ? Math.min(1, Math.max(0, timeSec / duration))
+            : (typeof timeRatio === "number" ? Math.min(1, Math.max(0, timeRatio)) : 1);
+
+        // 尾帧（timeRatio >= 1）不支持生成，仅支持上传；主要用于与后续分镜链接
+        if (effectiveRatio >= 0.999) {
+            return badRequestResponse(
+                "尾帧不支持生成，请上传图像。尾帧主要用于与后续分镜链接。End frame is upload-only."
+            );
+        }
+
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             select: { aspectRatio: true }
         });
 
-        const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
-
-        // Note: visualEnrichment is not stored on Panel model - it's generated during AI analysis
-        // If enrichment is needed, it should be generated on-demand or fetched from analysis results
-        // For now, we'll pass null and let the image generation task handle enrichment if needed
         const enrichment = null;
 
-        // Create a task for keyframe generation
-        // Structure metadata to match ImageTaskMetadata in imageQueue.ts
         const metadata = {
-            subType: "END_FRAME", // Critical: logic dispatch depends on this
+            subType: "END_FRAME",
             panelId,
             episodeId,
-            startFrameUrl: panel.imageUrl, // Required by processEndFrameTask
+            startFrameUrl: panel.imageUrl,
             action: action || panel.action,
-            // Pass through other potential params if needed from body or panel
-            timeRatio,
+            timeRatio: effectiveRatio,
             timeSec,
             keyframeId: keyframeId,
             duration,
             enrichment,
             imageGenModel: undefined,
-            aspectRatio: episode?.aspectRatio || undefined, // Use episode's aspectRatio
+            aspectRatio: episode?.aspectRatio || undefined,
             cameraMotion: panel.cameraMotion,
             paramSource: "end-frame-route"
         };
@@ -74,10 +83,6 @@ export async function POST(
             }
         });
 
-        // Trigger task processing by calling the tasks API (optional but speeds up dev)
-        // We'll let the client or poller handle it, but for immediate response:
-        // fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/episodes/${episodeId}/tasks`, { method: "POST" }).catch(() => {});
-
         return successResponse({
             taskId: task.id,
             status: "PENDING",
@@ -90,12 +95,12 @@ export async function POST(
 }
 
 // PUT /api/episodes/[id]/panels/[panelId]/end-frame
-// Upload a custom end frame (or keyframe)
+// Upload a custom end frame. Persisted as keyframe (timeRatio 1); used mainly for linking to next panel.
 export async function PUT(
     request: NextRequest,
     context: { params: Promise<{ id: string; panelId: string }> }
 ) {
-    const { id: episodeId, panelId } = await context.params;
+    const { id: _episodeId, panelId } = await context.params;
 
     try {
         const formData = await request.formData();
@@ -105,10 +110,14 @@ export async function PUT(
             return badRequestResponse("No file provided");
         }
 
+        const panel = await prisma.panel.findUnique({ where: { id: panelId } });
+        if (!panel) {
+            return badRequestResponse("Panel not found");
+        }
+
         const buffer = Buffer.from(await file.arrayBuffer());
         const filename = `keyframe_${panelId}_${Date.now()}_${await uuidv4Async()}.png`;
 
-        // Ensure directory exists
         const uploadDir = path.join(process.cwd(), "public", "uploads");
         await mkdir(uploadDir, { recursive: true });
 
@@ -117,9 +126,25 @@ export async function PUT(
 
         const imageUrl = `/uploads/${filename}`;
 
+        const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
+        const existingKeyframes = parsePanelKeyframes(panel.keyframes);
+        const endFrameId = createKeyframeId();
+        const withoutEnd = existingKeyframes.filter((kf) => (kf.timeRatio ?? 0) < 0.999);
+        const nextKeyframes = normalizePanelKeyframes(
+            [...withoutEnd, { id: endFrameId, timeRatio: 1, timeSec: duration, imageUrl }],
+            duration
+        );
+        const keyframesJson = serializePanelKeyframes(nextKeyframes);
+
+        await prisma.panel.update({
+            where: { id: panelId },
+            data: { keyframes: keyframesJson },
+        });
+
         return successResponse({
             imageUrl,
-            message: "Keyframe uploaded successfully"
+            keyframes: nextKeyframes,
+            message: "尾帧上传成功，已保存。主要用于与后续分镜链接。"
         });
 
     } catch (error) {

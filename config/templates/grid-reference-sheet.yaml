@@ -33,6 +33,7 @@ template: |
   NO visible borders, frames, labels, captions, dialogue text.
   NO explanatory text should appear in the images.
 
+  {startFrameContext}
   PLACEHOLDER RULE (OPTIONAL, RECOMMENDED FOR 9-GRID):
   One panel may function as a non-semantic placeholder.
   It exists only to reduce narrative weight within the reference matrix.

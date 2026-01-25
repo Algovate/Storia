@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/Button";
 import {
     Loader2, Music, Video, RotateCcw,
-    Sparkles, Volume2, ImageIcon, Trash2, GripVertical, Edit2, Play, Eye, EyeOff
+    Volume2, ImageIcon, Trash2, GripVertical, Edit2, Play, Eye, EyeOff
 } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import { AudioGuard } from "@/components/common/AudioGuard";
@@ -20,9 +20,6 @@ interface FloatingMediaToolbarProps {
     // Actions & State
     onRegenerateImage?: () => void;
     isRegeneratingImage: boolean;
-
-    onEnhanceAction?: () => void;
-    isEnhancingAction: boolean;
 
     resolvedAudioUrl: string | null;
     generatingAudioPanel: string | null;
@@ -55,8 +52,6 @@ export function FloatingMediaToolbar({
 
     onRegenerateImage,
     isRegeneratingImage,
-    onEnhanceAction,
-    isEnhancingAction,
 
     resolvedAudioUrl,
     generatingAudioPanel,
@@ -111,7 +106,7 @@ export function FloatingMediaToolbar({
                                 handleDryRun('image');
                             }}
                             disabled={isRegeneratingImage}
-                            title="重新生成画面 (右键预览)"
+                            title="重新生成首帧 (右键预览)"
                         >
                             {isRegeneratingImage ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -120,22 +115,6 @@ export function FloatingMediaToolbar({
                             )}
                         </Button>
                     </div>
-                    {onEnhanceAction && (
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 rounded-full text-white/80 hover:bg-white/20 hover:text-white"
-                            onClick={onEnhanceAction}
-                            disabled={isEnhancingAction}
-                            title="细节增强"
-                        >
-                            {isEnhancingAction ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                                <Sparkles className="h-3.5 w-3.5" />
-                            )}
-                        </Button>
-                    )}
                     <div className="h-4 w-[1px] bg-white/20" />
                 </>
             )}

@@ -514,6 +514,7 @@ export interface Panel {
     timeOfDay?: string | null;        // golden_hour, blue_hour, noon, night, overcast
     focalLength?: string | null;      // 16mm, 24mm, 35mm, 50mm, 85mm, macro
     depthOfField?: string | null;     // shallow, medium, deep, bokeh
+    startFrameDescription?: string | null; // 首帧静态画面描述，用于首帧图生成；拆分时由 AI 输出
 
     // Generation history
     generations?: GenerationHistory[];

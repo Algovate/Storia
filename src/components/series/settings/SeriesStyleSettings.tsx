@@ -301,7 +301,7 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, series, 
                             // Check file size (50MB limit)
                             const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
                             if (file.size > MAX_FILE_SIZE) {
-                                toast.error(`文件大小超过限制 (max 50MB)`);
+                                toast.error("文件大小超过限制（最大 50 兆）");
                                 return;
                             }
 

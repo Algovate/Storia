@@ -161,7 +161,7 @@ export function serializePanelForSave(panel: Panel): Partial<PrismaPanel> {
         "transitionType", "cameraType", "cameraAngle", "rhythmTag", "motionPrompt",
         "negativePrompt", "videoModel", "shotTimeline", "shotTimelinePlanJson",
         "shotTimelineGridImageUrl", "timelineStart", "subtitleInTime", "subtitleOutTime",
-        "timeOfDay", "focalLength", "depthOfField", "order", "sceneId",
+        "timeOfDay", "focalLength", "depthOfField", "startFrameDescription", "order", "sceneId",
     ];
 
     for (const field of simpleFields) {

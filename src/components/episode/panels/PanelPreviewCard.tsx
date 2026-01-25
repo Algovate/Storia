@@ -53,8 +53,6 @@ interface PanelPreviewCardProps {
     onSavePanel?: (manual?: boolean) => Promise<void>;
     hasUnsavedChanges?: boolean;
     isSaving?: boolean;
-    onEnhanceAction?: () => void;
-    isEnhancingAction?: boolean;
 }
 
 export function PanelPreviewCard({
@@ -75,8 +73,6 @@ export function PanelPreviewCard({
     onSavePanel,
     hasUnsavedChanges = false,
     isSaving = false,
-    onEnhanceAction,
-    isEnhancingAction = false,
     onPrevPanel,
     onNextPanel,
     onSetVideoPlaying,
@@ -290,14 +286,14 @@ export function PanelPreviewCard({
                             />
                             {/* Panel Number Badge */}
                             <PanelNumberBadge panelNumber={panel.order + 1} />
-                            
+
                             {/* Model Override Indicators */}
                             <PanelModelBadges
                                 panel={panel}
                                 episodeVideoModel={episodeVideoModel}
                                 episodeImageModel={episodeImageModel}
                             />
-                            
+
                             {/* Regenerating overlay */}
                             {regeneratingPanel === panel.id && (
                                 <div className="absolute inset-0 bg-background/50 backdrop-blur-sm flex items-center justify-center">
@@ -346,7 +342,7 @@ export function PanelPreviewCard({
                         {regeneratingPanel === panel.id || isGenerating ? (
                             <>
                                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                                <p className="text-xs text-muted-foreground animate-pulse">正在生成画面...</p>
+                                <p className="text-xs text-muted-foreground animate-pulse">正在生成首帧...</p>
                             </>
                         ) : (
                             <>
@@ -364,10 +360,10 @@ export function PanelPreviewCard({
                                         }}
                                         disabled={isRegeneratingImage || isGenerating}
                                         className="gap-1.5 mt-1.5 text-xs h-7"
-                                        title="立即生成 (右键预览)"
+                                        title="生成首帧 (右键预览)"
                                     >
                                         <Wand2 className="h-3 w-3" />
-                                        立即生成
+                                        生成首帧
                                     </Button>
                                 )}
                             </>
@@ -448,9 +444,6 @@ export function PanelPreviewCard({
 
                     onRegenerateImage={onRegenerateImage}
                     isRegeneratingImage={isRegeneratingImage}
-
-                    onEnhanceAction={onEnhanceAction}
-                    isEnhancingAction={isEnhancingAction}
 
                     resolvedAudioUrl={resolvedAudioUrl}
                     generatingAudioPanel={generatingAudioPanel}

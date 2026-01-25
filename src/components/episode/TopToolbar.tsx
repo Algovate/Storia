@@ -34,7 +34,6 @@ interface TopToolbarProps {
     onOpenPlan: () => void;
     onDeleteSelected: () => void;
     onExport: (format: ExportFormat, options?: { panelIds?: string[] }) => Promise<void>;
-    onBatchEnhanceDetails: () => void;
 
     // View Mode
     viewMode: "focus" | "list" | "card";
@@ -62,7 +61,6 @@ export function TopToolbar({
     onOpenPlan,
     onDeleteSelected,
     onExport,
-    onBatchEnhanceDetails,
     viewMode,
     onViewModeChange,
 }: TopToolbarProps) {
@@ -170,7 +168,6 @@ export function TopToolbar({
                         onRetryRejected={onRetryRejected}
                         onDeleteSelected={onDeleteSelected}
                         onExport={onExport}
-                        onBatchEnhanceDetails={onBatchEnhanceDetails}
                     />
                 </div>
             </div>

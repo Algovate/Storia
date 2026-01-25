@@ -3,7 +3,7 @@ import { Button, Separator, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
 import { BatchGenerateDropdown } from "./BatchGenerateDropdown";
 import {
     Loader2, Wand2, Image as ImageIcon,
-    Video, RotateCcw, Check,
+    Video, RotateCcw,
     CheckSquare, Square, Trash2 as TrashIcon,
     Volume2, Mic, Download, ChevronDown, ClipboardList,
     FileArchive, Globe, Sparkles
@@ -46,8 +46,6 @@ export interface ToolbarActionsProps {
     onRetryRejected: () => void;
     onDeleteSelected: () => void;
     onExport: (format: ExportFormat, options?: { panelIds?: string[] }) => Promise<void>;
-    onBatchEnhanceDetails: () => void;
-
 }
 
 export function ToolbarActions({
@@ -71,7 +69,6 @@ export function ToolbarActions({
     onRetryRejected,
     onDeleteSelected,
     onExport,
-    onBatchEnhanceDetails,
 }: ToolbarActionsProps) {
     const { audioEnabled, isLoading } = useAudioSettings();
     // Use effective audio enabled status to handle loading state
@@ -175,8 +172,8 @@ export function ToolbarActions({
                         <BatchGenerateDropdown
                             type="image"
                             icon={ImageIcon}
-                            label="批量生成图片"
-                            fillLabel="生成缺失图片"
+                            label="批量生成首帧"
+                            fillLabel="生成缺失首帧"
                             forceLabel={isBatchMode && selectedPanelIds.size > 0 ? `重新生成已选 (${selectedPanelIds.size})` : "重新生成全部"}
                             disabled={buttonStates.generate.disabled}
                             reason={buttonStates.generate.reason}
@@ -229,19 +226,6 @@ export function ToolbarActions({
                         />
                     </div>
 
-                    {/* Batch Detail Enhancement */}
-                    <Button
-                        onClick={onBatchEnhanceDetails}
-                        disabled={buttonStates.batch.disabled}
-                        variant="ghost"
-                        size="sm"
-                        className={cn(toolbarButtonClass, "w-8 px-0 sm:w-auto sm:px-2.5")}
-                        title={buttonStates.batch.reason || "批量增强分镜细节描述"}
-                        aria-label="细节增强"
-                    >
-                        <Sparkles className="h-3.5 w-3.5" />
-                    </Button>
-
                     {/* AI Director */}
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -269,7 +253,7 @@ export function ToolbarActions({
                                     <span className="text-[10px] text-muted-foreground">镜头 / 时长 / 转场</span>
                                 </div>
                             </DropdownMenuItem>
-                            <DropdownMenuItem 
+                            <DropdownMenuItem
                                 onClick={() => onSmartVideoAdjust(getSmartAdjustScope(effectiveAudioEnabled, "all"))}
                             >
                                 <div className="flex flex-col gap-0.5">

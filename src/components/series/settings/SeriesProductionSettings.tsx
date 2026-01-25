@@ -319,7 +319,7 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
                                             body: JSON.stringify({ sanitizationConfig: config }),
                                         });
                                         if (!res.ok) throw new Error("Failed to update sanitization config");
-                                        toast.success("Sanitize 配置已保存");
+                                        toast.success("内容净化配置已保存");
                                         if (onRefreshSeries) {
                                             await onRefreshSeries();
                                         }

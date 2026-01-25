@@ -29,7 +29,7 @@ const MODEL_CONFIG = {
         icon: Palette,
         defaultConstant: DEFAULT_IMAGE_MODEL,
         fieldName: "imageGenModel" as const,
-        label: "图像生成模型",
+        label: "首帧图生成模型",
         customBadgeClass: "bg-purple-500/90 hover:bg-purple-600",
         customButtonClass: "border-purple-500 bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300",
     },

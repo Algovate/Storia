@@ -207,7 +207,7 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
         }
 
         setIsGeneratingStory(true);
-        toast.info(type === "create" ? "AI 正在创作故事..." : "AI 正在优化文案...");
+        toast.info(type === "create" ? "智能助手正在创作故事..." : "智能助手正在优化文案...");
 
         try {
             const result = await apiPost<{ result?: string; taskId?: string }>(
@@ -283,13 +283,13 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
     // Helper functions with feedback
     const toggleFullscreen = useCallback((value: boolean) => {
         setIsFullscreen(value);
-        toast.info(value ? "已进入全屏模式（ESC退出）" : "已退出全屏");
+        toast.info(value ? "已进入全屏模式（按退出键退出）" : "已退出全屏");
     }, [toast]);
 
     const toggleSmartAssistant = useCallback((value: boolean) => {
         setIsSmartAssistantOpen(value);
         if (value) {
-            toast.info("AI 助手可帮您：创作新故事或优化现有文案");
+            toast.info("智能助手可帮您：创作新故事或优化现有文案");
         }
     }, [toast]);
 

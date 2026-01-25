@@ -35,7 +35,7 @@ export function DurationOverviewCard({
             toast.success("目标时长已更新");
         } catch (error) {
             const message = error instanceof Error ? error.message : "更新失败";
-            toast.error(`目标时长更新失败: ${message}`);
+            toast.error(`目标时长更新失败：${message}`);
             // Reset to prop value on error
             setTargetInput(targetDuration ? String(targetDuration) : "");
         } finally {

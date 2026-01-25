@@ -185,7 +185,7 @@ export function useSmartVideoConfig({
             toast.success("音频计划已应用");
         } catch (error) {
             const message = error instanceof Error ? error.message : "应用失败";
-            toast.error(`音频计划应用失败: ${message}`);
+            toast.error(`音频计划应用失败：${message}`);
         } finally {
             setIsApplyingAudioPlan(false);
         }
@@ -208,10 +208,10 @@ export function useSmartVideoConfig({
                 throw new Error(result.error || "生成失败");
             }
 
-            toast.success("已提交分段 BGM 生成任务");
+            toast.success("已提交分段背景音乐生成任务");
         } catch (error) {
             const message = error instanceof Error ? error.message : "生成失败";
-            toast.error(`BGM 生成失败: ${message}`);
+            toast.error(`背景音乐生成失败：${message}`);
         } finally {
             setIsGeneratingAudioBgm(false);
         }

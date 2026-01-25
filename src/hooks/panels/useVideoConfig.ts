@@ -120,7 +120,7 @@ function useShotTimelineControls({
             setIsGeneratingShotTimelinePlan(true);
             try {
                 if (!dryRun) {
-                    toastRef.current.info("正在生成 Shot Timeline...");
+                    toastRef.current.info("正在生成镜头时间轴...");
                 }
 
                 const res = await fetch(
@@ -173,7 +173,7 @@ function useShotTimelineControls({
                 }
 
                 if (savedPlan || saved) {
-                    toastRef.current.success(`Shot Timeline 生成并保存成功（${plan?.phaseCount || 0} 个 Phase）`);
+                    toastRef.current.success(`镜头时间轴生成并保存成功（${plan?.phaseCount || 0} 个阶段）`);
                     // Refresh panel data
                     const panelRes = await fetch(
                         `/api/episodes/${episodeId}/panels/${selectedPanel.id}`
@@ -185,13 +185,13 @@ function useShotTimelineControls({
                         );
                     }
                 } else {
-                    toastRef.current.success(`Shot Timeline 生成成功（${plan?.phaseCount || 0} 个 Phase）`);
+                    toastRef.current.success(`镜头时间轴生成成功（${plan?.phaseCount || 0} 个阶段）`);
                 }
 
                 return { plan, formattedTimeline, gridImageUrl, saved, savedPlan, savedGrid };
             } catch (error) {
                 const errorMessage = error instanceof Error ? error.message : "生成失败";
-                toastRef.current.error(`生成失败: ${errorMessage}`);
+                toastRef.current.error(`生成失败：${errorMessage}`);
                 throw error;
             } finally {
                 setIsGeneratingShotTimelinePlan(false);
@@ -224,7 +224,7 @@ function useShotTimelineControls({
                 const hasSavedPlan = !!selectedPanel.shotTimelinePlanJson;
 
                 if (!hasPlanInMemory && !hasSavedPlan) {
-                    toastRef.current.warning("请先生成 Shot Timeline，再生成 Grid 图");
+                    toastRef.current.warning("请先生成镜头时间轴，再生成网格图");
                     throw new Error("NO_SHOT_TIMELINE_PLAN");
                 }
             }
@@ -232,9 +232,9 @@ function useShotTimelineControls({
             setIsGeneratingShotTimelineGrid(true);
             try {
                 if (regeneratePlan) {
-                    toastRef.current.info("正在重新生成时间轴和 Grid 图...");
+                    toastRef.current.info("正在重新生成时间轴和网格图...");
                 } else {
-                    toastRef.current.info("正在生成 Shot Timeline Grid 图...");
+                    toastRef.current.info("正在生成镜头时间轴网格图...");
                 }
 
                 const res = await fetch(
@@ -269,17 +269,17 @@ function useShotTimelineControls({
 
                 if (regeneratePlan) {
                     if (savedPlan && savedGrid) {
-                        toastRef.current.success("时间轴和 Grid 图生成并保存成功");
+                        toastRef.current.success("时间轴和网格图生成并保存成功");
                     } else if (savedPlan || savedGrid) {
                         toastRef.current.success("生成并保存成功");
                     } else {
-                        toastRef.current.success("时间轴和 Grid 图生成成功");
+                        toastRef.current.success("时间轴和网格图生成成功");
                     }
                 } else {
                     if (savedGrid || saved) {
-                        toastRef.current.success("Grid 图生成并保存成功");
+                        toastRef.current.success("网格图生成并保存成功");
                     } else {
-                        toastRef.current.success("Grid 图生成成功");
+                        toastRef.current.success("网格图生成成功");
                     }
                 }
 
@@ -299,7 +299,7 @@ function useShotTimelineControls({
                 return { plan, formattedTimeline, gridImageUrl, saved, savedPlan, savedGrid };
             } catch (error) {
                 const errorMessage = error instanceof Error ? error.message : "生成失败";
-                toastRef.current.error(`生成失败: ${errorMessage}`);
+                toastRef.current.error(`生成失败：${errorMessage}`);
                 throw error;
             } finally {
                 setIsGeneratingShotTimelineGrid(false);
@@ -367,7 +367,7 @@ function useKeyframeControls({
             }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "更新失败";
-            toastRef.current.error(`更新失败: ${errorMessage}`);
+            toastRef.current.error(`更新失败：${errorMessage}`);
         }
     }, [episodeId, selectedPanel, setPanels, toastRef]);
 
@@ -445,7 +445,7 @@ function useKeyframeControls({
             }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "生成失败";
-            toastRef.current.error(`生成失败: ${errorMessage}`);
+            toastRef.current.error(`生成失败：${errorMessage}`);
         } finally {
             setIsGeneratingKeyframe(false);
         }
@@ -472,7 +472,7 @@ function useKeyframeControls({
             }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "更新失败";
-            toastRef.current.error(`更新失败: ${errorMessage}`);
+            toastRef.current.error(`更新失败：${errorMessage}`);
         }
     }, [episodeId, selectedPanel, setPanels, toastRef]);
 
@@ -563,7 +563,7 @@ export function useVideoConfig({
         if (!selectedPanel) return;
         setGeneratingVideoPanel(selectedPanel.id);
         try {
-            const modelLabel = model === 'local-ffmpeg' ? '动效视频' : 'AI视频';
+            const modelLabel = model === 'local-ffmpeg' ? '动效视频' : '智能视频';
             toastRef.current.info(`开始生成${modelLabel}...`);
 
             const res = await fetch(`/api/episodes/${episodeId}/shots/generate`, {
@@ -586,7 +586,7 @@ export function useVideoConfig({
             if (queuedTasks.length > 0) {
                 const firstTaskId = queuedTasks[0]?.id || queuedTasks[0]?.taskId;
                 const shortId = firstTaskId ? `(${String(firstTaskId).substring(0, 12)}...)` : "";
-                toastRef.current.info(`AI视频生成任务已提交${shortId}`);
+                toastRef.current.info(`智能视频生成任务已提交${shortId}`);
                 setTaskLastUpdate(Date.now());
                 return;
             }
@@ -594,10 +594,10 @@ export function useVideoConfig({
             if (data.summary?.async) {
                 const result = data.results?.[0];
                 if (result?.taskId) {
-                    toastRef.current.info(`AI视频生成任务已提交(${result.taskId.substring(0, 15)}...)`);
+                    toastRef.current.info(`智能视频生成任务已提交(${result.taskId.substring(0, 15)}...)`);
                     setTaskLastUpdate(Date.now());
                 } else if (result?.success === false) {
-                    throw new Error(result.error || "AI视频生成失败");
+                    throw new Error(result.error || "智能视频生成失败");
                 }
             } else {
                 const result = data.results?.[0];
@@ -856,7 +856,7 @@ export function useVideoConfig({
 
             // If we got a taskId, it means the task is running asynchronously
             if (data.taskId) {
-                toastRef.current.info(target === "audio_director" ? "AI配乐任务已提交，请稍候..." : "AI分析任务已提交，请稍候...");
+                toastRef.current.info(target === "audio_director" ? "智能配乐任务已提交，请稍候..." : "智能分析任务已提交，请稍候...");
                 setTaskLastUpdate(Date.now());
                 // We keep isAnalyzingVideo true until the task completes
             } else if (data.configs) {
@@ -868,7 +868,7 @@ export function useVideoConfig({
             }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "分析失败";
-            toastRef.current.error(`智能调整失败: ${errorMessage} `);
+            toastRef.current.error(`智能调整失败：${errorMessage}`);
             setIsAnalyzingVideo(false);
         }
     }, [audioSegmentStrategy, panels.length, episodeId, perceptionCompressionEnabled, setTaskLastUpdate]);
@@ -880,7 +880,7 @@ export function useVideoConfig({
             try {
                 const metadata = typeof task.metadata === 'string' ? JSON.parse(task.metadata) : task.metadata;
                 if (metadata?.target === "audio_director") {
-                    toastRef.current.success("AI配乐分析完成");
+                    toastRef.current.success("智能配乐分析完成");
                     const episodeRes = await fetch(`/api/episodes/${episodeId}`);
                     if (episodeRes.ok) {
                         const episodeData = await episodeRes.json();
@@ -894,7 +894,7 @@ export function useVideoConfig({
                 if (metadata?.configs) {
                     setVideoConfigsResult(metadata.configs);
                     setShowVideoConfigDialog(true);
-                    toastRef.current.success("AI分析完成");
+                    toastRef.current.success("智能分析完成");
                 } else {
                     console.warn("Analysis completed but no configs found in metadata", metadata);
                     toastRef.current.warning("无法查看详情：分析结果为空或已过期");
@@ -905,7 +905,7 @@ export function useVideoConfig({
             }
         } else if (task.type === 'AI_ANALYSIS' && task.status === 'FAILED') {
             setIsAnalyzingVideo(false);
-            toastRef.current.error(`AI分析失败: ${task.error || '未知错误'}`);
+            toastRef.current.error(`智能分析失败：${task.error || '未知错误'}`);
         }
     }, [episodeId, setEpisode, setPanels, setOriginalPanels, initializeConfigs]);
 
@@ -945,7 +945,7 @@ export function useVideoConfig({
             toastRef.current.success(`已应用 ${configsToApply.length} 个分镜的视频参数和声音设计`);
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "应用失败";
-            toastRef.current.error(`应用失败: ${errorMessage} `);
+            toastRef.current.error(`应用失败：${errorMessage}`);
         } finally {
             setIsApplyingVideoConfigs(false);
         }

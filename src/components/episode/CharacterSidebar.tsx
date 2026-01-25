@@ -160,7 +160,7 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
         } catch (error) {
             console.error("Dry run error:", error);
             setDryRunData({ error: (error as Error).message });
-            toast.error("预览失败: " + (error as Error).message);
+            toast.error("预览失败：" + (error as Error).message);
         } finally {
             setIsDryRunLoading(false);
         }

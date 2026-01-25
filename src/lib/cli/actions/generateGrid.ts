@@ -185,6 +185,7 @@ export async function generateGridAction(
         const gridInput = {
             phases: plan.phases,
             startFrameImageUrl: panel.imageUrl || undefined, // Pass URL directly - provider will convert to base64
+            startFrameDescription: panel.startFrameDescription ?? undefined,
             referenceImages: referenceImages.length > 0 ? referenceImages : undefined,
             styleContext,
             characterDescription: episode.characters.find((c) => c.isMain)?.appearance || "",

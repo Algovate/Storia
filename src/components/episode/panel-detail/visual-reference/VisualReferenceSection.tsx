@@ -97,7 +97,7 @@ export function VisualReferenceSection({
             status: endFrameUrl ? (supportsEndFrame ? 'active' : 'disabled') : 'inactive',
             isSupported: supportsEndFrame,
             canUpload: supportsEndFrame,
-            canGenerate: supportsEndFrame,
+            canGenerate: false, // 尾帧不支持生成，仅支持上传；主要用于与后续分镜链接
             canRemove: false, // End frame is managed through keyframes
         },
         {

@@ -621,9 +621,10 @@ export async function processSinglePanel(
         try {
             const usePreviousPanel = attempts < 3;
 
-            // Generate image
+            // Generate image (use start-frame description when available, else video description)
+            const startFrameDesc = panel.startFrameDescription ?? panel.action;
             const result = await generatePanelImage(
-                panel.action,
+                startFrameDesc,
                 panel.emotion,
                 panel.cameraType,
                 panel.cameraAngle,

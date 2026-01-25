@@ -15,6 +15,7 @@ import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
 import { ActionSection } from "./sections/ActionSection";
 import { CinematicSection } from "./sections/CinematicSection";
 import { CameraSection } from "./sections/CameraSection";
+import { StartFrameDescriptionSection } from "./sections/StartFrameDescriptionSection";
 import { AtmosphereSection } from "./sections/AtmosphereSection";
 import { FxSection } from "./sections/FxSection";
 import { PanelModelSelector } from "./PanelModelSelector";
@@ -47,7 +48,7 @@ export function ImageTab({
             <div className="mb-3 px-1 flex items-center justify-between gap-2">
                 {episodeImageModel && onPanelUpdate ? (
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <span>模型:</span>
+                        <span>首帧图模型:</span>
                         <PanelModelSelector
                             panel={panel}
                             modelType="image"
@@ -74,12 +75,12 @@ export function ImageTab({
                     defaultValue={["description", "photography"]}
                     className="w-full space-y-2"
                 >
-                    {/* 1. Description */}
+                    {/* 1. Video Description (action) */}
                     <AccordionItem value="description" className="border rounded-md bg-muted/20 dark:bg-muted/30 px-2 data-[state=open]:pb-2">
                         <AccordionTrigger className="py-2 text-xs hover:no-underline">
                             <div className="flex items-center gap-2">
                                 <Type className="h-3.5 w-3.5 text-purple-500" />
-                                <span>画面描述</span>
+                                <span>视频描述</span>
                             </div>
                         </AccordionTrigger>
                         <AccordionContent className="pb-0" forceMount>
@@ -96,6 +97,8 @@ export function ImageTab({
                             </div>
                         </AccordionTrigger>
                         <AccordionContent className="pb-0 space-y-3">
+                            <StartFrameDescriptionSection panel={panel} onPanelChange={onPanelChange} />
+                            <div className="mx-1 h-px bg-border/40" />
                             <CinematicSection panel={panel} onPanelChange={onPanelChange} />
                             <div className="mx-1 h-px bg-border/40" />
                             <CameraSection panel={panel} onPanelChange={onPanelChange} />

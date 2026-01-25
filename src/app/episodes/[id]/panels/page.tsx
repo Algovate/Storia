@@ -362,7 +362,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 }
             }, 100);
 
-            toastRef.current.success(`已定位到场景的分镜 (共 ${total} 个)`);
+            toastRef.current.success(`已定位到场景的分镜（共 ${total} 个）`);
         },
     });
 
@@ -526,7 +526,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                 }
                             }}
                             onExport={handleExport}
-                            onBatchEnhanceDetails={handleBatchEnhanceDetails}
                             viewMode={viewMode}
                             onViewModeChange={(mode) => {
                                 setViewMode(mode);
@@ -648,8 +647,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     onSavePanel={handleSavePanel}
                                                     hasUnsavedChanges={selectedPanelHasUnsavedChanges}
                                                     isSaving={isSavingSelectedPanel}
-                                                    onEnhanceAction={handleEnhanceAction}
-                                                    isEnhancingAction={isEnhancingAction}
                                                 />
                                             </div>
                                         </div>
@@ -719,9 +716,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     onStartFrameChange={handleStartFrameChange}
                                                     isAnalyzingVideo={isAnalyzingVideo}
                                                     onKeyframesChange={handleKeyframesChange}
-                            onOpenImageLightbox={(url, title) => {
-                                setLightboxImage({ src: url, alt: title, title });
-                            }}
+                                                    onOpenImageLightbox={(url, title) => {
+                                                        setLightboxImage({ src: url, alt: title, title });
+                                                    }}
                                                     onCollapse={() => setIsDetailPanelOpen(false)}
                                                     onGenerateShotTimelineGrid={handleGenerateShotTimelineGrid}
                                                     isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
@@ -810,10 +807,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                     />
 
                     {/* Image Lightbox */}
-            <ImageLightbox
-                image={lightboxImage}
-                onClose={() => setLightboxImage(null)}
-            />
+                    <ImageLightbox
+                        image={lightboxImage}
+                        onClose={() => setLightboxImage(null)}
+                    />
                 </main >
             </div >
         </div >

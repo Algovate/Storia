@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Button, CompactSelect } from "@/components/ui";
+import { Button, ChipSelector } from "@/components/ui";
 import {
     FileText, Maximize2, Minimize2,
     Sparkles, Wand2, Loader2, Import,
@@ -146,14 +146,12 @@ export function StoryEditorToolbar({
             {/* Center Section: Primary Action */}
             <div className="flex items-center gap-2">
                 {/* Detail Level */}
-                <div className="w-36">
-                    <CompactSelect
-                        label=""
-                        value={detailLevel}
-                        options={DETAIL_LEVEL_OPTIONS}
-                        onChange={(value) => setDetailLevel(value as ScriptDetailLevel)}
-                    />
-                </div>
+                <ChipSelector
+                    label=""
+                    options={DETAIL_LEVEL_OPTIONS}
+                    value={detailLevel}
+                    onChange={(value) => setDetailLevel((value ?? "medium") as ScriptDetailLevel)}
+                />
 
                 {/* Parse Button - Primary Action */}
                 <Button

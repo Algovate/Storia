@@ -43,7 +43,7 @@ export function PanelModelBadges({
                 <Badge
                     variant="secondary"
                     className="text-[9px] h-5 px-1.5 bg-purple-500/90 text-white border-0 hover:bg-purple-600 cursor-help"
-                    title={`图像模型: ${panel.imageGenModel} (默认: ${episodeImageModel || "未知"})`}
+                    title={`首帧图模型: ${panel.imageGenModel} (默认: ${episodeImageModel || "未知"})`}
                 >
                     <Palette className="w-2.5 h-2.5 mr-0.5" />
                     自定义

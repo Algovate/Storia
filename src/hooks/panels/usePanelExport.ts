@@ -52,7 +52,7 @@ export function usePanelExport({
 
             if (!res.ok) {
                 const errorData = await res.json();
-                toastRef.current.error(`导出失败: ${errorData.error || "未知错误"}`);
+                toastRef.current.error(`导出失败：${errorData.error || "未知错误"}`);
                 return;
             }
 
