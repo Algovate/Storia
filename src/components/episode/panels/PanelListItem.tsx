@@ -149,7 +149,7 @@ export function PanelListItem({
             </HoverCard>
 
             {/* Content Content */}
-            <div className="flex-1 min-w-0 flex flex-col gap-1.5 pr-8">
+            <div className="flex-1 min-w-0 flex flex-col gap-1.5 pr-28">
                 {/* Script Info */}
                 <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-sm">
                     {panel.action && (

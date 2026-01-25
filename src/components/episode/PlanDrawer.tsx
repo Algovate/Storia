@@ -7,7 +7,7 @@ import type { Episode, Panel } from "@/types/episode";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import type { AsyncTask } from "@/types/task";
 import type { AudioSegmentStrategy } from "@/hooks/panels/useVideoConfig";
-import { DurationOverviewCard, AudioPlanCard } from "./plan-drawer";
+import { DurationOverviewCard, AudioPlanCard, ScriptCoverageCard } from "./plan-drawer";
 
 interface PlanDrawerProps {
     isOpen: boolean;
@@ -21,6 +21,7 @@ interface PlanDrawerProps {
     audioSegmentStrategy: AudioSegmentStrategy;
     onAudioSegmentStrategyChange: (value: AudioSegmentStrategy) => void;
     onTargetDurationChange?: (value: number) => Promise<void>;
+    onInsertPanel: (action: string, insertAfterId?: string) => Promise<void>;
 }
 
 export function PlanDrawer({
@@ -35,7 +36,9 @@ export function PlanDrawer({
     audioSegmentStrategy,
     onAudioSegmentStrategyChange,
     onTargetDurationChange,
+    onInsertPanel,
 }: PlanDrawerProps) {
+
     const toast = useToast();
     const [isApplyingAudioPlan, setIsApplyingAudioPlan] = useState(false);
     const [isGeneratingAudioBgm, setIsGeneratingAudioBgm] = useState(false);
@@ -229,6 +232,13 @@ export function PlanDrawer({
                                 onCancelApplyTask={handleCancelApplyTask}
                                 onJumpToPanel={onJumpToPanel}
                                 panelOrderById={panelOrderById}
+                            />
+
+                            {/* Script Coverage Check */}
+                            <ScriptCoverageCard
+                                episodeId={episodeId}
+                                panels={panels}
+                                onInsertPanel={onInsertPanel}
                             />
                         </div>
                     </CardContent>

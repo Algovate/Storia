@@ -844,6 +844,49 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                 setIsPlanDrawerOpen(false);
                             }
                         }}
+                        onInsertPanel={async (action, insertAfterId) => {
+                            try {
+                                let newOrder = 0;
+                                let sceneId: string | undefined = undefined;
+
+                                if (insertAfterId && panels) {
+                                    const prevPanel = panels.find(p => p.id === insertAfterId);
+                                    if (prevPanel) {
+                                        newOrder = prevPanel.order + 1;
+                                        sceneId = prevPanel.sceneId ?? undefined;
+                                    } else {
+                                        // Fallback: insert at end
+                                        const maxOrder = Math.max(...panels.map(p => p.order), -1);
+                                        newOrder = maxOrder + 1;
+                                    }
+                                } else if (panels?.length) {
+                                    // Insert at start
+                                    newOrder = 0;
+                                    sceneId = panels[0].sceneId ?? undefined;
+                                }
+
+                                const res = await fetch(`/api/episodes/${episodeId}/panels`, {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({
+                                        action: action,
+                                        order: newOrder,
+                                        sceneId: sceneId,
+                                    }),
+                                });
+
+                                if (!res.ok) {
+                                    throw new Error("Failed to create panel");
+                                }
+
+                                const data = await res.json();
+                                toastRef.current.success(`已插入新分镜 #${data.order}`);
+                                refreshEpisodeData();
+                            } catch (e) {
+                                console.error(e);
+                                toastRef.current.error("添加失败");
+                            }
+                        }}
                     />
 
                     {/* Image Lightbox */}

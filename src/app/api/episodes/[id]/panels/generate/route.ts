@@ -104,7 +104,8 @@ export async function POST(
         const mainCharacter = (episode.characters as CharacterWithRef[]).find((c) => c.isMain);
 
         if (!mainCharacter) {
-            return badRequestResponse("未找到主角。请先设置一个主角。");
+            console.warn(`[panels/generate] No main character found for episode ${episodeId}`);
+            return badRequestResponse("无法生成：当前还没有设置主角。请前往角色列表，将一位主要角色设为「主角」及其形象。");
         }
 
         // Find confirmed reference image (prioritize portrait, then sheet, then any confirmed)
@@ -115,13 +116,15 @@ export async function POST(
             confirmedImages[0];
 
         if (!selectedImage) {
-            return badRequestResponse("主角参考图未确认。请先确认参考图再生成分镜。");
+            console.warn(`[panels/generate] Main character '${mainCharacter.name}' has no confirmed reference image`);
+            return badRequestResponse("无法生成：主角还没有确认形象。请在角色列表中，找到一张满意的参考图并点击「确认」按钮。");
         }
 
         // Load reference image (Fast validation check before creating tasks)
         const referenceImageData = await loadImageAsBase64(selectedImage.imageUrl);
         if (!referenceImageData) {
-            return badRequestResponse("加载主角参考图失败。请检查图片文件是否存在。");
+            console.error(`[panels/generate] Failed to load reference image for main character '${mainCharacter.name}' from URL: ${selectedImage.imageUrl}`);
+            return badRequestResponse("无法生成：读取主角参考图失败，请尝试重新上传或选择其他图片。");
         }
 
         // Determine panels to generate
@@ -129,13 +132,15 @@ export async function POST(
         const panelsToGenerate = determinePanelsToGenerate(allPanels, panelId, generateAll);
 
         if (panelsToGenerate.length === 0) {
-            return badRequestResponse(buildNoPanelsMessage(episode.panels as Panel[], panelId, generateAll));
+            const msg = buildNoPanelsMessage(episode.panels as Panel[], panelId, generateAll);
+            console.warn(`[panels/generate] ${msg}`);
+            return badRequestResponse(msg);
         }
 
         // --- DRY RUN LOGIC START ---
         if (dryRun) {
             if (panelsToGenerate.length > 1) {
-                return badRequestResponse("Dry run only supports generating one panel at a time.");
+                return badRequestResponse("预览模式每次只能生成一个分镜。");
             }
             const panel = panelsToGenerate[0];
             const { preparePanelGenerationContext } = await import("@/lib/ai/imageGenerator");
@@ -182,37 +187,17 @@ export async function POST(
             // This ensures Dry Run accurately reflects what will be used in actual generation
             let sceneReferenceImageUrl: string | undefined;
             const sceneName = panel.scene?.name || (panel.scene ? `Scene #${panel.scene.order + 1}` : 'unknown');
-            
+
             // Match the exact logic from processSinglePanel (lines 461-479)
             if (panel.scene?.referenceImage?.imageUrl && panel.scene.referenceImage.isConfirmed) {
                 sceneReferenceImageUrl = panel.scene.referenceImage.imageUrl;
-                console.log(`[panels/generate] [DRY RUN] Using confirmed scene-specific reference image for panel ${panel.id} (scene: "${sceneName}", URL: ${sceneReferenceImageUrl})`);
             } else if (panel.scene?.referenceImage?.imageUrl && !panel.scene.referenceImage.isConfirmed) {
                 // Scene reference image exists but is not confirmed - will not be used, try fallback
-                console.log(`[panels/generate] [DRY RUN] Scene reference image exists but is not confirmed for panel ${panel.id} (scene: "${sceneName}") - will not be used, trying episodeLocation fallback`);
                 if (panel.scene?.episodeLocation?.imageUrl) {
                     sceneReferenceImageUrl = panel.scene.episodeLocation.imageUrl;
-                    const locationName = panel.scene.episodeLocation.name || panel.scene.episodeLocation.setting || 'location';
-                    console.log(`[panels/generate] [DRY RUN] Using episode location reference image for panel ${panel.id} (location: "${locationName}", URL: ${sceneReferenceImageUrl})`);
-                } else {
-                    console.log(`[panels/generate] [DRY RUN] No scene reference image available for panel ${panel.id} (scene: "${sceneName}") - SceneReferenceImage is unconfirmed and no EpisodeLocation.imageUrl`);
                 }
             } else if (panel.scene?.episodeLocation?.imageUrl) {
                 sceneReferenceImageUrl = panel.scene.episodeLocation.imageUrl;
-                const locationName = panel.scene.episodeLocation.name || panel.scene.episodeLocation.setting || 'location';
-                console.log(`[panels/generate] [DRY RUN] Using episode location reference image for panel ${panel.id} (scene: "${sceneName}", location: "${locationName}", URL: ${sceneReferenceImageUrl})`);
-            } else {
-                // No scene reference image available - provide detailed diagnostics
-                if (!panel.scene) {
-                    console.log(`[panels/generate] [DRY RUN] Panel ${panel.id} has no scene - no scene reference image available`);
-                } else if (!panel.scene.referenceImage && !panel.scene.episodeLocation) {
-                    console.log(`[panels/generate] [DRY RUN] No scene reference image for panel ${panel.id} (scene: "${sceneName}") - scene has no SceneReferenceImage and is not linked to an EpisodeLocation`);
-                } else if (!panel.scene.episodeLocation) {
-                    console.log(`[panels/generate] [DRY RUN] No scene reference image for panel ${panel.id} (scene: "${sceneName}") - scene is not linked to an EpisodeLocation`);
-                } else if (!panel.scene.episodeLocation.imageUrl) {
-                    const locationName = panel.scene.episodeLocation.name || panel.scene.episodeLocation.setting || 'location';
-                    console.log(`[panels/generate] [DRY RUN] No scene reference image for panel ${panel.id} (scene: "${sceneName}") - linked location "${locationName}" has no imageUrl`);
-                }
             }
 
             // 5. Resolve Action Semantic
@@ -395,10 +380,10 @@ function buildNoPanelsMessage(
     console.error(`[panels/generate] No panels to generate. Total: ${total}, Pending: ${pending}, Approved: ${approved}`);
 
     if (panelId) {
-        return `Panel ${panelId} not found.`;
+        return `找不到指定的分镜 (ID: ${panelId})。`;
     }
     if (generateAll) {
-        return `All panels are already approved.`;
+        return `所有分镜都已经生成完毕了。`;
     }
-    return `No pending panels available.`;
+    return `没有需要生成的分镜。请检查是否所有分镜都已经生成完成。`;
 }

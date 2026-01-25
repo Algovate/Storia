@@ -116,6 +116,10 @@ export function usePanelEditor({
         const panelToDelete = targetPanel || selectedPanel;
         if (!panelToDelete) return;
 
+        if (!confirm("确定要删除这个分镜吗？此操作无法撤销。")) {
+            return;
+        }
+
         setDeletingPanel(panelToDelete.id);
         try {
             const res = await fetch(`/api/episodes/${episodeId}/panels/${panelToDelete.id}`, {

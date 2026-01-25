@@ -8,7 +8,14 @@ export { HoverCard, HoverCardTrigger, HoverCardContent } from "./HoverCard";
 export { LoadingSpinner } from "./LoadingSpinner";
 export { ToastContainer, useToast, ToastProvider } from "./Toast";
 export { ConfirmDialog } from "./ConfirmDialog";
-export { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "./Dialog";
+export {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "./Dialog";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./Tabs";
 export { Label } from "./Label";
 export { Slider } from "./slider";

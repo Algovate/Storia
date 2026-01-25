@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { CheckCircle2, XCircle, AlertCircle, Info, X } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 
@@ -44,25 +45,19 @@ const toastStyles = {
 };
 
 function ToastComponent({ toast, onClose }: ToastProps) {
-    const [isVisible, setIsVisible] = useState(false);
+    const [isVisible, setIsVisible] = useState(true); // Default to true to ensure visibility
     const hasAnimated = useRef(false);
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
 
     useEffect(() => {
-        if (hasAnimated.current) return;
-        hasAnimated.current = true;
-
-        // Small delay to allow enter animation
-        const enterTimer = setTimeout(() => setIsVisible(true), 10);
-
+        // Auto close timer
         const timer = setTimeout(() => {
             setIsVisible(false);
             setTimeout(() => onCloseRef.current(toast.id), 300);
         }, 4000);
 
         return () => {
-            clearTimeout(enterTimer);
             clearTimeout(timer);
         };
     }, [toast.id]);
@@ -73,11 +68,12 @@ function ToastComponent({ toast, onClose }: ToastProps) {
         <div
             className={cn(
                 "group relative flex items-start gap-3 p-4 pr-10 rounded-xl border backdrop-blur-md shadow-lg transition-all duration-300 min-w-[320px] max-w-[420px] select-none",
-                "bg-white/80 dark:bg-zinc-900/80", // Glass base
+                "bg-white/95 dark:bg-zinc-900/95", // Increased opacity
                 toastStyles[toast.type],
+                // Simple fade in/out based on isVisible
                 isVisible
-                    ? "opacity-100 translate-x-0 ml-0"
-                    : "opacity-0 translate-x-full ml-8"
+                    ? "opacity-100 translate-y-0 scale-100"
+                    : "opacity-0 -translate-y-4 scale-95"
             )}
             role="alert"
         >
@@ -90,7 +86,7 @@ function ToastComponent({ toast, onClose }: ToastProps) {
                     setIsVisible(false);
                     setTimeout(() => onClose(toast.id), 300);
                 }}
-                className="absolute top-2 right-2 p-1.5 rounded-full text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 hover:bg-black/5 dark:hover:bg-white/10 transition-colors opacity-0 group-hover:opacity-100"
+                className="absolute top-2 right-2 p-1.5 rounded-full text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 hover:bg-black/5 dark:hover:bg-white/10 transition-colors opacity-100"
                 aria-label="Close"
             >
                 <X className="h-4 w-4" />
@@ -101,14 +97,26 @@ function ToastComponent({ toast, onClose }: ToastProps) {
 
 // Export for backward compatibility if needed, but Provider handles it
 export function ToastContainer({ toasts, onClose }: { toasts: Toast[]; onClose: (id: string) => void }) {
-    return (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-3 pointer-events-none items-center">
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
+
+    if (!mounted) return null;
+
+    return createPortal(
+        <div
+            className="fixed top-6 left-1/2 -translate-x-1/2 flex flex-col gap-3 pointer-events-none items-center"
+            style={{ zIndex: 99999 }} // Force high z-index
+        >
             {toasts.map((toast) => (
-                <div key={toast.id} className="pointer-events-auto">
+                <div key={toast.id} className="pointer-events-auto transition-all duration-300 ease-out">
                     <ToastComponent toast={toast} onClose={onClose} />
                 </div>
             ))}
-        </div>
+        </div>,
+        document.body
     );
 }
 

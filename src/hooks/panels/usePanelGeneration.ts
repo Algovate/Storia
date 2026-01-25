@@ -64,7 +64,12 @@ export function usePanelGeneration({
             setTaskLastUpdate(Date.now());
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "重新生成失败";
-            toastRef.current.error(`重新生成失败：${errorMessage}`);
+            // If the error message starts with "无法生成", display it directly as it's a friendly message from backend
+            if (errorMessage.startsWith("无法生成")) {
+                toastRef.current.error(errorMessage);
+            } else {
+                toastRef.current.error(`重新生成失败：${errorMessage}`);
+            }
         } finally {
             setRegeneratingPanel(null);
         }
