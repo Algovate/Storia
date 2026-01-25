@@ -7,7 +7,7 @@ import {
     LayoutGrid, XCircle, Wand2,
     Eye, EyeOff
 } from "lucide-react";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { FloatingMediaToolbar } from './FloatingMediaToolbar';
 import { PanelScriptEditor } from './PanelScriptEditor';
 import type { Panel } from "@/types/episode";
@@ -53,6 +53,7 @@ interface PanelPreviewCardProps {
     onSavePanel?: (manual?: boolean) => Promise<void>;
     hasUnsavedChanges?: boolean;
     isSaving?: boolean;
+    onExit?: () => void;
 }
 
 export function PanelPreviewCard({
@@ -83,11 +84,51 @@ export function PanelPreviewCard({
     isRegeneratingImage = false,
     onDeletePanel,
     isDeletingPanel = false,
+    onExit,
 }: PanelPreviewCardProps) {
     const { error: toastError, success: toastSuccess } = useToast();
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     const [isScriptEditorOpen, setIsScriptEditorOpen] = useState(false);
     const [isSummaryVisible, setIsSummaryVisible] = useState(false);
+
+    // Keyboard Navigation
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            // Ignore if input/textarea is focused or if dialogs are open
+            if (
+                e.target instanceof HTMLInputElement ||
+                e.target instanceof HTMLTextAreaElement ||
+                isScriptEditorOpen ||
+                showDeleteDialog
+            ) {
+                return;
+            }
+
+            switch (e.key) {
+                case "ArrowLeft":
+                    e.preventDefault();
+                    onPrevPanel();
+                    break;
+                case "ArrowRight":
+                    e.preventDefault();
+                    onNextPanel();
+                    break;
+                case "Escape":
+                    e.preventDefault();
+                    onExit?.();
+                    break;
+                case "Delete":
+                case "Backspace":
+                    // Only trigger if not modifying text (already handled by input check, but being safe)
+                    e.preventDefault();
+                    if (onDeletePanel) setShowDeleteDialog(true);
+                    break;
+            }
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [onPrevPanel, onNextPanel, onExit, onDeletePanel, isScriptEditorOpen, showDeleteDialog]);
 
     // Dry Run State
     const [isDryRunOpen, setIsDryRunOpen] = useState(false);

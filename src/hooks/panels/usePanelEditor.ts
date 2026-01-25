@@ -112,11 +112,13 @@ export function usePanelEditor({
     }, [selectedPanel, hasUnsavedChanges, handleSavePanel]);
 
     // Delete panel
-    const handleDeletePanel = useCallback(async () => {
-        if (!selectedPanel) return;
-        setDeletingPanel(selectedPanel.id);
+    const handleDeletePanel = useCallback(async (targetPanel?: Panel) => {
+        const panelToDelete = targetPanel || selectedPanel;
+        if (!panelToDelete) return;
+
+        setDeletingPanel(panelToDelete.id);
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/${panelToDelete.id}`, {
                 method: "DELETE",
             });
             if (!res.ok) {
@@ -138,6 +140,7 @@ export function usePanelEditor({
                 if (updatedPanels.length === 0) {
                     setSelectedPanelId(null);
                 } else if (selectedPanelId) {
+                    // Check if the deleted panel was the selected one, or if selection is invalid
                     const stillExists = updatedPanels.some((panel: Panel) => panel.id === selectedPanelId);
                     if (!stillExists) {
                         const fallbackIndex = Math.max(0, updatedPanels.length - 1);

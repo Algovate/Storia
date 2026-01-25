@@ -1,23 +1,35 @@
-"use client";
-
+import { useState } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/infra/utils";
 import type { Panel, Character, EpisodeItem, Scene, EpisodeLocation } from "@/types/episode";
-import { ImageIcon, User, Package, MapPin, Film } from "lucide-react";
+import { ImageIcon, User, Package, MapPin, Film, MoreHorizontal, Video } from "lucide-react";
 import { parseAndMatchCharacters } from "@/lib/panels/utils";
 import { VideoThumbnail } from "./VideoThumbnail";
+import { PanelQuickActions } from "./PanelQuickActions";
+import {
+    HoverCard,
+    HoverCardContent,
+    HoverCardTrigger,
+    Button
+} from "@/components/ui";
 
 interface PanelListItemProps {
     panel: Panel & { scene?: (Scene & { episodeLocation?: EpisodeLocation | null }) | null };
     index: number;
     isSelected: boolean;
     onClick: () => void;
+    onDoubleClick?: () => void;
     aspectRatio?: string;
     characters?: Character[];
     items?: EpisodeItem[];
     onInspectCharacter?: (charId: string) => void;
     onInspectItem?: (itemId: string) => void;
     onPlayVideo?: () => void;
+    // Actions
+    onRegenerateImage?: () => void;
+    onGenerateVideo?: () => void;
+    onDelete?: () => void;
+    isGenerating?: boolean;
 }
 
 export function PanelListItem({
@@ -25,12 +37,17 @@ export function PanelListItem({
     index,
     isSelected,
     onClick,
+    onDoubleClick,
     aspectRatio = "16/9",
     characters = [],
     items = [],
     onInspectCharacter,
     onInspectItem,
-    onPlayVideo
+    onPlayVideo,
+    onRegenerateImage,
+    onGenerateVideo,
+    onDelete,
+    isGenerating
 }: PanelListItemProps) {
     // Determine aspect ratio for the thumbnail container
     const ratio = aspectRatio.includes(":") ? aspectRatio.replace(":", "/") : aspectRatio;
@@ -39,15 +56,16 @@ export function PanelListItem({
     const matchedCharacters = parseAndMatchCharacters(panel.charactersOnScreen, characters);
 
     // Get panel items - use panel.items if available, otherwise fallback to empty array
-    const panelItems = panel.items && Array.isArray(panel.items) && panel.items.length > 0 
-        ? panel.items 
+    const panelItems = panel.items && Array.isArray(panel.items) && panel.items.length > 0
+        ? panel.items
         : [];
 
     return (
         <div
             onClick={onClick}
+            onDoubleClick={onDoubleClick}
             className={cn(
-                "group flex gap-3 p-3 rounded-lg cursor-pointer border transition-all hover:bg-muted/50",
+                "group flex gap-3 p-3 rounded-lg cursor-pointer border transition-all hover:bg-muted/50 relative",
                 isSelected
                     ? "bg-muted/60 border-primary/50 shadow-sm ring-1 ring-primary/20"
                     : "bg-background border-border/40 hover:border-border/80"
@@ -60,43 +78,78 @@ export function PanelListItem({
                 </div>
             </div>
 
-            {/* Thumbnail */}
-            <div
-                className="shrink-0 relative w-32 bg-muted/20 rounded-md overflow-hidden border border-border/20"
-                style={{ aspectRatio: ratio }}
-            >
-                {panel.videoUrl ? (
-                    <VideoThumbnail
-                        videoUrl={panel.videoUrl}
-                        posterUrl={panel.imageUrl}
-                        onClick={() => {
-                            if (onPlayVideo) {
-                                onPlayVideo();
-                            }
-                        }}
-                        playButtonSize="md"
-                    />
-                ) : panel.imageUrl ? (
-                    <Image
-                        src={panel.imageUrl}
-                        alt={`Panel ${index + 1}`}
-                        fill
-                        className="object-cover"
-                        style={{
-                            filter: "contrast(1.1) saturate(1.15) brightness(1.03)",
-                        }}
-                        sizes="128px"
-                    />
-                ) : (
-                    <div className="absolute inset-0 flex items-center justify-center text-muted-foreground/30">
-                        <ImageIcon className="h-6 w-6" />
+            {/* Thumbnail with Hover Zoom */}
+            <HoverCard openDelay={200} closeDelay={100}>
+                <HoverCardTrigger asChild>
+                    <div
+                        className="shrink-0 relative w-32 bg-muted/20 rounded-md overflow-hidden border border-border/20 group-hover:border-border/40 transition-colors"
+                        style={{ aspectRatio: ratio }}
+                    >
+                        {panel.videoUrl ? (
+                            <VideoThumbnail
+                                videoUrl={panel.videoUrl}
+                                posterUrl={panel.imageUrl}
+                                onClick={() => {
+                                    if (onPlayVideo) {
+                                        onPlayVideo();
+                                    }
+                                }}
+                                playButtonSize="md"
+                            />
+                        ) : panel.imageUrl ? (
+                            <Image
+                                src={panel.imageUrl}
+                                alt={`Panel ${index + 1}`}
+                                fill
+                                className="object-cover"
+                                style={{
+                                    filter: "contrast(1.1) saturate(1.15) brightness(1.03)",
+                                }}
+                                sizes="128px"
+                            />
+                        ) : (
+                            <div className="absolute inset-0 flex items-center justify-center text-muted-foreground/30">
+                                <ImageIcon className="h-6 w-6" />
+                            </div>
+                        )}
                     </div>
-                )}
+                </HoverCardTrigger>
 
-            </div>
+                {/* Hover Content - Big Preview */}
+                {(panel.imageUrl || panel.videoUrl) && (
+                    <HoverCardContent
+                        side="right"
+                        align="start"
+                        className="w-[400px] p-0 overflow-hidden border-border/50 shadow-xl"
+                        sideOffset={16}
+                    >
+                        <div className="relative w-full aspect-video bg-black/90 flex items-center justify-center">
+                            <Image
+                                src={panel.imageUrl || ""}
+                                alt={`Preview ${index + 1}`}
+                                width={400}
+                                height={225}
+                                className="object-contain w-full h-full"
+                            />
+                            {panel.videoUrl && (
+                                <div className="absolute inset-0 flex items-center justify-center">
+                                    <div className="h-10 w-10 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center text-white/90">
+                                        <Video className="h-5 w-5 fill-current" />
+                                    </div>
+                                </div>
+                            )}
+                            <div className="absolute bottom-0 inset-x-0 p-3 bg-gradient-to-t from-black/80 to-transparent text-white">
+                                <p className="text-xs font-medium line-clamp-2 opacity-90">
+                                    {panel.action || panel.dialogue || "无描述"}
+                                </p>
+                            </div>
+                        </div>
+                    </HoverCardContent>
+                )}
+            </HoverCard>
 
             {/* Content Content */}
-            <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+            <div className="flex-1 min-w-0 flex flex-col gap-1.5 pr-8">
                 {/* Script Info */}
                 <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-sm">
                     {panel.action && (
@@ -218,6 +271,16 @@ export function PanelListItem({
                     )}
                 </div>
             </div>
+
+            {/* Quick Actions (Absolute positioned) */}
+            <PanelQuickActions
+                className="absolute right-2 top-2"
+                onPreview={onDoubleClick}
+                onRegenerateImage={onRegenerateImage}
+                onGenerateVideo={onGenerateVideo}
+                onDelete={onDelete}
+                isGenerating={isGenerating}
+            />
         </div>
     );
 }

@@ -577,6 +577,24 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         onInspectItem={(id) => {
                                             openResourceLibrary({ itemId: id });
                                         }}
+                                        isGenerating={isGenerating}
+                                        onDoubleClick={(index) => {
+                                            handleSelectPanelIndex(index);
+                                            setViewMode("focus");
+                                            syncViewMode("focus");
+                                        }}
+                                        onRegenerateImage={(panelId) => {
+                                            const panel = panels.find(p => p.id === panelId);
+                                            if (panel) handleRegeneratePanel(panel);
+                                        }}
+                                        onGenerateVideo={(panelId) => {
+                                            const panel = panels.find(p => p.id === panelId);
+                                            if (panel) handleGenerateVideo(episode?.videoModel || DEFAULT_VIDEO_MODEL, panel);
+                                        }}
+                                        onDelete={(panelId) => {
+                                            const panel = panels.find(p => p.id === panelId);
+                                            if (panel) handleDeletePanel(panel);
+                                        }}
                                     />
                                 ) : viewMode === "card" ? (
                                     <PanelCardView
@@ -591,6 +609,24 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         }}
                                         onInspectItem={(id) => {
                                             openResourceLibrary({ itemId: id });
+                                        }}
+                                        isGenerating={isGenerating}
+                                        onDoubleClick={(index) => {
+                                            handleSelectPanelIndex(index);
+                                            setViewMode("focus");
+                                            syncViewMode("focus");
+                                        }}
+                                        onRegenerateImage={(panelId) => {
+                                            const panel = panels.find(p => p.id === panelId);
+                                            if (panel) handleRegeneratePanel(panel);
+                                        }}
+                                        onGenerateVideo={(panelId) => {
+                                            const panel = panels.find(p => p.id === panelId);
+                                            if (panel) handleGenerateVideo(episode?.videoModel || DEFAULT_VIDEO_MODEL, panel);
+                                        }}
+                                        onDelete={(panelId) => {
+                                            const panel = panels.find(p => p.id === panelId);
+                                            if (panel) handleDeletePanel(panel);
                                         }}
                                     />
                                 ) : (
@@ -642,6 +678,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     onRegenerateImage={handleRegeneratePanel}
                                                     isRegeneratingImage={regeneratingPanel === selectedPanel?.id}
                                                     onDeletePanel={handleDeletePanel}
+                                                    onExit={() => {
+                                                        setViewMode("list");
+                                                        syncViewMode("list");
+                                                    }}
                                                     isDeletingPanel={deletingPanel === selectedPanel?.id}
                                                     onPanelChange={handlePanelChange}
                                                     onSavePanel={handleSavePanel}

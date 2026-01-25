@@ -39,15 +39,16 @@ export function usePanelGeneration({
     }, [toast]);
 
     // Regenerate single panel
-    const handleRegeneratePanel = useCallback(async () => {
-        if (!selectedPanel) return;
+    const handleRegeneratePanel = useCallback(async (targetPanel?: Panel) => {
+        const panelToRegenerate = targetPanel || selectedPanel;
+        if (!panelToRegenerate) return;
 
-        setRegeneratingPanel(selectedPanel.id);
+        setRegeneratingPanel(panelToRegenerate.id);
         try {
             const res = await fetch(`/api/episodes/${episodeId}/panels/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ panelId: selectedPanel.id }),
+                body: JSON.stringify({ panelId: panelToRegenerate.id }),
             });
             if (!res.ok) {
                 const errorData = await res.json().catch(() => ({}));

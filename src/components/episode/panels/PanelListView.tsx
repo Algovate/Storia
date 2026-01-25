@@ -16,6 +16,12 @@ interface PanelListViewProps {
     items: EpisodeItem[];
     onInspectCharacter: (id: string) => void;
     onInspectItem: (id: string) => void;
+    // Actions
+    onDoubleClick?: (index: number) => void;
+    onRegenerateImage?: (panelId: string) => void;
+    onGenerateVideo?: (panelId: string) => void;
+    onDelete?: (panelId: string) => void;
+    isGenerating?: boolean;
 }
 
 export function PanelListView({
@@ -27,7 +33,12 @@ export function PanelListView({
     characters,
     items,
     onInspectCharacter,
-    onInspectItem
+    onInspectItem,
+    onDoubleClick,
+    onRegenerateImage,
+    onGenerateVideo,
+    onDelete,
+    isGenerating
 }: PanelListViewProps) {
     const listRef = useRef<HTMLDivElement>(null);
     const itemRefs = useRef<(HTMLDivElement | null)[]>([]); // To track item elements for auto-scroll
@@ -54,12 +65,17 @@ export function PanelListView({
                         index={index}
                         isSelected={index === selectedIndex}
                         onClick={() => onSelect(index)}
+                        onDoubleClick={() => onDoubleClick?.(index)}
                         aspectRatio={aspectRatio}
                         characters={characters}
                         items={items}
                         onInspectCharacter={onInspectCharacter}
                         onInspectItem={onInspectItem}
                         onPlayVideo={() => setPlayingVideoId(panel.id)}
+                        onRegenerateImage={() => onRegenerateImage?.(panel.id)}
+                        onGenerateVideo={() => onGenerateVideo?.(panel.id)}
+                        onDelete={() => onDelete?.(panel.id)}
+                        isGenerating={isGenerating}
                     />
                 </div>
             ))}
@@ -75,7 +91,7 @@ export function PanelListView({
             {playingVideoId && (() => {
                 const playingPanel = panels.find(p => p.id === playingVideoId);
                 if (!playingPanel?.videoUrl) return null;
-                
+
                 return (
                     <VideoPopup
                         videoUrl={playingPanel.videoUrl}

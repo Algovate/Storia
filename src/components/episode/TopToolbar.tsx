@@ -3,7 +3,7 @@
 import { ToolbarStats, ToolbarActions } from "@/components/episode/toolbar";
 import type { Episode, Panel, BatchProgress } from "@/types/episode";
 import type { ExportFormat } from "@/lib/config/constants";
-import { Square, CheckSquare, LayoutGrid, List, Grid3x3 } from "lucide-react";
+import { Square, CheckSquare, Scan, List, Grid3x3 } from "lucide-react";
 import { getSingleClipModeFromEpisode } from "@/lib/video/utils/videoConfigUtils";
 import { Button } from "@/components/ui/Button";
 
@@ -99,9 +99,9 @@ export function TopToolbar({
                             size="sm"
                             onClick={() => onViewModeChange("focus")}
                             className={`h-7 px-2.5 rounded-sm ${viewMode === "focus" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:bg-transparent"}`}
-                            title="专注视图"
+                            title="预览模式"
                         >
-                            <LayoutGrid className="h-4 w-4" />
+                            <Scan className="h-4 w-4" />
                         </Button>
                         <Button
                             variant="ghost"

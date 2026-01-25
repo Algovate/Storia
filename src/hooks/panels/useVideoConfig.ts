@@ -559,9 +559,11 @@ export function useVideoConfig({
     }, [panels, episode, initializeConfigs]);
 
     // Generate video for panel
-    const handleGenerateVideo = useCallback(async (model: string = 'seedance-1-5-pro') => {
-        if (!selectedPanel) return;
-        setGeneratingVideoPanel(selectedPanel.id);
+    const handleGenerateVideo = useCallback(async (model: string = 'seedance-1-5-pro', targetPanel?: Panel) => {
+        const panelToGenerate = targetPanel || selectedPanel;
+        if (!panelToGenerate) return;
+
+        setGeneratingVideoPanel(panelToGenerate.id);
         try {
             const modelLabel = model === 'local-ffmpeg' ? '动效视频' : '智能视频';
             toastRef.current.info(`开始生成${modelLabel}...`);
@@ -570,7 +572,7 @@ export function useVideoConfig({
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    panelId: selectedPanel.id,
+                    panelId: panelToGenerate.id,
                     model,
                     skipInference: model === 'local-ffmpeg',
                 }),
@@ -602,7 +604,7 @@ export function useVideoConfig({
             } else {
                 const result = data.results?.[0];
                 if (result?.videoUrl) {
-                    setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...p, videoUrl: result.videoUrl, videoModel: model } : p)));
+                    setPanels((prev) => prev.map((p) => (p.id === panelToGenerate.id ? { ...p, videoUrl: result.videoUrl, videoModel: model } : p)));
                     toastRef.current.success(`${modelLabel} 生成成功`);
                     setTaskLastUpdate(Date.now());
                 } else if (result?.success === false) {
@@ -779,7 +781,7 @@ export function useVideoConfig({
                 actualDuration: selectedPanel.videoDuration || undefined,
                 targetDuration: selectedPanel.targetVideoDuration ?? null,
             };
-            
+
             // When updating targetDuration or duration, keep both fields in sync
             // since they both represent the same underlying value (targetVideoDuration in DB)
             // and audio components rely on the duration field
@@ -788,7 +790,7 @@ export function useVideoConfig({
                 updates.duration = value as number;
                 updates.targetDuration = value as number | null;
             }
-            
+
             newConfigs.set(selectedPanel.id, { ...current, ...updates });
             return newConfigs;
         });

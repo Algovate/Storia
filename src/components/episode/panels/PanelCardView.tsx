@@ -9,6 +9,7 @@ import { PanelNumberBadge } from "./PanelNumberBadge";
 import { parseAndMatchCharacters } from "@/lib/panels/utils";
 import { VideoPopup } from "./VideoPopup";
 import { VideoThumbnail } from "./VideoThumbnail";
+import { PanelQuickActions } from "./PanelQuickActions";
 
 interface PanelCardViewProps {
     panels: Panel[];
@@ -20,6 +21,12 @@ interface PanelCardViewProps {
     items: EpisodeItem[];
     onInspectCharacter: (id: string) => void;
     onInspectItem: (id: string) => void;
+    // Actions
+    onDoubleClick?: (index: number) => void;
+    onRegenerateImage?: (panelId: string) => void;
+    onGenerateVideo?: (panelId: string) => void;
+    onDelete?: (panelId: string) => void;
+    isGenerating?: boolean;
 }
 
 export function PanelCardView({
@@ -31,7 +38,12 @@ export function PanelCardView({
     characters,
     items,
     onInspectCharacter,
-    onInspectItem
+    onInspectItem,
+    onDoubleClick,
+    onRegenerateImage,
+    onGenerateVideo,
+    onDelete,
+    isGenerating
 }: PanelCardViewProps) {
     const gridRef = useRef<HTMLDivElement>(null);
     const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -62,6 +74,7 @@ export function PanelCardView({
                             key={panel.id}
                             ref={el => { itemRefs.current[index] = el }}
                             onClick={() => onSelect(index)}
+                            onDoubleClick={() => onDoubleClick?.(index)}
                             className={cn(
                                 "group relative flex flex-col rounded-lg border cursor-pointer transition-all hover:shadow-md overflow-hidden",
                                 selectedIndex === index
@@ -100,6 +113,16 @@ export function PanelCardView({
 
                                 {/* Panel Number Badge */}
                                 <PanelNumberBadge panelNumber={index + 1} variant="compact" />
+
+                                {/* Quick Actions Overlay */}
+                                <PanelQuickActions
+                                    className="absolute top-2 right-2 flex bg-black/60 border-white/10 z-10"
+                                    onPreview={() => onDoubleClick?.(index)}
+                                    onRegenerateImage={() => onRegenerateImage?.(panel.id)}
+                                    onGenerateVideo={() => onGenerateVideo?.(panel.id)}
+                                    onDelete={() => onDelete?.(panel.id)}
+                                    isGenerating={isGenerating}
+                                />
                             </div>
 
                             {/* Content */}
@@ -212,7 +235,7 @@ export function PanelCardView({
             {playingVideoId && (() => {
                 const playingPanel = panels.find(p => p.id === playingVideoId);
                 if (!playingPanel?.videoUrl) return null;
-                
+
                 return (
                     <VideoPopup
                         videoUrl={playingPanel.videoUrl}
