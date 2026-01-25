@@ -16,7 +16,12 @@ type CharacterWithReferenceImage = Prisma.CharacterGetPayload<{
                 createdAt: true;
                 // imageData is excluded for performance
             }
-        }
+        };
+        forms?: {
+            include: {
+                referenceImages: true;
+            };
+        } | false;
     }
 }>;
 
@@ -38,19 +43,26 @@ export function parseVoiceConfig(voiceConfigStr: string | null): VoiceConfig | n
  * Transform character from database to API response format
  * Parses voiceConfig JSON string to object
  */
-export function transformCharacter(character: CharacterWithReferenceImage): Character {
-    return {
+export function transformCharacter(character: any): Character {
+    const result: Character = {
         ...character,
         description: character.description ?? null,
         personality: character.personality ?? null,
         voiceConfig: parseVoiceConfig(character.voiceConfig),
     };
+    
+    // Add forms if they exist (forms may not be loaded in all queries)
+    if ('forms' in character && character.forms !== undefined && character.forms !== false && Array.isArray(character.forms)) {
+        result.forms = character.forms as Character['forms'];
+    }
+    
+    return result;
 }
 
 /**
  * Transform array of characters from database to API response format
  */
-export function transformCharacters(characters: CharacterWithReferenceImage[]): Character[] {
+export function transformCharacters(characters: any[]): Character[] {
     return characters.map(transformCharacter);
 }
 

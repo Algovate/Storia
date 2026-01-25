@@ -1,24 +1,37 @@
 
 import React from "react";
-import { Character } from "@/types/episode";
+import { Character, CharacterForm } from "@/types/episode";
 import { Input, Textarea, Label, Tabs, TabsList, TabsTrigger, TabsContent, CompactSelect } from "@/components/ui";
+import { CharacterFormManager } from "../character/CharacterFormManager";
+import { cn } from "@/lib/infra/utils";
 
 interface CharacterEditFormProps {
     character: Character;
     onChange: (updates: Partial<Character>) => void;
+    episodeId?: string; // Optional: needed for form management
 }
 
-export function CharacterEditForm({ character, onChange }: CharacterEditFormProps) {
+export function CharacterEditForm({ character, onChange, episodeId }: CharacterEditFormProps) {
     const handleChange = (key: keyof Character, value: string) => {
         onChange({ ...character, [key]: value });
     };
 
+    const handleFormsChange = (forms: CharacterForm[]) => {
+        onChange({ ...character, forms });
+    };
+
     return (
         <Tabs defaultValue="basic" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className={cn(
+                "grid w-full",
+                episodeId ? "grid-cols-4" : "grid-cols-3"
+            )}>
                 <TabsTrigger value="basic">基础信息</TabsTrigger>
                 <TabsTrigger value="visuals">外貌特征</TabsTrigger>
                 <TabsTrigger value="details">详细设定</TabsTrigger>
+                {episodeId && (
+                    <TabsTrigger value="forms">形态管理</TabsTrigger>
+                )}
             </TabsList>
 
             <TabsContent value="basic" className="space-y-4 pt-4">
@@ -142,6 +155,16 @@ export function CharacterEditForm({ character, onChange }: CharacterEditFormProp
                     />
                 </div>
             </TabsContent>
+
+            {episodeId && (
+                <TabsContent value="forms" className="space-y-4 pt-4">
+                    <CharacterFormManager
+                        character={character}
+                        episodeId={episodeId}
+                        onFormsChange={handleFormsChange}
+                    />
+                </TabsContent>
+            )}
         </Tabs>
     );
 }

@@ -44,6 +44,7 @@ export function convertScenes(scenes: AnalyzedScene[]): ParsedScene[] {
                 dialogue: panel.dialogue,
                 narration: panel.narration,
                 charactersOnScreen: panel.charactersOnScreen,
+                itemsOnScreen: panel.itemsOnScreen,
                 emotion: panel.emotion,
                 cameraType: panel.cameraType,
                 cameraAngle: panel.cameraAngle,

@@ -629,11 +629,16 @@ model Character {
   seriesCharacter   SeriesCharacter? @relation(fields: [seriesCharacterId], references: [id])
   seriesCharacterId String?
 
+  // Character forms (multiple visual appearances)
+  forms CharacterForm[]
+
   @@index([episodeId])
   @@index([seriesCharacterId])
 }
 
 // Reference image - the "母图" anchor for consistency
+// NOTE: This is deprecated in favor of CharacterFormReferenceImage
+// Kept for backward compatibility during migration
 model ReferenceImage {
   id           String    @id @default(cuid())
   characterId  String // Changed from @unique to allow multiple images per character
@@ -644,6 +649,51 @@ model ReferenceImage {
   imageType    String    @default("sheet") // "portrait", "sheet", "other"
   isConfirmed  Boolean   @default(false)
   createdAt    DateTime  @default(now())
+}
+
+// Character form/variant - supports multiple visual appearances per character
+model CharacterForm {
+  id          String   @id @default(cuid())
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  
+  // Form identification
+  name        String   // e.g., "变形前", "变形后", "default", "战斗形态"
+  description String?  // Optional description of this form
+  
+  // Visual attributes (override character defaults)
+  appearance  String   // Physical appearance for this form
+  clothing    String   // Outfit for this form
+  colors      String   // Color palette for this form (JSON)
+  
+  // Form metadata
+  isDefault   Boolean  @default(false) // Default form (backward compatibility)
+  order       Int      @default(0)     // Display order
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  referenceImages CharacterFormReferenceImage[]
+  
+  @@index([characterId])
+  @@unique([characterId, name]) // One form name per character
+}
+
+// Reference images specific to a character form
+model CharacterFormReferenceImage {
+  id           String        @id @default(cuid())
+  characterFormId String
+  characterForm   CharacterForm @relation(fields: [characterFormId], references: [id], onDelete: Cascade)
+  
+  imageUrl     String
+  thumbnailUrl String?
+  imageData    Bytes?
+  imageType    String        @default("sheet") // "portrait", "sheet", "other"
+  isConfirmed  Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  
+  @@index([characterFormId])
 }
 
 // Individual comic panel
@@ -661,6 +711,7 @@ model Panel {
   evidenceNote         String? // Human-readable source note
   shotReason           String? // Why this shot exists in the narrative
   charactersOnScreen   String? // JSON: visible characters list
+  itemsOnScreen        String? // JSON: visible items list
   characterConstraints String? // JSON: includeOnly/exclude lists
   promptConstraints    String? // JSON: positive/negative prompt constraints
   emotion              String? // Character emotional state

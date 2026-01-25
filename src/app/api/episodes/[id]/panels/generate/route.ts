@@ -67,6 +67,16 @@ export async function POST(
                 characters: {
                     include: {
                         referenceImages: referenceImagesQuery(),
+                        forms: {
+                            include: {
+                                referenceImages: true,
+                            },
+                            orderBy: [
+                                { isDefault: "desc" },
+                                { order: "asc" },
+                                { name: "asc" },
+                            ],
+                        },
                     },
                 },
                 series: true,
@@ -153,15 +163,53 @@ export async function POST(
             });
 
             // 2. Resolve Character References (Using URLs for preview speed)
-            const allCharacterRefs = (episode.characters as CharacterWithRef[]).map(c => ({
-                name: c.name,
-                referenceImages: c.referenceImages?.map(img => ({
+            const { parseCharacterForms } = await import("@/lib/characters/forms");
+            const characterForms = parseCharacterForms(panel.characterConstraints);
+
+            const allCharacterRefs = (episode.characters as CharacterWithRef[]).map(c => {
+                // Get character-level reference images
+                const charImages = c.referenceImages?.map(img => ({
                     data: img.imageUrl, // Pass URL
                     type: img.imageType, // 'portrait' | 'sheet'
                     label: `${c.name} - ${img.imageType}`
-                })) || [],
-                isMain: c.isMain
-            }));
+                })) || [];
+
+                // Collect forms data if available (using URLs for preview speed)
+                const formsData: Array<{
+                    name: string;
+                    appearance: string;
+                    clothing: string;
+                    colors: string;
+                    referenceImages: Array<{ data: string; type: string }>;
+                }> = [];
+
+                if (c.forms && c.forms.length > 0) {
+                    for (const form of c.forms) {
+                        const formImages = form.referenceImages?.map(img => ({
+                            data: img.imageUrl, // Pass URL for preview
+                            type: img.imageType || "sheet",
+                        })) || [];
+
+                        // If form has no images, fallback to character-level images
+                        const finalFormImages = formImages.length > 0 ? formImages : charImages;
+
+                        formsData.push({
+                            name: form.name,
+                            appearance: form.appearance,
+                            clothing: form.clothing,
+                            colors: form.colors,
+                            referenceImages: finalFormImages,
+                        });
+                    }
+                }
+
+                return {
+                    name: c.name,
+                    referenceImages: charImages,
+                    isMain: c.isMain,
+                    forms: formsData.length > 0 ? formsData : undefined,
+                };
+            });
 
             // 3. Identify Characters On Screen (Heuristic)
             const combinText = `${panel.action || ""} ${panel.dialogue || ""} ${panel.narration || ""}`;
@@ -246,7 +294,11 @@ export async function POST(
                 }
             }
 
-            // 6. Generate Prompt Context
+            // 6. Parse character constraints (including characterForms)
+            const { parseCharacterConstraints } = await import("@/lib/characters/forms");
+            const parsedCharacterConstraints = parseCharacterConstraints(panel.characterConstraints);
+
+            // 7. Generate Prompt Context
             const result = await preparePanelGenerationContext(
                 panel.action || "",
                 panel.emotion || null,
@@ -263,7 +315,7 @@ export async function POST(
                 panel.narration || null,
                 episode.globalNegativePrompt || null,
                 null, // promptConstraints
-                null, // characterConstraints
+                parsedCharacterConstraints, // characterConstraints (includes characterForms)
                 charactersOnScreen,
                 allCharacterRefs,
                 episode.imageGenModel || (episode.series as any)?.defaultImageModel || "flux-pro-1.1",

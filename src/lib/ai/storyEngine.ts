@@ -150,6 +150,7 @@ export async function parseStory(
   const sceneCount = scenes.length;
   const panelOptions: GeneratePanelsOptions = {
     characters: characters,
+    items: items,
     representationType: options?.representationType,
     narrationPreference: options?.narrationPreference,
     targetDuration: options?.targetDuration,

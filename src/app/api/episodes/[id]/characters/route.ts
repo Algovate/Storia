@@ -133,10 +133,41 @@ export async function POST(
             }
         }
 
-        // Fetch updated character
+        // Create default form for the new character
+        try {
+            await prisma.characterForm.create({
+                data: {
+                    characterId: character.id,
+                    name: "default",
+                    description: "Default form (migrated from existing character data)",
+                    appearance: character.appearance,
+                    clothing: character.clothing,
+                    colors: character.colors,
+                    isDefault: true,
+                    order: 0,
+                },
+            });
+        } catch (err) {
+            console.error(`[Character Create] Failed to create default form:`, err);
+            // Don't fail the whole request if form creation fails
+        }
+
+        // Fetch updated character with forms
         const updatedCharacter = await prisma.character.findUnique({
             where: { id: character.id },
-            include: { referenceImages: referenceImagesQuery() },
+            include: {
+                referenceImages: referenceImagesQuery(),
+                forms: {
+                    include: {
+                        referenceImages: true,
+                    },
+                    orderBy: [
+                        { isDefault: "desc" },
+                        { order: "asc" },
+                        { name: "asc" },
+                    ],
+                },
+            },
         });
 
         return successResponse(transformCharacter(updatedCharacter!));

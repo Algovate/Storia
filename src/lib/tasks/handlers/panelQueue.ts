@@ -52,6 +52,16 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
                 characters: {
                     include: {
                         referenceImages: referenceImagesQuery(),
+                        forms: {
+                            include: {
+                                referenceImages: true,
+                            },
+                            orderBy: [
+                                { isDefault: "desc" },
+                                { order: "asc" },
+                                { name: "asc" },
+                            ],
+                        },
                     },
                 },
                 panels: {
@@ -141,35 +151,45 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             }
         }
 
+        // Parse character forms mapping from panel constraints
+        const { parseCharacterForms, buildAllFormsData } = await import("@/lib/characters/forms");
+        const characterForms = parseCharacterForms(panel.characterConstraints);
+
         // Collect all character reference images for multi-character consistency
         // Nano Banana Pro supports up to 5 human reference images
         const allCharacterRefs: CharacterReferenceInput[] = [];
         for (const char of episode.characters) {
+            // Get character-level reference images (for backward compatibility)
             const confirmedImages = char.referenceImages?.filter((img) => img.isConfirmed && img.imageUrl) || [];
+            const imagesData: { data: string; type: string }[] = [];
 
-            if (confirmedImages.length > 0) {
-                const imagesData: { data: string; type: string }[] = [];
-
-                for (const img of confirmedImages) {
-                    const data = await loadImageAsBase64(img.imageUrl);
-                    if (data) {
-                        imagesData.push({
-                            data,
-                            type: img.imageType || "sheet" // Default to sheet if unspecified
-                        });
-                    }
-                }
-
-                if (imagesData.length > 0) {
-                    allCharacterRefs.push({
-                        name: char.name,
-                        referenceImages: imagesData,
-                        isMain: char.isMain,
+            for (const img of confirmedImages) {
+                const data = await loadImageAsBase64(img.imageUrl);
+                if (data) {
+                    imagesData.push({
+                        data,
+                        type: img.imageType || "sheet" // Default to sheet if unspecified
                     });
                 }
             }
+
+            // Build forms data using utility function
+            const formsData = await buildAllFormsData(char, async (url: string) => {
+                const result = await loadImageAsBase64(url);
+                return result || null;
+            });
+
+            // Only add character if it has images (either character-level or form-level)
+            if (imagesData.length > 0 || formsData.length > 0) {
+                allCharacterRefs.push({
+                    name: char.name,
+                    referenceImages: imagesData, // Character-level images (for backward compatibility)
+                    isMain: char.isMain,
+                    forms: formsData.length > 0 ? formsData : undefined,
+                });
+            }
         }
-        console.log(`[panelQueue] Collected ${allCharacterRefs.length} character reference(s) for multi-character consistency`);
+        console.log(`[panelQueue] Collected ${allCharacterRefs.length} character reference(s) for multi-character consistency${characterForms ? ` with ${Object.keys(characterForms).length} form mapping(s)` : ""}`);
 
         // High-fidelity options (can be extended to read from episode settings)
         // For now, enable high-fidelity mode when we have multiple character refs

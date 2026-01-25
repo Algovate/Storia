@@ -154,7 +154,7 @@ export function serializePanelForSave(panel: Panel): Partial<PrismaPanel> {
 
     // Simple string/number/boolean fields
     const simpleFields: Array<keyof Panel> = [
-        "action", "evidenceRefs", "evidenceNote", "shotReason", "charactersOnScreen",
+        "action", "evidenceRefs", "evidenceNote", "shotReason", "charactersOnScreen", "itemsOnScreen",
         "emotion", "dialogue", "narration", "imageUrl", "imagePrompt", "status",
         "errorMessage", "actionSemantic", "audioUrl", "audioPrompt", "videoUrl",
         "aiVideoUrl", "videoDuration", "targetVideoDuration", "cameraMotion",

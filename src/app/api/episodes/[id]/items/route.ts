@@ -1,6 +1,7 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, notFoundResponse, getRouteParams } from "@/lib/api/utils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 // GET /api/episodes/[id]/items - list items under an episode
 export async function GET(
@@ -9,6 +10,11 @@ export async function GET(
 ) {
     try {
         const { id: episodeId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             include: { items: true },
@@ -29,6 +35,11 @@ export async function POST(
 ) {
     try {
         const { id: episodeId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
         const { name, description, category, imageUrl, seriesItemId } = body;
 

@@ -69,6 +69,7 @@ export async function createPanels(
             transitionType: "cut",
             cameraMotion: "static",
             charactersOnScreen: serializeList(panelData.charactersOnScreen),
+            itemsOnScreen: serializeList(panelData.itemsOnScreen),
             characterConstraints: panelData.characterConstraints
                 ? JSON.stringify(panelData.characterConstraints)
                 : null,

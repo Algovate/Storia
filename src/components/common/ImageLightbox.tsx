@@ -40,13 +40,17 @@ export function ImageLightbox({
     // Handle ESC key press
     const handleKeyDown = useCallback((e: KeyboardEvent) => {
         if (e.key === "Escape") {
+            // Respect opening protection period - prevent closure during protection period
+            if (isOpening) {
+                return;
+            }
             onClose();
         } else if (e.key === "ArrowLeft" && onNavigate && images && currentIndex > 0) {
             onNavigate(currentIndex - 1);
         } else if (e.key === "ArrowRight" && onNavigate && images && currentIndex < images.length - 1) {
             onNavigate(currentIndex + 1);
         }
-    }, [onClose, onNavigate, images, currentIndex]);
+    }, [onClose, onNavigate, images, currentIndex, isOpening]);
 
     useEffect(() => {
         if (image) {
@@ -72,6 +76,9 @@ export function ImageLightbox({
                 document.removeEventListener("keydown", handleKeyDown);
                 document.body.style.overflow = "";
             };
+        } else {
+            // Reset opening state when lightbox closes
+            setIsOpening(false);
         }
     }, [image, handleKeyDown]);
 

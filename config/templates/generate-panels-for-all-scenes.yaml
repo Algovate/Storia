@@ -10,6 +10,7 @@ template: |
 
   表现类型：{representationLabel}
   {characterContext}
+  {itemContext}
   {scriptContext}
 
   请以 JSON 格式输出，必须为每个场景包含多个分镜（Panels），格式如下：
@@ -28,6 +29,7 @@ template: |
           },
           "estimatedDuration": 5,
           "charactersOnScreen": ["角色名"],
+          "itemsOnScreen": ["物品名1", "物品名2"],  // 可选，画面中出现的物品
           "dialogue": "对话内容（可选）",
           "narration": "旁白内容（可选）",
           "emotion": "情绪（可选）",
@@ -53,6 +55,7 @@ template: |
   4. 区分对话和旁白：dialogue 和 narration 互斥。
   5. {narrationInstruction}
   6. 确保 `charactersOnScreen` 是【可用角色列表】的子集。
+  6.5. 确保 `itemsOnScreen` 是【可用物品列表】的子集（如果提供了物品列表）。
   7. {quantityInstruction}
   8. **短镜头策略 (Short Cuts)**：由于视频模型限制（Max 10s），**请勿设计长镜头**。对于连续发生的动作，请拆分为多个连续的短镜头（Panels），每个控制在 5-8秒。避免单个分镜承载过多剧情。
   9. **镜头推断 (Camera Inference)**：**必须**为每个分镜推断并填充 `cameraType` 和 `cameraAngle` 字段：

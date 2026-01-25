@@ -152,10 +152,24 @@ export function SocketProvider({
                 console.debug("[SocketProvider] Cleaning up connection");
                 isManuallyDisconnectedRef.current = true;
                 socketRef.current.removeAllListeners();
-                if (episodeIdRef.current) {
-                    socketRef.current.emit(SocketEventType.LEAVE_EPISODE, episodeIdRef.current);
+                
+                // Only emit leave event if socket is connected
+                if (socketRef.current.connected && episodeIdRef.current) {
+                    try {
+                        socketRef.current.emit(SocketEventType.LEAVE_EPISODE, episodeIdRef.current);
+                    } catch (err) {
+                        // Ignore errors during cleanup
+                        console.debug("[SocketProvider] Error emitting leave event during cleanup:", err);
+                    }
                 }
-                socketRef.current.disconnect();
+                
+                // Safely disconnect - socket.io handles disconnecting even if not connected
+                try {
+                    socketRef.current.disconnect();
+                } catch (err) {
+                    // Ignore errors during cleanup (socket might already be closed)
+                    console.debug("[SocketProvider] Error disconnecting during cleanup:", err);
+                }
                 socketRef.current = null;
             }
         };

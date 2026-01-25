@@ -38,6 +38,7 @@ export interface ParsedPanel {
     dialogue?: string;
     narration?: string;
     charactersOnScreen?: string[];
+    itemsOnScreen?: string[];
     characterConstraints?: Record<string, unknown>;
     promptConstraints?: Record<string, unknown>;
     estimatedDuration?: number;

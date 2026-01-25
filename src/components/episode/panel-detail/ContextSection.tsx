@@ -21,6 +21,7 @@ import { parseStringArray } from "./utils";
 import { TraceabilitySection } from "./sections/TraceabilitySection";
 import type { Panel, Character, EpisodeItem, SeriesItem } from "@/types/episode";
 import { getSceneLocationDisplay } from "@/lib/scene/utils";
+import { parseCharacterForms } from "@/lib/characters/forms";
 
 // ---------------------------------------------------------------------------
 // Types - Adapted from ContextSummaryCard
@@ -174,12 +175,48 @@ export function ContextSection({
     const selectedCharNames = parseStringArray(panel.charactersOnScreen);
     const selectedItemIds = panel.items?.map(i => i.id) || [];
 
+    // Parse character forms mapping from characterConstraints
+    const characterForms = useMemo(() => {
+        return parseCharacterForms(panel.characterConstraints) || {};
+    }, [panel.characterConstraints]);
+
     // Handlers
     const handleCharToggle = (charName: string, checked: boolean) => {
         const newNames = checked
             ? [...selectedCharNames, charName]
             : selectedCharNames.filter(name => name !== charName);
         onPanelChange?.("charactersOnScreen", serializeStringArray(newNames.join(", ")));
+    };
+
+    const handleFormChange = (charName: string, formName: string | null) => {
+        const currentConstraints = panel.characterConstraints
+            ? (() => {
+                try {
+                    return JSON.parse(panel.characterConstraints || "{}");
+                } catch {
+                    return {};
+                }
+            })()
+            : {};
+
+        const newCharacterForms = { ...characterForms };
+        if (formName) {
+            newCharacterForms[charName] = formName;
+        } else {
+            delete newCharacterForms[charName];
+        }
+
+        const updatedConstraints = {
+            ...currentConstraints,
+            characterForms: Object.keys(newCharacterForms).length > 0 ? newCharacterForms : undefined,
+        };
+
+        // Remove characterForms if empty
+        if (Object.keys(newCharacterForms).length === 0) {
+            delete updatedConstraints.characterForms;
+        }
+
+        onPanelChange?.("characterConstraints", JSON.stringify(updatedConstraints));
     };
 
     const handleItemToggle = (itemId: string, checked: boolean) => {
@@ -343,34 +380,67 @@ export function ContextSection({
                             </div>
 
                             {editMode ? (
-                                <div className="grid grid-cols-2 gap-2">
-                                    {characters.map(char => (
-                                        <label key={char.id} className="flex items-center gap-2 cursor-pointer p-1.5 rounded hover:bg-muted/50 border border-transparent hover:border-border/40 transition-all">
-                                            <input
-                                                type="checkbox"
-                                                className="w-3.5 h-3.5 rounded border-input"
-                                                checked={selectedCharNames.includes(char.name)}
-                                                onChange={(e) => handleCharToggle(char.name, e.target.checked)}
-                                            />
-                                            <span className="text-xs truncate">{char.name}</span>
-                                        </label>
-                                    ))}
+                                <div className="space-y-2">
+                                    {characters.map(char => {
+                                        const isSelected = selectedCharNames.includes(char.name);
+                                        const hasForms = char.forms && char.forms.length > 0;
+                                        const selectedForm = characterForms[char.name];
+
+                                        return (
+                                            <div key={char.id} className="space-y-1.5">
+                                                <label className="flex items-center gap-2 cursor-pointer p-1.5 rounded hover:bg-muted/50 border border-transparent hover:border-border/40 transition-all">
+                                                    <input
+                                                        type="checkbox"
+                                                        className="w-3.5 h-3.5 rounded border-input"
+                                                        checked={isSelected}
+                                                        onChange={(e) => handleCharToggle(char.name, e.target.checked)}
+                                                    />
+                                                    <span className="text-xs truncate">{char.name}</span>
+                                                </label>
+                                                {isSelected && hasForms && (
+                                                    <div className="ml-6 mt-1">
+                                                        <select
+                                                            value={selectedForm || ""}
+                                                            onChange={(e) => handleFormChange(char.name, e.target.value || null)}
+                                                            className="w-full h-7 rounded-md border border-input bg-background px-2 text-xs focus:ring-2 focus:ring-primary/20"
+                                                        >
+                                                            <option value="">默认形态</option>
+                                                            {char.forms!.map(f => (
+                                                                <option key={f.id} value={f.name}>
+                                                                    {f.name}{f.isDefault ? " (默认)" : ""}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
                                     {characters.length === 0 && <span className="text-xs text-muted-foreground italic pl-1">无可用角色</span>}
                                 </div>
                             ) : (
                                 <div className="flex flex-wrap gap-2 pl-5">
-                                    {matchedCharacters.length > 0 ? matchedCharacters.map((char, i) => (
-                                        <Badge key={i} variant="secondary" className="pl-1 pr-2 py-0.5 h-6 gap-1.5 bg-background border border-border/60">
-                                            <div className="relative w-4 h-4 rounded-full overflow-hidden bg-muted">
-                                                {char.imageUrl ? (
-                                                    <Image src={char.imageUrl} alt={char.name} fill className="object-cover" />
-                                                ) : (
-                                                    <div className="w-full h-full flex items-center justify-center text-[8px]">{char.name[0]}</div>
-                                                )}
-                                            </div>
-                                            <span className="font-normal">{char.name}</span>
-                                        </Badge>
-                                    )) : (
+                                    {matchedCharacters.length > 0 ? matchedCharacters.map((char, i) => {
+                                        const charObj = characters.find(c => c.name === char.name);
+                                        const formName = characterForms[char.name];
+                                        const form = charObj?.forms?.find(f => f.name === formName);
+                                        const displayName = formName && form
+                                            ? `${char.name} (${formName})`
+                                            : char.name;
+
+                                        return (
+                                            <Badge key={i} variant="secondary" className="pl-1 pr-2 py-0.5 h-6 gap-1.5 bg-background border border-border/60">
+                                                <div className="relative w-4 h-4 rounded-full overflow-hidden bg-muted">
+                                                    {char.imageUrl ? (
+                                                        <Image src={char.imageUrl} alt={char.name} fill className="object-cover" />
+                                                    ) : (
+                                                        <div className="w-full h-full flex items-center justify-center text-[8px]">{char.name[0]}</div>
+                                                    )}
+                                                </div>
+                                                <span className="font-normal">{displayName}</span>
+                                            </Badge>
+                                        );
+                                    }) : (
                                         <span className="text-xs text-muted-foreground italic">本镜头无出镜角色</span>
                                     )}
                                 </div>

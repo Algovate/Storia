@@ -70,6 +70,8 @@ export interface AnalyzedPanel {
     narration?: string;
     /** Character names visible in this panel */
     charactersOnScreen?: string[];
+    /** Item names visible in this panel */
+    itemsOnScreen?: string[];
     /** Image generation prompt constraints */
     promptConstraints?: {
         /** Positive prompt additions */

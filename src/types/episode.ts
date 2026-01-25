@@ -281,7 +281,8 @@ export interface Character {
     voiceConfig?: VoiceConfig | null; // JSON parsed VoiceConfig
     seriesCharacterId?: string | null;
     seriesCharacter?: SeriesCharacter | null;
-    referenceImages?: ReferenceImage[];
+    referenceImages?: ReferenceImage[]; // Deprecated: use CharacterForm.referenceImages instead
+    forms?: CharacterForm[]; // Character forms (multiple visual appearances)
     createdAt?: Date;
     updatedAt?: Date;
     lastSyncedAt?: Date | null;
@@ -304,6 +305,34 @@ export interface ReferenceImage {
     imageType: string; // "portrait" | "sheet" | "other"
     isConfirmed: boolean;
     createdAt: Date;  // Added for sorting by creation time
+}
+
+// Character form/variant - supports multiple visual appearances per character
+export interface CharacterForm {
+    id: string;
+    characterId: string;
+    name: string; // e.g., "变形前", "变形后", "default", "战斗形态"
+    description: string | null;
+    appearance: string; // Physical appearance for this form
+    clothing: string; // Outfit for this form
+    colors: string; // Color palette for this form (JSON)
+    isDefault: boolean; // Default form (backward compatibility)
+    order: number; // Display order
+    referenceImages?: CharacterFormReferenceImage[];
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+// Reference images specific to a character form
+export interface CharacterFormReferenceImage {
+    id: string;
+    characterFormId: string;
+    imageUrl: string;
+    thumbnailUrl: string | null;
+    imageData?: Uint8Array | null; // Optional: excluded in queries for performance
+    imageType: string; // "portrait" | "sheet" | "other"
+    isConfirmed: boolean;
+    createdAt: Date;
 }
 
 export interface GenerationHistory {
@@ -459,6 +488,7 @@ export interface Panel {
     evidenceNote?: string | null;
     shotReason?: string | null;
     charactersOnScreen?: string | null;
+    itemsOnScreen?: string | null;
     characterConstraints?: string | null;
     promptConstraints?: string | null;
     emotion: string | null;

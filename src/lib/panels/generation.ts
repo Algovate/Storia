@@ -18,7 +18,37 @@ import { updateEpisodeStatusFromPanels } from "@/lib/panels/utils";
 import { getSceneLocationSetting, getSceneMood } from "@/lib/scene/utils";
 
 // Types
-export type CharacterWithRef = Character & { referenceImages: ReferenceImage[] };
+// ReferenceImage from query (excludes imageData for performance)
+type ReferenceImageFromQuery = {
+    id: string;
+    characterId: string;
+    imageUrl: string;
+    thumbnailUrl: string | null;
+    imageType: string;
+    isConfirmed: boolean;
+    createdAt: Date;
+};
+
+export type CharacterWithRef = Character & { 
+    referenceImages: ReferenceImageFromQuery[];
+    forms?: Array<{
+        id: string;
+        name: string;
+        appearance: string;
+        clothing: string;
+        colors: string;
+        isDefault: boolean;
+        order: number;
+        referenceImages: Array<{
+            id: string;
+            imageUrl: string;
+            thumbnailUrl: string | null;
+            imageType: string;
+            isConfirmed: boolean;
+            createdAt: Date;
+        }>;
+    }>;
+};
 
 // Scene reference image type (matches Prisma SceneReferenceImage model)
 interface SceneRefImage {
@@ -74,10 +104,8 @@ export interface ConsistencyCheckResult {
     continuitySimilarityResult: SimilarityResult | null;
 }
 
-type CharacterConstraints = {
-    includeOnly?: string[];
-    exclude?: string[];
-};
+// Re-export CharacterConstraints from centralized location
+import type { CharacterConstraints } from "@/lib/characters/forms";
 
 type PromptConstraints = {
     positive?: string[];

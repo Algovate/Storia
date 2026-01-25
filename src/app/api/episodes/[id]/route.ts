@@ -270,7 +270,17 @@ export async function GET(
                             orderBy: { createdAt: "desc" },
                             take: 5, // Limit to 5 most recent reference images
                         },
-                        seriesCharacter: true
+                        seriesCharacter: true,
+                        forms: {
+                            include: {
+                                referenceImages: true,
+                            },
+                            orderBy: [
+                                { isDefault: "desc" },
+                                { order: "asc" },
+                                { name: "asc" },
+                            ],
+                        },
                     },
                 },
                 items: {

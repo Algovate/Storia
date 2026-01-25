@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { transformCharacter } from "@/lib/characters/utils";
 import { handleApiError, successResponse, notFoundResponse, getRouteParams } from "@/lib/api/utils";
-import { referenceImagesQuery } from "@/lib/infra/queryBuilders";
+import { referenceImagesQuery, characterQuery } from "@/lib/infra/queryBuilders";
 
 // PATCH /api/episodes/[id]/characters/[charId] - Update character details
 export async function PATCH(
@@ -75,6 +75,16 @@ export async function GET(
             where: { id: charId },
             include: {
                 referenceImages: referenceImagesQuery(),
+                forms: {
+                    include: {
+                        referenceImages: true,
+                    },
+                    orderBy: [
+                        { isDefault: "desc" as const },
+                        { order: "asc" as const },
+                        { name: "asc" as const },
+                    ],
+                },
             },
         });
 

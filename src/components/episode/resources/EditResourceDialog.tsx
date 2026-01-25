@@ -470,6 +470,7 @@ export function EditResourceDialog({
                         <CharacterEditForm
                             character={editChar}
                             onChange={(updates) => setEditChar({ ...editChar, ...updates })}
+                            episodeId={episodeId}
                         />
                     ) : (
                         <>

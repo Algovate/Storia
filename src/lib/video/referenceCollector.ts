@@ -1,4 +1,5 @@
-import type { Panel, Episode, Character, EpisodeLocation, EpisodeItem, Scene, SeriesCharacter, ReferenceImage, Series, SceneReferenceImage } from "@prisma/client";
+import type { Panel, Episode, Character, EpisodeLocation, EpisodeItem, Scene, SeriesCharacter, ReferenceImage, Series, SceneReferenceImage, CharacterForm, CharacterFormReferenceImage } from "@prisma/client";
+import { parseCharacterForms, selectCharacterReferenceImage } from "@/lib/characters/forms";
 
 // Helper type for the deep episode include we need
 export type EpisodeWithRelations = Episode & {
@@ -6,6 +7,9 @@ export type EpisodeWithRelations = Episode & {
     characters: (Character & {
         referenceImages: ReferenceImage[];
         seriesCharacter: SeriesCharacter | null;
+        forms?: (CharacterForm & {
+            referenceImages: CharacterFormReferenceImage[];
+        })[];
     })[];
 };
 
@@ -47,28 +51,33 @@ export function collectPanelReferenceImages(
             textToAnalyze.includes(c.name.toLowerCase())
         );
 
-        // Also include manually constrained character
-        if (panel.characterConstraints) {
+        // Parse character forms mapping from panel constraints
+        const characterForms = parseCharacterForms(panel.characterConstraints);
+        
+        // Handle manually constrained character
+        const constraints = panel.characterConstraints ? (() => {
             try {
-                const constraints = JSON.parse(panel.characterConstraints);
-                const charId = constraints.characterReferenceId;
-                if (charId) {
-                    const constrainedChar = episode.characters.find(c => c.id === charId);
-                    if (constrainedChar && !foundCharacters.find(c => c.id === constrainedChar.id)) {
-                        foundCharacters.unshift(constrainedChar);
-                    }
-                }
-            } catch { }
+                return JSON.parse(panel.characterConstraints);
+            } catch {
+                return null;
+            }
+        })() : null;
+        
+        if (constraints?.characterReferenceId) {
+            const charId = constraints.characterReferenceId;
+            const constrainedChar = episode.characters.find(c => c.id === charId);
+            if (constrainedChar && !foundCharacters.find(c => c.id === constrainedChar.id)) {
+                foundCharacters.unshift(constrainedChar);
+            }
         }
 
         // Dedup
         const uniqueChars = Array.from(new Map(foundCharacters.map(c => [c.id, c])).values());
 
         for (const char of uniqueChars) {
-            const bestImage = char.referenceImages?.find(img => img.isConfirmed && img.imageType === 'portrait')
-                || char.referenceImages?.find(img => img.isConfirmed)
-                || char.referenceImages?.[0];
-            addImage(bestImage?.imageUrl || char.seriesCharacter?.imageUrl);
+            const formName = characterForms?.[char.name];
+            const imageResult = selectCharacterReferenceImage(char, formName);
+            addImage(imageResult.imageUrl || char.seriesCharacter?.imageUrl);
         }
     }
 

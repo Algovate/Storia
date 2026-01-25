@@ -3,7 +3,7 @@ import { getEpisodeId, handleApiError, successResponse } from "@/lib/api/utils";
 import prisma from "@/lib/infra/db";
 import { StoryService } from "@/lib/episode/services/storyService";
 import { convertWizardData } from "@/lib/wizard/typeConversion";
-import type { AnalyzedCharacter, AnalyzedScene } from "@/lib/ai/story/types";
+import type { AnalyzedCharacter, AnalyzedItem, AnalyzedScene } from "@/lib/ai/story/types";
 
 export async function POST(
     request: NextRequest,
@@ -11,7 +11,7 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
-        const { storyText, storySummary, characters, scenes } = await request.json();
+        const { storyText, storySummary, characters, items, scenes } = await request.json();
 
         if (!storyText || typeof storyText !== "string") {
             return successResponse({ error: "故事内容不能为空" }, 400);
@@ -44,6 +44,7 @@ export async function POST(
                     const panels = await import("@/lib/ai/story/panelGeneration").then(m =>
                         m.generatePanelsForScene(scene, {
                             characters: characters as AnalyzedCharacter[],
+                            items: items as AnalyzedItem[] | undefined,
                             storyText: storyText,
                             storySummary: storySummary, // Use generated storySummary if available
                             // Optional: Pass target duration or style preference if available in request

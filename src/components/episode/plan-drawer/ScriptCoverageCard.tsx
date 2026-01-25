@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { Button } from "@/components/ui";
 import {
     AlertCircle,
@@ -187,7 +188,7 @@ export function ScriptCoverageCard({
                                             </div>
                                             <div className="prose prose-sm dark:prose-invert">
                                                 <blockquote className="text-base italic text-muted-foreground border-l-4 border-amber-200 pl-4 py-1 my-0 not-italic quotes-none">
-                                                    "{beat.scriptSegment}"
+                                                    &quot;{beat.scriptSegment}&quot;
                                                 </blockquote>
                                             </div>
                                             <div className="text-sm text-muted-foreground flex flex-col gap-1 pt-2 border-t border-border/50 mt-auto">
@@ -210,7 +211,12 @@ export function ScriptCoverageCard({
                                                             context.prevPanel.imageUrl ? "aspect-video" : "h-80" // Significantly taller for text
                                                         )}>
                                                             {context.prevPanel.imageUrl ? (
-                                                                <img src={context.prevPanel.imageUrl} className="w-full h-full object-cover" />
+                                                                <Image 
+                                                                    src={context.prevPanel.imageUrl} 
+                                                                    alt={`Panel ${context.prevPanel.order}`}
+                                                                    fill
+                                                                    className="object-cover"
+                                                                />
                                                             ) : (
                                                                 <div className="w-full h-full flex flex-col items-start justify-start text-sm leading-relaxed text-muted-foreground p-4 text-left bg-slate-100 dark:bg-slate-900 overflow-y-auto">
                                                                     {context.prevPanel.action || "暂无画面"}

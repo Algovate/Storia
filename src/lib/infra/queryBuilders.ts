@@ -290,10 +290,55 @@ export function panelQuery(options: {
  * Character query with optimized referenceImages
  * @param referenceImagesTake - Number of reference images to include (default: 5)
  */
+/**
+ * CharacterFormReferenceImage select - excludes imageData (binary data)
+ */
+export const characterFormReferenceImageSelect = {
+    id: true,
+    characterFormId: true,
+    imageUrl: true,
+    thumbnailUrl: true,
+    imageType: true,
+    isConfirmed: true,
+    createdAt: true,
+    // Exclude imageData (binary data) - use imageUrl to load from filesystem
+} as const;
+
+/**
+ * CharacterForm query with select and ordering
+ */
+export function characterFormQuery() {
+    return {
+        select: {
+            id: true,
+            characterId: true,
+            name: true,
+            description: true,
+            appearance: true,
+            clothing: true,
+            colors: true,
+            isDefault: true,
+            order: true,
+            createdAt: true,
+            updatedAt: true,
+            referenceImages: {
+                select: characterFormReferenceImageSelect,
+                orderBy: { createdAt: "desc" as const },
+            },
+        },
+        orderBy: [
+            { isDefault: "desc" }, // Default form first
+            { order: "asc" },
+            { name: "asc" },
+        ],
+    };
+}
+
 export function characterQuery(referenceImagesTake: number = 5) {
     return {
         include: {
             referenceImages: referenceImagesQuery(referenceImagesTake),
+            forms: characterFormQuery(),
         },
     } as const;
 }

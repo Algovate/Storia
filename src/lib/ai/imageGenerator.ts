@@ -1032,10 +1032,9 @@ Character specification: ${characterDescription}
 The character must look IDENTICAL to the reference in every aspect.`;
 }
 
-export type CharacterConstraints = {
-    includeOnly?: string[];
-    exclude?: string[];
-};
+// Import CharacterConstraints from centralized location
+import type { CharacterConstraints } from "@/lib/characters/forms";
+export type { CharacterConstraints };
 
 export type PromptConstraints = {
     positive?: string[] | null;
@@ -1049,6 +1048,17 @@ export interface CharacterReferenceInput {
         type: string; // "portrait" | "sheet" | "other"
     }[];
     isMain: boolean;
+    // Character forms data (optional, for form selection)
+    forms?: Array<{
+        name: string;
+        appearance: string;
+        clothing: string;
+        colors: string;
+        referenceImages: {
+            data: string;
+            type: string;
+        }[];
+    }>;
 }
 
 export interface HighFidelityOptions {
@@ -1138,16 +1148,27 @@ export async function assembleGenerationPayload(input: AssemblePayloadInput): Pr
     if (input.charactersOnScreen && input.charactersOnScreen.length > 0 && input.allCharacterRefs) {
         // Modern multi-character API
         const effectiveCamera = input.actionSemantic?.camera || input.cameraType;
+        
+        // Parse character forms mapping from characterConstraints
+        const characterForms = input.characterConstraints?.characterForms || null;
+        
         const selectedRefs = selectCharacterReferenceImages(
             input.allCharacterRefs,
             input.charactersOnScreen,
             effectiveCamera || null,
-            input.dialogue || null
+            input.dialogue || null,
+            characterForms
         );
         images.push(...selectedRefs.images);
 
         if (selectedRefs.promptSuffix) {
             finalPrompt += selectedRefs.promptSuffix;
+        }
+
+        // If character forms are used, update character description with form-specific data
+        if (selectedRefs.characterDescriptions && Object.keys(selectedRefs.characterDescriptions).length > 0) {
+            // Note: This will be used in buildPanelPrompt if we pass it through
+            // For now, we'll handle it in the prompt building phase
         }
     } else if (input.referenceImageData) {
         // Legacy single character API - maintained for CLI compatibility
@@ -1285,19 +1306,63 @@ function calculateCameraPrompt(
     return cameraPrompt;
 }
 
+/**
+ * Helper function to select the appropriate character form based on form mapping
+ */
+function selectCharacterForm(
+    charRef: CharacterReferenceInput,
+    formName: string | undefined
+): {
+    appearance: string;
+    clothing: string;
+    colors: string;
+    referenceImages: Array<{ data: string; type: string }>;
+} | null {
+    // If no forms data or no form specified, use default (character-level data)
+    if (!charRef.forms || charRef.forms.length === 0 || !formName) {
+        return null;
+    }
+
+    // Find the specified form
+    const form = charRef.forms.find(f => f.name === formName);
+    if (form) {
+        return {
+            appearance: form.appearance,
+            clothing: form.clothing,
+            colors: form.colors,
+            referenceImages: form.referenceImages,
+        };
+    }
+
+    // Fallback to default form if specified form not found
+    const defaultForm = charRef.forms.find(f => f.name === "default");
+    return defaultForm ? {
+        appearance: defaultForm.appearance,
+        clothing: defaultForm.clothing,
+        colors: defaultForm.colors,
+        referenceImages: defaultForm.referenceImages,
+    } : null;
+}
+
 // Exported for Dry Run usage
 export function selectCharacterReferenceImages(
     allCharacterRefs: CharacterReferenceInput[] | null | undefined,
     charactersOnScreen: string[] | null | undefined,
     cameraType: string | null | undefined,
-    dialogue: string | null | undefined
-): { images: Array<{ data: string; mimeType: string; label: string }>; promptSuffix: string } {
+    dialogue: string | null | undefined,
+    characterForms?: { [characterName: string]: string } | null
+): { 
+    images: Array<{ data: string; mimeType: string; label: string }>; 
+    promptSuffix: string;
+    characterDescriptions?: { [characterName: string]: { appearance: string; clothing: string; colors: string } };
+} {
     if (!allCharacterRefs || allCharacterRefs.length === 0 || !charactersOnScreen || charactersOnScreen.length === 0) {
         return { images: [], promptSuffix: "" };
     }
 
     const images: Array<{ data: string; mimeType: string; label: string }> = [];
     let promptSuffix = "";
+    const characterDescriptions: { [characterName: string]: { appearance: string; clothing: string; colors: string } } = {};
 
     // Context clues
     const isCloseUp = cameraType?.toLowerCase().includes("close") || cameraType?.toLowerCase().includes("bust");
@@ -1308,17 +1373,33 @@ export function selectCharacterReferenceImages(
         .slice(0, getAIConfig().image_generation.limits.max_character_references);
 
     visibleCharRefs.forEach((charRef, idx) => {
+        // Check if this character has a form specified
+        const formName = characterForms?.[charRef.name];
+        const selectedForm = selectCharacterForm(charRef, formName);
+
+        // Use form-specific data if available, otherwise use character-level data
+        const referenceImages = selectedForm?.referenceImages || charRef.referenceImages;
+        
+        // Store character description for prompt building
+        if (selectedForm) {
+            characterDescriptions[charRef.name] = {
+                appearance: selectedForm.appearance,
+                clothing: selectedForm.clothing,
+                colors: selectedForm.colors,
+            };
+        }
+
         // Select the best image from the array
-        let selectedImage = charRef.referenceImages.find(img => img.type === preferredType);
+        let selectedImage = referenceImages.find(img => img.type === preferredType);
 
         // Fallback: If preferred not found, use "sheet"
         if (!selectedImage) {
-            selectedImage = charRef.referenceImages.find(img => img.type === "sheet");
+            selectedImage = referenceImages.find(img => img.type === "sheet");
         }
 
         // Fallback: Use ANY image
-        if (!selectedImage && charRef.referenceImages.length > 0) {
-            selectedImage = charRef.referenceImages[0];
+        if (!selectedImage && referenceImages.length > 0) {
+            selectedImage = referenceImages[0];
         }
 
         if (selectedImage) {
@@ -1333,12 +1414,18 @@ export function selectCharacterReferenceImages(
     if (visibleCharRefs.length > 0) {
         promptSuffix += `\n\n[CHARACTER REFERENCE IMAGES]: `;
         visibleCharRefs.forEach((charRef, idx) => {
-            promptSuffix += `\n - Reference Image ${idx + 1}: "${charRef.name}" - Use this as the definitive visual reference for ${charRef.name}'s appearance, outfit, and features.`;
+            const formName = characterForms?.[charRef.name];
+            const formLabel = formName ? ` (${formName} form)` : "";
+            promptSuffix += `\n - Reference Image ${idx + 1}: "${charRef.name}${formLabel}" - Use this as the definitive visual reference for ${charRef.name}'s appearance, outfit, and features.`;
         });
         promptSuffix += `\n\nIMPORTANT: Each character MUST look identical to their respective reference image. Maintain strict visual consistency.`;
     }
 
-    return { images, promptSuffix };
+    return { 
+        images, 
+        promptSuffix,
+        characterDescriptions: Object.keys(characterDescriptions).length > 0 ? characterDescriptions : undefined
+    };
 }
 // Exported for Dry Run usage
 export async function buildPanelPrompt(

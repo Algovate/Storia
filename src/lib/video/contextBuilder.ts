@@ -69,7 +69,17 @@ export async function prepareVideoGenerationContext(
             characters: {
                 include: {
                     referenceImages: true,
-                    seriesCharacter: true
+                    seriesCharacter: true,
+                    forms: {
+                        include: {
+                            referenceImages: true
+                        },
+                        orderBy: [
+                            { isDefault: "desc" },
+                            { order: "asc" },
+                            { name: "asc" }
+                        ]
+                    }
                 }
             },
             series: {
@@ -111,16 +121,16 @@ export async function prepareVideoGenerationContext(
     // Resolve character consistency reference
     let characterReferenceUrl: string | undefined;
     try {
+        const { parseCharacterConstraints, selectCharacterReferenceImage } = await import("@/lib/characters/forms");
         if (panel.characterConstraints) {
-            const constraints = JSON.parse(panel.characterConstraints);
-            const charId = constraints.characterReferenceId;
+            const constraints = parseCharacterConstraints(panel.characterConstraints);
+            const charId = constraints?.characterReferenceId;
             if (charId && episode?.characters) {
                 const character = episode.characters.find(c => c.id === charId);
                 if (character) {
-                    const bestImage = character.referenceImages?.find(img => img.isConfirmed && img.imageType === 'portrait')
-                        || character.referenceImages?.find(img => img.isConfirmed)
-                        || character.referenceImages?.[0];
-                    characterReferenceUrl = bestImage?.imageUrl || character.seriesCharacter?.imageUrl || undefined;
+                    const formName = constraints?.characterForms?.[character.name];
+                    const imageResult = selectCharacterReferenceImage(character, formName);
+                    characterReferenceUrl = imageResult.imageUrl || character.seriesCharacter?.imageUrl || undefined;
                 }
             }
         }
@@ -393,32 +403,31 @@ export async function prepareVideoGenerationContext(
             textToAnalyze.includes(c.name.toLowerCase())
         );
 
-        // Also include manually constrained character if not found in text
-        if (panel.characterConstraints) {
-            try {
-                const constraints = JSON.parse(panel.characterConstraints);
-                const charId = constraints.characterReferenceId;
-                if (charId) {
-                    const constrainedChar = episode.characters.find(c => c.id === charId);
-                    if (constrainedChar && !foundCharacters.find(c => c.id === constrainedChar.id)) {
-                        foundCharacters.unshift(constrainedChar); // Add to front
-                    }
-                }
-            } catch { }
+        // Parse character forms mapping from panel constraints
+        const { parseCharacterConstraints, parseCharacterForms, selectCharacterReferenceImage } = await import("@/lib/characters/forms");
+        const constraints = parseCharacterConstraints(panel.characterConstraints);
+        const characterForms = parseCharacterForms(panel.characterConstraints);
+        
+        // Handle manually constrained character
+        if (constraints?.characterReferenceId) {
+            const charId = constraints.characterReferenceId;
+            const constrainedChar = episode.characters.find(c => c.id === charId);
+            if (constrainedChar && !foundCharacters.find(c => c.id === constrainedChar.id)) {
+                foundCharacters.unshift(constrainedChar); // Add to front
+            }
         }
 
         const uniqueChars = Array.from(new Map(foundCharacters.map(c => [c.id, c])).values());
 
         for (const char of uniqueChars) {
-            const bestImage = char.referenceImages?.find(img => img.isConfirmed && img.imageType === 'portrait')
-                || char.referenceImages?.find(img => img.isConfirmed)
-                || char.referenceImages?.[0];
-            const url = bestImage?.imageUrl || char.seriesCharacter?.imageUrl;
+            const formName = characterForms?.[char.name];
+            const imageResult = selectCharacterReferenceImage(char, formName);
+            const url = imageResult.imageUrl || char.seriesCharacter?.imageUrl;
 
             if (url) {
                 relatedReferenceImages.push({
                     data: url,
-                    label: char.name,
+                    label: imageResult.label || char.name,
                     mimeType: "image/png" // Default, URL handled by UI
                 });
             }
