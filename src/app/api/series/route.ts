@@ -1,4 +1,6 @@
 import { NextRequest } from "next/server";
+
+export const dynamic = "force-dynamic";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse } from "@/lib/api/utils";
 import { createSeriesSchema } from "@/lib/schemas/seriesSchemas";

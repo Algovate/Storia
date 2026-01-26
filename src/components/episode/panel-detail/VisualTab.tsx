@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui";
 import { ArtifactHistoryButton } from "@/components/artifacts";
 import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
 
-import { ScriptContextSection } from "./sections/ScriptContextSection";
+import { NarrativeContentSection } from "./sections/NarrativeContentSection";
 
 import { ActionSection } from "./sections/ActionSection";
 import { CinematicSection } from "./sections/CinematicSection";
@@ -49,7 +49,7 @@ export function VisualTab({
 
             {/* 0. Script Context (Scanning) */}
             <div className="px-3 pb-2 shrink-0">
-                <ScriptContextSection panel={panel} />
+                <NarrativeContentSection panel={panel} onPanelChange={onPanelChange} />
             </div>
 
             {/* 1. Main Action Description - Always Visible */}
