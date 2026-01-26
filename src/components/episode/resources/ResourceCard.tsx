@@ -125,7 +125,10 @@ export function ResourceCard<T extends Record<string, any>>({
                             src={resource.thumbnailUrl || resource.imageUrl!}
                             alt={resource.name}
                             fill
-                            className="object-cover"
+                            className={cn(
+                                "object-cover",
+                                resourceType === "character" ? "object-top" : "object-center"
+                            )}
                             sizes="56px"
                         />
                     ) : (
@@ -243,7 +246,11 @@ export function ResourceCard<T extends Record<string, any>>({
                     {/* Full Reference Image (Large) */}
                     {resource.imageUrl && (
                         <div
-                            className="relative w-full aspect-video rounded-xl overflow-hidden bg-muted cursor-zoom-in group/image shadow-sm ring-1 ring-border/50"
+                            className={cn(
+                                "relative w-full rounded-xl overflow-hidden bg-muted cursor-zoom-in group/image shadow-sm ring-1 ring-border/50",
+                                resourceType === "character" ? "aspect-[3/4] max-h-[500px]" :
+                                    resourceType === "item" ? "aspect-square max-h-[500px]" : "aspect-video"
+                            )}
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onImageClick?.();
@@ -253,7 +260,10 @@ export function ResourceCard<T extends Record<string, any>>({
                                 src={resource.imageUrl}
                                 alt={resource.name}
                                 fill
-                                className="object-cover group-hover/image:scale-105 transition-transform duration-700"
+                                className={cn(
+                                    "object-cover group-hover/image:scale-105 transition-transform duration-700",
+                                    resourceType === "character" ? "object-top" : "object-center"
+                                )}
                                 sizes="(max-width: 360px) 100vw, 360px"
                             />
                             <div className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover/image:bg-black/20 transition-all duration-300">
