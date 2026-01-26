@@ -518,6 +518,7 @@ export interface Panel {
     durationLocked?: boolean | null;  // Lock duration to prevent AI overrides
     cameraMotion?: string | null;     // zoom_in | zoom_out | pan_left | pan_right | shake | static
     transitionType?: string | null;   // cut | fade | dissolve | wipe
+    autoLinkEndFrame?: boolean | null; // 是否自动链接下一个分镜的首帧作为尾帧
 
 
     // Sound Design (新增)

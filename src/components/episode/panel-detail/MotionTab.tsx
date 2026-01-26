@@ -116,6 +116,9 @@ export function MotionTab({
                 shotTimelineGridImage={shotTimelineGridImage}
                 onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
                 isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
+                onPanelChange={onPanelUpdate ? (field: string, value: unknown) => {
+                    onPanelUpdate({ [field]: value } as Partial<Panel>);
+                } : undefined}
             />
 
             {/* Shot Timeline Section - Displays multi-shot narrative plan (read-only) */}

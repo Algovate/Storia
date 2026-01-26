@@ -33,7 +33,7 @@ export function matchCharacters(
     characters: Character[]
 ): Character[] {
     if (!characterNames.length || !characters.length) return [];
-    
+
     return characterNames.map(name => {
         // First try exact match
         let match = characters.find(c => c.name === name);
@@ -69,7 +69,7 @@ function hasSoundEffects(soundDesignSpec: string | object | null | undefined): b
     if (typeof soundDesignSpec === "string") {
         const trimmed = soundDesignSpec.trim();
         if (!trimmed) return false;
-        
+
         try {
             const spec = JSON.parse(trimmed) as { soundEffects?: unknown[] };
             return spec && typeof spec === "object" && Array.isArray(spec.soundEffects) && spec.soundEffects.length > 0;
@@ -235,7 +235,7 @@ export function validatePanelForManualApproval(panel: PrismaPanel): string | nul
  */
 export function buildManualApprovalMessage(existingErrorMessage: string | null): string | null {
     const MANUAL_NOTE = "[手动批准]";
-    
+
     if (!existingErrorMessage) {
         return MANUAL_NOTE;
     }
@@ -267,7 +267,7 @@ export async function updateEpisodeStatusFromPanels(episodeId: string): Promise<
     }
 
     const allApproved = panels.every(p => p.status === "APPROVED");
-    const hasGenerating = panels.some(p => 
+    const hasGenerating = panels.some(p =>
         p.status === "GENERATING" || p.status === "CHECKING" || p.status === "PENDING"
     );
     const hasFailed = panels.some(p => p.status === "FAILED" || p.status === "REJECTED");
@@ -327,6 +327,45 @@ export async function resequencePanelOrders(episodeId: string): Promise<void> {
             })
         )
     );
+}
+
+/**
+ * 获取指定分镜的下一个分镜（按 order 排序）
+ */
+export async function getNextPanel(
+    episodeId: string,
+    currentOrder: number
+): Promise<{ id: string; imageUrl: string | null; shotTimelineGridImageUrl: string | null } | null> {
+    return await prisma.panel.findFirst({
+        where: {
+            episodeId,
+            order: { gt: currentOrder }
+        },
+        select: {
+            id: true,
+            imageUrl: true,
+            shotTimelineGridImageUrl: true,
+        },
+        orderBy: { order: 'asc' }
+    });
+}
+
+/**
+ * Resolve the end frame URL for auto-linking (Server-side)
+ * logic: if autoLinkEndFrame is true, fetch next panel and return its grid image (priority) or image url
+ */
+export async function resolveAutoLinkEndFrame(
+    panel: { episodeId: string; order: number; autoLinkEndFrame: boolean | null }
+): Promise<string | null> {
+    if (panel.autoLinkEndFrame === false) {
+        return null;
+    }
+
+    const nextPanel = await getNextPanel(panel.episodeId, panel.order);
+    if (!nextPanel) return null;
+
+    // Priority: shotTimelineGridImageUrl > imageUrl
+    return nextPanel.shotTimelineGridImageUrl || nextPanel.imageUrl;
 }
 
 /**

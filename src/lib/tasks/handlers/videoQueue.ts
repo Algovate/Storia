@@ -162,7 +162,7 @@ async function updatePanelForGeneration(
     // For async generation, duration will be extracted in handleVideoCompletion after download
 
     const redactedSpec = redactShotSpecPrompts(updateSpecStatus(shotSpec, genResult));
-    
+
     // Save to artifact history (for "抽卡" backtracking)
     if (videoUrl) {
         try {
@@ -493,6 +493,13 @@ export async function handleQueuedVideoTask(task: {
         // Cross-panel chain removed - no longer use nextPanel as endImage
         const endImageUrl = undefined;
 
+
+        // 获取下一个分镜的首帧（如果启用自动链接）
+        let nextPanelImageUrl: string | null = null;
+        const { resolveAutoLinkEndFrame } = await import("@/lib/panels/utils");
+        nextPanelImageUrl = await resolveAutoLinkEndFrame(panel);
+
+
         const targetDuration = panelInput.videoDuration || 4;
         const maxDuration = capabilities.maxDuration;
         const durationForSegments = targetDuration > maxDuration
@@ -504,7 +511,7 @@ export async function handleQueuedVideoTask(task: {
 
         const keyframes = parsePanelKeyframes(panel.keyframes);
         let keyframeSegments = capabilities.supportsKeyframeConstraint
-            ? buildKeyframeSegments(panelInput.imageUrl || null, keyframes, durationForSegments, endImageUrl ?? null)
+            ? buildKeyframeSegments(panelInput.imageUrl || null, keyframes, durationForSegments, endImageUrl ?? null, nextPanelImageUrl)
             : [];
         const minSegmentDuration = Math.max(0, modelCaps.minDuration ?? capabilities.minDuration ?? 0);
         if (minSegmentDuration > 0 && keyframeSegments.some(segment => segment.durationSec < minSegmentDuration)) {

@@ -748,6 +748,7 @@ model Panel {
   durationLocked        Boolean @default(false) // Lock duration to prevent AI overrides
   cameraMotion          String? // zoom_in | zoom_out | pan_left | pan_right | shake | static
   transitionType        String? // cut | fade | dissolve | wipe
+  autoLinkEndFrame      Boolean @default(true) // 是否自动链接下一个分镜的首帧作为尾帧
 
   // Sound Design (新增)
   soundDesignSpec String? // JSON: SoundDesignSpec { voiceLine?, soundEffects?, bgm? }

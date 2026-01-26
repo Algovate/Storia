@@ -14,6 +14,7 @@ import { parsePanelKeyframes } from "@/lib/panels/keyframes";
 import { canGenerateGrid } from "@/lib/modelCapabilities/gridSupport";
 import { ReferenceFrameCard } from "./ReferenceFrameCard";
 import type { ReferenceFrameData, FrameActionHandlers, FrameLoadingState } from "./types";
+import { Switch } from "@/components/ui";
 
 interface VisualReferenceSectionProps {
     panel: Panel;
@@ -23,19 +24,20 @@ interface VisualReferenceSectionProps {
     onStartFrameChange?: (url: string | null) => void;
     onOpenImageLightbox?: (url: string, title: string) => void;
     shotTimelineGridImage?: string | null;
-    onGenerateShotTimelineGrid?: (options?: { 
-        saveToPanel?: boolean; 
-        regeneratePlan?: boolean 
-    }) => Promise<{ 
-        plan: any; 
-        formattedTimeline: string | null; 
-        gridImage?: { imageData: string; mimeType: string; prompt: string } | null; 
-        gridImageUrl?: string | null; 
-        saved?: boolean; 
-        savedPlan?: boolean; 
-        savedGrid?: boolean 
+    onGenerateShotTimelineGrid?: (options?: {
+        saveToPanel?: boolean;
+        regeneratePlan?: boolean
+    }) => Promise<{
+        plan: any;
+        formattedTimeline: string | null;
+        gridImage?: { imageData: string; mimeType: string; prompt: string } | null;
+        gridImageUrl?: string | null;
+        saved?: boolean;
+        savedPlan?: boolean;
+        savedGrid?: boolean
     }>;
     isGeneratingShotTimelineGrid?: boolean;
+    onPanelChange?: (field: string, value: unknown) => void;
 }
 
 export function VisualReferenceSection({
@@ -47,6 +49,7 @@ export function VisualReferenceSection({
     shotTimelineGridImage,
     onGenerateShotTimelineGrid,
     isGeneratingShotTimelineGrid = false,
+    onPanelChange,
 }: VisualReferenceSectionProps) {
     // Loading states
     const [isUploadingStartFrame, setIsUploadingStartFrame] = useState(false);
@@ -65,10 +68,10 @@ export function VisualReferenceSection({
         try {
             const keyframes = parsePanelKeyframes(panel.keyframes);
             if (keyframes.length === 0) return null;
-            
-            const endFrameCandidate = keyframes.find(kf => kf.timeRatio >= 1.0) 
+
+            const endFrameCandidate = keyframes.find(kf => kf.timeRatio >= 1.0)
                 || keyframes[keyframes.length - 1];
-            
+
             return endFrameCandidate?.imageUrl || null;
         } catch {
             return null;
@@ -78,42 +81,83 @@ export function VisualReferenceSection({
     // Grid image URL (ensure it's string | null, not undefined)
     const gridImageUrl = shotTimelineGridImage || panel.shotTimelineGridImageUrl || null;
 
+    // Linked End Frame Preview State
+    const [linkedEndFrame, setLinkedEndFrame] = useState<{ imageUrl: string | null; isGrid: boolean } | null>(null);
+
+    // Fetch linked end frame if needed
+    useEffect(() => {
+        const fetchLinkedFrame = async () => {
+            if (panel.autoLinkEndFrame === false || endFrameUrl || !supportsEndFrame) {
+                setLinkedEndFrame(null);
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/episodes/${episodeId}/panels/${panel.id}/next`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.nextPanel) {
+                        const url = data.nextPanel.shotTimelineGridImageUrl || data.nextPanel.imageUrl;
+                        const isGrid = !!data.nextPanel.shotTimelineGridImageUrl;
+                        if (url) {
+                            setLinkedEndFrame({ imageUrl: url, isGrid });
+                        } else {
+                            setLinkedEndFrame(null);
+                        }
+                    } else {
+                        setLinkedEndFrame(null);
+                    }
+                }
+            } catch (e) {
+                console.error("Failed to fetch linked end frame", e);
+            }
+        };
+
+        fetchLinkedFrame();
+    }, [panel.autoLinkEndFrame, panel.id, episodeId, endFrameUrl, supportsEndFrame]);
+
     // Build frame data
-    const frames: ReferenceFrameData[] = useMemo(() => [
-        {
-            type: 'start',
-            imageUrl: panel.imageUrl,
-            label: '起始帧',
-            status: panel.imageUrl ? (supportsStartFrame ? 'active' : 'disabled') : 'inactive',
-            isSupported: supportsStartFrame,
-            canUpload: supportsStartFrame && !!onStartFrameChange,
-            canGenerate: supportsStartFrame,
-            canRemove: supportsStartFrame && !!panel.imageUrl && !!onStartFrameChange,
-        },
-        {
-            type: 'end',
-            imageUrl: endFrameUrl,
-            label: '尾帧',
-            status: endFrameUrl ? (supportsEndFrame ? 'active' : 'disabled') : 'inactive',
-            isSupported: supportsEndFrame,
-            canUpload: supportsEndFrame,
-            canGenerate: false, // 尾帧不支持生成，仅支持上传；主要用于与后续分镜链接
-            canRemove: false, // End frame is managed through keyframes
-        },
-        {
-            type: 'grid',
-            imageUrl: gridImageUrl,
-            label: 'Grid',
-            status: gridImageUrl ? 'active' : 'inactive',
-            isSupported: canShowGrid,
-            canUpload: false, // Grid is always generated, never uploaded
-            canGenerate: canShowGrid && !!onGenerateShotTimelineGrid,
-            canRemove: false,
-        },
-    ], [panel.imageUrl, endFrameUrl, gridImageUrl, supportsStartFrame, supportsEndFrame, canShowGrid, onStartFrameChange, onGenerateShotTimelineGrid]);
+    const frames: ReferenceFrameData[] = useMemo(() => {
+        // Logic to determine effective end frame
+        const isAutoLinked = panel.autoLinkEndFrame !== false && !endFrameUrl && !!linkedEndFrame?.imageUrl;
+        const effectiveEndFrameUrl = endFrameUrl || (isAutoLinked ? linkedEndFrame?.imageUrl : null);
+
+        return [
+            {
+                type: 'start',
+                imageUrl: panel.imageUrl,
+                label: '起始帧',
+                status: panel.imageUrl ? (supportsStartFrame ? 'active' : 'disabled') : 'inactive',
+                isSupported: supportsStartFrame,
+                canUpload: supportsStartFrame && !!onStartFrameChange,
+                canGenerate: supportsStartFrame,
+                canRemove: supportsStartFrame && !!panel.imageUrl && !!onStartFrameChange,
+            },
+            {
+                type: 'end',
+                imageUrl: effectiveEndFrameUrl,
+                label: isAutoLinked ? (linkedEndFrame?.isGrid ? '尾帧 (Linked Grid)' : '尾帧 (Linked)') : '尾帧',
+                status: effectiveEndFrameUrl ? (supportsEndFrame ? 'active' : 'disabled') : 'inactive',
+                isSupported: supportsEndFrame,
+                canUpload: supportsEndFrame,
+                canGenerate: false, // 尾帧不支持生成，仅支持上传；主要用于与后续分镜链接
+                canRemove: false, // End frame is managed through keyframes
+            },
+            {
+                type: 'grid',
+                imageUrl: gridImageUrl,
+                label: 'Grid',
+                status: gridImageUrl ? 'active' : 'inactive',
+                isSupported: canShowGrid,
+                canUpload: false, // Grid is always generated, never uploaded
+                canGenerate: canShowGrid && !!onGenerateShotTimelineGrid,
+                canRemove: false,
+            },
+        ]
+    }, [panel.imageUrl, endFrameUrl, gridImageUrl, supportsStartFrame, supportsEndFrame, canShowGrid, onStartFrameChange, onGenerateShotTimelineGrid, linkedEndFrame, panel.autoLinkEndFrame]);
 
     // Check if section has any content
-    const hasContent = useMemo(() => 
+    const hasContent = useMemo(() =>
         frames.some(f => f.imageUrl || f.isSupported),
         [frames]
     );
@@ -130,18 +174,18 @@ export function VisualReferenceSection({
     // Upload handlers
     const handleStartFrameUpload = async (file: File) => {
         if (!onStartFrameChange) return;
-        
+
         setIsUploadingStartFrame(true);
         try {
             const arrayBuffer = await file.arrayBuffer();
             const base64Data = Buffer.from(arrayBuffer).toString("base64");
-            
+
             const response = await fetch(`/api/episodes/${episodeId}/panels/${panel.id}/image`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ 
+                body: JSON.stringify({
                     imageData: base64Data,
-                    mimeType: file.type 
+                    mimeType: file.type
                 }),
             });
 
@@ -269,6 +313,10 @@ export function VisualReferenceSection({
         return { icon: '○', color: 'text-muted-foreground/60' };
     };
 
+
+
+
+
     return (
         <div className="space-y-2">
             {/* Header */}
@@ -284,7 +332,7 @@ export function VisualReferenceSection({
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     )}
                     <span className="text-xs font-semibold">视觉参考</span>
-                    
+
                     {/* Status indicators */}
                     <div className="flex items-center gap-1.5 text-[10px] ml-2">
                         {frames.map((frame, idx) => {
@@ -315,6 +363,27 @@ export function VisualReferenceSection({
                             />
                         ))}
                     </div>
+
+                    {/* Auto Link End Frame Toggle */}
+                    {supportsEndFrame && onPanelChange && (
+                        <div className="mt-2 pt-2 border-t border-border/40">
+                            <div className="flex items-center justify-between">
+                                <span className="text-[10px] text-muted-foreground font-medium">自动链接下一镜</span>
+                                <div className="flex items-center gap-2">
+                                    {endFrameUrl && panel.autoLinkEndFrame !== false && (
+                                        <span className="text-[9px] text-yellow-500/80">已手动覆盖</span>
+                                    )}
+                                    <Switch
+                                        className="scale-75 origin-right"
+                                        checked={panel.autoLinkEndFrame !== false}
+                                        onCheckedChange={(checked) => {
+                                            onPanelChange('autoLinkEndFrame', checked);
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 </div>
             )}
         </div>

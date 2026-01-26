@@ -283,9 +283,17 @@ export async function prepareVideoGenerationContext(
         ? targetDuration
         : snapFunction(selectedModel, targetDuration);
 
+
+    // 获取下一个分镜的首帧（如果启用自动链接）
+    let nextPanelImageUrl: string | null = null;
+    const { resolveAutoLinkEndFrame } = await import("@/lib/panels/utils");
+    // Cast panel to include autoLinkEndFrame since it is in the database schema but might not be in the inferred prisma type from the local context
+    nextPanelImageUrl = await resolveAutoLinkEndFrame(panel);
+
+
     const keyframes = parsePanelKeyframes(panel.keyframes);
     let keyframeSegments = capabilities.supportsKeyframeConstraint
-        ? buildKeyframeSegments(panelInput.imageUrl || null, keyframes, durationForSegments, null)
+        ? buildKeyframeSegments(panelInput.imageUrl || null, keyframes, durationForSegments, null, nextPanelImageUrl)
         : [];
     const minSegmentDuration = Math.max(0, modelCaps.minDuration ?? capabilities.minDuration ?? 0);
     if (minSegmentDuration > 0 && keyframeSegments.some(segment => segment.durationSec < minSegmentDuration)) {
@@ -407,7 +415,7 @@ export async function prepareVideoGenerationContext(
         const { parseCharacterConstraints, parseCharacterForms, selectCharacterReferenceImage } = await import("@/lib/characters/forms");
         const constraints = parseCharacterConstraints(panel.characterConstraints);
         const characterForms = parseCharacterForms(panel.characterConstraints);
-        
+
         // Handle manually constrained character
         if (constraints?.characterReferenceId) {
             const charId = constraints.characterReferenceId;

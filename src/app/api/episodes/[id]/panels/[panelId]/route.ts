@@ -50,6 +50,7 @@ const updatePanelSchema = z.object({
     durationLocked: z.boolean().optional(),
     cameraMotion: z.string().optional().nullable(),
     transitionType: z.string().optional().nullable(),
+    autoLinkEndFrame: z.boolean().optional(),
     // Model overrides (null = use Episode default)
     videoModel: z.preprocess(
         (val) => (val === "" ? null : val),

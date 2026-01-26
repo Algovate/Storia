@@ -72,7 +72,8 @@ export function buildKeyframeSegments(
     startImageUrl: string | null,
     keyframes: PanelKeyframe[],
     durationSec: number,
-    finalEndImageUrl?: string | null
+    finalEndImageUrl?: string | null,
+    nextPanelImageUrl?: string | null
 ): KeyframeSegment[] {
     if (!startImageUrl) return [];
     const totalDuration = Math.max(0, durationSec);
@@ -80,6 +81,10 @@ export function buildKeyframeSegments(
         .filter((frame) => frame.timeRatio > 0 && frame.timeRatio <= 1);
 
     if (normalized.length === 0 || totalDuration === 0) return [];
+
+    // 检查是否有显式尾帧（timeRatio >= 1 的关键帧）
+    const lastKeyframe = normalized.length > 0 ? normalized[normalized.length - 1] : null;
+    const isLastKeyframeEndFrame = lastKeyframe && lastKeyframe.timeRatio >= 0.999;
 
     const segments: KeyframeSegment[] = [];
     let prevRatio = 0;
@@ -101,11 +106,26 @@ export function buildKeyframeSegments(
     const remainingRatio = 1 - prevRatio;
     if (remainingRatio > 0.001) {
         const segmentDuration = Math.max(0.1, remainingRatio * totalDuration);
+        
+        // 确定最后一个段的 endImageUrl
+        // 优先级：1. 显式尾帧（关键帧中 timeRatio >= 1） 2. nextPanelImageUrl 3. finalEndImageUrl
+        let endImageUrl: string | undefined;
+        if (isLastKeyframeEndFrame && lastKeyframe) {
+            // 使用显式尾帧
+            endImageUrl = lastKeyframe.imageUrl;
+        } else if (nextPanelImageUrl) {
+            // 使用下一个分镜的首帧
+            endImageUrl = nextPanelImageUrl;
+        } else {
+            // 使用 finalEndImageUrl（向后兼容）
+            endImageUrl = finalEndImageUrl || undefined;
+        }
+
         segments.push({
             startRatio: prevRatio,
             endRatio: 1,
             startImageUrl: prevImageUrl,
-            endImageUrl: finalEndImageUrl || undefined,
+            endImageUrl,
             durationSec: Number(segmentDuration.toFixed(2)),
         });
     }
