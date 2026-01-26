@@ -1,6 +1,8 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useCallback, useState } from "react";
 import { useToast } from "@/components/ui";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
+import { useSyncFromInitial } from "@/hooks/useSyncFromInitial";
+import { scenesEqual } from "@/lib/episode/resourceEquality";
 import type { Scene } from "@/types/episode";
 import { apiPatch, apiPost } from "@/lib/utils/apiClient";
 
@@ -11,26 +13,12 @@ interface UseScenesOptions {
     setTaskLastUpdate?: React.Dispatch<React.SetStateAction<number>>;
 }
 
-/**
- * Deep equality check for scenes array
- * Compares scenes by their IDs and key properties to avoid unnecessary updates
- */
-function scenesEqual(a: Scene[], b: Scene[]): boolean {
-    if (a.length !== b.length) return false;
-    return a.every((sceneA, index) => {
-        const sceneB = b[index];
-        if (!sceneB || sceneA.id !== sceneB.id) return false;
-        // Compare key properties that would indicate a meaningful change
-        return (
-            sceneA.description === sceneB.description &&
-            sceneA.mood === sceneB.mood &&
-            sceneA.episodeLocationId === sceneB.episodeLocationId &&
-            sceneA.referenceImage?.imageUrl === sceneB.referenceImage?.imageUrl
-        );
-    });
-}
-
-export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLastUpdate }: UseScenesOptions) {
+export function useScenes({
+    episodeId,
+    initialScenes = [],
+    onUpdate,
+    setTaskLastUpdate,
+}: UseScenesOptions) {
     const toast = useToast();
     const [scenes, setScenes] = useState<Scene[]>(initialScenes);
     const [originalScenes, setOriginalScenes] = useState<Scene[]>(initialScenes);
@@ -39,22 +27,15 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
     const [generatingSceneRef, setGeneratingSceneRef] = useState<string | null>(null);
     const [isBatchSceneGenerating, setIsBatchSceneGenerating] = useState(false);
 
-    // Use shared async task waiter hook with 3 minute timeout for scenes
     const { waitForTask } = useAsyncTaskWaiter({ episodeId, timeoutMs: 180000 });
 
-    // Track previous initialScenes to avoid unnecessary updates
-    const prevInitialScenesRef = useRef<Scene[]>(initialScenes);
-
-    // Sync initialScenes changes to state (e.g., after image generation completes)
-    useEffect(() => {
-        // Only sync when not editing to avoid overwriting user's changes
-        // Also check if scenes actually changed to prevent infinite loops
-        if (!editingScene && initialScenes && !scenesEqual(prevInitialScenesRef.current, initialScenes)) {
-            setScenes(initialScenes);
-            setOriginalScenes(initialScenes);
-            prevInitialScenesRef.current = initialScenes;
-        }
-    }, [initialScenes, editingScene]);
+    const applyScenes = useCallback((value: Scene[]) => {
+        setScenes(value);
+        setOriginalScenes(value);
+    }, []);
+    useSyncFromInitial(initialScenes, scenesEqual, applyScenes, {
+        skip: !!editingScene,
+    });
 
 
     const handleSceneChange = useCallback((sceneId: string, field: string | Partial<Scene>, value?: string | null) => {
