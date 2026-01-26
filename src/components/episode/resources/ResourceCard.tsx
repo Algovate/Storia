@@ -3,7 +3,7 @@ import Image from "next/image";
 import { Button, Badge } from "@/components/ui";
 import {
     Loader2, Check, Wand2, ChevronDown, ChevronUp,
-    Edit2, Eye, Link2, LucideIcon
+    Edit2, Eye, Link2, LucideIcon, Upload
 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import { ArtifactHistoryButton } from "@/components/artifacts/ArtifactHistoryButton";
@@ -184,7 +184,7 @@ export function ResourceCard<T extends Record<string, any>>({
                                 {isUploading ? (
                                     <Loader2 className="h-4 w-4 animate-spin" />
                                 ) : (
-                                    <Edit2 className="h-4 w-4" /> // Using Edit2 as Upload icon alternative if Link2 is confuse, or we should import "Upload"
+                                    <Upload className="h-4 w-4" /> // Changed to Upload icon
                                 )}
                             </Button>
                         </>
