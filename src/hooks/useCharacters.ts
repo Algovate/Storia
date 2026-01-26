@@ -11,24 +11,37 @@ interface UseCharactersOptions {
     setTaskLastUpdate?: React.Dispatch<React.SetStateAction<number>>;
 }
 
+/** Latest reference image (by createdAt), used for equality and thumbnail. */
+function latestRefImage(char: Character): { id: string; imageUrl?: string | null } | null {
+    const imgs = char.referenceImages;
+    if (!imgs?.length) return null;
+    const sorted = [...imgs].sort((x, y) => new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime());
+    const latest = sorted[0];
+    return latest ? { id: latest.id, imageUrl: latest.imageUrl ?? latest.thumbnailUrl } : null;
+}
+
 /**
  * Deep equality check for characters array
- * Compares characters by their IDs and key properties to avoid unnecessary updates
+ * Compares characters by their IDs and key properties to avoid unnecessary updates.
+ * Must include referenceImages (母图) so that new thumbnails trigger a state sync.
  */
 function charactersEqual(a: Character[], b: Character[]): boolean {
     if (a.length !== b.length) return false;
     return a.every((charA, index) => {
         const charB = b[index];
         if (!charB || charA.id !== charB.id) return false;
-        // Compare key properties that would indicate a meaningful change
         const hasConfirmedImageA = charA.referenceImages?.some(img => img.isConfirmed) ?? false;
         const hasConfirmedImageB = charB.referenceImages?.some(img => img.isConfirmed) ?? false;
+        const latestA = latestRefImage(charA);
+        const latestB = latestRefImage(charB);
+        const refImageMatch = (latestA?.id === latestB?.id) && (latestA?.imageUrl === latestB?.imageUrl);
         return (
             charA.name === charB.name &&
             charA.appearance === charB.appearance &&
             charA.clothing === charB.clothing &&
             charA.colors === charB.colors &&
-            hasConfirmedImageA === hasConfirmedImageB
+            hasConfirmedImageA === hasConfirmedImageB &&
+            refImageMatch
         );
     });
 }

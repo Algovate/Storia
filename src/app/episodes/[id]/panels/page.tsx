@@ -891,6 +891,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onUpdateLocation={locations.handleUpdateLocation}
                         onAddItem={items.handleAddItem}
                         onUpdateItem={items.handleUpdateItem}
+                        onRefreshLocations={locations.fetchLocations}
+                        onRefreshItems={items.fetchItems}
                         onDeleteLocation={locations.handleDeleteLocation}
                         onDeleteItem={items.handleDeleteItem}
                         highlightCharacterId={highlightCharacterId}

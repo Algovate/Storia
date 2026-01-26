@@ -33,8 +33,8 @@ export async function analyzeResources(
     const seriesContext = options?.seriesContext;
     const outputOptions = options?.output;
     let includeCharacters = outputOptions?.includeCharacters ?? true;
-    let includeLocations = outputOptions?.includeLocations ?? true;
-    let includeItems = outputOptions?.includeItems ?? true;
+    const includeLocations = outputOptions?.includeLocations ?? true;
+    const includeItems = outputOptions?.includeItems ?? true;
 
     if (!includeCharacters && !includeLocations && !includeItems) {
         includeCharacters = true;
