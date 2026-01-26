@@ -7,7 +7,7 @@
 
 import { useRef } from "react";
 import Image from "next/image";
-import { Upload, Sparkles, RefreshCw, Loader2, Maximize2 } from "lucide-react";
+import { Upload, Sparkles, RefreshCw, Loader2, Maximize2, History } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import type { ReferenceFrameData, FrameActionHandlers, FrameLoadingState } from "./types";
 
@@ -44,6 +44,44 @@ const STATUS_LABELS = {
     disabled: '模型不支持',
 };
 
+// Helper component for History Button
+function FrameHistoryButton({ onClick, className, variant = "inline" }: { onClick: () => void, className?: string, variant?: "overlay" | "inline" }) {
+    if (variant === "overlay") {
+        return (
+            <button
+                onClick={(e) => {
+                    e.stopPropagation();
+                    onClick();
+                }}
+                className={cn(
+                    "absolute top-1.5 right-1.5 p-1 bg-black/40 hover:bg-black/60 backdrop-blur-sm rounded-md opacity-0 group-hover:opacity-100 transition-opacity",
+                    className
+                )}
+                title="历史记录"
+            >
+                <History className="h-3 w-3 text-white/90" />
+            </button>
+        );
+    }
+
+    return (
+        <button
+            onClick={(e) => {
+                e.stopPropagation();
+                onClick();
+            }}
+            className={cn(
+                "px-2.5 py-1 text-[9px] rounded border border-border/60 bg-background/50 hover:bg-muted/50 transition-colors flex items-center gap-1",
+                className
+            )}
+            title="历史记录"
+        >
+            <History className="h-3 w-3" />
+            <span>历史</span>
+        </button>
+    );
+}
+
 export function ReferenceFrameCard({ frame, handlers, loadingState }: ReferenceFrameCardProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const colors = FRAME_COLORS[frame.type];
@@ -54,9 +92,9 @@ export function ReferenceFrameCard({ frame, handlers, loadingState }: ReferenceF
     const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file || !handlers.onUpload) return;
-        
+
         await handlers.onUpload(file);
-        
+
         if (fileInputRef.current) {
             fileInputRef.current.value = "";
         }
@@ -109,6 +147,14 @@ export function ReferenceFrameCard({ frame, handlers, loadingState }: ReferenceF
                                     已禁用
                                 </div>
                             )}
+
+                            {/* History Button Overlay */}
+                            {handlers.onHistory && (
+                                <FrameHistoryButton
+                                    onClick={handlers.onHistory}
+                                    variant="overlay"
+                                />
+                            )}
                         </div>
 
                         {/* Status bar */}
@@ -134,7 +180,7 @@ export function ReferenceFrameCard({ frame, handlers, loadingState }: ReferenceF
                                 onChange={handleFileSelect}
                                 className="hidden"
                             />
-                            
+
                             {frame.canUpload && (
                                 <button
                                     onClick={() => fileInputRef.current?.click()}
@@ -195,7 +241,7 @@ export function ReferenceFrameCard({ frame, handlers, loadingState }: ReferenceF
                                     onChange={handleFileSelect}
                                     className="hidden"
                                 />
-                                
+
                                 {frame.canUpload && (
                                     <button
                                         onClick={() => fileInputRef.current?.click()}
@@ -224,6 +270,13 @@ export function ReferenceFrameCard({ frame, handlers, loadingState }: ReferenceF
                                         )}
                                         <span>生成</span>
                                     </button>
+                                )}
+
+                                {handlers.onHistory && (
+                                    <FrameHistoryButton
+                                        onClick={handlers.onHistory}
+                                        variant="inline"
+                                    />
                                 )}
                             </div>
                         )}

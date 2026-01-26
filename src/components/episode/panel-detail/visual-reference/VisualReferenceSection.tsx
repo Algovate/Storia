@@ -15,6 +15,7 @@ import { canGenerateGrid } from "@/lib/modelCapabilities/gridSupport";
 import { ReferenceFrameCard } from "./ReferenceFrameCard";
 import type { ReferenceFrameData, FrameActionHandlers, FrameLoadingState } from "./types";
 import { Switch } from "@/components/ui";
+import { ArtifactHistoryDialog } from "@/components/artifacts";
 
 interface VisualReferenceSectionProps {
     panel: Panel;
@@ -40,51 +41,15 @@ interface VisualReferenceSectionProps {
     onPanelChange?: (field: string, value: unknown) => void;
 }
 
-export function VisualReferenceSection({
-    panel,
-    episodeId,
-    modelCapabilities,
-    onStartFrameChange,
-    onOpenImageLightbox,
-    shotTimelineGridImage,
-    onGenerateShotTimelineGrid,
-    isGeneratingShotTimelineGrid = false,
-    onPanelChange,
-}: VisualReferenceSectionProps) {
-    // Loading states
-    const [isUploadingStartFrame, setIsUploadingStartFrame] = useState(false);
-    const [isGeneratingStartFrame, setIsGeneratingStartFrame] = useState(false);
-    const [isUploadingEndFrame, setIsUploadingEndFrame] = useState(false);
-    const [isGeneratingEndFrame, setIsGeneratingEndFrame] = useState(false);
-
-    // Extract model capabilities
-    const supportsStartFrame = modelCapabilities?.supportsStartFrame ?? true;
-    const supportsEndFrame = modelCapabilities?.supportsEndFrame ?? true;
-    const canShowGrid = useMemo(() => canGenerateGrid(modelCapabilities), [modelCapabilities]);
-
-    // Find end frame from keyframes
-    const endFrameUrl = useMemo(() => {
-        if (!panel.keyframes) return null;
-        try {
-            const keyframes = parsePanelKeyframes(panel.keyframes);
-            if (keyframes.length === 0) return null;
-
-            const endFrameCandidate = keyframes.find(kf => kf.timeRatio >= 1.0)
-                || keyframes[keyframes.length - 1];
-
-            return endFrameCandidate?.imageUrl || null;
-        } catch {
-            return null;
-        }
-    }, [panel.keyframes]);
-
-    // Grid image URL (ensure it's string | null, not undefined)
-    const gridImageUrl = shotTimelineGridImage || panel.shotTimelineGridImageUrl || null;
-
-    // Linked End Frame Preview State
+// Custom hook for managing linked end frame logic
+function useLinkedEndFrame(
+    panel: Panel,
+    episodeId: string,
+    endFrameUrl: string | null,
+    supportsEndFrame: boolean
+) {
     const [linkedEndFrame, setLinkedEndFrame] = useState<{ imageUrl: string | null; isGrid: boolean } | null>(null);
 
-    // Fetch linked end frame if needed
     useEffect(() => {
         const fetchLinkedFrame = async () => {
             if (panel.autoLinkEndFrame === false || endFrameUrl || !supportsEndFrame) {
@@ -115,6 +80,57 @@ export function VisualReferenceSection({
 
         fetchLinkedFrame();
     }, [panel.autoLinkEndFrame, panel.id, episodeId, endFrameUrl, supportsEndFrame]);
+
+    return linkedEndFrame;
+}
+
+export function VisualReferenceSection({
+    panel,
+    episodeId,
+    modelCapabilities,
+    onStartFrameChange,
+    onOpenImageLightbox,
+    shotTimelineGridImage,
+    onGenerateShotTimelineGrid,
+    isGeneratingShotTimelineGrid = false,
+    onPanelChange,
+}: VisualReferenceSectionProps) {
+    // Loading states
+    const [isUploadingStartFrame, setIsUploadingStartFrame] = useState(false);
+    const [isGeneratingStartFrame, setIsGeneratingStartFrame] = useState(false);
+    const [isUploadingEndFrame, setIsUploadingEndFrame] = useState(false);
+    const [isGeneratingEndFrame, setIsGeneratingEndFrame] = useState(false);
+
+    // History dialog state
+    const [showHistory, setShowHistory] = useState(false);
+    const [historyType, setHistoryType] = useState<"PANEL_IMAGE" | "GRID_IMAGE">("GRID_IMAGE");
+
+    // Extract model capabilities
+    const supportsStartFrame = modelCapabilities?.supportsStartFrame ?? true;
+    const supportsEndFrame = modelCapabilities?.supportsEndFrame ?? true;
+    const canShowGrid = useMemo(() => canGenerateGrid(modelCapabilities), [modelCapabilities]);
+
+    // Find end frame from keyframes
+    const endFrameUrl = useMemo(() => {
+        if (!panel.keyframes) return null;
+        try {
+            const keyframes = parsePanelKeyframes(panel.keyframes);
+            if (keyframes.length === 0) return null;
+
+            const endFrameCandidate = keyframes.find(kf => kf.timeRatio >= 1.0)
+                || keyframes[keyframes.length - 1];
+
+            return endFrameCandidate?.imageUrl || null;
+        } catch {
+            return null;
+        }
+    }, [panel.keyframes]);
+
+    // Grid image URL (ensure it's string | null, not undefined)
+    const gridImageUrl = shotTimelineGridImage || panel.shotTimelineGridImageUrl || null;
+
+    // Use custom hook for linked end frame
+    const linkedEndFrame = useLinkedEndFrame(panel, episodeId, endFrameUrl, supportsEndFrame);
 
     // Build frame data
     const frames: ReferenceFrameData[] = useMemo(() => {
@@ -276,11 +292,19 @@ export function VisualReferenceSection({
             handlers.onUpload = handleStartFrameUpload;
             handlers.onGenerate = handleGenerateStartFrame;
             handlers.onRemove = onStartFrameChange ? () => onStartFrameChange(null) : undefined;
+            handlers.onHistory = () => {
+                setHistoryType("PANEL_IMAGE");
+                setShowHistory(true);
+            };
         } else if (frameType === 'end') {
             handlers.onUpload = handleEndFrameUpload;
             handlers.onGenerate = handleGenerateEndFrame;
         } else if (frameType === 'grid') {
             handlers.onGenerate = handleGenerateGrid;
+            handlers.onHistory = () => {
+                setHistoryType("GRID_IMAGE");
+                setShowHistory(true);
+            };
         }
 
         return handlers;
@@ -384,6 +408,16 @@ export function VisualReferenceSection({
                             </div>
                         </div>
                     )}
+
+                    <ArtifactHistoryDialog
+                        open={showHistory}
+                        onOpenChange={setShowHistory}
+                        resourceType="panel"
+                        resourceId={panel.id}
+                        artifactType={historyType}
+                        title={`分镜 ${panel.order + 1} ${historyType === "PANEL_IMAGE" ? "首帧" : "Grid"} 历史记录`}
+                        mediaCategory="image"
+                    />
                 </div>
             )}
         </div>

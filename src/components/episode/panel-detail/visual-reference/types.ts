@@ -25,6 +25,7 @@ export interface FrameActionHandlers {
     onGenerate?: () => Promise<void>;
     onRemove?: () => void;
     onPreview?: (url: string, title: string) => void;
+    onHistory?: () => void;
 }
 
 export interface FrameLoadingState {

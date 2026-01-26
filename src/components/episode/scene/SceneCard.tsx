@@ -95,6 +95,7 @@ export function SceneCard({
             resource={resourceData}
             icon={MapPin}
             resourceType="scene"
+            showHistoryButton={true}
             isGenerating={isGeneratingRef}
             isExpanded={isExpanded}
             onGenerate={onGenerateRef}

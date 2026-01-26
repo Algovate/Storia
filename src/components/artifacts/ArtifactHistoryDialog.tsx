@@ -21,6 +21,7 @@ interface ArtifactHistoryDialogProps {
     artifactType?: ImageArtifactType | VideoArtifactType;
     title?: string;
     defaultViewMode?: ViewMode | VideoViewMode;
+    mediaCategory?: "image" | "video" | "all";
 }
 
 export function ArtifactHistoryDialog({
@@ -31,9 +32,10 @@ export function ArtifactHistoryDialog({
     artifactType,
     title,
     defaultViewMode = "grid",
+    mediaCategory = "all",
 }: ArtifactHistoryDialogProps) {
-    const hasImages = hasImageArtifacts(resourceType as ResourceTypeFromMap);
-    const hasVideos = hasVideoArtifacts(resourceType as ResourceTypeFromMap);
+    const hasImages = hasImageArtifacts(resourceType as ResourceTypeFromMap) && (mediaCategory === "all" || mediaCategory === "image");
+    const hasVideos = hasVideoArtifacts(resourceType as ResourceTypeFromMap) && (mediaCategory === "all" || mediaCategory === "video");
 
     // 确定初始标签页
     const initialTab = hasImages ? "images" : hasVideos ? "videos" : "images";
