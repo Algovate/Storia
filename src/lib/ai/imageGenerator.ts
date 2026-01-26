@@ -306,6 +306,211 @@ function buildDryRunInputs(
 }
 
 /**
+ * Build location generation prompt
+ */
+function buildLocationPrompt(
+    name: string,
+    description: string | null | undefined,
+    setting: string | null | undefined,
+    mood: string | null | undefined,
+    style: { positive: string; negative: string } | null,
+    hasReferences: boolean,
+    referenceCount: number
+): string {
+    let prompt = `Create a background/environment illustration for a location.
+
+Location name: ${name}`;
+
+    if (description) prompt += `\nDescription: ${description}`;
+    if (setting) prompt += `\nLocation type/Setting: ${setting}`;
+    if (mood) prompt += `\nMood/Atmosphere: ${mood}`;
+
+    if (hasReferences) {
+        prompt += buildItemStyleReferenceInstructions(true, referenceCount, "location");
+        prompt += `\nExtract and apply: line weight, coloring technique, shading method, texture style, lighting approach.`;
+    }
+
+    if (style) {
+        prompt += `\n\nStyle: ${style.positive}.
+Avoid: ${style.negative}.`;
+    }
+
+    prompt += `
+  
+Requirements:
+- NO characters or people in the image
+- Focus on environment, architecture, and atmosphere
+- Establish the visual tone and lighting for this location
+- Professional quality background art suitable for story panels
+- This location may be reused across multiple scenes, so create a versatile and consistent visual reference
+
+NEGATIVE PROMPT / RESTRICTIONS:
+${hasReferences ? "- DO NOT copy location layout, architecture, or environment content from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference location - only use its artistic style\n" : ""}- ${buildBaseNegativePrompt()}
+- NO signs, NO labels`;
+
+    return prompt;
+}
+
+/**
+ * Build scene generation prompt
+ */
+function buildScenePrompt(
+    description: string,
+    setting: string | null | undefined,
+    mood: string | null | undefined,
+    style: { positive: string; negative: string } | null,
+    hasReferences: boolean,
+    referenceCount: number,
+    aspectRatio?: string
+): string {
+    let prompt = `Create a background/environment illustration for a scene.
+
+Scene description: ${description}`;
+
+    if (setting) prompt += `\nLocation: ${setting}`;
+    if (mood) prompt += `\nMood/Atmosphere: ${mood}`;
+
+    if (hasReferences) {
+        prompt += buildItemStyleReferenceInstructions(true, referenceCount, "scene");
+        prompt += `\nExtract and apply: line weight, coloring technique, shading method, texture style, lighting approach.`;
+    }
+
+    if (style) {
+        prompt += `\n\nStyle: ${style.positive}.
+Avoid: ${style.negative}.`;
+    }
+
+    prompt += `
+  
+Requirements:
+- NO characters or people in the image
+- Focus on environment, architecture, and atmosphere
+- Establish the visual tone and lighting for this scene
+- Professional quality background art suitable for story panels
+
+NEGATIVE PROMPT / RESTRICTIONS:
+${hasReferences ? "- DO NOT copy scene content, composition, or layout from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference scene - only use its artistic style\n" : ""}- ${buildBaseNegativePrompt()}
+- NO signs, NO labels`;
+
+    // Note: The caller might append --ar logic if needed, but usually that's passed to the API separately.
+    // However, the original code for scene generation appended style and ar to prompt string in the returned object, 
+    // but the actual prompt sent to API was the constructed one. 
+    // Wait, in generateSceneImage (line 992 in original file), `finalPrompt` uses a different format if style exists. 
+    // We should standardize this. For now, this builder constructs the prompt used for generation.
+
+    return prompt;
+}
+
+/**
+ * Build item generation prompt
+ */
+function buildItemPrompt(
+    name: string,
+    description: string,
+    category: string,
+    style: { positive: string; negative: string } | null,
+    hasReferences: boolean,
+    referenceCount: number,
+    isReferenceSheet: boolean = false
+): string {
+    const basePrompt = isReferenceSheet
+        ? `Create a professional item reference sheet for a 3D artist.
+Item Name: ${name}
+Category: ${category}
+Description: ${description}`
+        : `Create a high-quality concept art asset of an item/prop.
+Item Name: ${name}
+Category: ${category}
+Description: ${description}`;
+
+    let prompt = basePrompt;
+
+    if (hasReferences) {
+        prompt += buildItemStyleReferenceInstructions(true, referenceCount, "item");
+    }
+
+    if (isReferenceSheet) {
+        prompt += `
+
+Requirements:
+- Three distinct views: Isometric perspective, Front view, and Side/Top view.
+- Neutral, plain background (grey or white) for easy asset extraction.
+- Consistent proportions and details across all views.
+- High-quality concept art style.`;
+    }
+
+    prompt += `
+
+Style: ${style ? style.positive : ""}
+Avoid: ${style ? style.negative : ""}
+
+NEGATIVE PROMPT / RESTRICTIONS:
+${hasReferences ? "- DO NOT include any text, names, or labels from the reference image(s).\n- DO NOT make the item look like the reference item(s).\n" : ""}- ${buildBaseNegativePrompt()}`;
+
+    if (!isReferenceSheet) {
+        prompt += `
+- Focus on the item with a neutral background suitable for asset extraction.`;
+    }
+
+    return prompt;
+}
+
+/**
+ * Build character reference prompt
+ */
+function buildCharacterReferencePrompt(
+    name: string,
+    appearance: string,
+    clothing: string,
+    colors: string,
+    style: { positive: string; negative: string } | null,
+    hasReferences: boolean,
+    referenceCount: number,
+    strength: "light" | "medium" | "strong" = "light",
+    featureExclusion: boolean = true
+): string {
+    let prompt = `Create a character reference sheet.
+Name: ${name}
+Appearance: ${appearance}
+Clothing: ${clothing}
+Colors: ${colors}`;
+
+    if (hasReferences) {
+        prompt += buildStyleReferenceInstructions(
+            true,
+            referenceCount,
+            strength,
+            featureExclusion
+        );
+        prompt += `
+
+Style: ${style?.positive}.
+Avoid: ${style?.negative}.
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- ${buildBaseNegativePrompt(true)}
+- DO NOT include any text, names, or labels from the reference image(s).
+- DO NOT make the character look like the reference character(s).
+- DO NOT copy horns, antlers, wings, tails, or any decorative features from the reference image(s).
+- NO watermarks, NO signature.`;
+    } else {
+        prompt += `
+
+Style: ${style?.positive}.
+Avoid: ${style?.negative}.
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- ${buildBaseNegativePrompt()}`;
+    }
+
+    prompt += `
+
+Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
+
+    return prompt;
+}
+
+/**
  * Get sanitization configuration
  */
 async function getSanitizationConfig(
@@ -367,7 +572,7 @@ async function preSanitizePanelInputs(
     if (!enableLazySanitize && sanitizeEnabled) {
         const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
         debug("[generatePanelImage] Pre-sanitizing inputs (enableLazySanitize = false)");
-        
+
         const [sAction, sCharDesc, sDialogue, sNarration, sGlobalNegative, sConstraints] = await Promise.all([
             sanitizeGenerationText(action, episodeConfig, seriesConfig),
             sanitizeGenerationText(characterDescription, episodeConfig, seriesConfig),
@@ -421,7 +626,7 @@ async function generateWithRetry<T>(
     try {
         const result = await generationFn();
         const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
-        const resultObj = result as { prompt?: string; [key: string]: unknown };
+        const resultObj = result as { prompt?: string;[key: string]: unknown };
         debug(`[${options.action}] Generation successful. Result keys: ${Object.keys(resultObj).join(',')}`);
         await logImageAudit(
             options.episodeId,
@@ -433,7 +638,7 @@ async function generateWithRetry<T>(
         return result;
     } catch (error) {
         const err = error as Error;
-        
+
         // Check for sensitive content error
         if (isSensitiveContentError(err)) {
             // If we already pre-sanitized and still got an error, don't retry
@@ -453,7 +658,7 @@ async function generateWithRetry<T>(
                 debug(`[${options.action}] Retrying with sanitized content`);
                 const retryStartTime = Date.now();
                 const result = await retryFn();
-                const retryResultObj = result as { prompt?: string; [key: string]: unknown };
+                const retryResultObj = result as { prompt?: string;[key: string]: unknown };
                 await logImageAudit(
                     options.episodeId,
                     options.action,
@@ -469,7 +674,7 @@ async function generateWithRetry<T>(
                 throw error; // Throw original error if retry fails
             }
         }
-        
+
         throw error;
     }
 }
@@ -694,7 +899,7 @@ export async function generateReferenceImage(
     episodeId?: string
 ): Promise<ImageGenerationResult> {
     const style = await composeStylePrompt(styleContext);
-    
+
     // Merge improvement note into appearance if provided
     const finalAppearance = improvementNote
         ? `${appearance}。改进要求：${improvementNote}`
@@ -722,43 +927,17 @@ export async function generateReferenceImage(
     const hasReferences = referenceImages && referenceImages.length > 0;
 
     // Build prompt
-    let prompt = `Create a character reference sheet.
-Name: ${characterName}
-Appearance: ${safeAppearance}
-Clothing: ${safeClothing}
-Colors: ${safeColors}`;
-
-    if (hasReferences && referenceImages) {
-        prompt += buildStyleReferenceInstructions(
-            true,
-            referenceImages.length,
-            strength,
-            featureExclusion
-        );
-        prompt += `
-
-Style: ${style.positive}.
-Avoid: ${style.negative}.
-
-NEGATIVE PROMPT / RESTRICTIONS:
-- ${buildBaseNegativePrompt(true)}
-- DO NOT include any text, names, or labels from the reference image(s).
-- DO NOT make the character look like the reference character(s).
-- DO NOT copy horns, antlers, wings, tails, or any decorative features from the reference image(s).
-- NO watermarks, NO signature.`;
-    } else {
-        prompt += `
-
-Style: ${style.positive}.
-Avoid: ${style.negative}.
-
-NEGATIVE PROMPT / RESTRICTIONS:
-- ${buildBaseNegativePrompt()}`;
-    }
-
-    prompt += `
-
-Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
+    const prompt = buildCharacterReferencePrompt(
+        characterName,
+        safeAppearance,
+        safeClothing,
+        safeColors,
+        style,
+        hasReferences || false,
+        referenceImages?.length || 0,
+        strength,
+        featureExclusion
+    );
 
     const targetModel = getTargetModel(imageGenModel);
 
@@ -852,7 +1031,7 @@ export async function generateLocationImage(
     styleReferenceImages?: string[]
 ): Promise<ImageGenerationResult> {
     const style = styleContext ? await composeStylePrompt(styleContext) : null;
-    
+
     // Sanitize inputs in parallel
     const sanitized = await sanitizeTexts([
         { value: locationName, key: "name" },
@@ -870,37 +1049,15 @@ export async function generateLocationImage(
     const referenceImages = prepareStyleReferenceImages(styleReferenceImages);
     const hasReferences = referenceImages && referenceImages.length > 0;
 
-    // Build prompt
-    let prompt = `Create a background/environment illustration for a location.
-
-Location name: ${safeName}`;
-
-    if (safeDescription) prompt += `\nDescription: ${safeDescription}`;
-    if (safeSetting) prompt += `\nLocation type/Setting: ${safeSetting}`;
-    if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
-
-    if (hasReferences && referenceImages) {
-        prompt += buildItemStyleReferenceInstructions(true, referenceImages.length, "location");
-        prompt += `\nExtract and apply: line weight, coloring technique, shading method, texture style, lighting approach.`;
-    }
-
-    if (style) {
-        prompt += `\n\nStyle: ${style.positive}.
-Avoid: ${style.negative}.`;
-    }
-
-    prompt += `
-  
-Requirements:
-- NO characters or people in the image
-- Focus on environment, architecture, and atmosphere
-- Establish the visual tone and lighting for this location
-- Professional quality background art suitable for story panels
-- This location may be reused across multiple scenes, so create a versatile and consistent visual reference
-
-NEGATIVE PROMPT / RESTRICTIONS:
-${hasReferences ? "- DO NOT copy location layout, architecture, or environment content from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference location - only use its artistic style\n" : ""}- ${buildBaseNegativePrompt()}
-- NO signs, NO labels`;
+    const prompt = buildLocationPrompt(
+        safeName,
+        safeDescription,
+        safeSetting,
+        safeMood,
+        style,
+        hasReferences || false,
+        referenceImages?.length || 0
+    );
 
     const targetAspectRatio = aspectRatio || getAIConfig().image_generation.default_aspect_ratio;
     const targetModel = getTargetModel(imageGenModel);
@@ -940,7 +1097,7 @@ export async function generateSceneImage(
     styleReferenceImages?: string[]
 ): Promise<ImageGenerationResult> {
     const style = styleContext ? await composeStylePrompt(styleContext) : null;
-    
+
     // Sanitize inputs in parallel
     const sanitized = await sanitizeTexts([
         { value: description, key: "description" },
@@ -956,35 +1113,14 @@ export async function generateSceneImage(
     const referenceImages = prepareStyleReferenceImages(styleReferenceImages);
     const hasReferences = referenceImages && referenceImages.length > 0;
 
-    // Build prompt
-    let prompt = `Create a background/environment illustration for a scene.
-
-Scene description: ${safeDescription}`;
-
-    if (safeSetting) prompt += `\nLocation: ${safeSetting}`;
-    if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
-
-    if (hasReferences && referenceImages) {
-        prompt += buildItemStyleReferenceInstructions(true, referenceImages.length, "scene");
-        prompt += `\nExtract and apply: line weight, coloring technique, shading method, texture style, lighting approach.`;
-    }
-
-    if (style) {
-        prompt += `\n\nStyle: ${style.positive}.
-Avoid: ${style.negative}.`;
-    }
-
-    prompt += `
-  
-Requirements:
-- NO characters or people in the image
-- Focus on environment, architecture, and atmosphere
-- Establish the visual tone and lighting for this scene
-- Professional quality background art suitable for story panels
-
-NEGATIVE PROMPT / RESTRICTIONS:
-${hasReferences ? "- DO NOT copy scene content, composition, or layout from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference scene - only use its artistic style\n" : ""}- ${buildBaseNegativePrompt()}
-- NO signs, NO labels`;
+    const prompt = buildScenePrompt(
+        safeDescription,
+        safeSetting,
+        safeMood,
+        style,
+        hasReferences || false,
+        referenceImages?.length || 0
+    );
 
     const targetAspectRatio = aspectRatio || getAIConfig().image_generation.default_aspect_ratio;
     const targetModel = getTargetModel(imageGenModel);
@@ -1148,10 +1284,10 @@ export async function assembleGenerationPayload(input: AssemblePayloadInput): Pr
     if (input.charactersOnScreen && input.charactersOnScreen.length > 0 && input.allCharacterRefs) {
         // Modern multi-character API
         const effectiveCamera = input.actionSemantic?.camera || input.cameraType;
-        
+
         // Parse character forms mapping from characterConstraints
         const characterForms = input.characterConstraints?.characterForms || null;
-        
+
         const selectedRefs = selectCharacterReferenceImages(
             input.allCharacterRefs,
             input.charactersOnScreen,
@@ -1351,8 +1487,8 @@ export function selectCharacterReferenceImages(
     cameraType: string | null | undefined,
     dialogue: string | null | undefined,
     characterForms?: { [characterName: string]: string } | null
-): { 
-    images: Array<{ data: string; mimeType: string; label: string }>; 
+): {
+    images: Array<{ data: string; mimeType: string; label: string }>;
     promptSuffix: string;
     characterDescriptions?: { [characterName: string]: { appearance: string; clothing: string; colors: string } };
 } {
@@ -1379,7 +1515,7 @@ export function selectCharacterReferenceImages(
 
         // Use form-specific data if available, otherwise use character-level data
         const referenceImages = selectedForm?.referenceImages || charRef.referenceImages;
-        
+
         // Store character description for prompt building
         if (selectedForm) {
             characterDescriptions[charRef.name] = {
@@ -1421,8 +1557,8 @@ export function selectCharacterReferenceImages(
         promptSuffix += `\n\nIMPORTANT: Each character MUST look identical to their respective reference image. Maintain strict visual consistency.`;
     }
 
-    return { 
-        images, 
+    return {
+        images,
         promptSuffix,
         characterDescriptions: Object.keys(characterDescriptions).length > 0 ? characterDescriptions : undefined
     };
@@ -1665,7 +1801,7 @@ export async function generatePanelImage(
                 }
             );
             assembled = await assembleGenerationPayload(payloadInput);
-            
+
             // Apply reference override even if prompt is not overridden (unlikely case but possible)
             if (overrides?.referenceImages) {
                 assembled.referenceImages = overrides.referenceImages;
@@ -1853,7 +1989,7 @@ export async function prepareLocationGenerationContext(
     aspectRatio?: string
 ) {
     const style = styleContext ? await composeStylePrompt(styleContext) : null;
-    
+
     // Sanitize inputs in parallel
     const sanitized = await sanitizeTexts([
         { value: locationName, key: "name" },
@@ -1867,40 +2003,19 @@ export async function prepareLocationGenerationContext(
     const safeSetting = sanitized.setting || setting;
     const safeMood = sanitized.mood || mood;
 
-    let prompt = `Create a background/environment illustration for a location.
-
-Location name: ${safeName}`;
-
-    if (safeDescription) prompt += `\nDescription: ${safeDescription}`;
-    if (safeSetting) prompt += `\nLocation type/Setting: ${safeSetting}`;
-    if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
-
     // Prepare reference images
     const referenceImages = prepareStyleReferenceImages(styleReferenceImages);
     const hasReferences = referenceImages && referenceImages.length > 0;
 
-    if (hasReferences && referenceImages) {
-        prompt += buildItemStyleReferenceInstructions(true, referenceImages.length, "location");
-        prompt += `\nExtract and apply: line weight, coloring technique, shading method, texture style, lighting approach.`;
-    }
-
-    if (style) {
-        prompt += `\n\nStyle: ${style.positive}.
-Avoid: ${style.negative}.`;
-    }
-
-    prompt += `
-  
-Requirements:
-- NO characters or people in the image
-- Focus on environment, architecture, and atmosphere
-- Establish the visual tone and lighting for this location
-- Professional quality background art suitable for story panels
-- This location may be reused across multiple scenes, so create a versatile and consistent visual reference
-
-NEGATIVE PROMPT / RESTRICTIONS:
-${hasReferences ? "- DO NOT copy location layout, architecture, or environment content from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference location - only use its artistic style\n" : ""}- ${buildBaseNegativePrompt()}
-- NO signs, NO labels`;
+    const prompt = buildLocationPrompt(
+        safeName,
+        safeDescription,
+        safeSetting,
+        safeMood,
+        style,
+        hasReferences || false,
+        referenceImages?.length || 0
+    );
 
     const targetAspectRatio = aspectRatio || getAIConfig().image_generation.default_aspect_ratio;
     const targetModel = getTargetModel(imageGenModel);
@@ -1931,7 +2046,7 @@ export async function prepareSceneGenerationContext(
     aspectRatio?: string
 ) {
     const style = styleContext ? await composeStylePrompt(styleContext) : null;
-    
+
     // Sanitize inputs in parallel
     const sanitized = await sanitizeTexts([
         { value: description, key: "description" },
@@ -1942,39 +2057,19 @@ export async function prepareSceneGenerationContext(
     const safeDescription = sanitized.description || description;
     const safeSetting = sanitized.setting || setting;
     const safeMood = sanitized.mood || mood;
-    
-    let prompt = `Create a background/environment illustration for a scene.
-
-Scene description: ${safeDescription}`;
-
-    if (safeSetting) prompt += `\nLocation: ${safeSetting}`;
-    if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
 
     // Prepare reference images
     const referenceImages = prepareStyleReferenceImages(styleReferenceImages);
     const hasReferences = referenceImages && referenceImages.length > 0;
 
-    if (hasReferences && referenceImages) {
-        prompt += buildItemStyleReferenceInstructions(true, referenceImages.length, "scene");
-        prompt += `\nExtract and apply: line weight, coloring technique, shading method, texture style, lighting approach.`;
-    }
-
-    if (style) {
-        prompt += `\n\nStyle: ${style.positive}.
-Avoid: ${style.negative}.`;
-    }
-    
-    prompt += `
-  
-Requirements:
-- NO characters or people in the image
-- Focus on environment, architecture, and atmosphere
-- Establish the visual tone and lighting for this scene
-- Professional quality background art suitable for story panels
-
-NEGATIVE PROMPT / RESTRICTIONS:
-${hasReferences ? "- DO NOT copy scene content, composition, or layout from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference scene - only use its artistic style\n" : ""}- ${buildBaseNegativePrompt()}
-- NO signs, NO labels`;
+    const prompt = buildScenePrompt(
+        safeDescription,
+        safeSetting,
+        safeMood,
+        style,
+        hasReferences || false,
+        referenceImages?.length || 0
+    );
 
     const targetAspectRatio = aspectRatio || getAIConfig().image_generation.default_aspect_ratio;
     const targetModel = getTargetModel(imageGenModel);
@@ -2012,45 +2107,15 @@ export async function prepareItemGenerationContext(
     const hasReferences = referenceImages && referenceImages.length > 0;
     const isReferenceSheet = generationType === "sheet";
 
-    // Build prompt based on type and reference presence
-    const basePrompt = isReferenceSheet
-        ? `Create a professional item reference sheet for a 3D artist.
-Item Name: ${itemName}
-Category: ${category}
-Description: ${safeDescription}`
-        : `Create a high-quality concept art asset of an item/prop.
-Item Name: ${itemName}
-Category: ${category}
-Description: ${safeDescription}`;
-
-    let prompt = basePrompt;
-
-    if (hasReferences && referenceImages) {
-        prompt += buildItemStyleReferenceInstructions(true, referenceImages.length, "item");
-    }
-
-    if (isReferenceSheet) {
-        prompt += `
-
-Requirements:
-- Three distinct views: Isometric perspective, Front view, and Side/Top view.
-- Neutral, plain background (grey or white) for easy asset extraction.
-- Consistent proportions and details across all views.
-- High-quality concept art style.`;
-    }
-
-    prompt += `
-
-Style: ${style.positive}
-Avoid: ${style.negative}
-
-NEGATIVE PROMPT / RESTRICTIONS:
-${hasReferences ? "- DO NOT include any text, names, or labels from the reference image(s).\n- DO NOT make the item look like the reference item(s).\n" : ""}- ${buildBaseNegativePrompt()}`;
-
-    if (!isReferenceSheet) {
-        prompt += `
-- Focus on the item with a neutral background suitable for asset extraction.`;
-    }
+    const prompt = buildItemPrompt(
+        itemName,
+        safeDescription,
+        category,
+        style,
+        hasReferences || false,
+        referenceImages?.length || 0,
+        isReferenceSheet
+    );
 
     const targetModel = getTargetModel(imageGenModel);
     const targetAspectRatio = isReferenceSheet
@@ -2086,7 +2151,7 @@ export async function prepareCharacterGenerationContext(
     improvementNote?: string
 ) {
     const style = await composeStylePrompt(styleContext);
-    
+
     // Merge improvement note into appearance if provided
     const finalAppearance = improvementNote
         ? `${appearance}。改进要求：${improvementNote}`
@@ -2113,39 +2178,17 @@ export async function prepareCharacterGenerationContext(
     const referenceImages = prepareStyleReferenceImages(styleReferenceImages, maxImages);
     const hasReferences = referenceImages && referenceImages.length > 0;
 
-    // Build prompt
-    let prompt = `Create a character reference sheet.
-Name: ${characterName}
-Appearance: ${safeAppearance}
-Clothing: ${safeClothing}
-Colors: ${safeColors}`;
-
-    if (hasReferences && referenceImages) {
-        prompt += buildStyleReferenceInstructions(true, referenceImages.length, strength, featureExclusion);
-        prompt += `
-
-Style: ${style.positive}.
-Avoid: ${style.negative}.
-
-NEGATIVE PROMPT / RESTRICTIONS:
-- ${buildBaseNegativePrompt(true)}
-- DO NOT include any text, names, or labels from the reference image(s).
-- DO NOT make the character look like the reference character(s).
-- DO NOT copy horns, antlers, wings, tails, or any decorative features from the reference image(s).
-- NO watermarks, NO signature.`;
-    } else {
-        prompt += `
-
-Style: ${style.positive}.
-Avoid: ${style.negative}.
-
-NEGATIVE PROMPT / RESTRICTIONS:
-- ${buildBaseNegativePrompt()}`;
-    }
-
-    prompt += `
-
-Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
+    const prompt = buildCharacterReferencePrompt(
+        characterName,
+        safeAppearance,
+        safeClothing,
+        safeColors,
+        style,
+        hasReferences || false,
+        referenceImages?.length || 0,
+        strength,
+        featureExclusion
+    );
 
     const targetModel = getTargetModel(imageGenModel);
     const finalReferenceImages = referenceImages || [];
@@ -2329,44 +2372,16 @@ export async function generateItemImage(
 
     // Build prompt based on type and reference presence
     const isReferenceSheet = options?.asReferenceSheet;
-    const basePrompt = isReferenceSheet
-        ? `Create a professional item reference sheet for a 3D artist.
-Item Name: ${itemName}
-Category: ${category}
-Description: ${safeDescription}`
-        : `Create a high-quality concept art asset of an item/prop.
-Item Name: ${itemName}
-Category: ${category}
-Description: ${safeDescription}`;
 
-    let prompt = basePrompt;
-
-    if (hasReferences && referenceImages) {
-        prompt += buildItemStyleReferenceInstructions(true, referenceImages.length, "item");
-    }
-
-    if (isReferenceSheet) {
-        prompt += `
-
-Requirements:
-- Three distinct views: Isometric perspective, Front view, and Side/Top view.
-- Neutral, plain background (grey or white) for easy asset extraction.
-- Consistent proportions and details across all views.
-- High-quality concept art style.`;
-    }
-
-    prompt += `
-
-Style: ${style.positive}
-Avoid: ${style.negative}
-
-NEGATIVE PROMPT / RESTRICTIONS:
-${hasReferences ? "- DO NOT include any text, names, or labels from the reference image(s).\n- DO NOT make the item look like the reference item(s).\n" : ""}- ${buildBaseNegativePrompt()}`;
-
-    if (!isReferenceSheet) {
-        prompt += `
-- Focus on the item with a neutral background suitable for asset extraction.`;
-    }
+    const prompt = buildItemPrompt(
+        itemName,
+        safeDescription,
+        category,
+        style,
+        hasReferences || false,
+        referenceImages?.length || 0,
+        isReferenceSheet
+    );
 
     const targetModel = getTargetModel(imageGenModel);
     const aspectRatio = isReferenceSheet
