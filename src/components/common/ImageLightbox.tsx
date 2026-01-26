@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useCallback, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Image from "next/image";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -36,26 +36,14 @@ export function ImageLightbox({
 }: ImageLightboxProps) {
     // Opening protection period to prevent immediate closure from event bubbling
     const [isOpening, setIsOpening] = useState(true);
-
-    // Handle ESC key press
-    const handleKeyDown = useCallback((e: KeyboardEvent) => {
-        if (e.key === "Escape") {
-            // Respect opening protection period - prevent closure during protection period
-            if (isOpening) {
-                return;
-            }
-            onClose();
-        } else if (e.key === "ArrowLeft" && onNavigate && images && currentIndex > 0) {
-            onNavigate(currentIndex - 1);
-        } else if (e.key === "ArrowRight" && onNavigate && images && currentIndex < images.length - 1) {
-            onNavigate(currentIndex + 1);
-        }
-    }, [onClose, onNavigate, images, currentIndex, isOpening]);
+    // Use ref to track isOpening without causing dependency cycles
+    const isOpeningRef = useRef(true);
 
     useEffect(() => {
         if (image) {
             // Set opening protection period - using RAF + timeout for reliable protection
             setIsOpening(true);
+            isOpeningRef.current = true;
             let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
             // Wait for DOM to be fully rendered before allowing close
@@ -64,9 +52,25 @@ export function ImageLightbox({
                     // Double RAF to ensure rendering is complete
                     timeoutId = setTimeout(() => {
                         setIsOpening(false);
-                    }, 1500); // 1.5s protection period to prevent accidental closure
+                        isOpeningRef.current = false;
+                    }, 300); // 300ms protection period to prevent accidental closure
                 });
             });
+
+            // Handle keyboard events
+            const handleKeyDown = (e: KeyboardEvent) => {
+                if (e.key === "Escape") {
+                    // Respect opening protection period - prevent closure during protection period
+                    if (isOpeningRef.current) {
+                        return;
+                    }
+                    onClose();
+                } else if (e.key === "ArrowLeft" && onNavigate && images && currentIndex > 0) {
+                    onNavigate(currentIndex - 1);
+                } else if (e.key === "ArrowRight" && onNavigate && images && currentIndex < images.length - 1) {
+                    onNavigate(currentIndex + 1);
+                }
+            };
 
             document.addEventListener("keydown", handleKeyDown);
             // Prevent body scroll when lightbox is open
@@ -79,8 +83,9 @@ export function ImageLightbox({
         } else {
             // Reset opening state when lightbox closes
             setIsOpening(false);
+            isOpeningRef.current = false;
         }
-    }, [image, handleKeyDown]);
+    }, [image, onClose, onNavigate, images, currentIndex]);
 
     if (!image) {
         return null;
