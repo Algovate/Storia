@@ -116,23 +116,31 @@ export function ResourceLibraryDialog({
 
         if (selectedItem.type === "episode-character") {
             const fresh = characters.characters.find(c => c.id === selectedItem.id);
-            // We use JSON stringify to check for deep changes to avoid unnecessary re-renders
-            // capturing things like image URL updates
-            if (fresh && JSON.stringify(fresh) !== JSON.stringify(selectedItem)) {
-                setSelectedItem({ ...fresh, type: "episode-character" });
+            if (fresh) {
+                const freshWithState = { ...fresh, type: "episode-character" };
+                if (JSON.stringify(freshWithState) !== JSON.stringify(selectedItem)) {
+                    setSelectedItem(freshWithState as InspectableItem);
+                }
             }
         } else if (selectedItem.type === "episode-item") {
             const fresh = items.find(i => i.id === selectedItem.id);
-            if (fresh && JSON.stringify(fresh) !== JSON.stringify(selectedItem)) {
-                setSelectedItem({ ...fresh, type: "episode-item" });
+            if (fresh) {
+                const freshWithState = { ...fresh, type: "episode-item" };
+                if (JSON.stringify(freshWithState) !== JSON.stringify(selectedItem)) {
+                    setSelectedItem(freshWithState as InspectableItem);
+                }
             }
         } else if (selectedItem.type === "episode-location") {
             const fresh = locations.find(l => l.id === selectedItem.id);
-            if (fresh && JSON.stringify(fresh) !== JSON.stringify(selectedItem)) {
-                setSelectedItem({ ...fresh, type: "episode-location" });
+            if (fresh) {
+                const freshWithState = { ...fresh, type: "episode-location" };
+                if (JSON.stringify(freshWithState) !== JSON.stringify(selectedItem)) {
+                    setSelectedItem(freshWithState as InspectableItem);
+                }
             }
         }
     }, [characters.characters, items, locations, selectedItem]);
+
 
     const [editingResource, setEditingResource] = useState<InspectableItem | null>(null);
 

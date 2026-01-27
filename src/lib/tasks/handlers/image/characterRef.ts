@@ -53,7 +53,7 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         include: {
             defaultForm: true
         } as any
-    });
+    }) as any;
 
     if (!character) {
         return await handleResourceNotFound(task.id, "Character", characterId as string, "processCharacterRefTask");
@@ -161,7 +161,7 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
     }
 
     // 8. Create new reference image attached to Default Form
-    const imageType = metadataImageType || "sheet";
+    const imageType = metadataImageType || "three_view";
 
     // Ensure default form exists
     let formId = character.defaultFormId;

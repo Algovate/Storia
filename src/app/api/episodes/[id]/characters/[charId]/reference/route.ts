@@ -235,7 +235,7 @@ export async function POST(
                         !!character.defaultForm.actionPoseImageUrl
                     ),
                     imageGenModel: episode?.series?.imageGenModel || undefined,
-                    imageType: "sheet" // Default to sheet
+                    imageType: "three_view"
                 }),
             },
         });

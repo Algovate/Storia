@@ -126,7 +126,7 @@ export function CharacterReferenceManager({
         setDeletingType(type);
         try {
             const res = await fetch(
-                `/api/episodes/${episodeId}/characters/${characterId}/forms/${formId}/reference-images?type=${type}`,
+                `/api/episodes/${episodeId}/characters/${characterId}/reference?imageId=${type}`,
                 { method: "DELETE" }
             );
 
