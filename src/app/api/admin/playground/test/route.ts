@@ -93,9 +93,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                     const errorMessage = error instanceof Error ? error.message : "Image generation failed";
                     const errorWithDebug = error as Error & { debug?: { provider?: string; request?: Record<string, unknown>; response?: Record<string, unknown> } };
                     return NextResponse.json(
-                        { 
+                        {
                             error: errorMessage,
-                            debug: errorWithDebug.debug, // Include AI provider debug info in error response
+                            debug: {
+                                request: errorWithDebug.debug?.request || params,
+                                response: errorWithDebug.debug?.response
+                            },
                         },
                         { status: 500 }
                     );
@@ -113,7 +116,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                 try {
                     // Build contents array
                     const contents: Array<{ role?: string; parts: Array<{ text: string }> }> = [];
-                    
+
                     // Add user prompt if provided
                     const userText = params.prompt || params.text || "";
                     if (userText) {
@@ -162,9 +165,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                     const errorMessage = error instanceof Error ? error.message : "Text generation failed";
                     const errorWithDebug = error as Error & { debug?: { provider?: string; request?: Record<string, unknown>; response?: Record<string, unknown> } };
                     return NextResponse.json(
-                        { 
+                        {
                             error: errorMessage,
-                            debug: errorWithDebug.debug, // Include AI provider debug info in error response
+                            debug: {
+                                request: errorWithDebug.debug?.request || params,
+                                response: errorWithDebug.debug?.response
+                            },
                         },
                         { status: 500 }
                     );
@@ -240,9 +246,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                     const errorMessage = error instanceof Error ? error.message : "TTS generation failed";
                     const errorWithDebug = error as Error & { debug?: { provider?: string; request?: Record<string, unknown>; response?: Record<string, unknown> } };
                     return NextResponse.json(
-                        { 
+                        {
                             error: errorMessage,
-                            debug: errorWithDebug.debug, // Include AI provider debug info in error response
+                            debug: {
+                                request: errorWithDebug.debug?.request || params,
+                                response: errorWithDebug.debug?.response
+                            },
                         },
                         { status: 500 }
                     );
@@ -273,14 +282,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                         success: true,
                         type: "video",
                         data: result,
+                        debug: {
+                            request: result.debug?.request || params,
+                            response: result.debug?.response || result,
+                            provider: result.debug?.provider,
+                        },
                     });
                 } catch (error: unknown) {
                     const errorMessage = error instanceof Error ? error.message : "Video generation failed";
                     const errorWithDebug = error as Error & { debug?: { provider?: string; request?: Record<string, unknown>; response?: Record<string, unknown> } };
                     return NextResponse.json(
-                        { 
+                        {
                             error: errorMessage,
-                            debug: errorWithDebug.debug, // Include AI provider debug info in error response
+                            debug: {
+                                request: errorWithDebug.debug?.request || params,
+                                response: errorWithDebug.debug?.response
+                            },
                         },
                         { status: 500 }
                     );

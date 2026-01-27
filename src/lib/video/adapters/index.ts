@@ -20,6 +20,11 @@ export interface GenerationResult {
     taskId?: string;
     error?: string;
     metadata?: Record<string, unknown>;
+    debug?: {
+        provider?: string;
+        request?: Record<string, unknown>;
+        response?: Record<string, unknown>;
+    };
 }
 
 /**

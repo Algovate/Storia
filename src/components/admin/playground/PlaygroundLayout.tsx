@@ -40,6 +40,8 @@ export function PlaygroundLayout({
                 models={models}
                 selectedModel={selectedModel}
                 onModelChange={onModelChange}
+                onDebugToggle={debugSheet ? () => debugSheet.onOpenChange(true) : undefined}
+                hasDebugData={!!(debugSheet?.request || debugSheet?.response)}
             />
 
             <div className="flex-1 flex overflow-hidden">

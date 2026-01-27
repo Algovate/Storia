@@ -177,6 +177,21 @@ async function processReferenceImage(
     return null;
 }
 
+// Map model names to upstream model IDs
+const MODEL_MAPPING: Record<string, string> = {
+    'yunwu-sora-2': 'sora-2',
+    'yunwu-sora-2-openai': 'sora-2-all',
+    'yunwu-sora-2-storyboard': 'sora-2',
+    'sora-2-all': 'sora-2-all', // Handle resolved ID
+} as const;
+
+// Models that require multipart upload (OpenAI wrapper)
+const OPENAI_MODELS = new Set(['yunwu-sora-2-openai', 'sora-2-all']);
+
+function getUpstreamModelId(modelName: string): string {
+    return MODEL_MAPPING[modelName] || 'sora-2';
+}
+
 export function createYunwuAdapter(): VideoAdapter {
     return {
         name: ADAPTER_NAME,
@@ -185,15 +200,8 @@ export function createYunwuAdapter(): VideoAdapter {
             try {
                 const { inputs, parameters, vendorParams } = spec;
 
-                // Map model names to upstream model IDs
-                const MODEL_MAPPING: Record<string, string> = {
-                    'yunwu-sora-2': 'sora-2',
-                    'yunwu-sora-2-openai': 'sora-2-all',
-                    'yunwu-sora-2-storyboard': 'sora-2',
-                } as const;
-
-                const modelId = MODEL_MAPPING[parameters.model] || 'sora-2';
-                const isOpenAIModel = parameters.model === 'yunwu-sora-2-openai';
+                const modelId = getUpstreamModelId(parameters.model);
+                const isOpenAIModel = OPENAI_MODELS.has(parameters.model as string);
                 const orientation = aspectRatioToOrientation(parameters.aspectRatio);
 
                 // Common video parameters
@@ -202,29 +210,22 @@ export function createYunwuAdapter(): VideoAdapter {
                 const duration = snapDurationUp(parameters.model, parameters.duration || 5);
                 const style = ((vendorParams as Record<string, unknown>)?.style as string | undefined) || DEFAULT_STYLE;
 
-                // Determine if we should use multipart upload
-                // OpenAI model always uses multipart; others use multipart only for data URIs
+                // Determine upload strategy
                 const hasDataUri = inputs.startImage?.startsWith('data:') || inputs.characterReferenceUrl?.startsWith('data:');
-                const hasImageUrl = !!(inputs.startImage || inputs.characterReferenceUrl);
-                const shouldUseMultipart = hasDataUri || (isOpenAIModel && hasImageUrl);
+                // OpenAI models require multipart; for others, use it only if data URI is present
+                const shouldUseMultipart = hasDataUri || isOpenAIModel;
 
                 if (shouldUseMultipart) {
-                    console.log(`[${ADAPTER_NAME}] Using multipart upload${isOpenAIModel ? ' (yunwu-sora-2-openai requires multipart)' : ' (Data URI detected)'}...`);
+                    console.log(`[${ADAPTER_NAME}] Using multipart upload${isOpenAIModel ? ' (OpenAI Model)' : ' (Data URI)'}...`);
 
-                    // Process reference image with priority: characterReferenceUrl > startImage
-                    // Note: For Sora models, these are reference images (not start frames)
-                    // Images are automatically resized to Sora's standard reference size (1280x720)
                     const imageResult = await processReferenceImage(
                         inputs.characterReferenceUrl || undefined,
                         inputs.startImage || undefined
                     );
 
                     const imageBuffers: { referenceImage?: Buffer } = {};
-                    const imageInfos: ImageInfo[] = [];
-
                     if (imageResult) {
                         imageBuffers.referenceImage = imageResult.buffer;
-                        imageInfos.push(imageResult.info);
                     }
 
                     const params = {
@@ -236,58 +237,10 @@ export function createYunwuAdapter(): VideoAdapter {
                         watermark: false,
                         private: false,
                         style,
+                        // Pass original aspect ratio for clarity, though Client handles it
+                        aspectRatio
                     };
 
-                    // Log video request in verbose mode (before sending)
-                    if (typeof window === 'undefined') {
-                        try {
-                            const { isVerbose } = await import('@/lib/cli/utils/logger');
-                            if (isVerbose()) {
-                                const formDataFields: FormDataField[] = [
-                                    { name: 'model', value: modelId, type: 'text' },
-                                    { name: 'prompt', value: inputs.positivePrompt, type: 'text' },
-                                    { name: 'seconds', value: String(params.duration || 5), type: 'text' },
-                                    { name: 'aspect_ratio', value: params.orientation === 'portrait' ? '9:16' : params.orientation === 'square' ? '1:1' : '16:9', type: 'text' },
-                                    { name: 'size', value: params.size, type: 'text' },
-                                    { name: 'watermark', value: String(params.watermark ?? false), type: 'text' },
-                                    { name: 'private', value: String(params.private ?? false), type: 'text' },
-                                    { name: 'style', value: params.style || DEFAULT_STYLE, type: 'text' },
-                                ];
-
-                                // Add image fields
-                                imageInfos.forEach((img) => {
-                                    formDataFields.push({
-                                        name: img.field,
-                                        value: img.filename || img.field,
-                                        type: 'file',
-                                        fileInfo: {
-                                            filename: img.filename,
-                                            size: img.size,
-                                            mimeType: img.mimeType,
-                                        },
-                                    });
-                                });
-
-                                const requestInfo: VideoRequestInfo = {
-                                    adapter: 'YunwuAdapter',
-                                    model: modelId,
-                                    provider: 'yunwu',
-                                    endpoint: 'https://yunwu.ai/v1/videos',
-                                    prompt: inputs.positivePrompt,
-                                    formData: { fields: formDataFields },
-                                    images: imageInfos.length > 0 ? imageInfos : undefined,
-                                    duration: params.duration,
-                                    size: params.size,
-                                    aspectRatio: params.orientation === 'portrait' ? '9:16' : params.orientation === 'square' ? '1:1' : '16:9',
-                                };
-                                logVideoRequest(requestInfo);
-                            }
-                        } catch {
-                            // Ignore if logger is not available
-                        }
-                    }
-
-                    // Pass as object to match new signature
                     const response = await CLIENT.generateVideoMultipart(params, imageBuffers);
                     if (!response.id) {
                         return {
@@ -295,11 +248,18 @@ export function createYunwuAdapter(): VideoAdapter {
                             error: `Yunwu API (Multipart) failed to return task ID. Status: ${response.status}`
                         };
                     }
-                    return { success: true, taskId: response.id };
+                    return {
+                        success: true,
+                        taskId: response.id,
+                        debug: {
+                            provider: 'yunwu',
+                            request: response.debugContext?.request,
+                            response: response.debugContext?.response
+                        }
+                    };
                 }
 
-                // Standard JSON generation (No Image or URL-based)
-
+                // Standard JSON generation
                 const params = {
                     model: modelId,
                     prompt: inputs.positivePrompt,
@@ -307,48 +267,8 @@ export function createYunwuAdapter(): VideoAdapter {
                     duration,
                     orientation,
                     size,
+                    aspectRatio
                 };
-
-                // Log video request in verbose mode (before sending)
-                if (typeof window === 'undefined') {
-                    try {
-                        const { isVerbose } = await import('@/lib/cli/utils/logger');
-                        if (isVerbose()) {
-                            const imageInfos: ImageInfo[] = [];
-                            if (params.images && params.images.length > 0) {
-                                params.images.forEach((imgUrl) => {
-                                    imageInfos.push({
-                                        field: 'image_url',
-                                        source: imgUrl.length > 100 ? `${imgUrl.substring(0, 100)}...` : imgUrl,
-                                    });
-                                });
-                            }
-
-                            const requestInfo: VideoRequestInfo = {
-                                adapter: 'YunwuAdapter',
-                                model: modelId,
-                                provider: 'yunwu',
-                                endpoint: 'https://yunwu.ai/v1/video/create',
-                                prompt: inputs.positivePrompt,
-                                jsonBody: {
-                                    model: params.model,
-                                    prompt: params.prompt,
-                                    image_url: params.images?.[0],
-                                    duration: params.duration,
-                                    aspect_ratio: params.orientation === 'portrait' ? '9:16' : params.orientation === 'square' ? '1:1' : '16:9',
-                                    size: params.size,
-                                },
-                                images: imageInfos.length > 0 ? imageInfos : undefined,
-                                duration: params.duration,
-                                size: params.size,
-                                aspectRatio: params.orientation === 'portrait' ? '9:16' : params.orientation === 'square' ? '1:1' : '16:9',
-                            };
-                            logVideoRequest(requestInfo);
-                        }
-                    } catch {
-                        // Ignore if logger is not available
-                    }
-                }
 
                 const response = await CLIENT.generateVideo(params);
 
@@ -362,13 +282,20 @@ export function createYunwuAdapter(): VideoAdapter {
                 return {
                     success: true,
                     taskId: response.id,
+                    debug: {
+                        provider: 'yunwu',
+                        request: response.debugContext?.request,
+                        response: response.debugContext?.response
+                    }
                 };
 
             } catch (error) {
                 console.error(`[${ADAPTER_NAME}] Generation Error:`, error);
+                const debugInfo = (error as any).debug;
                 return {
                     success: false,
                     error: error instanceof Error ? error.message : 'Unknown error',
+                    debug: debugInfo
                 };
             }
         },
@@ -424,3 +351,4 @@ export function createYunwuAdapter(): VideoAdapter {
 registerAdapter('yunwu-sora-2', createYunwuAdapter);
 registerAdapter('yunwu-sora-2-openai', createYunwuAdapter);
 registerAdapter('yunwu-sora-2-storyboard', createYunwuAdapter);
+registerAdapter('sora-2-all', createYunwuAdapter);

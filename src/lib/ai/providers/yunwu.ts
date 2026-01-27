@@ -48,12 +48,17 @@ export class YunwuProvider implements AIProvider {
         if (!result.success || !result.taskId) {
             const errorMsg = result.error || "Unknown video generation error";
             logError(`[YunwuProvider] Video generation failed: ${errorMsg}`);
-            throw new Error(errorMsg);
+            const error = new Error(errorMsg);
+            if (result.debug) {
+                (error as any).debug = result.debug;
+            }
+            throw error;
         }
 
         return {
             taskId: result.taskId,
-            mimeType: "video/mp4"
+            mimeType: "video/mp4",
+            debug: result.debug
         };
     }
 }

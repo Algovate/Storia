@@ -29,6 +29,10 @@ export interface YunwuGenerateParams {
 export interface YunwuGenerateResponse {
     id: string; // "sora-2:task_..."
     status: string;
+    debugContext?: {
+        request: Record<string, unknown>;
+        response: Record<string, unknown>;
+    };
 }
 
 export interface YunwuStatusResponse {
@@ -77,99 +81,91 @@ export class YunwuClient {
         };
     }
 
-    async generateVideo(params: YunwuGenerateParams): Promise<YunwuGenerateResponse> {
+    private log(type: string, data: unknown, endpoint: string = API_ENDPOINTS.GENERATE) {
+        try {
+            const logPath = path.join(process.cwd(), 'yunwu_debug_log.json');
+            fs.appendFileSync(logPath, JSON.stringify({
+                timestamp: new Date().toISOString(),
+                type,
+                endpoint,
+                data
+            }, null, 2) + '\n,\n');
+        } catch { }
+    }
 
+    private createDebugError(message: string, provider: string, request: unknown, response: unknown): Error {
+        const error = new Error(message);
+        (error as any).debug = {
+            provider,
+            request,
+            response
+        };
+        return error;
+    }
+
+    async generateVideo(params: YunwuGenerateParams): Promise<YunwuGenerateResponse> {
         // 1. Resolve Model Configuration
         const requestedModel = params.model || 'sora-2';
-        // Allow passing upstream ID directly or mapping to it. 
-        // In a robust system, we might normalize this further.
         const modelConfig = YUNWU_MODELS[requestedModel] || YUNWU_MODELS['sora-2'];
 
         // 2. Build Base Request
-        interface YunwuGenerateRequest {
-            model: string;
-            prompt: string;
-            image_url?: string;
-            duration: number;
-            aspect_ratio: string;
-            size?: string;
-            watermark: boolean;
-            private: boolean;
-        }
-
-        const data: YunwuGenerateRequest = {
+        const data = {
             model: modelConfig.upstreamId,
             prompt: params.prompt,
             image_url: params.images && params.images.length > 0 ? params.images[0] : undefined,
             duration: params.duration || modelConfig.defaultDuration,
             aspect_ratio: params.orientation === 'portrait' ? '9:16' :
                 params.orientation === 'square' ? '1:1' : '16:9',
+            size: "large", // default placeholder
             watermark: false,
             private: true
         };
 
         // 3. Apply Size Strategy
         if (modelConfig.sizeStrategy === 'explicit-resolution') {
-            // Determine resolution based on aspect ratio (using config)
             data.size = getSizeForAspectRatio(data.aspect_ratio);
-            // Override for 1:1 aspect ratio (special case)
             if (data.aspect_ratio === '1:1') data.size = "1024x1024";
         } else {
-            // Default 'large-preset'
             data.size = params.size || "large";
         }
 
-        // LOGGING: Write request and response to debug log
+        // Logging
+        this.log('REQUEST', data);
+
         try {
-            const logPath = path.join(process.cwd(), 'yunwu_debug_log.json');
-
-            // Create a shallow copy for logging to avoid modifying the actual data
-            const logData = { ...data };
-            if (logData.image_url && logData.image_url.length > 200) {
-                logData.image_url = logData.image_url.substring(0, 50) + `...[length: ${logData.image_url.length}]...` + logData.image_url.substring(logData.image_url.length - 20);
-            }
-
-            fs.appendFileSync(logPath, JSON.stringify({
-                timestamp: new Date().toISOString(),
-                type: 'REQUEST',
-                endpoint: API_ENDPOINTS.GENERATE,
-                params: logData
-            }, null, 2) + '\n,\n');
-
             const response = await axios.post(
                 API_ENDPOINTS.GENERATE,
                 data,
                 { headers: this.getHeaders() }
             );
 
-            fs.appendFileSync(logPath, JSON.stringify({
-                timestamp: new Date().toISOString(),
-                type: 'RESPONSE',
-                endpoint: API_ENDPOINTS.GENERATE,
-                status: response.status,
-                data: response.data
-            }, null, 2) + '\n,\n');
+            this.log('RESPONSE', { status: response.status, data: response.data });
 
-            // Response example: { "id": "...", "status": "pending" }
             return {
                 id: response.data.id,
-                status: response.data.status
+                status: response.data.status,
+                debugContext: {
+                    request: data as unknown as Record<string, unknown>,
+                    response: response.data
+                }
             };
         } catch (error: unknown) {
-            try {
-                const logPath = path.join(process.cwd(), 'yunwu_debug_log.json');
-                const err = error as { message?: string; response?: { data: unknown } };
-                fs.appendFileSync(logPath, JSON.stringify({
-                    timestamp: new Date().toISOString(),
-                    type: 'ERROR',
-                    endpoint: API_ENDPOINTS.GENERATE,
-                    error: err.message || String(error),
-                    response: err.response ? err.response.data : null
-                }, null, 2) + '\n,\n');
-            } catch { }
+            let errorResponse = null;
+            if (axios.isAxiosError(error) && error.response) {
+                errorResponse = error.response.data;
+            } else if ((error as any).response?.data) {
+                errorResponse = (error as any).response.data;
+            }
+
+            this.log('ERROR', { message: (error as Error).message, response: errorResponse });
 
             if (axios.isAxiosError(error) && error.response) {
-                throw new Error(`Yunwu Generate API failed: ${error.response.status} ${JSON.stringify(error.response.data)}`);
+                throw this.createDebugError(
+                    `Yunwu Generate API failed: ${error.response.status} ${JSON.stringify(error.response.data)}`,
+                    'yunwu',
+                    data,
+                    error.response.data
+                );
             }
             throw error;
         }
@@ -179,81 +175,82 @@ export class YunwuClient {
         params: YunwuGenerateParams,
         imageBuffers: { referenceImage?: Buffer }
     ): Promise<YunwuGenerateResponse> {
+        // 1. Resolve Model Configuration
+        const requestedModel = params.model || 'sora-2-all';
+        const modelConfig = YUNWU_MODELS[requestedModel] || YUNWU_MODELS['sora-2-all'];
+
+        // 2. Prepare FormData
+        const formData = new FormData();
+        formData.append('model', modelConfig.upstreamId);
+        formData.append('prompt', params.prompt);
+        formData.append('seconds', String(params.duration || modelConfig.defaultDuration));
+
+        const aspectRatio = params.aspectRatio || '16:9';
+        const size = params.size || getSizeForAspectRatio(aspectRatio);
+
+        formData.append('aspect_ratio', aspectRatio);
+        formData.append('size', size);
+        formData.append('watermark', String(params.watermark ?? false));
+        formData.append('private', String(params.private ?? false));
+        formData.append('style', params.style || DEFAULT_STYLE);
+
+        if (imageBuffers.referenceImage) {
+            const blob = new Blob([imageBuffers.referenceImage as unknown as BlobPart], { type: 'image/jpeg' });
+            formData.append('input_reference', blob as unknown as Blob, 'reference_image.jpg');
+        }
+
+        const debugRequest = {
+            model: modelConfig.upstreamId,
+            prompt: params.prompt,
+            seconds: String(params.duration || modelConfig.defaultDuration),
+            aspect_ratio: aspectRatio,
+            size: size,
+            watermark: String(params.watermark ?? false),
+            private: String(params.private ?? false),
+            style: params.style || DEFAULT_STYLE,
+            has_input_reference: !!imageBuffers.referenceImage
+        };
+
         try {
-            // 1. Resolve Model Configuration
-            const requestedModel = params.model || 'sora-2-all';
-            const modelConfig = YUNWU_MODELS[requestedModel] || YUNWU_MODELS['sora-2-all'];
-
-            // 2. Prepare FormData
-            const formData = new FormData();
-            formData.append('model', modelConfig.upstreamId);
-            formData.append('prompt', params.prompt);
-            formData.append('seconds', String(params.duration || modelConfig.defaultDuration));
-
-            // Force aspect_ratio and size if not provided, but respect params if they are.
-            const aspectRatio = params.aspectRatio || '16:9';
-            // Get resolution from config (with aspect ratio fallback)
-            const size = params.size || getSizeForAspectRatio(aspectRatio);
-
-            formData.append('aspect_ratio', aspectRatio);
-            formData.append('size', size);
-
-            // Add watermark, private, style parameters (with defaults)
-            formData.append('watermark', String(params.watermark ?? false));
-            formData.append('private', String(params.private ?? false));
-            formData.append('style', params.style || DEFAULT_STYLE);
-
-            // Sora models only support one reference image (input_reference)
-            // All images (characterReferenceUrl or startImage) are mapped to input_reference
-            if (imageBuffers.referenceImage) {
-                const blob = new Blob([imageBuffers.referenceImage as unknown as BlobPart], { type: 'image/jpeg' });
-                formData.append('input_reference', blob as unknown as Blob, 'reference_image.jpg');
-            }
-
-            // 3. Send Request via Fetch (axios multipart is complex in Node)
             const response = await fetch("https://yunwu.ai/v1/videos", {
                 method: 'POST',
                 headers: {
                     'Authorization': `Bearer ${this.apiKey || process.env.YUNWU_API_KEY}`,
                 },
-                // Use safe cast for body compat
                 body: formData as unknown as BodyInit
             });
 
             if (!response.ok) {
                 const errText = await response.text();
-                throw new Error(`Yunwu Multipart API failed: ${response.status} ${response.statusText} - ${errText}`);
+                let errJson = null;
+                try { errJson = JSON.parse(errText); } catch { }
+
+                throw this.createDebugError(
+                    `Yunwu Multipart API failed: ${response.status} ${response.statusText} - ${errText}`,
+                    'yunwu',
+                    debugRequest,
+                    errJson || { raw: errText, status: response.status }
+                );
             }
 
             const data = await response.json();
-
-            // LOGGING
-            try {
-                const logPath = path.join(process.cwd(), 'yunwu_debug_log.json');
-                fs.appendFileSync(logPath, JSON.stringify({
-                    timestamp: new Date().toISOString(),
-                    type: 'RESPONSE_MULTIPART',
-                    endpoint: "https://yunwu.ai/v1/videos",
-                    data: data
-                }, null, 2) + '\n,\n');
-            } catch { }
+            this.log('RESPONSE_MULTIPART', { endpoint: "https://yunwu.ai/v1/videos", data });
 
             return {
                 id: data.id || data.task_id,
-                status: data.status || 'queued'
+                status: data.status || 'queued',
+                debugContext: {
+                    request: {
+                        ...debugRequest,
+                        has_reference_image: !!imageBuffers.referenceImage
+                    },
+                    response: data
+                }
             };
 
         } catch (error: unknown) {
-            // LOGGING
-            try {
-                const logPath = path.join(process.cwd(), 'yunwu_debug_log.json');
-                const errorMessage = error instanceof Error ? error.message : String(error);
-                fs.appendFileSync(logPath, JSON.stringify({
-                    timestamp: new Date().toISOString(),
-                    type: 'ERROR_MULTIPART',
-                    error: errorMessage
-                }, null, 2) + '\n,\n');
-            } catch { }
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            this.log('ERROR_MULTIPART', { error: errorMessage });
             throw error;
         }
     }
@@ -274,34 +271,24 @@ export class YunwuClient {
             let videoUrl = undefined;
             let errorMessage = undefined;
 
-            if (rawStatus === 'success' || rawStatus === 'succeeded' || rawStatus === 'completed') {
+            if (['success', 'succeeded', 'completed'].includes(rawStatus)) {
                 status = 'success';
                 progress = 100;
-                console.log(`[YunwuClient] checkStatus success response for ${taskId}:`, JSON.stringify(data, null, 2));
 
-                // LOGGING: Write to file to debug video URL extraction
                 try {
                     const logPath = path.join(process.cwd(), 'yunwu_success_log.json');
                     fs.appendFileSync(logPath, JSON.stringify({ taskId, timestamp: new Date(), data }, null, 2) + '\n---\n');
-                } catch (e) { console.error("Failed to write log", e); }
+                } catch { }
 
-                // Try to find video URL in generations
                 const gens = detail.generations || data.generations || [];
-                if (gens && gens.length > 0) {
-                    videoUrl = gens[0].url || gens[0].video_url; // Adjust based on actual success response
-                }
+                videoUrl = (gens.length > 0 ? (gens[0].url || gens[0].video_url) : undefined)
+                    || detail.video_url || detail.url || data.video_url || data.url;
 
-                // Fallback to direct URL fields
-                if (!videoUrl) {
-                    videoUrl = detail.video_url || detail.url || data.video_url || data.url;
-                }
-            } else if (rawStatus === 'failed' || rawStatus === 'failure') {
+            } else if (['failed', 'failure'].includes(rawStatus)) {
                 status = 'failed';
                 errorMessage = detail.failure_reason || "Unknown failure";
-                
-                // Log full failure response for debugging (similar to success logging)
-                console.error(`[YunwuClient] checkStatus failed response for ${taskId}:`, JSON.stringify(data, null, 2));
-            } else if (rawStatus === 'processing' || rawStatus === 'running') {
+                console.error(`[YunwuClient] checkStatus failed:`, JSON.stringify(data, null, 2));
+            } else if (['processing', 'running'].includes(rawStatus)) {
                 status = 'processing';
                 if (detail.pending_info && typeof detail.pending_info.progress_pct === 'number') {
                     progress = Math.floor(detail.pending_info.progress_pct * 100);
@@ -317,13 +304,9 @@ export class YunwuClient {
             };
         } catch (error) {
             if (axios.isAxiosError(error) && error.response) {
-                // Handle 502 Bad Gateway (transient server issue)
                 if (error.response.status === 502) {
-                    console.warn(`[YunwuClient] checkStatus 502 Bad Gateway for task ${taskId}. Treating as transient/processing.`);
-                    return {
-                        task_id: taskId,
-                        status: 'processing',
-                    };
+                    console.warn(`[YunwuClient] 502 Bad Gateway for ${taskId}.`);
+                    return { task_id: taskId, status: 'processing' };
                 }
                 throw new Error(`Yunwu Status API failed: ${error.response.status} ${JSON.stringify(error.response.data)}`);
             }
@@ -331,10 +314,6 @@ export class YunwuClient {
         }
     }
 
-    /**
-     * Download video content using the /v1/videos/{id}/content endpoint
-     * This is the primary method for downloading Yunwu videos (direct OSS download is skipped)
-     */
     async downloadVideoContent(taskId: string): Promise<Buffer> {
         try {
             const response = await axios.get(
@@ -342,10 +321,9 @@ export class YunwuClient {
                 {
                     headers: this.getHeaders(),
                     responseType: 'arraybuffer',
-                    timeout: 300000, // 5 minutes for large video files
+                    timeout: 300000,
                 }
             );
-
             return Buffer.from(response.data);
         } catch (error) {
             if (axios.isAxiosError(error) && error.response) {

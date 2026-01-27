@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, LucideIcon } from "lucide-react";
+import { ArrowLeft, LucideIcon, Code } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { ModelSelector } from "./ModelSelector";
 import type { ModelDefinition } from "@/app/admin/playground/types";
@@ -12,6 +12,8 @@ interface PlaygroundHeaderProps {
     models: ModelDefinition[];
     selectedModel: ModelDefinition | null;
     onModelChange: (model: ModelDefinition | null) => void;
+    onDebugToggle?: () => void;
+    hasDebugData?: boolean;
 }
 
 export function PlaygroundHeader({
@@ -20,6 +22,8 @@ export function PlaygroundHeader({
     models,
     selectedModel,
     onModelChange,
+    onDebugToggle,
+    hasDebugData,
 }: PlaygroundHeaderProps) {
     return (
         <div className="border-b bg-card/80 backdrop-blur-sm px-3 py-1.5 flex items-center justify-between shrink-0 shadow-sm">
@@ -38,6 +42,17 @@ export function PlaygroundHeader({
             </div>
 
             <div className="flex items-center gap-2">
+                {onDebugToggle && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 gap-1.5 text-[10px] font-medium"
+                        onClick={onDebugToggle}
+                    >
+                        <span className={`w-1.5 h-1.5 rounded-full ${hasDebugData ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]' : 'bg-muted-foreground/30'}`} />
+                        DEBUG
+                    </Button>
+                )}
                 <ModelSelector
                     models={models}
                     selectedModel={selectedModel}
