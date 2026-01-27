@@ -11,7 +11,6 @@ const updateFormSchema = z.object({
     appearance: z.string().min(1).optional(),
     clothing: z.string().min(1).optional(),
     colors: z.string().min(1).optional(),
-    isDefault: z.boolean().optional(),
     order: z.number().optional(),
 }).partial();
 
@@ -97,19 +96,19 @@ export async function PATCH(
         const body = await request.json();
         const validated = updateFormSchema.parse(body);
 
-        // If setting as default, unset other default forms
-        if (validated.isDefault === true) {
-            await prisma.characterForm.updateMany({
-                where: {
-                    characterId: charId,
-                    isDefault: true,
-                    id: { not: formId },
-                },
-                data: {
-                    isDefault: false,
-                },
-            });
-        }
+        // If setting as default (passed via custom property or separate logic, 
+        // but since isDefault is removed from schema, we might need a separate endpoint 
+        // or just ignore it here if the UI handles it via PATCH /character).
+        // For now, assuming PATCH /character updates defaultFormId.
+        // If this endpoint was used to set default, we should check if 'isDefault' 
+        // was intended to be passed differently. 
+        // Given constraint: schema removed isDefault. 
+        // If client sends isDefault, it's stripped by updateFormSchema (if valid zod).
+        // If we need to support "set as default" here, we'd need to add it to schema 
+        // but NOT map it to prisma update.
+
+        // However, checking previous error, 'isDefault' does not exist in WhereInput. 
+        // So I will remove the legacy sync block completely.
 
         // Update the form
         const form = await prisma.characterForm.update({
@@ -134,6 +133,7 @@ export async function DELETE(
 ) {
     try {
         const { id, charId, formId } = await getRouteParams(params);
+        console.log(`[FormDelete] Request to delete form ${formId} for char ${charId}`);
 
         // Check episode ownership
         const authResult = await requireEpisodeOwnership(id);
@@ -148,6 +148,7 @@ export async function DELETE(
         });
 
         if (!character) {
+            console.log(`[FormDelete] Character ${charId} not found`);
             return notFoundResponse("Character");
         }
 
@@ -160,27 +161,53 @@ export async function DELETE(
         });
 
         if (!form) {
+            console.log(`[FormDelete] Form ${formId} not found`);
             return notFoundResponse("Character form");
         }
 
-        // Prevent deletion of default form if it's the only form
-        if (form.isDefault) {
-            const formCount = await prisma.characterForm.count({
-                where: { characterId: charId },
+        // Phase 2: Check if this is the default form via defaultFormId
+        const isDefault = character.defaultFormId === formId;
+
+        if (isDefault) {
+            // Find other candidates to promote
+            const otherForms = await prisma.characterForm.findMany({
+                where: {
+                    characterId: charId,
+                    id: { not: formId }
+                },
+                take: 1
             });
 
-            if (formCount === 1) {
-                return errorResponse("Cannot delete the only form. Create another form first.", 400);
+            if (otherForms.length > 0) {
+                const newDefault = otherForms[0];
+                console.log(`[FormDelete] Deleting default form. Auto-promoting ${newDefault.name} (${newDefault.id})`);
+
+                // Promote new form
+                await prisma.character.update({
+                    where: { id: charId },
+                    data: { defaultFormId: newDefault.id }
+                });
+            } else {
+                // No other forms. Character becomes formless (defaultFormId = null)
+                // We allow this as per user requirement (Zero Forms state)
+                console.log(`[FormDelete] Deleting last default form. Character becomes formless.`);
+                await prisma.character.update({
+                    where: { id: charId },
+                    data: { defaultFormId: null }
+                });
             }
         }
 
         // Delete the form (cascade will delete reference images)
+        console.log(`[FormDelete] Deleting form ${formId}...`);
         await prisma.characterForm.delete({
             where: { id: formId },
         });
+        console.log(`[FormDelete] Form deleted successfully`);
 
         return successResponse({ success: true });
     } catch (error) {
+        console.error(`[FormDelete] Error deleting form:`, error);
         return handleApiError(error, "delete character form");
     }
 }

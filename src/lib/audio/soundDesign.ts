@@ -68,7 +68,9 @@ export type BGMMood = typeof BGM_MOODS[number]["value"];
  * Character from Prisma with related data (as returned from prisma queries with include)
  */
 type CharacterWithReferenceImage = Prisma.CharacterGetPayload<{
-    include: { referenceImages: true }
+    include: {
+        defaultForm: true
+    }
 }>;
 
 // ============================================================================
@@ -287,14 +289,14 @@ export function determineVoiceConfig(
         } catch {
             console.warn("Invalid voiceConfig JSON for character", activeCharacter.id);
             // Need to transform character first because getVoiceNameForCharacter expects Domain Character
-            const charToTransform = { ...activeCharacter, referenceImages: activeCharacter.referenceImages || [] };
+            const charToTransform = { ...activeCharacter };
             const transformed = transformCharacter(charToTransform as unknown as CharacterWithReferenceImage);
             baseConfig = { voiceId: getVoiceNameForCharacter(transformed) };
             source = 'character';
         }
     } else if (activeCharacter) {
         // Priority 4: Character Found (derive default name)
-        const charToTransform = { ...activeCharacter, referenceImages: activeCharacter.referenceImages || [] };
+        const charToTransform = { ...activeCharacter };
         const transformed = transformCharacter(charToTransform as unknown as CharacterWithReferenceImage);
         baseConfig = { voiceId: getVoiceNameForCharacter(transformed) };
         source = 'character';
@@ -317,7 +319,7 @@ export function determineVoiceConfig(
         const sceneMood = soundDesignSpec?.bgm?.mood || null;
         // Ensure character object matches structure expected by recommendation engine
         // (Transformation handles inconsistent Prisma return types if needed)
-        const charToTransform = { ...activeCharacter, referenceImages: activeCharacter.referenceImages || [] };
+        const charToTransform = { ...activeCharacter };
         const transformedCharacter = transformCharacter(charToTransform as unknown as CharacterWithReferenceImage);
         finalConfig = recommendVoiceParameters(transformedCharacter, baseConfig, sceneMood);
     }

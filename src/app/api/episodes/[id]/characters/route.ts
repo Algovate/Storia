@@ -4,7 +4,6 @@ import { transformCharacter } from "@/lib/characters/utils";
 import { handleApiError, successResponse, getRouteParams, notFoundResponse } from "@/lib/api/utils";
 import { analyzeCharacter } from "@/lib/ai/analyzeCharacter";
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
-import { referenceImagesQuery } from "@/lib/infra/queryBuilders";
 
 // POST /api/episodes/[id]/characters - Create a new character with AI extraction
 export async function POST(
@@ -68,7 +67,7 @@ export async function POST(
             }
         }
 
-        // Create character in database
+        // Create character in database with default form atomically
         const character = await prisma.character.create({
             data: {
                 episodeId,
@@ -83,91 +82,46 @@ export async function POST(
                 colors: characterData.colors,
                 personality: characterData.personality,
                 profession: characterData.profession,
+                forms: {
+                    create: {
+                        name: "默认形态",
+                        description: "初始形态",
+                        appearance: characterData.appearance,
+                        clothing: characterData.clothing,
+                        colors: characterData.colors,
+                        order: 0,
+                    }
+                }
             },
             include: {
-                referenceImages: referenceImagesQuery(),
+                forms: true, // We know we just created one
             },
         });
 
-        // Auto-configure voice
-        try {
-            const voiceParams: VoiceRecommendParams[] = [{
-                name: character.name,
-                gender: character.gender,
-                ageRange: character.ageRange,
-                personality: character.personality,
-                description: `${character.appearance} ${character.clothing}`,
-                role: character.storyRole,
-            }];
-
-            const voiceRecommendations = await recommendVoicesBatch(voiceParams);
-            const voice = voiceRecommendations[character.name];
-
-            if (voice) {
-                await prisma.character.update({
-                    where: { id: character.id },
-                    data: {
-                        voiceConfig: JSON.stringify({ voiceId: voice.voiceId }),
-                    },
-                });
-                console.log(`[Character Create] Voice: ${character.name} → ${voice.voiceName} (${voice.reason})`);
-            }
-        } catch (err) {
-            console.error(`[Character Create] Voice recommendation failed:`, err);
-        }
-
-        // If referenceImageUrl is provided, create a reference image record
-        if (referenceImageUrl) {
-            try {
-                await prisma.referenceImage.create({
-                    data: {
-                        characterId: character.id,
-                        imageUrl: referenceImageUrl,
-                        imageType: "sheet",
-                        isConfirmed: false,
-                    },
-                });
-            } catch (err) {
-                console.error(`[Character Create] Failed to create reference image:`, err);
-                // Don't fail the whole request if image creation fails
-            }
-        }
-
-        // Create default form for the new character
-        try {
-            await prisma.characterForm.create({
-                data: {
-                    characterId: character.id,
-                    name: "default",
-                    description: "Default form (migrated from existing character data)",
-                    appearance: character.appearance,
-                    clothing: character.clothing,
-                    colors: character.colors,
-                    isDefault: true,
-                    order: 0,
-                },
+        // Phase 2: Link default form ID
+        if (character.forms && character.forms.length > 0) {
+            const defaultForm = character.forms[0];
+            await prisma.character.update({
+                where: { id: character.id },
+                data: { defaultFormId: defaultForm.id } as any
             });
-        } catch (err) {
-            console.error(`[Character Create] Failed to create default form:`, err);
-            // Don't fail the whole request if form creation fails
         }
 
         // Fetch updated character with forms
         const updatedCharacter = await prisma.character.findUnique({
             where: { id: character.id },
             include: {
-                referenceImages: referenceImagesQuery(),
+                defaultForm: true,
                 forms: {
                     include: {
-                        referenceImages: true,
+                        // referenceImages: true,
                     },
                     orderBy: [
-                        { isDefault: "desc" },
                         { order: "asc" },
                         { name: "asc" },
                     ],
                 },
-            },
+            } as any,
         });
 
         return successResponse(transformCharacter(updatedCharacter!));

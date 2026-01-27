@@ -156,8 +156,9 @@ export function PanelCardView({
                                 {(matchedCharacters.length > 0 || (panel.items && panel.items.length > 0)) && (
                                     <div className="flex flex-wrap gap-1 mt-1">
                                         {matchedCharacters.slice(0, 2).map(char => {
-                                            const hasRefImage = char.referenceImages && char.referenceImages.length > 0;
-                                            const isConfirmed = hasRefImage && char.referenceImages?.some(img => img.isConfirmed);
+                                            const f = char.defaultForm;
+                                            const hasRefImage = !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl || f.itemDesignImageUrl));
+                                            const isConfirmed = hasRefImage;
                                             return (
                                                 <div
                                                     key={char.id}

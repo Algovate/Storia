@@ -201,8 +201,9 @@ export function PanelListItem({
 
                         {/* Characters */}
                         {matchedCharacters.length > 0 && matchedCharacters.map(char => {
-                            const hasRefImage = char.referenceImages && char.referenceImages.length > 0;
-                            const isConfirmed = hasRefImage && char.referenceImages?.some(img => img.isConfirmed);
+                            const f = char.defaultForm;
+                            const hasRefImage = !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl || f.itemDesignImageUrl));
+                            const isConfirmed = hasRefImage;
                             return (
                                 <div
                                     key={char.id}

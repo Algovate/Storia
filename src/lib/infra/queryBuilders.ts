@@ -5,31 +5,7 @@ import type { Prisma } from "@prisma/client";
  * These builders exclude binary data (imageData) and large fields to reduce response size
  */
 
-/**
- * ReferenceImage select - excludes imageData (binary data) for performance
- */
-export const referenceImageSelect = {
-    id: true,
-    characterId: true,
-    imageUrl: true,
-    thumbnailUrl: true,
-    imageType: true,
-    isConfirmed: true,
-    createdAt: true,
-    // Exclude imageData (binary data) - use imageUrl to load from filesystem
-} as const;
 
-/**
- * ReferenceImages query with select and ordering
- * @param take - Optional limit on number of images (default: 5)
- */
-export function referenceImagesQuery(take?: number) {
-    return {
-        select: referenceImageSelect,
-        orderBy: { createdAt: "desc" as const },
-        ...(take !== undefined ? { take } : {}),
-    } as const;
-}
 
 /**
  * SceneReferenceImage select - excludes imageData (binary data)
@@ -276,7 +252,6 @@ export function panelQuery(options: {
                         seriesCharacterId: true,
                         createdAt: true,
                         updatedAt: true,
-                        referenceImages: referenceImagesQuery(5),
                     },
                 },
             },
@@ -290,19 +265,7 @@ export function panelQuery(options: {
  * Character query with optimized referenceImages
  * @param referenceImagesTake - Number of reference images to include (default: 5)
  */
-/**
- * CharacterFormReferenceImage select - excludes imageData (binary data)
- */
-export const characterFormReferenceImageSelect = {
-    id: true,
-    characterFormId: true,
-    imageUrl: true,
-    thumbnailUrl: true,
-    imageType: true,
-    isConfirmed: true,
-    createdAt: true,
-    // Exclude imageData (binary data) - use imageUrl to load from filesystem
-} as const;
+
 
 /**
  * CharacterForm query with select and ordering
@@ -317,28 +280,52 @@ export function characterFormQuery() {
             appearance: true,
             clothing: true,
             colors: true,
-            isDefault: true,
             order: true,
+            // Direct image URL fields
+            threeViewImageUrl: true,
+            faceSheetImageUrl: true,
+            itemDesignImageUrl: true,
+            actionPoseImageUrl: true,
+            outfitDesignImageUrl: true,
             createdAt: true,
             updatedAt: true,
-            referenceImages: {
-                select: characterFormReferenceImageSelect,
-                orderBy: { createdAt: "desc" as const },
-            },
+            // Legacy relation removed
         },
         orderBy: [
-            { isDefault: "desc" }, // Default form first
             { order: "asc" },
             { name: "asc" },
         ],
     };
 }
 
-export function characterQuery(referenceImagesTake: number = 5) {
+export function defaultFormQuery() {
+    return {
+        select: {
+            id: true,
+            characterId: true,
+            name: true,
+            description: true,
+            appearance: true,
+            clothing: true,
+            colors: true,
+            order: true,
+            // Direct image URL fields
+            threeViewImageUrl: true,
+            faceSheetImageUrl: true,
+            itemDesignImageUrl: true,
+            actionPoseImageUrl: true,
+            outfitDesignImageUrl: true,
+            createdAt: true,
+            updatedAt: true,
+        },
+    } as const;
+}
+
+export function characterQuery() {
     return {
         include: {
-            referenceImages: referenceImagesQuery(referenceImagesTake),
             forms: characterFormQuery(),
+            defaultForm: defaultFormQuery(),
         },
     } as const;
 }

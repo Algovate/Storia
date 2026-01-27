@@ -345,9 +345,9 @@ export async function handleQueuedVideoTask(task: {
                 toneGuideline: true,
                 characters: {
                     include: {
-                        referenceImages: true,
+                        defaultForm: true,
                         seriesCharacter: true
-                    }
+                    } as any
                 },
                 series: {
                     select: {
@@ -406,12 +406,19 @@ export async function handleQueuedVideoTask(task: {
                 if (charId && episodeWithChars?.characters) {
                     const character = episodeWithChars.characters.find(c => c.id === charId);
                     if (character) {
-                        const bestImage = character.referenceImages?.find(img => img.isConfirmed && img.imageType === 'portrait')
-                            || character.referenceImages?.find(img => img.isConfirmed)
-                            || character.referenceImages?.[0];
-                        characterReferenceUrl = bestImage?.imageUrl || character.seriesCharacter?.imageUrl || undefined;
-                        if (characterReferenceUrl) {
-                            console.log(`[VideoQueue] Resolved character reference for ${charId}: ${characterReferenceUrl}`);
+                        const f = character.defaultForm;
+                        if (f) {
+                            // Prioritize face sheet or three view for AI video gen
+                            characterReferenceUrl = f.faceSheetImageUrl ||
+                                f.threeViewImageUrl ||
+                                f.actionPoseImageUrl ||
+                                f.outfitDesignImageUrl ||
+                                f.itemDesignImageUrl ||
+                                character.seriesCharacter?.imageUrl || undefined;
+
+                            if (characterReferenceUrl) {
+                                console.log(`[VideoQueue] Resolved character reference for ${charId}: ${characterReferenceUrl}`);
+                            }
                         }
                     }
                 }

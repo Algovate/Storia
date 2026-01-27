@@ -1190,11 +1190,63 @@ export interface CharacterReferenceInput {
         appearance: string;
         clothing: string;
         colors: string;
+        isDefault?: boolean; // Added isDefault
         referenceImages: {
             data: string;
             type: string;
         }[];
     }>;
+    defaultForm?: {
+        referenceImages: {
+            data: string;
+            type: string;
+        }[];
+    };
+}
+
+// ... lines 1400-1445
+
+/**
+ * Helper function to select the appropriate character form based on form mapping
+ */
+function selectCharacterForm(
+    charRef: CharacterReferenceInput,
+    formName: string | undefined
+): {
+    appearance: string;
+    clothing: string;
+    colors: string;
+    referenceImages: Array<{ data: string; type: string }>;
+} | null {
+    // If no forms data or no form specified, use default (character-level data)
+    // Actually, if formName is undefined, we SHOULD try to use the default form if available
+    if (!charRef.forms || charRef.forms.length === 0) {
+        return null;
+    }
+
+    // 1. Try to find the specific form by name if provided
+    if (formName) {
+        const form = charRef.forms.find(f => f.name === formName);
+        if (form) {
+            return {
+                appearance: form.appearance,
+                clothing: form.clothing,
+                colors: form.colors,
+                referenceImages: form.referenceImages,
+            };
+        }
+    }
+
+    // 2. Fallback: Find the form marked as default
+    // This allows identifying the main form even if it's named "默认形态" or "Human Form"
+    const defaultForm = charRef.forms.find(f => f.isDefault) || charRef.forms.find(f => f.name === "default");
+
+    return defaultForm ? {
+        appearance: defaultForm.appearance,
+        clothing: defaultForm.clothing,
+        colors: defaultForm.colors,
+        referenceImages: defaultForm.referenceImages,
+    } : null;
 }
 
 export interface HighFidelityOptions {
@@ -1442,43 +1494,7 @@ function calculateCameraPrompt(
     return cameraPrompt;
 }
 
-/**
- * Helper function to select the appropriate character form based on form mapping
- */
-function selectCharacterForm(
-    charRef: CharacterReferenceInput,
-    formName: string | undefined
-): {
-    appearance: string;
-    clothing: string;
-    colors: string;
-    referenceImages: Array<{ data: string; type: string }>;
-} | null {
-    // If no forms data or no form specified, use default (character-level data)
-    if (!charRef.forms || charRef.forms.length === 0 || !formName) {
-        return null;
-    }
-
-    // Find the specified form
-    const form = charRef.forms.find(f => f.name === formName);
-    if (form) {
-        return {
-            appearance: form.appearance,
-            clothing: form.clothing,
-            colors: form.colors,
-            referenceImages: form.referenceImages,
-        };
-    }
-
-    // Fallback to default form if specified form not found
-    const defaultForm = charRef.forms.find(f => f.name === "default");
-    return defaultForm ? {
-        appearance: defaultForm.appearance,
-        clothing: defaultForm.clothing,
-        colors: defaultForm.colors,
-        referenceImages: defaultForm.referenceImages,
-    } : null;
-}
+// function selectCharacterForm removed to resolve duplicate
 
 // Exported for Dry Run usage
 export function selectCharacterReferenceImages(
@@ -1500,10 +1516,6 @@ export function selectCharacterReferenceImages(
     let promptSuffix = "";
     const characterDescriptions: { [characterName: string]: { appearance: string; clothing: string; colors: string } } = {};
 
-    // Context clues
-    const isCloseUp = cameraType?.toLowerCase().includes("close") || cameraType?.toLowerCase().includes("bust");
-    const preferredType = (isCloseUp || dialogue) ? "portrait" : "sheet";
-
     const visibleCharRefs = allCharacterRefs
         .filter(c => charactersOnScreen.includes(c.name))
         .slice(0, getAIConfig().image_generation.limits.max_character_references);
@@ -1513,8 +1525,8 @@ export function selectCharacterReferenceImages(
         const formName = characterForms?.[charRef.name];
         const selectedForm = selectCharacterForm(charRef, formName);
 
-        // Use form-specific data if available, otherwise use character-level data
-        const referenceImages = selectedForm?.referenceImages || charRef.referenceImages;
+        // Use form-specific data if available, otherwise use character-level data (defaultForm)
+        const referenceImages = selectedForm?.referenceImages || charRef.defaultForm?.referenceImages || [];
 
         // Store character description for prompt building
         if (selectedForm) {
@@ -1525,22 +1537,56 @@ export function selectCharacterReferenceImages(
             };
         }
 
-        // Select the best image from the array
-        let selectedImage = referenceImages.find(img => img.type === preferredType);
+        // --- Multi-Reference Strategy for All 5 Types ---
 
-        // Fallback: If preferred not found, use "sheet"
-        if (!selectedImage) {
-            selectedImage = referenceImages.find(img => img.type === "sheet");
-        }
+        // 1. Body/Structure (Three-View)
+        const bodyRef = referenceImages.find(img => img.type === "three_view")
+            || referenceImages.find(img => img.type === "sheet" && !img.type.includes("portrait"));
 
-        // Fallback: Use ANY image
-        if (!selectedImage && referenceImages.length > 0) {
-            selectedImage = referenceImages[0];
-        }
+        // 2. Face/Identity (Face Sheet)
+        const faceRef = referenceImages.find(img => img.type === "sheet"); // UI "Face Sheet"
 
-        if (selectedImage) {
+        // 3. Outfit Details (Clothing)
+        const outfitRef = referenceImages.find(img => img.type === "outfit_design");
+
+        // 4. Action/Pose (Motion)
+        const actionRef = referenceImages.find(img => img.type === "action_pose");
+
+        // 5. Item/Prop (Accessories)
+        const itemRef = referenceImages.find(img => img.type === "item_design");
+
+        const addedForThisChar = new Set<string>();
+
+        // Helper to add image if unique
+        const addRef = (img: { data: string; type: string } | undefined, role: string) => {
+            if (img && !addedForThisChar.has(img.data)) {
+                images.push({
+                    data: img.data,
+                    mimeType: "image/png",
+                    label: `ref_char_${idx}_${role}`
+                });
+                addedForThisChar.add(img.data);
+                return true;
+            }
+            return false;
+        };
+
+        // Add in specific order for IP-Adapter importance?
+        // Body is crucial for structure
+        if (bodyRef) addRef(bodyRef, "source");
+
+        // Face is crucial for identity
+        if (faceRef) addRef(faceRef, "face");
+
+        // Add auxiliary refs
+        if (outfitRef) addRef(outfitRef, "outfit");
+        if (actionRef) addRef(actionRef, "pose");
+        if (itemRef) addRef(itemRef, "prop");
+
+        // Fallback: If absolutely nothing found, try ANY image
+        if (addedForThisChar.size === 0 && referenceImages.length > 0) {
             images.push({
-                data: selectedImage.data,
+                data: referenceImages[0].data,
                 mimeType: "image/png",
                 label: `ref_char_${idx}`
             });
@@ -1549,12 +1595,26 @@ export function selectCharacterReferenceImages(
 
     if (visibleCharRefs.length > 0) {
         promptSuffix += `\n\n[CHARACTER REFERENCE IMAGES]: `;
+
+        // Build detailed usage instructions for the prompt
         visibleCharRefs.forEach((charRef, idx) => {
             const formName = characterForms?.[charRef.name];
             const formLabel = formName ? ` (${formName} form)` : "";
-            promptSuffix += `\n - Reference Image ${idx + 1}: "${charRef.name}${formLabel}" - Use this as the definitive visual reference for ${charRef.name}'s appearance, outfit, and features.`;
+
+            // Re-build refs for logging/prompt suffix
+            const formRefs = selectCharacterForm(charRef, characterForms?.[charRef.name])?.referenceImages || charRef.defaultForm?.referenceImages || [];
+
+            promptSuffix += `\n - Character ${idx + 1}: "${charRef.name}${formLabel}"`;
+
+            // Check what we actually sent to describe it
+            if (formRefs.find(i => i.type === "three_view")) promptSuffix += `\n   * Body Reference provided: Use for body proportions and costume silhouette.`;
+            if (formRefs.find(i => i.type === "sheet" || i.type === "portrait")) promptSuffix += `\n   * Face Reference provided: Use for facial features, eye shape/color, and hair details.`;
+            if (formRefs.find(i => i.type === "outfit_design")) promptSuffix += `\n   * Outfit Detail Reference provided: Use for specific clothing textures and design elements.`;
+            if (formRefs.find(i => i.type === "action_pose")) promptSuffix += `\n   * Pose Reference provided: Use as inspiration for the character's dynamic action/pose.`;
+            if (formRefs.find(i => i.type === "item_design")) promptSuffix += `\n   * Item Reference provided: Ensure the character is interacting with or carrying the prop shown.`;
         });
-        promptSuffix += `\n\nIMPORTANT: Each character MUST look identical to their respective reference image. Maintain strict visual consistency.`;
+
+        promptSuffix += `\n\nIMPORTANT: Maintain strict visual consistency. Combine these references to create the final character.`;
     }
 
     return {

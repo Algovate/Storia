@@ -107,7 +107,10 @@ export function useCharacters({
     }, [episodeId, toast, onUpdate]);
 
     const handleBatchGenerate = useCallback(async () => {
-        const needsGeneration = characters.filter((c) => !c.referenceImages || c.referenceImages.length === 0);
+        const needsGeneration = characters.filter((c) => {
+            const f = c.defaultForm;
+            return !f || (!f.faceSheetImageUrl && !f.threeViewImageUrl && !f.itemDesignImageUrl && !f.actionPoseImageUrl && !f.outfitDesignImageUrl);
+        });
 
         if (needsGeneration.length === 0) {
             toast.info("所有角色都已生成母图");
@@ -149,33 +152,8 @@ export function useCharacters({
     }, [characters, episodeId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
 
     const handleRevertToConfirmed = useCallback(async (characterId: string) => {
-        try {
-            // Find the character
-            const character = characters.find(c => c.id === characterId);
-            if (!character?.referenceImages) {
-                toast.error("未找到角色图像");
-                return;
-            }
-
-            // Find unconfirmed images
-            const unconfirmedImages = character.referenceImages.filter(img => !img.isConfirmed);
-            if (unconfirmedImages.length === 0) {
-                toast.info("没有待删除的未确认图像");
-                return;
-            }
-
-            // Delete all unconfirmed images
-            const deletePromises = unconfirmedImages.map(img =>
-                apiDelete(`/api/episodes/${episodeId}/characters/${characterId}/reference?imageId=${img.id}`)
-            );
-
-            await Promise.all(deletePromises);
-            onUpdate?.();
-            toast.success("已恢复到上次确认的版本");
-        } catch (err) {
-            toast.error(err instanceof Error ? err.message : "恢复失败");
-        }
-    }, [characters, episodeId, toast, onUpdate]);
+        toast.info("In the new system, generated images are applied immediately.");
+    }, [toast]);
 
     const handleDeleteImage = useCallback(async (characterId: string, imageId: string) => {
         try {
@@ -195,11 +173,11 @@ export function useCharacters({
     }, [episodeId, toast, onUpdate]);
 
     const handleBatchConfirm = useCallback(async () => {
-        const needsConfirm = characters.filter((c) =>
-            c.referenceImages &&
-            c.referenceImages.length > 0 &&
-            !c.referenceImages.some(img => img.isConfirmed)
-        );
+        // In new system, "confirm" just means ensuring status is updated if images exist
+        const needsConfirm = characters.filter((c) => {
+            const f = c.defaultForm;
+            return f && (f.faceSheetImageUrl || f.threeViewImageUrl || f.itemDesignImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl);
+        });
 
         if (needsConfirm.length === 0) {
             toast.info("所有角色都已确认");
@@ -307,8 +285,14 @@ export function useCharacters({
         }
     }, [episodeId, toast, onUpdate]);
 
-    const allConfirmed = characters.length > 0 && characters.every((c) => c.referenceImages?.some((img) => img.isConfirmed));
-    const confirmedCount = characters.filter((c) => c.referenceImages?.some(img => img.isConfirmed)).length;
+    const checkHasImage = (c: Character) => {
+        const f = c.defaultForm;
+        if (!f) return false;
+        return !!(f.faceSheetImageUrl || f.threeViewImageUrl || f.itemDesignImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl);
+    };
+
+    const allConfirmed = characters.length > 0 && characters.every(checkHasImage);
+    const confirmedCount = characters.filter(checkHasImage).length;
     const badge = characters.length > 0 ? `${confirmedCount}/${characters.length}` : undefined;
 
     return {

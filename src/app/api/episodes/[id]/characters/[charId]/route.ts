@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { transformCharacter } from "@/lib/characters/utils";
 import { handleApiError, successResponse, notFoundResponse, getRouteParams } from "@/lib/api/utils";
-import { referenceImagesQuery, characterQuery } from "@/lib/infra/queryBuilders";
+import { characterQuery } from "@/lib/infra/queryBuilders";
 
 // PATCH /api/episodes/[id]/characters/[charId] - Update character details
 export async function PATCH(
@@ -53,8 +53,8 @@ export async function PATCH(
             where: { id: charId },
             data: updateData,
             include: {
-                referenceImages: referenceImagesQuery(),
-            },
+                defaultForm: true,
+            } as any,
         });
 
         return successResponse(transformCharacter(character));
@@ -74,18 +74,18 @@ export async function GET(
         const character = await prisma.character.findUnique({
             where: { id: charId },
             include: {
-                referenceImages: referenceImagesQuery(),
+                defaultForm: true,
                 forms: {
                     include: {
-                        referenceImages: true,
+                        // referenceImages: true,
                     },
                     orderBy: [
-                        { isDefault: "desc" as const },
+                        // { isDefault: "desc" as const }, // Deprecated
                         { order: "asc" as const },
                         { name: "asc" as const },
                     ],
                 },
-            },
+            } as any,
         });
 
         if (!character) {

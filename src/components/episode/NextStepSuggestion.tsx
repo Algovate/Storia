@@ -19,7 +19,13 @@ interface NextStepSuggestionProps {
         characters?: Array<{
             id: string;
             name: string;
-            referenceImages?: Array<{ isConfirmed: boolean }> | null;
+            defaultForm?: {
+                threeViewImageUrl?: string | null;
+                faceSheetImageUrl?: string | null;
+                itemDesignImageUrl?: string | null;
+                actionPoseImageUrl?: string | null;
+                outfitDesignImageUrl?: string | null;
+            } | null;
         }>;
         items?: Array<{
             id: string;
@@ -40,9 +46,10 @@ export function NextStepSuggestion({ episodeId, episode }: NextStepSuggestionPro
 
         // Check character references
         const charactersWithConfirmedRefs =
-            episode.characters?.filter((c) =>
-                c.referenceImages?.some((img) => img.isConfirmed)
-            ) || [];
+            episode.characters?.filter((c) => {
+                const f = c.defaultForm;
+                return !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl || f.itemDesignImageUrl));
+            }) || [];
         const hasAllCharacterRefs =
             episode.characters && episode.characters.length > 0
                 ? charactersWithConfirmedRefs.length === episode.characters.length
@@ -128,6 +135,7 @@ export function NextStepSuggestion({ episodeId, episode }: NextStepSuggestionPro
                         </div>
                     </div>
                     <div className="flex-1 min-w-0">
+
                         <p className="text-sm text-muted-foreground mb-2">{suggestion.message}</p>
                         <Link href={suggestion.href}>
                             <Button size="sm" variant="default" className="gap-2">
@@ -141,4 +149,3 @@ export function NextStepSuggestion({ episodeId, episode }: NextStepSuggestionPro
         </Card>
     );
 }
-

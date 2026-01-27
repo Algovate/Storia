@@ -10,12 +10,12 @@ export async function POST(
 ) {
     const { id: episodeId, charId } = await params;
     try {
-        // Get the episode character with its series link and referenceImage
+        // Get the episode character with its series link and default form (which holds reference images)
         const character = await prisma.character.findFirst({
             where: { id: charId, episodeId },
             include: {
-                referenceImages: true,
-            },
+                defaultForm: true,
+            } as any,
         });
         if (!character) {
             return notFoundResponse("Character");
@@ -24,11 +24,16 @@ export async function POST(
             return errorResponse("Character is not linked to a series character", 400);
         }
 
-        // Select best image to sync (Portrait > Sheet > First)
-        const displayImage =
-            character.referenceImages.find(img => img.isConfirmed && img.imageType === "portrait") ||
-            character.referenceImages.find(img => img.isConfirmed) ||
-            character.referenceImages[0];
+        // Get reference images from default form
+        const form = character.defaultForm as any;
+
+        // Select best image to sync (Face Sheet > Three View > Action > Outfit)
+        const displayImageUrl =
+            form?.faceSheetImageUrl ||
+            form?.threeViewImageUrl ||
+            form?.actionPoseImageUrl ||
+            form?.outfitDesignImageUrl ||
+            form?.itemDesignImageUrl;
 
         // Update the series character with episode character data
         const updated = await prisma.seriesCharacter.update({
@@ -47,8 +52,8 @@ export async function POST(
                 background: character.background,
                 voiceConfig: character.voiceConfig,
                 // Sync image from best reference image
-                imageUrl: displayImage?.imageUrl || undefined,
-                thumbnailUrl: displayImage?.thumbnailUrl || undefined,
+                imageUrl: displayImageUrl || undefined,
+                thumbnailUrl: undefined, // Thumbnail handling might need update if URLs don't have separate thumbs
             },
         });
 
@@ -64,7 +69,7 @@ export async function POST(
         return successResponse({
             message: "Series character updated from episode character",
             seriesCharacter: updated,
-            imagesSynced: !!displayImage?.imageUrl,
+            imagesSynced: !!displayImageUrl,
         });
     } catch (error) {
         return handleApiError(error, "sync character to series");

@@ -13,41 +13,16 @@ import { applyComicFX, type FXConfig, type FXType } from "@/lib/style/comicFxEng
 import { type ConsistencyProfile } from "@/lib/style/consistencyProfiles";
 import { getAIConfig } from "@/lib/config/server";
 import { type StyleContext, shouldAnalyzeAction } from "@/lib/style/composer";
-import type { Character, ReferenceImage, Panel, Scene, EpisodeItem, SeriesItem } from "@prisma/client";
+import type { Character, Panel, Scene, EpisodeItem, SeriesItem, CharacterForm } from "@prisma/client";
 import { updateEpisodeStatusFromPanels } from "@/lib/panels/utils";
 import { getSceneLocationSetting, getSceneMood } from "@/lib/scene/utils";
 
 // Types
-// ReferenceImage from query (excludes imageData for performance)
-type ReferenceImageFromQuery = {
-    id: string;
-    characterId: string;
-    imageUrl: string;
-    thumbnailUrl: string | null;
-    imageType: string;
-    isConfirmed: boolean;
-    createdAt: Date;
-};
 
-export type CharacterWithRef = Character & { 
-    referenceImages: ReferenceImageFromQuery[];
-    forms?: Array<{
-        id: string;
-        name: string;
-        appearance: string;
-        clothing: string;
-        colors: string;
-        isDefault: boolean;
-        order: number;
-        referenceImages: Array<{
-            id: string;
-            imageUrl: string;
-            thumbnailUrl: string | null;
-            imageType: string;
-            isConfirmed: boolean;
-            createdAt: Date;
-        }>;
-    }>;
+export type CharacterWithRef = Character & {
+    // Phase 2: Moved to defaultForm
+    defaultForm?: CharacterForm | null;
+    forms?: CharacterForm[];
 };
 
 // Scene reference image type (matches Prisma SceneReferenceImage model)
@@ -710,7 +685,7 @@ export async function processSinglePanel(
                     // Note: batchId and generationIndex would come from task metadata if available
                     const batchId = undefined; // Could be passed from task metadata if available
                     const generationIndex = undefined;
-                    
+
                     await ImageArtifactService.saveImageArtifact({
                         artifactType: "PANEL_IMAGE",
                         resourceId: panel.id,
@@ -760,7 +735,7 @@ export async function processSinglePanel(
                         // Note: batchId and generationIndex would come from task metadata if available
                         const batchId = undefined; // Could be passed from task metadata if available
                         const generationIndex = undefined;
-                        
+
                         await ImageArtifactService.saveImageArtifact({
                             artifactType: "PANEL_IMAGE",
                             resourceId: panel.id,

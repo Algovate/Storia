@@ -48,7 +48,13 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
     );
 
     // 1. Verify character exists before expensive operations
-    const character = await prisma.character.findUnique({ where: { id: characterId as string } });
+    const character = await prisma.character.findUnique({
+        where: { id: characterId as string },
+        include: {
+            defaultForm: true
+        } as any
+    });
+
     if (!character) {
         return await handleResourceNotFound(task.id, "Character", characterId as string, "processCharacterRefTask");
     }
@@ -78,13 +84,11 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
     if (improvementNote && hasExistingRef) {
         console.log(`[processCharacterRefTask] Using image EDIT model for improvement: "${improvementNote}"`);
 
-        // Load the current (latest) reference image
-        const currentImage = await prisma.referenceImage.findFirst({
-            where: { characterId: characterId as string },
-            orderBy: { createdAt: "desc" }
-        });
+        // Load the current (latest) reference image from default form
+        const form = character.defaultForm as any;
+        const currentImageUrl = form?.faceSheetImageUrl || form?.threeViewImageUrl; // Fallback
 
-        if (!currentImage?.imageUrl) {
+        if (!currentImageUrl) {
             throw new Error("Cannot edit: no existing reference image found despite hasExistingRef=true");
         }
 
@@ -94,13 +98,10 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         }
 
         const { loadPublicImageAsBase64 } = await import("@/lib/image/operations");
-        if (!currentImage.imageUrl) {
-            throw new Error("Cannot edit: reference image URL is missing");
-        }
-        const currentImageData = await loadPublicImageAsBase64(currentImage.imageUrl);
+        const currentImageData = await loadPublicImageAsBase64(currentImageUrl);
 
         if (!currentImageData) {
-            throw new Error(`Failed to load existing reference image from ${currentImage.imageUrl}`);
+            throw new Error(`Failed to load existing reference image from ${currentImageUrl}`);
         }
 
         const { editReferenceImage } = await import("@/lib/ai/imageGenerator");
@@ -113,8 +114,8 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
             currentImageData,
             editNote,
             getEpisodeStyleContext(episode),
-            imageEditModel || (episode as any).imageEditModel || (episode.series as any)?.imageEditModel || undefined,
-            task.episodeId
+            task.episodeId,
+            imageEditModel || (episode as any).imageEditModel || (episode.series as any)?.imageEditModel || undefined
         );
     } else {
         console.log(`[processCharacterRefTask] Using standard image GENERATION model`);
@@ -134,29 +135,77 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         );
     }
 
+    if (!result) throw new Error("Image generation failed to produce result");
+
     // 6. Save image
-    const { savedImageUrl, thumbnailUrl } = await saveImageWithThumbnail(
-        result.imageData,
-        characterId,
-        "ref_",
-        "processCharacterRefTask"
-    );
+    // Declare variables for scope visibility
+    let savedImageUrl: string;
+    let thumbnailUrl: string | null = null;
+
+    try {
+        const saveRes = await saveImageWithThumbnail(
+            result.imageData,
+            characterId,
+            "ref_",
+            "processCharacterRefTask"
+        );
+        savedImageUrl = saveRes.savedImageUrl;
+        thumbnailUrl = saveRes.thumbnailUrl || null;
+    } catch (e) {
+        throw new Error("Failed to save generated image: " + e);
+    }
 
     // 7. Check for CANCELLATION before database updates
     if (await isTaskCancelled(task.id)) {
         return { taskId: task.id, status: "CANCELLED", updated: true, resultUrl: savedImageUrl };
     }
 
-    // 8. Create new reference image
+    // 8. Create new reference image attached to Default Form
     const imageType = metadataImageType || "sheet";
-    await prisma.referenceImage.create({
-        data: {
-            characterId: characterId as string,
-            imageUrl: savedImageUrl,
-            ...(thumbnailUrl && { thumbnailUrl }),
-            isConfirmed: false,
-            imageType
-        },
+
+    // Ensure default form exists
+    let formId = character.defaultFormId;
+    if (!formId) {
+        // Create default form
+        const newForm = await prisma.characterForm.create({
+            data: {
+                characterId: character.id,
+                name: "默认形态",
+                description: "初始形态",
+                appearance: character.appearance,
+                clothing: character.clothing,
+                colors: character.colors,
+                order: 0,
+            }
+        });
+        formId = newForm.id;
+        // Link as default
+        await prisma.character.update({
+            where: { id: character.id },
+            data: { defaultFormId: formId } as any
+        });
+    }
+
+    if (!formId) throw new Error("Failed to resolve Default Form ID");
+
+    // Map image type to field name
+    const typeToFieldMap: Record<string, string> = {
+        sheet: "faceSheetImageUrl",
+        three_view: "threeViewImageUrl",
+        item_design: "itemDesignImageUrl",
+        action_pose: "actionPoseImageUrl",
+        outfit_design: "outfitDesignImageUrl",
+        facial_expression: "faceSheetImageUrl"
+    };
+    const targetField = typeToFieldMap[imageType] || "faceSheetImageUrl";
+
+    // Update the direct field on CharacterForm
+    const updateData: any = {};
+    updateData[targetField] = savedImageUrl as string;
+
+    await prisma.characterForm.update({
+        where: { id: formId },
+        data: updateData
     });
 
     // 9. Save to artifact history (for "抽卡" backtracking)
@@ -164,12 +213,12 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
         const batchId = (metadata.batchId as string | undefined) || undefined;
         const generationIndex = typeof metadata.generationIndex === "number" ? metadata.generationIndex : undefined;
-        
+
         await ImageArtifactService.saveImageArtifact({
             artifactType: "CHARACTER_REFERENCE",
             resourceId: characterId as string,
             resourceType: "character",
-            imageUrl: savedImageUrl,
+            imageUrl: savedImageUrl as string,
             thumbnailUrl: thumbnailUrl || null,
             prompt: result.prompt || null,
             model: imageGenModel || imageEditModel || null,

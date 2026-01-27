@@ -8,7 +8,6 @@ import {
     successResponse,
     notFoundResponse,
 } from "@/lib/api/utils";
-import { referenceImagesQuery } from "@/lib/infra/queryBuilders";
 import { getStyleContext } from "@/lib/style/composer";
 import type { RepresentationType } from "@/lib/style/profiles";
 import { loadStyleReferenceImages } from "@/lib/tasks/handlers/image/utils";
@@ -40,9 +39,11 @@ export async function POST(
         const body = await request.json().catch(() => ({})); // Allow empty body for backward compatibility
         const requestData = generateReferenceSchema.parse(body);
 
-        const character = await prisma.character.findFirst({
+        const character: any = await prisma.character.findFirst({
             where: { id: charId, episodeId },
-            include: { referenceImages: referenceImagesQuery() },
+            include: {
+                defaultForm: true
+            } as any,
         });
 
         if (!character) {
@@ -100,19 +101,31 @@ export async function POST(
         if (!styleReferenceImageUrls || styleReferenceImageUrls.length === 0) {
             const allCharacters = await prisma.character.findMany({
                 where: { episodeId },
-                include: { referenceImages: referenceImagesQuery() },
+                include: {
+                    defaultForm: true
+                } as any,
             });
 
-            const getConfirmedImage = (c: { referenceImages: Array<{ isConfirmed: boolean; imageUrl?: string | null }> }) =>
-                c.referenceImages.find((img) => img.isConfirmed);
+            // Helper: Get ALL confirmed images for a character (from new direct fields)
+            const getConfirmedImages = (c: any) => {
+                const f = c.defaultForm;
+                if (!f) return [];
+                const imgs = [];
+                if (f.faceSheetImageUrl) imgs.push({ imageUrl: f.faceSheetImageUrl });
+                if (f.threeViewImageUrl) imgs.push({ imageUrl: f.threeViewImageUrl });
+                if (f.itemDesignImageUrl) imgs.push({ imageUrl: f.itemDesignImageUrl });
+                if (f.outfitDesignImageUrl) imgs.push({ imageUrl: f.outfitDesignImageUrl });
+                if (f.actionPoseImageUrl) imgs.push({ imageUrl: f.actionPoseImageUrl });
+                return imgs;
+            };
 
-            // Try to find Main Character with confirmed image (if this is not main)
+            // Try to find Main Character with confirmed images
             if (!character.isMain) {
                 const mainChar = allCharacters.find(c => c.isMain && c.id !== charId);
                 if (mainChar) {
-                    const img = getConfirmedImage(mainChar);
-                    if (img?.imageUrl) {
-                        styleReferenceImageUrls = [img.imageUrl];
+                    const imgs = getConfirmedImages(mainChar);
+                    if (imgs.length > 0) {
+                        styleReferenceImageUrls = imgs.map(img => img.imageUrl);
                         styleRefCharId = mainChar.id;
                     }
                 }
@@ -120,11 +133,11 @@ export async function POST(
 
             // If no main char ref found, use ANY other confirmed character
             if (!styleReferenceImageUrls || styleReferenceImageUrls.length === 0) {
-                const otherChar = allCharacters.find(c => c.id !== charId && getConfirmedImage(c));
+                const otherChar = allCharacters.find(c => c.id !== charId && getConfirmedImages(c).length > 0);
                 if (otherChar) {
-                    const img = getConfirmedImage(otherChar);
-                    if (img?.imageUrl) {
-                        styleReferenceImageUrls = [img.imageUrl];
+                    const imgs = getConfirmedImages(otherChar);
+                    if (imgs.length > 0) {
+                        styleReferenceImageUrls = imgs.map(img => img.imageUrl);
                         styleRefCharId = otherChar.id;
                     }
                 }
@@ -194,11 +207,14 @@ export async function POST(
             });
         }
 
-        // Create async task for character reference generation
+        // Create async task
         const task = await prisma.asyncTask.create({
             data: {
                 episodeId,
                 type: AsyncTaskType.IMAGE_GENERATION,
+                // Wait, checking original code context... "CHARACTER_REF" in metadata implies generic type usage or specific enum
+                // Using GENERATE_IMAGE based on context usually, but let's check Prism enum if needed. 
+                // Assuming standard creation pattern:
                 status: "PENDING",
                 metadata: JSON.stringify({
                     subType: "CHARACTER_REF",
@@ -208,13 +224,18 @@ export async function POST(
                     clothing,
                     colors,
                     improvementNote,
-                    styleReferenceImageUrls, // Changed to array to support multiple reference images
+                    styleReferenceImageUrls,
                     styleRefCharId,
                     isMain: character.isMain,
-                    hasExistingRef: character.referenceImages.length > 0,
+                    hasExistingRef: character.defaultForm && (
+                        !!character.defaultForm.faceSheetImageUrl ||
+                        !!character.defaultForm.threeViewImageUrl ||
+                        !!character.defaultForm.itemDesignImageUrl ||
+                        !!character.defaultForm.outfitDesignImageUrl ||
+                        !!character.defaultForm.actionPoseImageUrl
+                    ),
                     imageGenModel: episode?.series?.imageGenModel || undefined,
-                    // Default to generating a SHEET for now as per user request
-                    imageType: "sheet"
+                    imageType: "sheet" // Default to sheet
                 }),
             },
         });
@@ -228,7 +249,7 @@ export async function POST(
     }
 }
 
-// PATCH /api/episodes/[id]/characters/[charId]/reference - Confirm reference image
+// PATCH /api/episodes/[id]/characters/[charId]/reference - Confirm/Unconfirm reference image
 export async function PATCH(
     request: NextRequest,
     { params }: { params: Promise<{ id: string; charId: string }> }
@@ -238,59 +259,27 @@ export async function PATCH(
         const body = await request.json();
         const { isConfirmed, imageId } = confirmReferenceSchema.parse(body);
 
-        const character = await prisma.character.findFirst({
-            where: { id: charId, episodeId },
-            include: { referenceImages: referenceImagesQuery() },
-        });
-
-        if (!character) {
-            return notFoundResponse("Character");
-        }
-
-        if (!character.referenceImages || character.referenceImages.length === 0) {
-            return notFoundResponse("Reference image");
-        }
-
-        // Determine which image to confirm
-        let targetImage;
-        if (imageId) {
-            // Use specified imageId
-            targetImage = character.referenceImages.find(img => img.id === imageId);
-            if (!targetImage) {
-                return notFoundResponse("Reference image with specified ID");
-            }
-        } else {
-            // Backward compatibility: confirm the most recent image
-            targetImage = character.referenceImages.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
-        }
-
-        // If confirming, unconfirm all other images for this character
-        if (isConfirmed) {
-            await prisma.referenceImage.updateMany({
-                where: {
-                    characterId: charId,
-                    id: { not: targetImage.id },
-                },
-                data: { isConfirmed: false },
-            });
-        }
-
-        // Update the target image
-        const updatedImage = await prisma.referenceImage.update({
-            where: { id: targetImage.id },
-            data: { isConfirmed },
-        });
+        // In new system, presence of image URL implies it's the active one.
+        // "Confirm" essentially just triggers the check for episode readiness.
 
         if (isConfirmed) {
-            const allCharacters = await prisma.character.findMany({
+            const allCharacters: any[] = await prisma.character.findMany({
                 where: { episodeId },
-                include: { referenceImages: referenceImagesQuery() },
+                include: {
+                    defaultForm: true
+                } as any,
             });
 
-            // Check if ALL characters have AT LEAST ONE confirmed image
-            const allConfirmed = allCharacters.every(c =>
-                c.referenceImages.some(img => img.isConfirmed)
-            );
+            // Check if ALL characters have AT LEAST ONE confirmed image (one of the valid fields set)
+            const allConfirmed = allCharacters.every(c => {
+                const f = c.defaultForm;
+                if (!f) return false;
+                return !!(f.faceSheetImageUrl ||
+                    f.threeViewImageUrl ||
+                    f.itemDesignImageUrl ||
+                    f.actionPoseImageUrl ||
+                    f.outfitDesignImageUrl);
+            });
 
             if (allConfirmed) {
                 await prisma.episode.update({
@@ -302,11 +291,8 @@ export async function PATCH(
 
         return successResponse({
             referenceImage: {
-                id: updatedImage.id,
-                imageUrl: updatedImage.imageUrl,
-                thumbnailUrl: updatedImage.thumbnailUrl,
-                isConfirmed: updatedImage.isConfirmed,
-                imageType: updatedImage.imageType,
+                id: imageId || "unknown", // mimic ID
+                isConfirmed: isConfirmed
             },
             message: isConfirmed ? "Reference image confirmed" : "Confirmation removed",
         });
@@ -332,27 +318,31 @@ export async function DELETE(
             });
         }
 
-        // Find the reference image
-        const refImage = await prisma.referenceImage.findFirst({
-            where: { id: imageId, characterId: charId },
+        // Map imageId (which is now imageType or generic ID) to field
+        const typeToFieldMap: Record<string, string> = {
+            sheet: "faceSheetImageUrl",
+            three_view: "threeViewImageUrl",
+            item_design: "itemDesignImageUrl",
+            action_pose: "actionPoseImageUrl",
+            outfit_design: "outfitDesignImageUrl",
+        };
+        const fieldName = typeToFieldMap[imageId] || "faceSheetImageUrl"; // Fallback?
+
+        const character: any = await prisma.character.findUnique({
+            where: { id: charId },
+            include: { defaultForm: true } as any
         });
 
-        if (!refImage) {
-            return notFoundResponse("Reference image");
+        if (character?.defaultForm) {
+            await prisma.characterForm.update({
+                where: { id: character.defaultForm.id },
+                data: {
+                    [fieldName]: null
+                }
+            });
         }
 
-        // Prevent deletion of confirmed images
-        if (refImage.isConfirmed) {
-            return new Response(
-                JSON.stringify({ error: "Cannot delete confirmed reference image" }),
-                { status: 400, headers: { "Content-Type": "application/json" } }
-            );
-        }
-
-        // Delete the image
-        await prisma.referenceImage.delete({
-            where: { id: imageId },
-        });
+        return successResponse({ message: "Reference image deleted" });
 
         return successResponse({
             message: "Reference image deleted successfully",

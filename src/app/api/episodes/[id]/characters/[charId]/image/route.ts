@@ -8,7 +8,6 @@ import {
     notFoundResponse,
     badRequestResponse,
 } from "@/lib/api/utils";
-import { referenceImagesQuery } from "@/lib/infra/queryBuilders";
 
 // POST /api/episodes/[id]/characters/[charId]/image - Upload character reference image
 export async function POST(
@@ -29,9 +28,12 @@ export async function POST(
         }
 
         // Verify character exists and belongs to episode
+        // Also fetch defaultForm to attach image to it
         const character = await prisma.character.findFirst({
             where: { id: charId, episodeId },
-            include: { referenceImages: referenceImagesQuery() },
+            include: {
+                defaultForm: true
+            } as any,
         });
 
         if (!character) {
@@ -67,38 +69,54 @@ export async function POST(
             300
         );
 
-        // Transaction to update reference images:
-        // 1. Unconfirm all existing images
-        // 2. Create new confirmed image
-        const newImage = await prisma.$transaction(async (tx) => {
-            // Unconfirm all others
-            await tx.referenceImage.updateMany({
-                where: { characterId: charId },
-                data: { isConfirmed: false },
-            });
-
-            // Create new reference image
-            return tx.referenceImage.create({
+        // Ensure default form exists
+        let formId = character.defaultFormId;
+        if (!formId) {
+            // Create default form if missing (should be rare)
+            const newForm = await prisma.characterForm.create({
                 data: {
-                    characterId: charId,
-                    imageUrl,
-                    thumbnailUrl,
-                    imageType: "uploaded", // Mark as uploaded
-                    isConfirmed: true,
-                },
+                    characterId: character.id,
+                    name: "默认形态",
+                    description: "初始形态",
+                    appearance: character.appearance,
+                    clothing: character.clothing,
+                    colors: character.colors,
+                    order: 0,
+                }
             });
+            formId = newForm.id;
+            await prisma.character.update({
+                where: { id: character.id },
+                data: { defaultFormId: formId } as any
+            });
+        }
+
+        // Update default form with the new image
+        // Default to faceSheetImageUrl for generic upload
+        const updateData: any = {
+            faceSheetImageUrl: imageUrl
+        };
+
+        await prisma.characterForm.update({
+            where: { id: formId! },
+            data: updateData
         });
+
+        const newImage = { id: formId, imageUrl, thumbnailUrl, isConfirmed: true }; // Mock response object
 
         // Check if all characters now have confirmed images to update episode status
         // Since we just confirmed one for this character, we only need to check OTHER characters
         const allCharacters = await prisma.character.findMany({
             where: { episodeId },
-            include: { referenceImages: referenceImagesQuery() },
+            include: {
+                defaultForm: true
+            } as any,
         });
 
-        const allConfirmed = allCharacters.every(c =>
-            c.referenceImages.some(img => img.isConfirmed)
-        );
+        const allConfirmed = allCharacters.every(c => {
+            const f = c.defaultForm as any;
+            return f && (f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl || f.itemDesignImageUrl);
+        });
 
         if (allConfirmed) {
             await prisma.episode.update({

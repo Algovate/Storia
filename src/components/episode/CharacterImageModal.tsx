@@ -22,14 +22,20 @@ export function CharacterImageModal({
     const hasPrev = currentIndex > 0;
     const hasNext = currentIndex < characters.length - 1;
 
-    const allImages = currentCharacter?.referenceImages || [];
+    const getDisplayImage = () => {
+        const f = currentCharacter?.defaultForm;
+        if (!f) return null;
+        return f.faceSheetImageUrl ||
+            f.threeViewImageUrl ||
+            f.actionPoseImageUrl ||
+            f.outfitDesignImageUrl ||
+            f.itemDesignImageUrl ||
+            null;
+    };
 
-    // Prioritize latest image (same logic as CharacterCard)
-    const displayImage = allImages.length > 0
-        ? [...allImages].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
-        : null;
+    const imageUrl = getDisplayImage();
 
-    if (!displayImage?.imageUrl) return null;
+    if (!imageUrl) return null;
 
     return (
         <div
@@ -44,7 +50,7 @@ export function CharacterImageModal({
             </button>
             <div className="relative w-full max-w-5xl h-[80vh]">
                 <Image
-                    src={displayImage.imageUrl}
+                    src={imageUrl}
                     alt={currentCharacter.name}
                     fill
                     className="object-contain rounded-lg shadow-2xl"

@@ -11,15 +11,15 @@ import type { Character, Scene } from "@/types/episode";
 export function latestCharacterRefImage(
     char: Character
 ): { id: string; imageUrl?: string | null } | null {
-    const imgs = char.referenceImages;
-    if (!imgs?.length) return null;
-    const sorted = [...imgs].sort(
-        (x, y) => new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime()
-    );
-    const latest = sorted[0];
-    return latest
-        ? { id: latest.id, imageUrl: latest.imageUrl ?? latest.thumbnailUrl }
-        : null;
+    const f = char.defaultForm;
+    if (!f) return null;
+
+    // Priority: face_sheet > three_view > others
+    const imgUrl = f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl || f.itemDesignImageUrl;
+
+    if (!imgUrl) return null;
+    return { id: f.id, imageUrl: imgUrl };
+
 }
 
 /**
@@ -31,10 +31,7 @@ export function charactersEqual(a: Character[], b: Character[]): boolean {
     return a.every((charA, index) => {
         const charB = b[index];
         if (!charB || charA.id !== charB.id) return false;
-        const hasConfirmedImageA =
-            charA.referenceImages?.some((img) => img.isConfirmed) ?? false;
-        const hasConfirmedImageB =
-            charB.referenceImages?.some((img) => img.isConfirmed) ?? false;
+        // Check visual changes via latest ref image (which covers the fields)
         const latestA = latestCharacterRefImage(charA);
         const latestB = latestCharacterRefImage(charB);
         const refImageMatch =
@@ -44,7 +41,7 @@ export function charactersEqual(a: Character[], b: Character[]): boolean {
             charA.appearance === charB.appearance &&
             charA.clothing === charB.clothing &&
             charA.colors === charB.colors &&
-            hasConfirmedImageA === hasConfirmedImageB &&
+            charA.colors === charB.colors &&
             refImageMatch
         );
     });

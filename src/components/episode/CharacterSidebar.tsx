@@ -7,6 +7,7 @@ import { CharacterGrid } from "./CharacterGrid";
 import { Check, ChevronLeft, Plus, Users, Zap, X, Loader2, Upload, Image as ImageIcon } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import type { useCharacters } from "@/hooks/useCharacters";
+import type { Character } from "@/types/episode";
 import {
     Dialog,
     DialogContent,
@@ -44,11 +45,16 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
     const [dryRunData, setDryRunData] = useState<DryRunResult | null>(null);
     const [dryRunCharacterId, setDryRunCharacterId] = useState<string | null>(null);
 
-    const confirmedCount = characters.characters.filter((c) => c.referenceImages?.some(img => img.isConfirmed)).length;
-    const allConfirmed = characters.characters.length > 0
-        && characters.characters.every((c) => c.referenceImages?.some(img => img.isConfirmed));
-    const hasAnyImage = characters.characters.some((c) => (c.referenceImages?.length ?? 0) > 0);
-    const allHaveImages = characters.characters.every((c) => (c.referenceImages?.length ?? 0) > 0);
+    const checkHasImage = (c: Character) => {
+        const f = c.defaultForm;
+        if (!f) return false;
+        return !!(f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl || f.itemDesignImageUrl);
+    };
+
+    const confirmedCount = characters.characters.filter(checkHasImage).length;
+    const allConfirmed = characters.characters.length > 0 && characters.characters.every(checkHasImage);
+    const hasAnyImage = characters.characters.some(checkHasImage);
+    const allHaveImages = characters.characters.every(checkHasImage);
 
     const handleOpenNameInput = () => {
         setNewCharacterName("");
@@ -389,18 +395,8 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
                 <CharacterGrid
                     characters={characters.characters}
                     generatingId={characters.generatingRef}
-                    onGenerate={characters.handleGenerateReference}
-                    onDryRun={handleDryRun}
+                    onGenerate={(id) => characters.handleGenerateReference(id)}
                     onConfirm={characters.handleConfirmReference}
-                    onBatchGenerate={characters.handleBatchGenerate}
-                    onBatchConfirm={characters.handleBatchConfirm}
-                    isBatchGenerating={characters.isBatchGenerating}
-                    onImageClick={onImageClick}
-                    onCharacterUpdate={characters.handleCharacterUpdate}
-                    onRevertToConfirmed={characters.handleRevertToConfirmed}
-                    onAddCharacter={handleOpenNameInput}
-                    compact={true}
-                    ttsModel={ttsModel}
                 />
             )}
 

@@ -1,6 +1,6 @@
 import prisma from "@/lib/infra/db";
 import {
-    referenceImagesQuery,
+    defaultFormQuery,
     sceneReferenceImageSelect,
 } from "@/lib/infra/queryBuilders";
 import { AsyncTask, PanelStatus, Episode } from "@prisma/client";
@@ -51,18 +51,14 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
                 },
                 characters: {
                     include: {
-                        referenceImages: referenceImagesQuery(),
+                        defaultForm: defaultFormQuery(),
                         forms: {
-                            include: {
-                                referenceImages: true,
-                            },
                             orderBy: [
-                                { isDefault: "desc" },
                                 { order: "asc" },
                                 { name: "asc" },
                             ],
                         },
-                    },
+                    } as any,
                 },
                 panels: {
                     orderBy: { order: "asc" },
@@ -81,7 +77,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         });
 
         // Type assertion to include imageGenModel and skipConsistencyCheck (added to schema)
-        const episode = episodeRaw as (Episode & typeof episodeRaw & { imageGenModel?: string; skipConsistencyCheck?: boolean });
+        const episode = episodeRaw as any;
 
         const panel = await prisma.panel.findUnique({
             where: { id: task.panelId },
@@ -104,18 +100,39 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             throw new Error("Episode or Panel not found");
         }
 
-        // Validate Main Character (Context Logic duplicated from original route for self-contained handler)
-        // Update: support multiple images
-        const mainCharacter = episode.characters.find((c) => c.isMain);
-        const mainCharConfirmedImages = mainCharacter?.referenceImages?.filter((img) => img.isConfirmed) || [];
+        // Validate Main Character
+        const mainCharacter = episode.characters.find((c: any) => c.isMain);
+        const defaultForm = mainCharacter?.defaultForm;
 
-        if (!mainCharacter || mainCharConfirmedImages.length === 0) {
-            throw new Error("Main character reference image missing or unconfirmed");
+        // Check if any of the new direct URL fields are populated
+        // We consider the character ready for generation if at least one reference image exists
+        const hasReferenceImage = defaultForm && (
+            !!defaultForm.faceSheetImageUrl ||
+            !!defaultForm.threeViewImageUrl ||
+            !!defaultForm.itemDesignImageUrl ||
+            !!defaultForm.outfitDesignImageUrl ||
+            !!defaultForm.actionPoseImageUrl
+        );
+
+        if (!mainCharacter || !hasReferenceImage) {
+            // Check if we can proceed without main character images if specific constraints allow it?
+            // For now, keep throwing error to be safe.
+            throw new Error("Main character reference image missing");
         }
 
-        // Use the first confirmed image as primary for consistency check (preferably portrait or 1st one)
-        const primaryImage = mainCharConfirmedImages.find((img) => img.imageType === "portrait") || mainCharConfirmedImages[0];
-        const referenceImageData = await loadImageAsBase64(primaryImage.imageUrl);
+        // Use the first available image as primary for consistency check (prioritizing face/sheet)
+        const primaryImageUrl = defaultForm?.faceSheetImageUrl ||
+            defaultForm?.threeViewImageUrl ||
+            defaultForm?.actionPoseImageUrl ||
+            defaultForm?.outfitDesignImageUrl ||
+            defaultForm?.itemDesignImageUrl;
+
+        if (!primaryImageUrl) {
+            // Should not happen given hasReferenceImage check
+            throw new Error("No primary reference image available");
+        }
+
+        const referenceImageData = await loadImageAsBase64(primaryImageUrl);
 
         if (!referenceImageData) {
             throw new Error("Failed to load reference image");
@@ -159,17 +176,24 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         // Nano Banana Pro supports up to 5 human reference images
         const allCharacterRefs: CharacterReferenceInput[] = [];
         for (const char of episode.characters) {
-            // Get character-level reference images (for backward compatibility)
-            const confirmedImages = char.referenceImages?.filter((img) => img.isConfirmed && img.imageUrl) || [];
+            const form = char.defaultForm;
             const imagesData: { data: string; type: string }[] = [];
 
-            for (const img of confirmedImages) {
-                const data = await loadImageAsBase64(img.imageUrl);
-                if (data) {
-                    imagesData.push({
-                        data,
-                        type: img.imageType || "sheet" // Default to sheet if unspecified
-                    });
+            // Load images from direct fields (new schema)
+            const imageFieldMap: { field: string | null | undefined; type: string }[] = [
+                { field: form?.threeViewImageUrl, type: "three_view" },
+                { field: form?.faceSheetImageUrl, type: "sheet" },
+                { field: form?.itemDesignImageUrl, type: "item_design" },
+                { field: form?.actionPoseImageUrl, type: "action_pose" },
+                { field: form?.outfitDesignImageUrl, type: "outfit_design" },
+            ];
+
+            for (const { field: imageUrl, type } of imageFieldMap) {
+                if (imageUrl) {
+                    const data = await loadImageAsBase64(imageUrl);
+                    if (data) {
+                        imagesData.push({ data, type });
+                    }
                 }
             }
 
@@ -183,7 +207,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             if (imagesData.length > 0 || formsData.length > 0) {
                 allCharacterRefs.push({
                     name: char.name,
-                    referenceImages: imagesData, // Character-level images (for backward compatibility)
+                    referenceImages: imagesData,
                     isMain: char.isMain,
                     forms: formsData.length > 0 ? formsData : undefined,
                 });

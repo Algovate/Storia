@@ -14,7 +14,13 @@ function checkCharactersReferenceStatus(
     characters: Array<{
         id: string;
         name: string;
-        referenceImages: Array<{ id: string }>;
+        defaultForm?: {
+            faceSheetImageUrl: string | null;
+            threeViewImageUrl: string | null;
+            itemDesignImageUrl: string | null;
+            actionPoseImageUrl: string | null;
+            outfitDesignImageUrl: string | null;
+        } | null;
     }>
 ): ResourceReferenceStatus {
     const status: ResourceReferenceStatus = {
@@ -24,7 +30,14 @@ function checkCharactersReferenceStatus(
     };
 
     for (const char of characters) {
-        if (char.referenceImages.length > 0) {
+        const f = char.defaultForm;
+        const hasRef = f && (f.faceSheetImageUrl ||
+            f.threeViewImageUrl ||
+            f.itemDesignImageUrl ||
+            f.actionPoseImageUrl ||
+            f.outfitDesignImageUrl);
+
+        if (hasRef) {
             status.withConfirmedRef++;
         } else {
             status.missing.push({
@@ -114,11 +127,8 @@ export async function checkReferenceStatus(episodeId: string): Promise<Reference
             include: {
                 characters: {
                     include: {
-                        referenceImages: {
-                            where: { isConfirmed: true },
-                            select: { id: true },
-                        },
-                    },
+                        defaultForm: true,
+                    } as any,
                     orderBy: [{ isMain: "desc" }, { name: "asc" }],
                 },
                 story: {
@@ -187,19 +197,33 @@ export async function checkMainCharacterReference(episodeId: string): Promise<Ma
                 isMain: true,
             },
             include: {
-                referenceImages: {
-                    where: { isConfirmed: true },
-                    select: { id: true },
-                },
-            },
+                defaultForm: {
+                    select: {
+                        faceSheetImageUrl: true,
+                        threeViewImageUrl: true,
+                        actionPoseImageUrl: true,
+                        outfitDesignImageUrl: true,
+                        itemDesignImageUrl: true,
+                    }
+                }
+            } as any,
         });
 
         if (!mainCharacter) {
             return { hasReference: false };
         }
 
+        const form = (mainCharacter as any).defaultForm;
+        const hasRef = form ? (
+            !!form.faceSheetImageUrl ||
+            !!form.threeViewImageUrl ||
+            !!form.actionPoseImageUrl ||
+            !!form.outfitDesignImageUrl ||
+            !!form.itemDesignImageUrl
+        ) : false;
+
         return {
-            hasReference: mainCharacter.referenceImages.length > 0,
+            hasReference: hasRef,
             characterId: mainCharacter.id,
             characterName: mainCharacter.name,
         };

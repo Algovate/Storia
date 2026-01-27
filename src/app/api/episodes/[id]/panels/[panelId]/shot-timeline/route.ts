@@ -47,9 +47,9 @@ export async function POST(
             include: {
                 characters: {
                     include: {
-                        referenceImages: true,
+                        defaultForm: true,
                         seriesCharacter: true,
-                    }
+                    } as any
                 },
                 series: true,
             }
@@ -167,7 +167,7 @@ export async function POST(
                 // Collect reference images
                 const referenceImageUrls = collectPanelReferenceImages(
                     panel as Parameters<typeof collectPanelReferenceImages>[0],
-                    episode as Parameters<typeof collectPanelReferenceImages>[1]
+                    episode as any
                 );
 
                 // Convert URLs to reference image format with proper semantic labels
@@ -176,7 +176,7 @@ export async function POST(
                 const referenceImages = buildReferenceImages(
                     referenceImageUrls,
                     panel as PanelWithRelations,
-                    episode as EpisodeWithRelations
+                    episode as any
                 );
 
                 // Get style context
@@ -240,7 +240,7 @@ export async function POST(
                     const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
                     const batchId = (body.batchId as string | undefined) || undefined;
                     const generationIndex = typeof body.generationIndex === "number" ? body.generationIndex : undefined;
-                    
+
                     await ImageArtifactService.saveImageArtifact({
                         artifactType: "GRID_IMAGE",
                         resourceId: panelId,

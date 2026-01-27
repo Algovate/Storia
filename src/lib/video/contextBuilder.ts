@@ -68,19 +68,9 @@ export async function prepareVideoGenerationContext(
             soraGenerationStyle: true,
             characters: {
                 include: {
-                    referenceImages: true,
-                    seriesCharacter: true,
-                    forms: {
-                        include: {
-                            referenceImages: true
-                        },
-                        orderBy: [
-                            { isDefault: "desc" },
-                            { order: "asc" },
-                            { name: "asc" }
-                        ]
-                    }
-                }
+                    defaultForm: true,
+                    seriesCharacter: true
+                } as any
             },
             series: {
                 select: {
@@ -99,22 +89,24 @@ export async function prepareVideoGenerationContext(
         }
     });
 
-    const episodeVideoConfig = episode?.videoGenerationConfig
-        ? JSON.parse(episode.videoGenerationConfig as string)
+    const ep = episode as any;
+
+    const episodeVideoConfig = ep?.videoGenerationConfig
+        ? JSON.parse(ep.videoGenerationConfig as string)
         : null;
 
     // Default model if not overridden
     const selectedModel = overrideModel || (episodeVideoConfig?.videoModel) || DEFAULT_VIDEO_MODEL;
 
     // Resolve effective style context (Episode > Series > Presets)
-    if (!episode) {
+    if (!ep) {
         throw new Error(`Episode not found for panel ${panelId}`);
     }
     // Link to generated types
     // Using 'as unknown as Episode' because the Prisma partial return type differs slightly 
     // from the domain Entity type (mainly around Json vs Interface fields for config),
     // but the style fields used by resolveVideoStyleContext are compatible strings/scalar values.
-    const styleContext = resolveVideoStyleContext(episode as unknown as import("@/types/episode").Episode);
+    const styleContext = resolveVideoStyleContext(ep);
 
 
 
@@ -125,11 +117,11 @@ export async function prepareVideoGenerationContext(
         if (panel.characterConstraints) {
             const constraints = parseCharacterConstraints(panel.characterConstraints);
             const charId = constraints?.characterReferenceId;
-            if (charId && episode?.characters) {
-                const character = episode.characters.find(c => c.id === charId);
+            if (charId && ep?.characters) {
+                const character = ep.characters.find((c: any) => c.id === charId);
                 if (character) {
                     const formName = constraints?.characterForms?.[character.name];
-                    const imageResult = selectCharacterReferenceImage(character, formName);
+                    const imageResult = selectCharacterReferenceImage(character, formName as string | undefined);
                     characterReferenceUrl = imageResult.imageUrl || character.seriesCharacter?.imageUrl || undefined;
                 }
             }
@@ -155,19 +147,27 @@ export async function prepareVideoGenerationContext(
     // Resolve Characters On Screen (Heuristic: Name match in Action or Dialogue)
     // Note: Video generation relies on action, but we check text to identify who is present
     let charactersOnScreen = null;
-    if (episode?.characters) {
+    if (ep?.characters) {
         const textToAnalyze = ((panel.action || "") + " " + (panel.dialogue || "")).toLowerCase();
 
         // Find full character objects
-        const foundCharacters = episode.characters.filter(c =>
+        const foundCharacters: any[] = ep.characters.filter((c: any) =>
             textToAnalyze.includes(c.name.toLowerCase())
         );
 
         // If no names found but we have a main character constraint, assume main char
         if (foundCharacters.length === 0 && characterReferenceUrl) {
-            const match = episode.characters.find(c =>
-                c.referenceImages.some(img => img.imageUrl === characterReferenceUrl) || c.seriesCharacter?.imageUrl === characterReferenceUrl
-            );
+            const match = ep.characters.find((c: any) => {
+                const f = c.defaultForm;
+                if (!f) return c.seriesCharacter?.imageUrl === characterReferenceUrl;
+                return (f.faceSheetImageUrl === characterReferenceUrl ||
+                    f.threeViewImageUrl === characterReferenceUrl ||
+                    f.itemDesignImageUrl === characterReferenceUrl ||
+                    f.actionPoseImageUrl === characterReferenceUrl ||
+                    f.outfitDesignImageUrl === characterReferenceUrl ||
+                    c.seriesCharacter?.imageUrl === characterReferenceUrl
+                );
+            });
             if (match) foundCharacters.push(match);
         }
 
@@ -186,16 +186,19 @@ export async function prepareVideoGenerationContext(
             if (!characterReferenceUrl) {
                 // Prioritize characters that appear early in the text or are 'main' (heuristic: first match)
                 for (const char of uniqueChars) {
-                    const bestImage = char.referenceImages?.find(img => img.isConfirmed && img.imageType === 'portrait')
-                        || char.referenceImages?.find(img => img.isConfirmed)
-                        || char.referenceImages?.[0];
-                    const url = bestImage?.imageUrl || char.seriesCharacter?.imageUrl;
+                    const f = char.defaultForm;
+                    // Prioritize face sheet or three view
+                    const url = f?.faceSheetImageUrl ||
+                        f?.threeViewImageUrl ||
+                        f?.actionPoseImageUrl ||
+                        f?.outfitDesignImageUrl ||
+                        f?.itemDesignImageUrl ||
+                        char.seriesCharacter?.imageUrl;
 
                     if (url) {
                         characterReferenceUrl = url;
-                        // Log for debugging (server-side)
-                        // console.log(`[ContextBuilder] Auto-resolved reference for char ${char.name}: ${url}`);
-                        break; // Use the first valid one we find
+                        // Use the first confident match
+                        break;
                     }
                 }
             }
@@ -248,13 +251,12 @@ export async function prepareVideoGenerationContext(
         globalNegativePrompt: styleContext.globalNegativePrompt,
 
         // Sora generation style (from Episode or Series)
-        soraGenerationStyle: episode?.soraGenerationStyle || episode?.series?.soraGenerationStyle || null,
+        soraGenerationStyle: ep?.soraGenerationStyle || ep?.series?.soraGenerationStyle || null,
 
         // Context params
         characterReferenceUrl,
         charactersOnScreen,
         sceneDescription,
-        previousShotContext,
 
         // Shot Timeline (if available, reformat from JSON to ensure latest format)
         shotTimeline: (() => {
@@ -340,8 +342,9 @@ export async function prepareVideoGenerationContext(
         }
     }
 
-    // Use 'as unknown' to handle the Prisma JsonValue type mismatch safely
-    const seriesSanitizationRaw = (episode?.series as unknown as { sanitizationConfig: unknown })?.sanitizationConfig;
+    // Determine sanitization level
+    // Prioritize episode override, otherwise fallback to series config
+    const seriesSanitizationRaw = (ep?.series as unknown as { sanitizationConfig: unknown })?.sanitizationConfig;
     if (seriesSanitizationRaw) {
         try {
             const configStr = typeof seriesSanitizationRaw === "string"
@@ -404,11 +407,11 @@ export async function prepareVideoGenerationContext(
             mimeType: 'image/jpeg'
         });
     }
-
-    if (episode?.characters) {
-        const textToAnalyze = ((panel.action || "") + " " + (panel.dialogue || "")).toLowerCase();
-        const foundCharacters = episode.characters.filter(c =>
-            textToAnalyze.includes(c.name.toLowerCase())
+    // Add character loras if applicable
+    if (ep?.characters) {
+        // Simple heuristic: find characters mentioned in the prompt (panel action/dialogue)
+        const foundCharacters = ep.characters.filter((c: any) =>
+            ((panel.action || "") + " " + (panel.dialogue || "")).toLowerCase().includes(c.name.toLowerCase())
         );
 
         // Parse character forms mapping from panel constraints
@@ -416,16 +419,16 @@ export async function prepareVideoGenerationContext(
         const constraints = parseCharacterConstraints(panel.characterConstraints);
         const characterForms = parseCharacterForms(panel.characterConstraints);
 
-        // Handle manually constrained character
-        if (constraints?.characterReferenceId) {
+        if (panel.characterConstraints) {
+            const constraints = JSON.parse(panel.characterConstraints);
             const charId = constraints.characterReferenceId;
-            const constrainedChar = episode.characters.find(c => c.id === charId);
-            if (constrainedChar && !foundCharacters.find(c => c.id === constrainedChar.id)) {
-                foundCharacters.unshift(constrainedChar); // Add to front
+            const constrainedChar = ep.characters.find((c: any) => c.id === charId);
+            if (constrainedChar && !foundCharacters.find((c: any) => c.id === constrainedChar.id)) {
+                foundCharacters.push(constrainedChar);
             }
         }
 
-        const uniqueChars = Array.from(new Map(foundCharacters.map(c => [c.id, c])).values());
+        const uniqueChars = Array.from(new Map(foundCharacters.map((c: any) => [c.id, c])).values() as IterableIterator<any>);
 
         for (const char of uniqueChars) {
             const formName = characterForms?.[char.name];

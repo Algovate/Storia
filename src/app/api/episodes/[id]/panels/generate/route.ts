@@ -12,7 +12,7 @@ import {
 import { emitBatchProgress } from "@/lib/ws";
 import { getStyleContext } from "@/lib/style/composer";
 import { RepresentationType } from "@/lib/style/profiles";
-import { referenceImagesQuery, sceneReferenceImageSelect } from "@/lib/infra/queryBuilders";
+import { sceneReferenceImageSelect } from "@/lib/infra/queryBuilders";
 
 /**
  * Check for missing scene and item references in panels
@@ -103,18 +103,14 @@ export async function POST(
             include: {
                 characters: {
                     include: {
-                        referenceImages: referenceImagesQuery(),
+                        defaultForm: true,
                         forms: {
-                            include: {
-                                referenceImages: true,
-                            },
                             orderBy: [
-                                { isDefault: "desc" },
                                 { order: "asc" },
                                 { name: "asc" },
                             ],
-                        },
-                    },
+                        }
+                    } as any,
                 },
                 series: true,
                 panels: {
@@ -156,21 +152,24 @@ export async function POST(
         }
 
         // Find confirmed reference image (prioritize portrait, then sheet, then any confirmed)
-        const confirmedImages = mainCharacter.referenceImages?.filter(img => img.isConfirmed) || [];
-        const selectedImage =
-            confirmedImages.find(img => img.imageType === "portrait") ||
-            confirmedImages.find(img => img.imageType === "sheet") ||
-            confirmedImages[0];
+        // Check defaultForm images
+        // Find confirmed reference image (prioritize sheet/face/three-view)
+        // Check defaultForm images from direct fields
+        let selectedImageUrl: string | undefined;
+        const df = mainCharacter.defaultForm as any;
+        if (df) {
+            selectedImageUrl = df.faceSheetImageUrl || df.threeViewImageUrl || df.actionPoseImageUrl || df.outfitDesignImageUrl;
+        }
 
-        if (!selectedImage) {
+        if (!selectedImageUrl) {
             console.warn(`[panels/generate] Main character '${mainCharacter.name}' has no confirmed reference image`);
             return badRequestResponse("无法生成：主角还没有确认形象。请在角色列表中，找到一张满意的参考图并点击「确认」按钮。");
         }
 
         // Load reference image (Fast validation check before creating tasks)
-        const referenceImageData = await loadImageAsBase64(selectedImage.imageUrl);
+        const referenceImageData = await loadImageAsBase64(selectedImageUrl);
         if (!referenceImageData) {
-            console.error(`[panels/generate] Failed to load reference image for main character '${mainCharacter.name}' from URL: ${selectedImage.imageUrl}`);
+            console.error(`[panels/generate] Failed to load reference image for main character '${mainCharacter.name}' from URL: ${selectedImageUrl}`);
             return badRequestResponse("无法生成：读取主角参考图失败，请尝试重新上传或选择其他图片。");
         }
 
@@ -220,12 +219,13 @@ export async function POST(
             const characterForms = parseCharacterForms(panel.characterConstraints);
 
             const allCharacterRefs = (episode.characters as CharacterWithRef[]).map(c => {
-                // Get character-level reference images
-                const charImages = c.referenceImages?.map(img => ({
-                    data: img.imageUrl, // Pass URL
-                    type: img.imageType, // 'portrait' | 'sheet'
-                    label: `${c.name} - ${img.imageType}`
-                })) || [];
+                // Get character-level reference images from defaultForm
+                const df = c.defaultForm as any;
+                const charImages: any[] = [];
+                if (df) {
+                    if (df.faceSheetImageUrl) charImages.push({ data: df.faceSheetImageUrl, type: 'sheet', label: `${c.name} - sheet` });
+                    if (df.threeViewImageUrl) charImages.push({ data: df.threeViewImageUrl, type: 'three_view', label: `${c.name} - three_view` });
+                }
 
                 // Collect forms data if available (using URLs for preview speed)
                 const formsData: Array<{
@@ -238,10 +238,10 @@ export async function POST(
 
                 if (c.forms && c.forms.length > 0) {
                     for (const form of c.forms) {
-                        const formImages = form.referenceImages?.map(img => ({
-                            data: img.imageUrl, // Pass URL for preview
-                            type: img.imageType || "sheet",
-                        })) || [];
+                        const f = form as any;
+                        const formImages: any[] = [];
+                        if (f.faceSheetImageUrl) formImages.push({ data: f.faceSheetImageUrl, type: 'sheet', label: `${c.name} - ${form.name} - sheet` });
+                        if (f.threeViewImageUrl) formImages.push({ data: f.threeViewImageUrl, type: 'three_view', label: `${c.name} - ${form.name} - three_view` });
 
                         // If form has no images, fallback to character-level images
                         const finalFormImages = formImages.length > 0 ? formImages : charImages;
@@ -359,7 +359,7 @@ export async function POST(
                 panel.cameraAngle || null,
                 panel.dialogue || null,
                 (panel as any).characterDescription || "",
-                selectedImage.imageUrl, // referenceImageData (Main Legacy fallback)
+                selectedImageUrl, // referenceImageData (Main Legacy fallback)
                 sceneReferenceImageUrl, // sceneReferenceImageData (with fallback to episodeLocation)
                 undefined, // prevPanel (Skip for speed)
                 actionSemantic,

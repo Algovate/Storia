@@ -93,11 +93,15 @@ export async function handleAudioTaskExecution(task: {
                 scene: true,
                 episode: {
                     include: {
-                        characters: { include: { referenceImages: true } }
+                        characters: {
+                            include: {
+                                defaultForm: true
+                            }
+                        }
                     }
                 }
             }
-        });
+        }) as any;
 
         if (!panel) {
             throw new Error("Panel not found");
@@ -108,7 +112,7 @@ export async function handleAudioTaskExecution(task: {
 
         // Auto-upgrade to V2 if tracks are missing
         if (!spec || !spec.speechTracks || spec.speechTracks.length === 0) {
-            const provisioningCharacters = transformCharacters((panel.episode?.characters || []) as unknown as import("@prisma/client").Prisma.CharacterGetPayload<{ include: { referenceImages: true } }>[]);
+            const provisioningCharacters = transformCharacters((panel.episode?.characters || []) as any);
             const panelForProvisioning = {
                 ...panel,
                 episode: panel.episode ? {

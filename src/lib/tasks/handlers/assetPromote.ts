@@ -70,7 +70,7 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
                 const projChar = await prisma.character.findUnique({
                     where: { id: characterId },
                     include: {
-                        referenceImages: true,
+                        defaultForm: true,
                         episode: { select: { seriesId: true } }
                     },
                 });
@@ -102,6 +102,10 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
                     continue;
                 }
 
+                // Get best image from fields
+                const f = projChar.defaultForm;
+                const imageUrl = f?.faceSheetImageUrl || f?.threeViewImageUrl || f?.actionPoseImageUrl || f?.outfitDesignImageUrl || f?.itemDesignImageUrl || null;
+
                 // Create series character
                 const seriesChar = await prisma.seriesCharacter.create({
                     data: {
@@ -118,10 +122,10 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
                         storyRole: projChar.storyRole,
                         background: projChar.background,
                         voiceConfig: projChar.voiceConfig,
-                        imageUrl: projChar.referenceImages?.[0]?.imageUrl,
-                        thumbnailUrl: projChar.referenceImages?.[0]?.thumbnailUrl,
-                        imageData: projChar.referenceImages?.[0]?.imageData,
-                        isConfirmed: projChar.referenceImages?.[0]?.isConfirmed ?? false,
+                        imageUrl: imageUrl,
+                        thumbnailUrl: imageUrl,
+                        imageData: null, // imageData is not stored for URL fields
+                        isConfirmed: true, // Auto-confirm promoted assets
                     },
                 });
 

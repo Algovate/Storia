@@ -9,7 +9,6 @@ import {
     badRequestResponse,
 } from "@/lib/api/utils";
 import { getSceneLocationSetting } from "@/lib/scene/utils";
-import { referenceImagesQuery } from "@/lib/infra/queryBuilders";
 
 const batchGenerateSchema = z.object({
     characters: z.array(z.string()).optional(),
@@ -45,14 +44,17 @@ async function getStyleReferenceImages(
     if (!styleReferenceImageUrls || styleReferenceImageUrls.length === 0) {
         const allCharacters = await prisma.character.findMany({
             where: { episodeId },
-            include: { referenceImages: referenceImagesQuery() },
+            include: {
+                defaultForm: true
+            } as any,
         });
 
         const mainChar = allCharacters.find((c) => c.isMain);
         if (mainChar) {
-            const confirmedImage = mainChar.referenceImages.find((img) => img.isConfirmed);
-            if (confirmedImage?.imageUrl) {
-                styleReferenceImageUrls = [confirmedImage.imageUrl];
+            const df = mainChar.defaultForm as any;
+            const imageUrl = df ? (df.faceSheetImageUrl || df.threeViewImageUrl || df.actionPoseImageUrl || df.outfitDesignImageUrl) : null;
+            if (imageUrl) {
+                styleReferenceImageUrls = [imageUrl];
                 styleRefCharId = mainChar.id;
             }
         }
@@ -80,8 +82,8 @@ async function createCharacterReferenceTasks(
             episodeId,
         },
         include: {
-            referenceImages: referenceImagesQuery(),
-        },
+            defaultForm: true
+        } as any,
     });
 
     const { styleReferenceImageUrls, styleRefCharId } = await getStyleReferenceImages(
@@ -106,7 +108,10 @@ async function createCharacterReferenceTasks(
                     styleReferenceImageUrls,
                     styleRefCharId,
                     isMain: char.isMain,
-                    hasExistingRef: char.referenceImages.length > 0,
+                    hasExistingRef: (() => {
+                        const f = char.defaultForm as any;
+                        return !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl));
+                    })(),
                     imageGenModel: episode.series?.imageGenModel || undefined,
                     imageType: "sheet",
                 }),

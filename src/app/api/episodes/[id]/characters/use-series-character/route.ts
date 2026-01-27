@@ -23,9 +23,9 @@ export async function POST(
             include: {
                 characters: {
                     include: {
-                        referenceImages: true,
+                        defaultForm: true,
                     },
-                },
+                } as any,
             },
         });
 
@@ -66,8 +66,8 @@ export async function POST(
 
         // Check if an episode character with the same name already exists
         const existingCharacter = episode.characters.find(
-            (c) => c.name === seriesCharacter.name
-        ) as typeof episode.characters[0] | undefined;
+            (c: any) => c.name === seriesCharacter.name
+        ) as any;
 
         let character;
 
@@ -86,25 +86,50 @@ export async function POST(
                     background: existingCharacter.background ?? seriesCharacter.background ?? undefined,
                 },
                 include: {
-                    referenceImages: true,
-                },
+                    defaultForm: true
+                } as any,
             });
 
-            // Copy series character's reference image if episode character has none
-            if (seriesCharacter.imageUrl && existingCharacter.referenceImages.length === 0) {
-                await prisma.referenceImage.create({
+            // Ensure default form exists
+            let formId = existingCharacter.defaultForm?.id || existingCharacter.defaultFormId;
+            if (!formId) {
+                // Create default form if missing
+                const newForm = await prisma.characterForm.create({
                     data: {
                         characterId: existingCharacter.id,
-                        imageUrl: seriesCharacter.imageUrl,
-                        thumbnailUrl: seriesCharacter.thumbnailUrl || undefined,
-                        imageData: seriesCharacter.imageData || undefined,
-                        isConfirmed: seriesCharacter.isConfirmed,
-                        imageType: "sheet",
-                    },
+                        name: "默认形态",
+                        description: "初始形态",
+                        appearance: existingCharacter.appearance,
+                        clothing: existingCharacter.clothing,
+                        colors: existingCharacter.colors,
+                        order: 0,
+                    }
+                });
+                formId = newForm.id;
+                await prisma.character.update({
+                    where: { id: existingCharacter.id },
+                    data: { defaultFormId: formId } as any
+                });
+            }
+
+            // Copy series character's reference image if episode character has none
+            // Check defaultForm images
+            // Copy series character's reference image if episode character has none
+            // Check defaultForm images
+            const f = existingCharacter.defaultForm as any;
+            const hasImages = f && (f.faceSheetImageUrl || f.threeViewImageUrl);
+
+            if (seriesCharacter.imageUrl && !hasImages && formId) {
+                await prisma.characterForm.update({
+                    where: { id: formId },
+                    data: {
+                        faceSheetImageUrl: seriesCharacter.imageUrl
+                    } as any
                 });
             }
         } else {
             // Create new episode character from series character
+            // 1. Create character with default form
             character = await prisma.character.create({
                 data: {
                     episodeId,
@@ -122,22 +147,39 @@ export async function POST(
                     voiceConfig: seriesCharacter.voiceConfig,
                     isMain: episode.characters.length === 0, // First character is main
                     seriesCharacterId: seriesCharacter.id,
-                    referenceImages: seriesCharacter.imageUrl
-                        ? {
-                            create: {
-                                imageUrl: seriesCharacter.imageUrl,
-                                thumbnailUrl: seriesCharacter.thumbnailUrl || undefined,
-                                imageData: seriesCharacter.imageData || undefined,
-                                isConfirmed: seriesCharacter.isConfirmed,
-                                imageType: "sheet",
-                            },
+                    forms: {
+                        create: {
+                            name: "默认形态",
+                            description: "初始形态",
+                            appearance: seriesCharacter.appearance,
+                            clothing: seriesCharacter.clothing,
+                            colors: seriesCharacter.colors,
+                            order: 0,
+                            // If series char has image, add it to form
+                            faceSheetImageUrl: seriesCharacter.imageUrl,
                         }
-                        : undefined,
-                },
+                    }
+                } as any,
                 include: {
-                    referenceImages: true,
-                },
-            });
+                    forms: true
+                } as any,
+            }) as any;
+
+            // 2. Link defaultFormId
+            if (character.forms && character.forms.length > 0) {
+                await prisma.character.update({
+                    where: { id: character.id },
+                    data: { defaultFormId: character.forms[0].id } as any
+                });
+            }
+
+            // Re-fetch to return consistent structure (with defaultForm)
+            character = await prisma.character.findUnique({
+                where: { id: character.id },
+                include: {
+                    defaultForm: true
+                } as any
+            }) as any;
         }
 
         return successResponse(character, existingCharacter ? 200 : 201);

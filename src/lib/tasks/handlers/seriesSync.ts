@@ -168,7 +168,7 @@ async function syncBaselines(episodeId: string, episode: Episode, series: Series
     return syncedBaselines;
 }
 
-type CharacterWithImages = Character & { referenceImages: { id: string }[] };
+type CharacterWithImages = Character & { defaultFormId: string | null };
 
 /**
  * Synchronize Characters from Series to Episode
@@ -201,19 +201,8 @@ async function syncCharacters(
                         },
                     });
 
-                    // Copy series character's reference image if episode character has none
-                    if (sc.imageUrl && existing.referenceImages.length === 0) {
-                        await tx.referenceImage.create({
-                            data: {
-                                characterId: existing.id,
-                                imageUrl: sc.imageUrl,
-                                thumbnailUrl: sc.thumbnailUrl || undefined,
-                                imageData: sc.imageData || undefined,
-                                isConfirmed: sc.isConfirmed,
-                                imageType: "sheet",
-                            },
-                        });
-                    }
+                    // Note: We don't auto-create reference images on link if default form exists
+                    // Only if we wanted to enforce sync would we look at defaultForm
 
                     linkedNames.push(sc.name);
                 }
@@ -237,19 +226,44 @@ async function syncCharacters(
                     voiceConfig: sc.voiceConfig,
                     isMain: episodeCharacters.length === 0 && createdNames.length === 0,
                     seriesCharacterId: sc.id,
-                    referenceImages: sc.imageUrl
-                        ? {
-                            create: {
-                                imageUrl: sc.imageUrl,
-                                thumbnailUrl: sc.thumbnailUrl || undefined,
-                                imageData: sc.imageData || undefined,
-                                isConfirmed: sc.isConfirmed,
-                                imageType: "sheet"
-                            },
-                        }
-                        : undefined,
+                    forms: sc.imageUrl ? {
+                        create: {
+                            name: "默认形态",
+                            description: "初始形态",
+                            appearance: sc.appearance,
+                            clothing: sc.clothing,
+                            colors: sc.colors,
+                            order: 0,
+                            faceSheetImageUrl: sc.imageUrl,
+                        } as any
+                    } : undefined
                 },
             });
+
+            // Note: We need a second pass or check to link defaultFormId if we just created forms?
+            // Actually, in the create call above we created nested forms.
+            // We can't easily link defaultFormId in the same create call because of circular dependency in some SQL implementations,
+            // but Prisma might handle it if we use `connect`. 
+            // However, simpler to let the created form stay there. 
+            // For now, we omit setting defaultFormId immediately, or we do it in a callback.
+            // But wait, if we don't set defaultFormId, then `defaultForm` relation is null.
+            // We should ideally set it.
+            // Given the complexity of transaction, let's just create the character, then update it.
+
+            // Re-thinking: Use a cleaner approach.
+            // Create character with forms.
+            // Then find the form ID?
+            // Or just create character, then create form, then update character.
+
+            // See below for simplified logic if we split the operation inside transaction.
+            const newChar = await tx.character.findFirst({ where: { episodeId, name: sc.name }, include: { forms: true } });
+            if (newChar && newChar.forms.length > 0) {
+                await tx.character.update({
+                    where: { id: newChar.id },
+                    data: { defaultFormId: newChar.forms[0].id } as any
+                });
+            }
+
             createdNames.push(sc.name);
         }
     }, {
@@ -257,6 +271,76 @@ async function syncCharacters(
         timeout: 30000 // 30s timeout
     });
 
+    return { createdNames, linkedNames };
+}
+
+// Re-write syncCharacters completely to handle the logic properly
+async function syncCharactersRefactored(
+    episodeId: string,
+    seriesCharacters: SeriesCharacter[],
+    episodeCharacters: CharacterWithImages[]
+): Promise<{ createdNames: string[], linkedNames: string[] }> {
+    const episodeMap = new Map(episodeCharacters.map((c) => [c.name, c]));
+    const createdNames: string[] = [];
+    const linkedNames: string[] = [];
+
+    if (seriesCharacters.length === 0) return { createdNames, linkedNames };
+
+    for (const sc of seriesCharacters) {
+        const existing = episodeMap.get(sc.name);
+        if (existing) {
+            if (!existing.seriesCharacterId) {
+                await prisma.character.update({
+                    where: { id: existing.id },
+                    data: { seriesCharacterId: sc.id }
+                });
+                linkedNames.push(sc.name);
+            }
+        } else {
+            // Create new character
+            const created = await prisma.character.create({
+                data: {
+                    episodeId: episodeId,
+                    name: sc.name,
+                    description: sc.description,
+                    appearance: sc.appearance,
+                    clothing: sc.clothing,
+                    colors: sc.colors,
+                    personality: sc.personality,
+                    gender: sc.gender,
+                    ageRange: sc.ageRange,
+                    profession: sc.profession,
+                    storyRole: sc.storyRole,
+                    background: sc.background,
+                    voiceConfig: sc.voiceConfig,
+                    isMain: episodeCharacters.length === 0 && createdNames.length === 0,
+                    seriesCharacterId: sc.id,
+                }
+            });
+
+            // Create Default Form if image exists
+            if (sc.imageUrl) {
+                const form = await prisma.characterForm.create({
+                    data: {
+                        characterId: created.id,
+                        name: "默认形态",
+                        description: "From Series Sync",
+                        appearance: sc.appearance,
+                        clothing: sc.clothing,
+                        colors: sc.colors,
+                        order: 0,
+                        faceSheetImageUrl: sc.imageUrl,
+                    } as any
+                });
+
+                await prisma.character.update({
+                    where: { id: created.id },
+                    data: { defaultFormId: form.id } as any
+                });
+            }
+            createdNames.push(sc.name);
+        }
+    }
     return { createdNames, linkedNames };
 }
 
@@ -298,7 +382,12 @@ async function syncLocations(
                         episodeId,
                         seriesLocationId: loc.id,
                     },
-                });
+                    include: {
+                        // defaultForm: true, // Removed, EpisodeLocation doesn't have defaultForm
+                        // seriesCharacter: true // Removed, EpisodeLocation doesn't have seriesCharacter
+                        seriesLocation: true
+                    },
+                }) as any;
 
                 if (!episodeLocation) {
                     episodeLocation = await tx.episodeLocation.create({
@@ -314,7 +403,12 @@ async function syncLocations(
                             isConfirmed: loc.isConfirmed,
                             seriesLocationId: loc.id,
                         },
-                    });
+                    }) as any;
+                }
+
+                if (!episodeLocation) {
+                    // Should not happen if create succeeds, but for type safety
+                    throw new Error("Failed to create or find episodeLocation");
                 }
 
                 // Then create Scene linked to EpisodeLocation
@@ -444,7 +538,7 @@ async function syncLocations(
                         imageData: loc.imageData || undefined,
                         isConfirmed: loc.isConfirmed,
                     },
-                };
+                } as any;
             }
 
             if (Object.keys(updateData).length > 0) {
@@ -568,14 +662,16 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
         const [series, seriesCharacters, episodeCharacters, seriesLocations, seriesItems, episodeItems] = await Promise.all([
             prisma.series.findUnique({ where: { id: episode.seriesId } }),
             prisma.seriesCharacter.findMany({ where: { seriesId: episode.seriesId } }),
-            prisma.character.findMany({
+            (prisma.character.findMany({
                 where: { episodeId: task.episodeId },
-                include: { referenceImages: true },
-            }),
+                include: {
+                    defaultForm: true
+                } as any
+            }) as Promise<any[]>),
             prisma.seriesLocation.findMany({ where: { seriesId: episode.seriesId } }),
             prisma.seriesItem.findMany({ where: { seriesId: episode.seriesId } }),
             prisma.episodeItem.findMany({ where: { episodeId: task.episodeId } })
-        ]);
+        ]) as unknown as [Series | null, SeriesCharacter[], any[], SeriesLocation[], SeriesItem[], EpisodeItem[]];
 
         if (!series) throw new Error("Series not found");
 

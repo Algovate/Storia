@@ -11,7 +11,6 @@ const createFormSchema = z.object({
     appearance: z.string().min(1, "Appearance is required"),
     clothing: z.string().min(1, "Clothing is required"),
     colors: z.string().min(1, "Colors is required"),
-    isDefault: z.boolean().optional().default(false),
     order: z.number().optional().default(0),
 });
 
@@ -48,7 +47,6 @@ export async function GET(
             where: { characterId: charId },
             select: characterFormQuery().select,
             orderBy: [
-                { isDefault: "desc" as const },
                 { order: "asc" as const },
                 { name: "asc" as const },
             ],
@@ -87,33 +85,50 @@ export async function POST(
         const body = await request.json();
         const validated = createFormSchema.parse(body);
 
-        // If this is set as default, unset other default forms
-        if (validated.isDefault) {
-            await prisma.characterForm.updateMany({
+
+
+        // Ensure unique name
+        let finalName = validated.name;
+        let counter = 1;
+
+        while (true) {
+            const existing = await prisma.characterForm.findFirst({
                 where: {
                     characterId: charId,
-                    isDefault: true,
-                },
-                data: {
-                    isDefault: false,
-                },
+                    name: finalName
+                }
             });
+
+            if (!existing) break;
+
+            finalName = `${validated.name} ${counter}`;
+            counter++;
         }
 
         // Create the form
         const form = await prisma.characterForm.create({
             data: {
                 characterId: charId,
-                name: validated.name,
+                name: finalName,
                 description: validated.description || null,
                 appearance: validated.appearance,
                 clothing: validated.clothing,
                 colors: validated.colors,
-                isDefault: validated.isDefault,
                 order: validated.order,
             },
             select: characterFormQuery().select,
         });
+
+        // Phase 2: Update Character defaultFormId if this form is default
+        // Logic removed: client should explicitly set default or we rely on some other flag.
+        // If this is the first form, we might want to set it as default?
+        const count = await prisma.characterForm.count({ where: { characterId: charId } });
+        if (count === 1) { // 1 because we just created it
+            await prisma.character.update({
+                where: { id: charId },
+                data: { defaultFormId: form.id }
+            });
+        }
 
         return successResponse(form, 201);
     } catch (error) {

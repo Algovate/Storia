@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Edit, Trash2, Image as ImageIcon, Check, X } from "lucide-react";
+import { Plus, Edit, Trash2, Image as ImageIcon, Check, X, Star } from "lucide-react";
 import { Button } from "@/components/ui";
 import { Input, Textarea, Label } from "@/components/ui";
-import type { Character, CharacterForm, CharacterFormReferenceImage } from "@/types/episode";
+import type { Character, CharacterForm } from "@/types/episode";
 import { cn } from "@/lib/infra/utils";
+import { CharacterReferenceManager } from "./components/CharacterReferenceManager";
 
 interface CharacterFormManagerProps {
     character: Character;
@@ -13,12 +14,24 @@ interface CharacterFormManagerProps {
     onFormsChange?: (forms: CharacterForm[]) => void;
 }
 
+type FormReferenceImages = {
+    three_view: string | null;
+    sheet: string | null;
+    item_design: string | null;
+    action_pose: string | null;
+    outfit_design: string | null;
+};
+
 export function CharacterFormManager({
     character,
     episodeId,
     onFormsChange
 }: CharacterFormManagerProps) {
     const [forms, setForms] = useState<CharacterForm[]>(character.forms || []);
+    // Phase 2: Track default form ID locally for optimistic UI
+    const [activeDefaultId, setActiveDefaultId] = useState<string | null>(
+        character.defaultFormId || (forms.length > 0 ? forms[0].id : null)
+    );
     const [editingFormId, setEditingFormId] = useState<string | null>(null);
     const [isCreating, setIsCreating] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -27,10 +40,23 @@ export function CharacterFormManager({
         if (character.forms) {
             setForms(character.forms);
         }
-    }, [character.forms]);
+        if (character.defaultFormId) {
+            setActiveDefaultId(character.defaultFormId);
+        }
+    }, [character.forms, character.defaultFormId]);
 
     const handleCreateForm = async () => {
         setIsCreating(true);
+        // Generate unique name
+        let name = "新形态";
+        let counter = 1;
+        while (forms.some(f => f.name === name)) {
+            counter++;
+            name = `新形态 ${counter}`;
+        }
+
+        const isFirstForm = forms.length === 0;
+
         try {
             const response = await fetch(
                 `/api/episodes/${episodeId}/characters/${character.id}/forms`,
@@ -38,31 +64,40 @@ export function CharacterFormManager({
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
-                        name: "新形态",
+                        name,
                         description: "",
-                        appearance: character.appearance,
-                        clothing: character.clothing,
-                        colors: character.colors,
-                        isDefault: forms.length === 0,
+                        appearance: character.appearance || "待补充",
+                        clothing: character.clothing || "待补充",
+                        colors: character.colors || "待补充",
+                        isDefault: isFirstForm, // Use local check
                         order: forms.length,
                     }),
                 }
             );
 
-            if (!response.ok) throw new Error("Failed to create form");
+            if (!response.ok) {
+                const data = await response.json();
+                throw new Error(data.message || "Failed to create form");
+            }
 
             const newForm = await response.json();
             const updatedForms = [...forms, newForm];
             setForms(updatedForms);
+
+            if (isFirstForm) {
+                setActiveDefaultId(newForm.id);
+            }
+
             onFormsChange?.(updatedForms);
             setIsCreating(false);
         } catch (error) {
             console.error("Failed to create form:", error);
+            alert(error instanceof Error ? error.message : "Failed to create form");
             setIsCreating(false);
         }
     };
 
-    const handleUpdateForm = async (formId: string, updates: Partial<CharacterForm>) => {
+    const handleUpdateForm = async (formId: string, updates: Partial<CharacterForm> & { isDefault?: boolean }) => {
         setIsSaving(true);
         try {
             const response = await fetch(
@@ -77,9 +112,17 @@ export function CharacterFormManager({
             if (!response.ok) throw new Error("Failed to update form");
 
             const updatedForm = await response.json();
-            const updatedForms = forms.map(f => f.id === formId ? updatedForm : f);
-            setForms(updatedForms);
-            onFormsChange?.(updatedForms);
+
+            // If setting as default, update local activeDefaultId
+            if (updates.isDefault) {
+                setActiveDefaultId(formId);
+            }
+
+            // Sync forms list
+            let newFormsList = forms.map(f => f.id === formId ? updatedForm : f);
+
+            setForms(newFormsList);
+            onFormsChange?.(newFormsList);
             setEditingFormId(null);
             setIsSaving(false);
         } catch (error) {
@@ -99,18 +142,51 @@ export function CharacterFormManager({
                 }
             );
 
-            if (!response.ok) throw new Error("Failed to delete form");
+            if (!response.ok) {
+                const data = await response.json();
+                throw new Error(data.message || data.error || "Failed to delete form");
+            }
 
-            const updatedForms = forms.filter(f => f.id !== formId);
+            let updatedForms = forms.filter(f => f.id !== formId);
+
+            // Check against activeDefaultId
+            const wasDefault = formId === activeDefaultId;
+
+            if (wasDefault && updatedForms.length > 0) {
+                const newDefaultId = updatedForms[0].id;
+                await handleUpdateForm(newDefaultId, { isDefault: true }); // Sync to server & local
+                // Note: handleUpdateForm above will update activeDefaultId
+
+                // If handleUpdateForm is async and we need immediate state:
+                setActiveDefaultId(newDefaultId);
+            } else if (wasDefault && updatedForms.length === 0) {
+                setActiveDefaultId(null);
+            }
+
             setForms(updatedForms);
             onFormsChange?.(updatedForms);
         } catch (error) {
             console.error("Failed to delete form:", error);
+            alert(error instanceof Error ? error.message : "Failed to delete form");
         }
     };
 
     const handleSetDefault = async (formId: string) => {
         await handleUpdateForm(formId, { isDefault: true });
+    };
+
+    const handleImageUpdate = (formId: string, newImages: FormReferenceImages) => {
+        const updatedForms = forms.map(f => f.id === formId ? {
+            ...f,
+            threeViewImageUrl: newImages.three_view,
+            faceSheetImageUrl: newImages.sheet,
+            itemDesignImageUrl: newImages.item_design,
+            actionPoseImageUrl: newImages.action_pose,
+            outfitDesignImageUrl: newImages.outfit_design,
+            updatedAt: new Date()
+        } : f);
+        setForms(updatedForms);
+        onFormsChange?.(updatedForms);
     };
 
     return (
@@ -144,15 +220,18 @@ export function CharacterFormManager({
                         <FormCard
                             key={form.id}
                             form={form}
+                            isDefault={form.id === activeDefaultId}
                             characterId={character.id}
                             episodeId={episodeId}
                             isEditing={editingFormId === form.id}
                             isSaving={isSaving}
+                            canDelete={forms.length > 1} // Only allow delete if more than 1 form
                             onEdit={() => setEditingFormId(form.id)}
                             onCancel={() => setEditingFormId(null)}
                             onSave={(updates) => handleUpdateForm(form.id, updates)}
                             onDelete={() => handleDeleteForm(form.id)}
                             onSetDefault={() => handleSetDefault(form.id)}
+                            onImageUpdate={(images) => handleImageUpdate(form.id, images)}
                         />
                     ))}
                 </div>
@@ -163,28 +242,34 @@ export function CharacterFormManager({
 
 interface FormCardProps {
     form: CharacterForm;
+    isDefault: boolean;
     characterId: string;
     episodeId: string;
     isEditing: boolean;
     isSaving: boolean;
+    canDelete: boolean;
     onEdit: () => void;
     onCancel: () => void;
     onSave: (updates: Partial<CharacterForm>) => void;
     onDelete: () => void;
     onSetDefault: () => void;
+    onImageUpdate: (images: FormReferenceImages) => void;
 }
 
 function FormCard({
     form,
+    isDefault,
     characterId,
     episodeId,
     isEditing,
     isSaving,
+    canDelete,
     onEdit,
     onCancel,
     onSave,
     onDelete,
     onSetDefault,
+    onImageUpdate,
 }: FormCardProps) {
     const [formData, setFormData] = useState({
         name: form.name,
@@ -211,7 +296,7 @@ function FormCard({
     return (
         <div className={cn(
             "border rounded-lg p-4 space-y-3",
-            form.isDefault && "border-primary/50 bg-primary/5"
+            isDefault && "border-primary/50 bg-primary/5"
         )}>
             <div className="flex items-start justify-between">
                 <div className="flex-1">
@@ -234,7 +319,7 @@ function FormCard({
                         <div>
                             <div className="flex items-center gap-2">
                                 <h4 className="font-medium text-sm">{form.name}</h4>
-                                {form.isDefault && (
+                                {isDefault && (
                                     <span className="text-xs px-2 py-0.5 bg-primary/10 text-primary rounded">
                                         默认
                                     </span>
@@ -271,15 +356,16 @@ function FormCard({
                         </>
                     ) : (
                         <>
-                            {!form.isDefault && (
+                            {!isDefault && (
                                 <Button
                                     type="button"
                                     size="sm"
                                     variant="ghost"
                                     onClick={onSetDefault}
                                     title="设为默认"
+                                    className="text-muted-foreground hover:text-yellow-500"
                                 >
-                                    <Check className="h-4 w-4" />
+                                    <Star className="h-4 w-4" />
                                 </Button>
                             )}
                             <Button
@@ -295,8 +381,10 @@ function FormCard({
                                 size="sm"
                                 variant="ghost"
                                 onClick={onDelete}
+                                disabled={!canDelete}
+                                title={canDelete ? "删除形态" : "至少保留一个形态"}
                             >
-                                <Trash2 className="h-4 w-4" />
+                                <Trash2 className={cn("h-4 w-4", !canDelete && "opacity-50")} />
                             </Button>
                         </>
                     )}
@@ -332,18 +420,45 @@ function FormCard({
                             className="text-xs"
                         />
                     </div>
+
+                    <div className="pt-2 border-t">
+                        <Label className="text-xs mb-2 block">参考图 (分类管理)</Label>
+                        <CharacterReferenceManager
+                            episodeId={episodeId}
+                            characterId={characterId}
+                            formId={form.id}
+                            images={{
+                                three_view: form.threeViewImageUrl,
+                                sheet: form.faceSheetImageUrl,
+                                item_design: form.itemDesignImageUrl,
+                                action_pose: form.actionPoseImageUrl,
+                                outfit_design: form.outfitDesignImageUrl
+                            }}
+                            onImagesChange={(newImages) => onImageUpdate(newImages)}
+                        />
+                    </div>
                 </div>
             ) : (
                 <div className="text-xs text-muted-foreground space-y-1 pt-2 border-t">
                     <div><span className="font-medium">外貌：</span>{form.appearance}</div>
                     <div><span className="font-medium">服装：</span>{form.clothing}</div>
                     <div><span className="font-medium">颜色：</span>{form.colors}</div>
-                    {form.referenceImages && form.referenceImages.length > 0 && (
-                        <div className="flex items-center gap-1 mt-2">
-                            <ImageIcon className="h-3 w-3" />
-                            <span>{form.referenceImages.length} 张参考图</span>
-                        </div>
-                    )}
+                    {(() => {
+                        const count = [
+                            form.faceSheetImageUrl,
+                            form.threeViewImageUrl,
+                            form.itemDesignImageUrl,
+                            form.actionPoseImageUrl,
+                            form.outfitDesignImageUrl
+                        ].filter(Boolean).length;
+
+                        return count > 0 && (
+                            <div className="flex items-center gap-1 mt-2">
+                                <ImageIcon className="h-3 w-3" />
+                                <span>{count} 张参考图</span>
+                            </div>
+                        );
+                    })()}
                 </div>
             )}
         </div>

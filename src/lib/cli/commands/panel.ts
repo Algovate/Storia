@@ -27,11 +27,11 @@ import { getVideoModelCapabilities } from '@/lib/modelCapabilities/loader';
  */
 function getDisplayModelName(modelName: string): string {
     // If already has provider prefix, return as is
-    if (modelName.startsWith('volcengine-') || modelName.startsWith('local-') || 
+    if (modelName.startsWith('volcengine-') || modelName.startsWith('local-') ||
         modelName.startsWith('gptproto-') || modelName.startsWith('yunwu-')) {
         return modelName;
     }
-    
+
     // Map common internal IDs to user-friendly names
     const displayNameMap: Record<string, string> = {
         'seedance-1-5-pro': 'volcengine-seedance-1-5-pro',
@@ -39,7 +39,7 @@ function getDisplayModelName(modelName: string): string {
         'seedance-pro-fast': 'volcengine-seedance-pro-fast',
         'sora-2': 'sora-2',
     };
-    
+
     return displayNameMap[modelName] || modelName;
 }
 
@@ -161,7 +161,7 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
             include: {
                 characters: {
                     include: {
-                        referenceImages: true,
+                        defaultForm: true,
                         seriesCharacter: true,
                     }
                 },

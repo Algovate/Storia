@@ -1,15 +1,13 @@
-import type { Panel, Episode, Character, EpisodeLocation, EpisodeItem, Scene, SeriesCharacter, ReferenceImage, Series, SceneReferenceImage, CharacterForm, CharacterFormReferenceImage } from "@prisma/client";
-import { parseCharacterForms, selectCharacterReferenceImage } from "@/lib/characters/forms";
+import type { Panel, Episode, Character, EpisodeLocation, EpisodeItem, Scene, SeriesCharacter, Series, SceneReferenceImage, CharacterForm } from "@prisma/client";
+import { parseCharacterForms, selectCharacterReferenceImage, type CharacterWithForms } from "@/lib/characters/forms";
 
 // Helper type for the deep episode include we need
 export type EpisodeWithRelations = Episode & {
     series: Series | null;
     characters: (Character & {
-        referenceImages: ReferenceImage[];
+        defaultForm: CharacterForm | null;
         seriesCharacter: SeriesCharacter | null;
-        forms?: (CharacterForm & {
-            referenceImages: CharacterFormReferenceImage[];
-        })[];
+        forms?: CharacterForm[];
     })[];
 };
 
@@ -53,7 +51,7 @@ export function collectPanelReferenceImages(
 
         // Parse character forms mapping from panel constraints
         const characterForms = parseCharacterForms(panel.characterConstraints);
-        
+
         // Handle manually constrained character
         const constraints = panel.characterConstraints ? (() => {
             try {
@@ -62,7 +60,7 @@ export function collectPanelReferenceImages(
                 return null;
             }
         })() : null;
-        
+
         if (constraints?.characterReferenceId) {
             const charId = constraints.characterReferenceId;
             const constrainedChar = episode.characters.find(c => c.id === charId);
@@ -76,7 +74,7 @@ export function collectPanelReferenceImages(
 
         for (const char of uniqueChars) {
             const formName = characterForms?.[char.name];
-            const imageResult = selectCharacterReferenceImage(char, formName);
+            const imageResult = selectCharacterReferenceImage(char as unknown as CharacterWithForms, formName);
             addImage(imageResult.imageUrl || char.seriesCharacter?.imageUrl);
         }
     }

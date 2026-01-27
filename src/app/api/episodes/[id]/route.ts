@@ -14,7 +14,6 @@ import {
 import { requireEpisodeOwnership } from "@/lib/auth/utils";
 import { transformCharacters } from "@/lib/characters/utils";
 import {
-    referenceImagesQuery,
     sceneReferenceImageSelect,
     generationsQuery,
     selectedImageGenerationSelect,
@@ -256,32 +255,15 @@ export async function GET(
                 },
                 characters: {
                     include: {
-                        referenceImages: {
-                            select: {
-                                id: true,
-                                characterId: true,
-                                imageUrl: true,
-                                thumbnailUrl: true,
-                                imageType: true,
-                                isConfirmed: true,
-                                createdAt: true,
-                                // Exclude imageData (binary data)
-                            },
-                            orderBy: { createdAt: "desc" },
-                            take: 5, // Limit to 5 most recent reference images
-                        },
+                        defaultForm: true,
                         seriesCharacter: true,
                         forms: {
-                            include: {
-                                referenceImages: true,
-                            },
                             orderBy: [
-                                { isDefault: "desc" },
                                 { order: "asc" },
                                 { name: "asc" },
                             ],
                         },
-                    },
+                    } as any,
                 },
                 items: {
                     include: {
@@ -468,8 +450,8 @@ export async function PATCH(
                 },
                 characters: {
                     include: {
-                        referenceImages: referenceImagesQuery(5),
-                    },
+                        defaultForm: true,
+                    } as any,
                 },
                 panels: {
                     orderBy: { order: "asc" },

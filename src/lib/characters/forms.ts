@@ -5,8 +5,7 @@
  * This module provides functions for parsing constraints, selecting forms, and building form data.
  */
 
-import type { Character, CharacterForm, CharacterFormReferenceImage } from "@/types/episode";
-import type { ReferenceImage } from "@prisma/client";
+import type { Character, CharacterForm } from "@/types/episode";
 
 // ============================================================================
 // Types
@@ -33,14 +32,7 @@ export type CharacterWithForms = {
     id: string;
     name: string;
     forms?: CharacterForm[];
-    referenceImages?: ReferenceImage[] | Array<{
-        id: string;
-        imageUrl: string;
-        thumbnailUrl: string | null;
-        imageType: string;
-        isConfirmed: boolean;
-        [key: string]: any;
-    }>;
+    defaultForm?: CharacterForm | null;
     [key: string]: any; // Allow other character properties
 };
 
@@ -140,11 +132,17 @@ export function findCharacterForm(
  * @returns The default form, or null if no forms exist
  */
 export function getDefaultForm(character: CharacterWithForms): CharacterForm | null {
-    if (!character.forms || character.forms.length === 0) {
-        return null;
+    // Priority 1: Use the explicit default form relation
+    if (character.defaultForm) {
+        return character.defaultForm;
     }
 
-    return character.forms.find(f => f.isDefault) || character.forms[0] || null;
+    // Priority 2: Fallback to first form if available
+    if (character.forms && character.forms.length > 0) {
+        return character.forms[0];
+    }
+
+    return null;
 }
 
 // ============================================================================
@@ -158,9 +156,9 @@ export function getDefaultForm(character: CharacterWithForms): CharacterForm | n
  * 1. Form-specific confirmed portrait image
  * 2. Form-specific confirmed image (any type)
  * 3. Form-specific image (any)
- * 4. Character-level confirmed portrait image
- * 5. Character-level confirmed image (any type)
- * 6. Character-level image (any)
+ * 4. Default form confirmed portrait image (fallback)
+ * 5. Default form confirmed image (any type) (fallback)
+ * 6. Default form image (any) (fallback)
  * 
  * @param character - Character with forms and reference images
  * @param formName - Optional form name to use
@@ -170,14 +168,23 @@ export function selectCharacterReferenceImage(
     character: CharacterWithForms,
     formName?: string | null
 ): FormImageResult {
+    const getFormBestImageUrl = (form: CharacterForm): string | null => {
+        return form.faceSheetImageUrl ||
+            form.threeViewImageUrl ||
+            form.actionPoseImageUrl ||
+            form.outfitDesignImageUrl ||
+            form.itemDesignImageUrl ||
+            null;
+    };
+
     // Try form-specific images first
     if (formName) {
         const form = findCharacterForm(character, formName);
-        if (form?.referenceImages && form.referenceImages.length > 0) {
-            const formImage = selectBestImage(form.referenceImages);
-            if (formImage) {
+        if (form) {
+            const imageUrl = getFormBestImageUrl(form);
+            if (imageUrl) {
                 return {
-                    imageUrl: formImage.imageUrl,
+                    imageUrl,
                     formName: form.name,
                     label: `${character.name} (${form.name})`,
                 };
@@ -185,12 +192,15 @@ export function selectCharacterReferenceImage(
         }
     }
 
-    // Fallback to character-level images
-    if (character.referenceImages && character.referenceImages.length > 0) {
-        const charImage = selectBestImage(character.referenceImages);
-        if (charImage) {
+    // Fallback to default form images (formerly character-level images)
+    // We check defaultForm first, or if not populated, we try to find the default form in forms array
+    const defaultForm = character.defaultForm || getDefaultForm(character);
+
+    if (defaultForm) {
+        const imageUrl = getFormBestImageUrl(defaultForm);
+        if (imageUrl) {
             return {
-                imageUrl: charImage.imageUrl,
+                imageUrl,
             };
         }
     }
@@ -200,34 +210,7 @@ export function selectCharacterReferenceImage(
     };
 }
 
-/**
- * Select the best image from an array of reference images
- * Priority: confirmed portrait > confirmed any > any
- */
-function selectBestImage(
-    images: Array<{ imageUrl: string; isConfirmed?: boolean; imageType?: string }>
-): { imageUrl: string } | null {
-    if (images.length === 0) {
-        return null;
-    }
 
-    // Priority 1: Confirmed portrait
-    const confirmedPortrait = images.find(
-        img => img.isConfirmed && img.imageType === "portrait"
-    );
-    if (confirmedPortrait) {
-        return { imageUrl: confirmedPortrait.imageUrl };
-    }
-
-    // Priority 2: Confirmed any
-    const confirmedAny = images.find(img => img.isConfirmed);
-    if (confirmedAny) {
-        return { imageUrl: confirmedAny.imageUrl };
-    }
-
-    // Priority 3: Any image
-    return { imageUrl: images[0].imageUrl };
-}
 
 // ============================================================================
 // Form Data Building
@@ -278,21 +261,33 @@ export async function buildAllFormsData(
     colors: string;
     referenceImages: Array<{ data: string; type: string }>;
 }>> {
-    // Build character-level images first (as fallback)
-    const charImages: Array<{ data: string; type: string }> = [];
-    if (character.referenceImages) {
-        for (const img of character.referenceImages) {
-            if (img.isConfirmed && img.imageUrl) {
-                const data = await loadImageAsBase64(img.imageUrl);
+    // Helper to load images from direct fields
+    const loadFormImages = async (form: CharacterWithForms["defaultForm"]): Promise<Array<{ data: string; type: string }>> => {
+        if (!form) return [];
+
+        const images: Array<{ data: string; type: string }> = [];
+        const imageFieldMap: { field: string | null | undefined; type: string }[] = [
+            { field: form.threeViewImageUrl, type: "three_view" },
+            { field: form.faceSheetImageUrl, type: "sheet" },
+            { field: form.itemDesignImageUrl, type: "item_design" },
+            { field: form.actionPoseImageUrl, type: "action_pose" },
+            { field: form.outfitDesignImageUrl, type: "outfit_design" },
+        ];
+
+        for (const { field: imageUrl, type } of imageFieldMap) {
+            if (imageUrl) {
+                const data = await loadImageAsBase64(imageUrl);
                 if (data) {
-                    charImages.push({
-                        data,
-                        type: img.imageType || "sheet",
-                    });
+                    images.push({ data, type });
                 }
             }
         }
-    }
+        return images;
+    };
+
+    // Build character-level/default images first (as fallback)
+    const defaultForm = character.defaultForm || getDefaultForm(character);
+    const charImages = await loadFormImages(defaultForm);
 
     // Build forms data
     const formsData: Array<{
@@ -305,22 +300,7 @@ export async function buildAllFormsData(
 
     if (character.forms && character.forms.length > 0) {
         for (const form of character.forms) {
-            const formImages: Array<{ data: string; type: string }> = [];
-
-            if (form.referenceImages && form.referenceImages.length > 0) {
-                for (const img of form.referenceImages) {
-                    if (img.isConfirmed && img.imageUrl) {
-                        const data = await loadImageAsBase64(img.imageUrl);
-                        if (data) {
-                            formImages.push({
-                                data,
-                                type: img.imageType || "sheet",
-                            });
-                        }
-                    }
-                }
-            }
-
+            const formImages = await loadFormImages(form as CharacterWithForms["defaultForm"]);
             // Use form images if available, otherwise fallback to character-level
             formsData.push(buildFormData(form, formImages, charImages));
         }

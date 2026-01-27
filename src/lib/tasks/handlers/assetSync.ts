@@ -42,7 +42,9 @@ export async function handleAssetSyncBulkTask(task: AsyncTask) {
             try {
                 const character = await prisma.character.findUnique({
                     where: { id: characterId },
-                    include: { referenceImages: true },
+                    include: {
+                        defaultForm: true
+                    },
                 });
 
                 if (!character) {
@@ -58,6 +60,10 @@ export async function handleAssetSyncBulkTask(task: AsyncTask) {
                     processedCount++;
                     continue;
                 }
+
+                // Get reference image from default form fields
+                const f = character.defaultForm;
+                const imageUrl = f?.faceSheetImageUrl || f?.threeViewImageUrl || f?.actionPoseImageUrl || f?.outfitDesignImageUrl || f?.itemDesignImageUrl || null;
 
                 if (direction === "to-series") {
                     // Sync episode character data to series character
@@ -75,10 +81,10 @@ export async function handleAssetSyncBulkTask(task: AsyncTask) {
                             storyRole: character.storyRole,
                             background: character.background,
                             voiceConfig: character.voiceConfig,
-                            imageUrl: character.referenceImages?.[0]?.imageUrl,
-                            thumbnailUrl: character.referenceImages?.[0]?.thumbnailUrl,
-                            imageData: character.referenceImages?.[0]?.imageData,
-                            isConfirmed: character.referenceImages?.[0]?.isConfirmed ?? false,
+                            imageUrl: imageUrl,
+                            thumbnailUrl: imageUrl,
+                            imageData: null,
+                            isConfirmed: true,
                         },
                     });
 

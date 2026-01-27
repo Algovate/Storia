@@ -25,21 +25,23 @@ export async function POST(
         const body = await request.json();
         const { characterId } = promoteCharacterSchema.parse(body);
 
-        // Fetch the episode character
+        // Fetch the episode character with default form (to get reference images)
         const episodeCharacter = await prisma.character.findUnique({
             where: { id: characterId },
             include: {
-                referenceImages: true,
+                defaultForm: true,
                 episode: { select: { seriesId: true } }
-            },
+            } as any,
         });
 
         if (!episodeCharacter) {
             return notFoundResponse("Character");
         }
 
+        const ec = episodeCharacter as any;
+
         // Verify the character's episode belongs to this series
-        if (episodeCharacter.episode.seriesId !== seriesId) {
+        if (ec.episode.seriesId !== seriesId) {
             return errorResponse("Character does not belong to an episode in this series", 400);
         }
 
@@ -51,11 +53,9 @@ export async function POST(
             return errorResponse(`Series character "${episodeCharacter.name}" already exists`, 400);
         }
 
-        // Select primary image (Portrait > Sheet > First)
-        const displayImage =
-            episodeCharacter.referenceImages.find(img => img.isConfirmed && img.imageType === "portrait") ||
-            episodeCharacter.referenceImages.find(img => img.isConfirmed) ||
-            episodeCharacter.referenceImages[0];
+        // Get reference images from default form
+        const df = episodeCharacter.defaultForm as any;
+        const imageUrl = df ? (df.faceSheetImageUrl || df.threeViewImageUrl || df.actionPoseImageUrl || df.outfitDesignImageUrl || df.itemDesignImageUrl) : null;
 
         // Create the series character from episode character
         const seriesCharacter = await prisma.seriesCharacter.create({
@@ -73,10 +73,10 @@ export async function POST(
                 storyRole: episodeCharacter.storyRole,
                 background: episodeCharacter.background,
                 voiceConfig: episodeCharacter.voiceConfig,
-                imageUrl: displayImage?.imageUrl,
-                thumbnailUrl: displayImage?.thumbnailUrl,
-                imageData: displayImage?.imageData,
-                isConfirmed: displayImage?.isConfirmed ?? false,
+                imageUrl: imageUrl,
+                thumbnailUrl: null,
+                imageData: null,
+                isConfirmed: true,
             },
         });
 

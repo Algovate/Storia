@@ -28,7 +28,7 @@ export function CharacterPicker({ characters, selectedCharacterId, onSelect, mod
             <div className="flex flex-col space-y-1">
                 <span className="text-sm font-medium leading-none">角色一致性</span>
                 <span className="text-[10px] text-muted-foreground">
-                    {supportsReferenceImage 
+                    {supportsReferenceImage
                         ? "选择参考角色以保持画面人物一致"
                         : "当前模型不支持参考图像，选择仅用于记录"}
                 </span>
@@ -53,10 +53,17 @@ export function CharacterPicker({ characters, selectedCharacterId, onSelect, mod
                 </button>
 
                 {characters.map(char => {
-                    const refImage = char.referenceImages?.find(img => img.isConfirmed && img.imageType === 'portrait')
-                        || char.referenceImages?.find(img => img.isConfirmed)
-                        || char.referenceImages?.[0];
-                    const imageUrl = refImage?.imageUrl || char.seriesCharacter?.imageUrl;
+                    const getRefImageUrl = () => {
+                        const f = char.defaultForm;
+                        if (!f) return null;
+                        return f.faceSheetImageUrl ||
+                            f.threeViewImageUrl ||
+                            f.actionPoseImageUrl ||
+                            f.outfitDesignImageUrl ||
+                            f.itemDesignImageUrl;
+                    };
+                    const refImageUrl = getRefImageUrl();
+                    const imageUrl = refImageUrl || char.seriesCharacter?.imageUrl;
                     const isSelected = selectedCharacterId === char.id;
                     const isDisabled = !isSelected && isAtLimit && supportsReferenceImage;
 
@@ -69,13 +76,12 @@ export function CharacterPicker({ characters, selectedCharacterId, onSelect, mod
                                 }
                             }}
                             disabled={isDisabled}
-                            className={`flex items-center gap-2 p-2 rounded-lg border text-left transition-colors ${
-                                isSelected
-                                    ? "bg-primary/10 border-primary"
-                                    : isDisabled
+                            className={`flex items-center gap-2 p-2 rounded-lg border text-left transition-colors ${isSelected
+                                ? "bg-primary/10 border-primary"
+                                : isDisabled
                                     ? "opacity-50 cursor-not-allowed"
                                     : "hover:bg-muted"
-                            }`}
+                                }`}
                             title={isDisabled ? `已达到参考图像上限（${maxReferenceImages}个）` : undefined}
                         >
                             {imageUrl ? (

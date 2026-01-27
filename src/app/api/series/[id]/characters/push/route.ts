@@ -18,16 +18,12 @@ export async function POST(
         const body = await request.json();
         const { episodeCharacterId } = pushCharacterSchema.parse(body);
 
-        // 1. Fetch Episode Character
+        // 1. Fetch Episode Character with default form (for reference images)
         const episodeCharacter = await prisma.character.findUnique({
             where: { id: episodeCharacterId },
             include: {
-                referenceImages: {
-                    where: { isConfirmed: true },
-                    orderBy: { createdAt: "desc" },
-                    take: 1,
-                },
-            },
+                defaultForm: true,
+            } as any,
         });
 
         if (!episodeCharacter) {
@@ -73,11 +69,13 @@ export async function POST(
 
         // 4. Handle Image
         // If episode character has a confirmed image, we update the series character image
-        const confirmedImage = episodeCharacter.referenceImages[0];
-        if (confirmedImage) {
-            updateData.imageUrl = confirmedImage.imageUrl;
-            updateData.thumbnailUrl = confirmedImage.thumbnailUrl;
-            updateData.imageData = confirmedImage.imageData;
+        const df = episodeCharacter.defaultForm as any;
+        const imageUrl = df ? (df.faceSheetImageUrl || df.threeViewImageUrl || df.actionPoseImageUrl || df.outfitDesignImageUrl || df.itemDesignImageUrl) : null;
+
+        if (imageUrl) {
+            updateData.imageUrl = imageUrl;
+            // updateData.thumbnailUrl = confirmedImage.thumbnailUrl; // No longer available directly on form
+            // updateData.imageData = confirmedImage.imageData; // No longer available
             updateData.isConfirmed = true;
         }
 

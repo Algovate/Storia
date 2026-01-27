@@ -95,12 +95,19 @@ function useCharacterInfo(panel: Panel, characters: Character[]): CharacterInfo[
         const charNames = parseStringArray(panel.charactersOnScreen);
         return charNames.map(name => {
             const match = characters.find(c => c.name === name);
-            const refImage = match?.referenceImages?.find(r => r.imageType === 'portrait')?.imageUrl
-                || match?.referenceImages?.[0]?.imageUrl;
+            const form = match?.defaultForm;
+
+            // Direct field access with priority: Face > ThreeView > Others
+            const refImage = form?.faceSheetImageUrl
+                || form?.threeViewImageUrl
+                || form?.outfitDesignImageUrl
+                || form?.actionPoseImageUrl
+                || form?.itemDesignImageUrl
+                || null;
 
             return {
                 name,
-                imageUrl: refImage,
+                imageUrl: refImage || undefined,
                 isMain: match?.isMain
             };
         });
@@ -407,7 +414,7 @@ export function ContextSection({
                                                             <option value="">默认形态</option>
                                                             {char.forms!.map(f => (
                                                                 <option key={f.id} value={f.name}>
-                                                                    {f.name}{f.isDefault ? " (默认)" : ""}
+                                                                    {f.name}{char.defaultFormId === f.id ? " (默认)" : ""}
                                                                 </option>
                                                             ))}
                                                         </select>

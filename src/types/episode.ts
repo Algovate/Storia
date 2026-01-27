@@ -281,8 +281,9 @@ export interface Character {
     voiceConfig?: VoiceConfig | null; // JSON parsed VoiceConfig
     seriesCharacterId?: string | null;
     seriesCharacter?: SeriesCharacter | null;
-    referenceImages?: ReferenceImage[]; // Deprecated: use CharacterForm.referenceImages instead
     forms?: CharacterForm[]; // Character forms (multiple visual appearances)
+    defaultFormId?: string | null; // Phase 2: Foreign key to default form
+    defaultForm?: CharacterForm | null; // Phase 2: Navigation property to default form
     createdAt?: Date;
     updatedAt?: Date;
     lastSyncedAt?: Date | null;
@@ -297,15 +298,6 @@ export type InspectableItem =
     | (EpisodeItem & { type: "episode-item" })
     | (SeriesItem & { type: "series-item" });
 
-export interface ReferenceImage {
-    id: string;
-    characterId: string;
-    imageUrl: string;
-    thumbnailUrl: string | null;
-    imageType: string; // "portrait" | "sheet" | "other"
-    isConfirmed: boolean;
-    createdAt: Date;  // Added for sorting by creation time
-}
 
 // Character form/variant - supports multiple visual appearances per character
 export interface CharacterForm {
@@ -316,23 +308,19 @@ export interface CharacterForm {
     appearance: string; // Physical appearance for this form
     clothing: string; // Outfit for this form
     colors: string; // Color palette for this form (JSON)
-    isDefault: boolean; // Default form (backward compatibility)
     order: number; // Display order
-    referenceImages?: CharacterFormReferenceImage[];
+
+    // Reference Images - Direct Storage (One per type)
+    threeViewImageUrl: string | null; // 三视图: Full body multi-angle
+    faceSheetImageUrl: string | null; // 面部特写: Face close-up
+    itemDesignImageUrl: string | null; // 随身物品: Props/weapons
+    actionPoseImageUrl: string | null; // 动作参考: Action poses
+    outfitDesignImageUrl: string | null; // 服饰细节: Clothing details
+
+    // Legacy relation removed
+
     createdAt: Date;
     updatedAt: Date;
-}
-
-// Reference images specific to a character form
-export interface CharacterFormReferenceImage {
-    id: string;
-    characterFormId: string;
-    imageUrl: string;
-    thumbnailUrl: string | null;
-    imageData?: Uint8Array | null; // Optional: excluded in queries for performance
-    imageType: string; // "portrait" | "sheet" | "other"
-    isConfirmed: boolean;
-    createdAt: Date;
 }
 
 export interface GenerationHistory {

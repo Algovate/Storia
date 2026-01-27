@@ -68,7 +68,7 @@ async function upsertCharacter(
 
     if (seriesCharacter) {
         logger.debug(`[StoryService] Bound "${char.name}" to series character "${seriesCharacter.name}" via ${matchMethod}`);
-        
+
         // Report match to progress callback (internal callback only, no external calls)
         if (onProgress && matchMethod !== "none") {
             await onProgress({
@@ -111,38 +111,57 @@ async function upsertCharacter(
             where: { id: existing.id },
             data,
         });
-        
+
         // Report update to progress callback (internal callback only, no external calls)
         if (onProgress) {
             await onProgress({
                 charactersUpdated: [{ name: char.name }]
             });
         }
-        
+
         return updated;
     }
 
-    const newChar = await tx.character.create({ data });
-    
+    // Create with default form locally defined
+    const formCreate = {
+        name: "默认形态",
+        description: "初始形态",
+        appearance: data.appearance,
+        clothing: data.clothing,
+        colors: data.colors,
+        order: 0,
+        // Lazy Clone: If we matched a Series Character and they have an image, copy it.
+        referenceImages: (seriesCharacter && (seriesCharacter.imageUrl || seriesCharacter.imageData)) ? {
+            create: {
+                imageUrl: seriesCharacter.imageUrl || "",
+                thumbnailUrl: seriesCharacter.thumbnailUrl,
+                // imageData: seriesCharacter.imageData, // Excluded from scheme? schema has imageData? yes.
+                imageType: "sheet",
+                isConfirmed: true,
+            }
+        } : undefined
+    };
+
+    const newChar = await tx.character.create({
+        data: {
+            ...data,
+            forms: { create: formCreate }
+        },
+        include: { forms: true }
+    });
+
+    // Set defaultFormId
+    if (newChar.forms && newChar.forms.length > 0) {
+        await tx.character.update({
+            where: { id: newChar.id },
+            data: { defaultFormId: newChar.forms[0].id }
+        });
+    }
+
     // Report creation to progress callback (internal callback only, no external calls)
     if (onProgress) {
         await onProgress({
             charactersCreated: [{ name: char.name, isNew: true }]
-        });
-    }
-
-    // Lazy Clone: If we matched a Series Character and they have an image, copy it.
-    if (seriesCharacter && (seriesCharacter.imageUrl || seriesCharacter.imageData)) {
-        logger.debug(`[StoryService] Lazy cloning reference image for "${newChar.name}" from series.`);
-        await tx.referenceImage.create({
-            data: {
-                characterId: newChar.id,
-                imageUrl: seriesCharacter.imageUrl || "",
-                thumbnailUrl: seriesCharacter.thumbnailUrl,
-                imageData: seriesCharacter.imageData,
-                imageType: "sheet",
-                isConfirmed: true,
-            }
         });
     }
 

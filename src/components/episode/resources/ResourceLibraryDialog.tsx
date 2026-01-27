@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { LocationLibrary } from "./LocationLibrary";
 import { SeriesLocationLibrary } from "./SeriesLocationLibrary";
@@ -20,6 +20,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ResourceInspector } from "./ResourceInspector";
 import { ImageLightbox, LightboxImage } from "@/components/common/ImageLightbox";
 import { DryRunDialog, type DryRunResult } from "@/components/common/DryRunDialog";
+import { useResourceOperations } from "./hooks/useResourceOperations";
 
 interface ResourceLibraryDialogProps {
     isOpen: boolean;
@@ -71,39 +72,69 @@ export function ResourceLibraryDialog({
     const [selectedCategory, setSelectedCategory] = useState<ResourceCategory>(seriesId ? "series-locations" : "episode-locations");
     const [selectedItem, setSelectedItem] = useState<InspectableItem | null>(null);
 
+    // Track if we have already applied the current highlight to avoid overwriting manual navigation
+    // when background data refreshes
+    const lastAppliedHighlightRef = useRef<string | null>(null);
+
     // Auto-select item when highlightId changes
     useEffect(() => {
-        if (highlightId) {
+        // Helper to check if we should apply this highlight
+        const shouldApply = (id: string | null | undefined) => {
+            if (!id) return false;
+            // Apply if it's a new highlight we haven't handled yet
+            // OR if we haven't successfully selected anything yet (initial load race condition)
+            return id !== lastAppliedHighlightRef.current || !selectedItem;
+        };
+
+        if (highlightId && shouldApply(highlightId)) {
             const loc = locations.find(l => l.id === highlightId);
             if (loc) {
                 setSelectedCategory("episode-locations");
                 setSelectedItem({ ...loc, type: "episode-location" });
+                lastAppliedHighlightRef.current = highlightId;
             }
-        } else if (highlightCharacterId) {
+        } else if (highlightCharacterId && shouldApply(highlightCharacterId)) {
             const char = characters.characters.find(c => c.id === highlightCharacterId);
             if (char) {
                 setSelectedCategory("episode-characters");
                 setSelectedItem({ ...char, type: "episode-character" });
+                lastAppliedHighlightRef.current = highlightCharacterId;
             }
-        } else if (highlightItemId) {
+        } else if (highlightItemId && shouldApply(highlightItemId)) {
             const item = items.find(i => i.id === highlightItemId);
             if (item) {
                 setSelectedCategory("episode-items");
                 setSelectedItem({ ...item, type: "episode-item" });
+                lastAppliedHighlightRef.current = highlightItemId;
             }
         }
-    }, [highlightId, highlightCharacterId, highlightItemId, locations, characters.characters, items]);
-    const [editingResource, setEditingResource] = useState<InspectableItem | null>(null);
+    }, [highlightId, highlightCharacterId, highlightItemId, locations, characters.characters, items, selectedItem]);
 
-    // Confirmation State
-    const [confirmation, setConfirmation] = useState<{
-        title: string;
-        message: string;
-        action: () => Promise<void>;
-        variant?: "default" | "destructive";
-    } | null>(null);
-    const [isConfirmLoading, setIsConfirmLoading] = useState(false);
-    const [isPromoting, setIsPromoting] = useState(false);
+    // Sync selectedItem with fresh data when lists update (e.g. after generation)
+    useEffect(() => {
+        if (!selectedItem) return;
+
+        if (selectedItem.type === "episode-character") {
+            const fresh = characters.characters.find(c => c.id === selectedItem.id);
+            // We use JSON stringify to check for deep changes to avoid unnecessary re-renders
+            // capturing things like image URL updates
+            if (fresh && JSON.stringify(fresh) !== JSON.stringify(selectedItem)) {
+                setSelectedItem({ ...fresh, type: "episode-character" });
+            }
+        } else if (selectedItem.type === "episode-item") {
+            const fresh = items.find(i => i.id === selectedItem.id);
+            if (fresh && JSON.stringify(fresh) !== JSON.stringify(selectedItem)) {
+                setSelectedItem({ ...fresh, type: "episode-item" });
+            }
+        } else if (selectedItem.type === "episode-location") {
+            const fresh = locations.find(l => l.id === selectedItem.id);
+            if (fresh && JSON.stringify(fresh) !== JSON.stringify(selectedItem)) {
+                setSelectedItem({ ...fresh, type: "episode-location" });
+            }
+        }
+    }, [characters.characters, items, locations, selectedItem]);
+
+    const [editingResource, setEditingResource] = useState<InspectableItem | null>(null);
 
     // Lightbox State
     const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(null);
@@ -186,11 +217,19 @@ export function ResourceLibraryDialog({
 
     const handleCharacterImageClick = (charId: string) => {
         const char = characters.characters.find(c => c.id === charId);
-        if (!char?.referenceImages?.length) return;
+        if (!char) return;
 
-        // Logic matching CharacterCard to find display image
-        const displayImage = [...char.referenceImages]
-            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+        const f = char.defaultForm;
+        if (!f) return;
+
+        // Validation: Check if any image exists
+        const displayImageUrl = f.faceSheetImageUrl ||
+            f.threeViewImageUrl ||
+            f.actionPoseImageUrl ||
+            f.outfitDesignImageUrl ||
+            f.itemDesignImageUrl;
+
+        const displayImage = displayImageUrl ? { imageUrl: displayImageUrl } : undefined;
 
         if (displayImage?.imageUrl) {
             setLightboxImage({
@@ -201,413 +240,41 @@ export function ResourceLibraryDialog({
         }
     };
 
-    // Type guard for resources that have an image URL
-    const hasImageUrl = (item: InspectableItem | null): item is InspectableItem & { imageUrl: string | null } => {
-        if (!item) return false;
-        return "imageUrl" in item;
-    };
-
-    const handleUseSeriesLocation = async (seriesLoc: SeriesLocation) => {
-        try {
-            await onAddLocation(
-                seriesLoc.name,
-                seriesLoc.description || "",
-                seriesLoc.imageUrl || undefined,
-                seriesLoc.id
-            );
-            toast.success(`已引入地点「${seriesLoc.name}」`);
-            // Switch to local view to show it? Or just stay.
-        } catch (error) {
-            // Error managed by onAddLocation
-        }
-    };
-
-    const handleUseSeriesItem = async (seriesItem: SeriesItem) => {
-        try {
-            if (onAddItem) {
-                await onAddItem(seriesItem.name, seriesItem.description || "", undefined, seriesItem.imageUrl || undefined);
-                toast.success(`已引入物品「${seriesItem.name}」`);
-            }
-        } catch (error) {
-            // Error managed by onAddItem
-        }
-    };
-
-    const handleUseSeriesCharacter = async (seriesCharacter: SeriesCharacter) => {
-        try {
-            const res = await fetch(`/api/episodes/${episodeId}/characters/use-series-character`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ seriesCharacterId: seriesCharacter.id }),
-            });
-
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || data.message || "引入失败");
-            }
-
-            const newCharacter = await res.json();
-
-            // Update characters list
-            if (newCharacter && newCharacter.id) {
-                // Check if character already exists in the list
-                const exists = characters.characters.some(c => c.id === newCharacter.id);
-                if (!exists) {
-                    // Add new character to the list
-                    characters.setCharacters(prev => [...prev, newCharacter]);
-                } else {
-                    // Update existing character (in case it was just linked)
-                    characters.setCharacters(prev =>
-                        prev.map(c => c.id === newCharacter.id ? { ...c, ...newCharacter } : c)
-                    );
-                }
-            }
-
-            toast.success(`已引入角色「${seriesCharacter.name}」`);
-        } catch (error) {
-            toast.error(error instanceof Error ? error.message : "引入角色失败");
-        }
-    };
-
-    const handleUseItem = (item: InspectableItem) => {
-        if (item.type === "series-location") {
-            handleUseSeriesLocation(item as SeriesLocation);
-        } else if (item.type === "series-item") {
-            handleUseSeriesItem(item as SeriesItem);
-        } else if (item.type === "series-character") {
-            handleUseSeriesCharacter(item as SeriesCharacter);
-        }
-    };
-
     const handleEdit = (item: InspectableItem) => {
         setEditingResource(item);
     };
 
-
-
-    const handlePushEpisodeLocation = async (item: InspectableItem) => {
-        if (!seriesId || item.type !== "episode-location") return;
-        const episodeLocation = item as EpisodeLocation;
-
-        setConfirmation({
-            title: "确认同步",
-            message: `确定要将地点「${episodeLocation.name}」的变更同步到系列地点吗？这将覆盖系列地点的当前信息。`,
-            action: async () => {
-                setIsPromoting(true); // Reuse promoting state for loading
-                try {
-                    const res = await fetch(`/api/series/${seriesId}/locations/push`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ episodeLocationId: episodeLocation.id }),
-                    });
-
-                    if (!res.ok) {
-                        const data = await res.json();
-                        throw new Error(data.error || "同步失败");
-                    }
-
-                    // Refresh
-                    await refreshSeries();
-                    toast.success("已同步更新到系列地点");
-                } catch (err) {
-                    toast.error(err instanceof Error ? err.message : "同步失败");
-                } finally {
-                    setIsPromoting(false);
-                }
-            }
-        });
-    };
-
-    const handlePushEpisodeItem = async (item: InspectableItem) => {
-        if (!seriesId || item.type !== "episode-item") return;
-        const episodeItem = item as EpisodeItem;
-
-        setConfirmation({
-            title: "确认同步",
-            message: `确定要将物品「${episodeItem.name}」的变更同步到系列物品吗？这将覆盖系列物品的当前信息。`,
-            action: async () => {
-                setIsPromoting(true);
-                try {
-                    const res = await fetch(`/api/series/${seriesId}/items/push`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ episodeItemId: episodeItem.id }),
-                    });
-
-                    if (!res.ok) {
-                        const data = await res.json();
-                        throw new Error(data.error || "同步失败");
-                    }
-
-                    // Refresh
-                    await refreshSeriesItems();
-                    toast.success("已同步更新到系列物品");
-                } catch (err) {
-                    toast.error(err instanceof Error ? err.message : "同步失败");
-                } finally {
-                    setIsPromoting(false);
-                }
-            }
-        });
-    };
-
-
-
-    const handleDeleteResource = async (item: InspectableItem) => {
-        if (!confirm(`确定要删除「${item.name}」吗？此操作无法撤销。`)) return;
-
-        try {
-            if (item.type === "episode-location") {
-                if (onDeleteLocation) {
-                    await onDeleteLocation(item.id);
-                } else {
-                    toast.error("不支持删除此类型资源");
-                }
-            } else if (item.type === "episode-item") {
-                if (onDeleteItem) {
-                    await onDeleteItem(item.id);
-                } else {
-                    toast.error("不支持删除此类型资源");
-                }
-            } else if (item.type === "episode-character") {
-                if (characters.handleDeleteCharacter) {
-                    await characters.handleDeleteCharacter(item.id);
-                } else {
-                    toast.error("不支持删除此类型资源");
-                }
-            } else if (item.type === "series-location") {
-                const res = await fetch(`/api/series/${seriesId}/locations/${item.id}`, { method: "DELETE" });
-                if (!res.ok) throw new Error("删除失败");
-                await refreshSeries();
-                toast.success("系列地点已删除");
-            } else if (item.type === "series-item") {
-                const res = await fetch(`/api/series/${seriesId}/items/${item.id}`, { method: "DELETE" });
-                if (!res.ok) throw new Error("删除失败");
-                await refreshSeriesItems();
-                toast.success("系列物品已删除");
-            } else if (item.type === "series-character") {
-                const res = await fetch(`/api/series/${seriesId}/characters/${item.id}`, { method: "DELETE" });
-                if (!res.ok) throw new Error("删除失败");
-                await refreshSeriesCharacters();
-                toast.success("系列角色已删除");
-            }
-
-            setSelectedItem(null);
-        } catch (error) {
-            console.error("Delete failed:", error);
-            toast.error("删除失败");
-        }
-    };
-
-    const handlePromoteEpisodeLocation = async (item: InspectableItem) => {
-        if (item.type !== "episode-location" || !seriesId) return;
-
-        const episodeLocation = item as EpisodeLocation;
-
-        // Check if already linked
-        if (episodeLocation.seriesLocationId) {
-            toast.error("该地点已关联到系列地点，无需提升");
-            return;
-        }
-
-        // Confirm with user
-        setConfirmation({
-            title: "确认提升",
-            message: `确定要将地点「${episodeLocation.name}」提升到系列级别吗？`,
-            action: async () => {
-                setIsPromoting(true);
-                try {
-                    const res = await fetch(`/api/series/${seriesId}/locations/promote-episode-location`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ episodeLocationId: episodeLocation.id }),
-                    });
-
-                    if (!res.ok) {
-                        const data = await res.json();
-                        const errorMessage = data.error || data.message || "提升失败";
-                        throw new Error(errorMessage);
-                    }
-
-                    const result = await res.json();
-
-                    // Update the episode location via parent component to refresh the list
-                    await onUpdateLocation(episodeLocation.id, {
-                        seriesLocationId: result.seriesLocation.id,
-                    });
-
-                    // Update selected item to reflect the new association
-                    if (selectedItem?.id === episodeLocation.id) {
-                        setSelectedItem((prev: InspectableItem | null) => prev ? {
-                            ...prev,
-                            seriesLocationId: result.seriesLocation.id,
-                        } as InspectableItem : null);
-                    }
-
-                    // Refresh series locations list
-                    await refreshSeries();
-
-                    toast.success(`地点「${episodeLocation.name}」已提升到系列`);
-                } catch (err) {
-                    const errorMessage = err instanceof Error ? err.message : "提升失败";
-                    toast.error(errorMessage);
-                    console.error("Failed to promote episode location:", err);
-                } finally {
-                    setIsPromoting(false);
-                }
-            }
-        });
-    };
-
-    const handlePromoteEpisodeItem = async (item: InspectableItem) => {
-        if (item.type !== "episode-item" || !seriesId) return;
-
-        const episodeItem = item as EpisodeItem;
-
-
-        // Confirm with user
-        setConfirmation({
-            title: "确认提升",
-            message: `确定要将物品「${episodeItem.name}」提升到系列级别吗？`,
-            action: async () => {
-                setIsPromoting(true);
-                try {
-                    const res = await fetch(`/api/episodes/${episodeId}/items/${episodeItem.id}/promote`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                    });
-
-                    if (!res.ok) {
-                        const data = await res.json();
-                        const errorMessage = data.error || data.message || "提升失败";
-                        throw new Error(errorMessage);
-                    }
-
-                    const result = await res.json();
-
-                    // Update the episode item via parent component to refresh the list
-                    if (onUpdateItem) {
-                        await onUpdateItem(episodeItem.id, {});
-                    }
-
-                    // Update selected item to reflect the new association
-                    if (selectedItem?.id === episodeItem.id) {
-                        setSelectedItem((prev: InspectableItem | null) => prev ? { ...prev } as InspectableItem : null);
-                    }
-
-                    // Refresh series items list
-                    await refreshSeriesItems();
-
-                    toast.success(`物品「${episodeItem.name}」已提升到系列`);
-                } catch (err) {
-                    const errorMessage = err instanceof Error ? err.message : "提升失败";
-                    toast.error(errorMessage);
-                    console.error("Failed to promote episode item:", err);
-                } finally {
-                    setIsPromoting(false);
-                }
-            }
-        });
-    };
-
-    const handlePromoteEpisodeCharacter = async (item: InspectableItem) => {
-        if (item.type !== "episode-character" || !seriesId) return;
-
-        const episodeCharacter = item as Character;
-
-        // Check if already linked
-        if (episodeCharacter.seriesCharacterId) {
-            toast.error("该角色已关联到系列角色，无需提升");
-            return;
-        }
-
-        // Confirm with user
-        setConfirmation({
-            title: "确认提升",
-            message: `确定要将角色「${episodeCharacter.name}」提升到系列级别吗？`,
-            action: async () => {
-                setIsPromoting(true);
-                try {
-                    const res = await fetch(`/api/series/${seriesId}/characters/promote`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ characterId: episodeCharacter.id }),
-                    });
-
-                    if (!res.ok) {
-                        const data = await res.json();
-                        const errorMessage = data.error || data.message || "提升失败";
-                        throw new Error(errorMessage);
-                    }
-
-                    const result = await res.json();
-
-                    // Update characters list
-                    characters.setCharacters(prev =>
-                        prev.map(c => c.id === episodeCharacter.id
-                            ? { ...c, seriesCharacterId: result.seriesCharacter.id }
-                            : c
-                        )
-                    );
-
-                    // Update selected item
-                    if (selectedItem?.id === episodeCharacter.id) {
-                        setSelectedItem((prev: InspectableItem | null) => prev ? {
-                            ...prev,
-                            seriesCharacterId: result.seriesCharacter.id,
-                        } as InspectableItem : null);
-                    }
-
-                    await refreshSeriesCharacters();
-                    toast.success(`角色「${episodeCharacter.name}」已提升到系列`);
-                } catch (err) {
-                    const errorMessage = err instanceof Error ? err.message : "提升失败";
-                    toast.error(errorMessage);
-                } finally {
-                    setIsPromoting(false);
-                }
-            }
-        });
-    };
-
-    const handlePushEpisodeCharacter = async (item: InspectableItem) => {
-        if (item.type !== "episode-character" || !seriesId) return;
-
-        const episodeCharacter = item as Character;
-
-        if (!episodeCharacter.seriesCharacterId) return;
-
-        // Warning dialog
-        setConfirmation({
-            title: "确认更新",
-            message: `⚠️ 警告：这将使用当前角色的数据覆盖系列角色「${episodeCharacter.name}」的所有属性！\n\n此操作会影响该系列下的所有其他集。确定要继续吗？`,
-            variant: "destructive",
-            action: async () => {
-                setIsPromoting(true);
-                try {
-                    const res = await fetch(`/api/series/${seriesId}/characters/push`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ episodeCharacterId: episodeCharacter.id }),
-                    });
-
-                    if (!res.ok) {
-                        const data = await res.json();
-                        const errorMessage = data.error || data.message || "更新失败";
-                        throw new Error(errorMessage);
-                    }
-
-                    await refreshSeriesCharacters();
-                    toast.success(`系列角色「${episodeCharacter.name}」已更新`);
-                } catch (err) {
-                    const errorMessage = err instanceof Error ? err.message : "更新失败";
-                    toast.error(errorMessage);
-                } finally {
-                    setIsPromoting(false);
-                }
-            }
-        });
-    };
+    const {
+        isPromoting,
+        confirmation,
+        setConfirmation,
+        handleUseItem,
+        handleUseSeriesLocation,
+        handleUseSeriesItem,
+        handleUseSeriesCharacter,
+        handleDeleteResource,
+        handlePromoteEpisodeLocation,
+        handlePromoteEpisodeItem,
+        handlePromoteEpisodeCharacter,
+        handlePushEpisodeLocation,
+        handlePushEpisodeItem,
+        handlePushEpisodeCharacter
+    } = useResourceOperations({
+        episodeId,
+        seriesId,
+        characters,
+        onAddLocation,
+        onAddItem,
+        onUpdateLocation,
+        onUpdateItem,
+        onDeleteLocation,
+        onDeleteItem,
+        refreshSeries,
+        refreshSeriesItems,
+        refreshSeriesCharacters,
+        onSelectionChange: setSelectedItem,
+        selectedItem
+    });
 
     // Prepare content for each view
     // We wrap item selection logic here to adapt the specific component callbacks to our generic inspector
@@ -660,19 +327,10 @@ export function ResourceLibraryDialog({
                         <CharacterGrid
                             characters={characters.characters}
                             generatingId={characters.generatingRef}
-                            isBatchGenerating={characters.isBatchGenerating}
-                            onGenerate={characters.handleGenerateReference}
-                            onDryRun={handleCharacterDryRun}
+                            onGenerate={(id) => characters.handleGenerateReference(id)}
                             onConfirm={characters.handleConfirmReference}
-                            onBatchGenerate={characters.handleBatchGenerate}
-                            onBatchConfirm={characters.handleBatchConfirm}
-                            onCharacterUpdate={characters.handleCharacterUpdate}
-                            onRevertToConfirmed={characters.handleRevertToConfirmed}
-                            onAddCharacter={() => characters.handleAddCharacter()}
                             onSelect={(char) => setSelectedItem({ ...char, type: "episode-character" })}
-
                             selectedId={selectedItem?.id}
-                            onImageClick={handleCharacterImageClick}
                         />
                     </div>
                 );
@@ -723,7 +381,7 @@ export function ResourceLibraryDialog({
             />
 
             {/* 2. Main Content Area */}
-            <div className="flex-1 flex flex-col min-w-0 bg-background/50 relative">
+            <div className="flex-1 flex flex-col min-w-0 max-w-lg bg-background/50 relative">
                 {/* Optional Breadcrumb/Header here if needed */}
                 <div className="flex-1 overflow-hidden relative">
                     {renderContent()}
@@ -734,9 +392,11 @@ export function ResourceLibraryDialog({
             <ResourceInspector
                 item={selectedItem}
                 seriesId={seriesId}
+                episodeId={episodeId}
                 onUse={handleUseItem}
-                onEdit={handleEdit}
+                onEdit={selectedItem?.type !== "episode-character" ? handleEdit : undefined}
                 onDelete={handleDeleteResource}
+                onCharacterUpdate={(charId, updates) => characters.handleCharacterUpdate(charId, updates)}
                 onPromote={(item) => {
                     if (item.type === "episode-location") {
                         handlePromoteEpisodeLocation(item);

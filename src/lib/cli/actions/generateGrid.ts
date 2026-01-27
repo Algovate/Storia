@@ -22,7 +22,13 @@ function determineImageLabel(
     // Check if it's a character reference
     const character = episode.characters.find(
         (c) =>
-            c.referenceImages?.some((img) => img.imageUrl === url) ||
+            (c.defaultForm && (
+                c.defaultForm.faceSheetImageUrl === url ||
+                c.defaultForm.threeViewImageUrl === url ||
+                c.defaultForm.actionPoseImageUrl === url ||
+                c.defaultForm.outfitDesignImageUrl === url ||
+                c.defaultForm.itemDesignImageUrl === url
+            )) ||
             c.seriesCharacter?.imageUrl === url
     );
     if (character) {
@@ -123,28 +129,33 @@ export async function generateGridAction(
         // Log what was collected for debugging with detailed breakdown
         const totalUrls = referenceImageUrls.length;
         const nonPanelUrls = referenceImageUrls.filter((url) => url !== panel.imageUrl).length;
-        
+
         if (totalUrls > 0) {
             verbose(`Collected ${totalUrls} reference image URL(s) (${nonPanelUrls} excluding panel image)`);
-            
+
             // Categorize reference images for detailed breakdown
             const characterUrls = new Set<string>();
             const locationUrls = new Set<string>();
             const itemUrls = new Set<string>();
-            
+
             // Identify character references
             if (episode?.characters) {
                 for (const char of episode.characters) {
-                    const bestImage = char.referenceImages?.find(img => img.isConfirmed && img.imageType === 'portrait')
-                        || char.referenceImages?.find(img => img.isConfirmed)
-                        || char.referenceImages?.[0];
-                    const url = bestImage?.imageUrl || char.seriesCharacter?.imageUrl;
+                    const f = char.defaultForm;
+                    const bestImage = f && (
+                        f.faceSheetImageUrl ||
+                        f.threeViewImageUrl ||
+                        f.actionPoseImageUrl ||
+                        f.outfitDesignImageUrl ||
+                        f.itemDesignImageUrl
+                    );
+                    const url = bestImage || char.seriesCharacter?.imageUrl;
                     if (url && referenceImageUrls.includes(url)) {
                         characterUrls.add(url);
                     }
                 }
             }
-            
+
             // Identify location reference
             // Priority: referenceImage > episodeLocation
             if (panel.scene?.referenceImage?.imageUrl && referenceImageUrls.includes(panel.scene.referenceImage.imageUrl)) {
@@ -152,7 +163,7 @@ export async function generateGridAction(
             } else if (panel.scene?.episodeLocation?.imageUrl && referenceImageUrls.includes(panel.scene.episodeLocation.imageUrl)) {
                 locationUrls.add(panel.scene.episodeLocation.imageUrl);
             }
-            
+
             // Identify item references
             const allItems = [...(panel.scene?.items || []), ...(panel.items || [])];
             for (const item of allItems) {
@@ -160,7 +171,7 @@ export async function generateGridAction(
                     itemUrls.add(item.imageUrl);
                 }
             }
-            
+
             // Show breakdown
             if (characterUrls.size > 0 || locationUrls.size > 0 || itemUrls.size > 0) {
                 const parts: string[] = [];
@@ -197,7 +208,7 @@ export async function generateGridAction(
 
         if (!dryRun) {
             const targetModel = model || 'default';
-            
+
             // Generate grid image
             const result = await generateTimelineGridDirectly(plan.phases, gridInput);
 

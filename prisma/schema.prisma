@@ -616,7 +616,6 @@ model Character {
   profession  String? // Profession/occupation (e.g., "teacher", "warrior", "mage", "doctor", "merchant")
   storyRole   String? // Story role/position (e.g., "protagonist", "mentor", "antagonist", "guardian", "companion")
   background  String? // Background story/description for richer voice trait extraction
-  voiceId     String? // Deprecated: use voiceConfig instead, kept for backward compatibility
   voiceConfig String? // JSON: VoiceConfig { voiceId, timbre?, speed?, emotionVariation?, speechHabits? }
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -625,30 +624,18 @@ model Character {
   lastSyncedAt      DateTime? // When last synced with series
   lastSyncDirection String? // "to-series" or "from-series"
 
-  referenceImages   ReferenceImage[]
   seriesCharacter   SeriesCharacter? @relation(fields: [seriesCharacterId], references: [id])
   seriesCharacterId String?
 
   // Character forms (multiple visual appearances)
   forms CharacterForm[]
 
+  // New Default Form Logic (Phase 2)
+  defaultFormId String? @unique
+  defaultForm   CharacterForm? @relation("DefaultForm", fields: [defaultFormId], references: [id])
+
   @@index([episodeId])
   @@index([seriesCharacterId])
-}
-
-// Reference image - the "母图" anchor for consistency
-// NOTE: This is deprecated in favor of CharacterFormReferenceImage
-// Kept for backward compatibility during migration
-model ReferenceImage {
-  id           String    @id @default(cuid())
-  characterId  String // Changed from @unique to allow multiple images per character
-  character    Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
-  imageUrl     String
-  thumbnailUrl String? // Thumbnail version for card display
-  imageData    Bytes? // Store image data directly
-  imageType    String    @default("sheet") // "portrait", "sheet", "other"
-  isConfirmed  Boolean   @default(false)
-  createdAt    DateTime  @default(now())
 }
 
 // Character form/variant - supports multiple visual appearances per character
@@ -657,6 +644,9 @@ model CharacterForm {
   characterId String
   character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
   
+  // Inverse relation for default form
+  characterDefault Character? @relation("DefaultForm")
+
   // Form identification
   name        String   // e.g., "变形前", "变形后", "default", "战斗形态"
   description String?  // Optional description of this form
@@ -666,35 +656,24 @@ model CharacterForm {
   clothing    String   // Outfit for this form
   colors      String   // Color palette for this form (JSON)
   
+  // Reference Images - Direct Storage (One per type)
+  threeViewImageUrl    String?  // 三视图: Full body multi-angle
+  faceSheetImageUrl    String?  // 面部特写: Face close-up
+  itemDesignImageUrl   String?  // 随身物品: Props/weapons
+  actionPoseImageUrl   String?  // 动作参考: Action poses
+  outfitDesignImageUrl String?  // 服饰细节: Clothing details
+  
   // Form metadata
-  isDefault   Boolean  @default(false) // Default form (backward compatibility)
   order       Int      @default(0)     // Display order
   
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   
-  // Relations
-  referenceImages CharacterFormReferenceImage[]
-  
   @@index([characterId])
   @@unique([characterId, name]) // One form name per character
 }
 
-// Reference images specific to a character form
-model CharacterFormReferenceImage {
-  id           String        @id @default(cuid())
-  characterFormId String
-  characterForm   CharacterForm @relation(fields: [characterFormId], references: [id], onDelete: Cascade)
-  
-  imageUrl     String
-  thumbnailUrl String?
-  imageData    Bytes?
-  imageType    String        @default("sheet") // "portrait", "sheet", "other"
-  isConfirmed  Boolean       @default(false)
-  createdAt    DateTime      @default(now())
-  
-  @@index([characterFormId])
-}
+// Individual comic panel
 
 // Individual comic panel
 model Panel {
