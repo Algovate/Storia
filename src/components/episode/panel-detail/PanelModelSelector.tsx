@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Film, Palette, Check, Loader2 } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import { useActiveModels } from "@/hooks/useActiveModels";
+import { usePortalPosition } from "@/hooks/usePortalPosition";
 import { DEFAULT_VIDEO_MODEL, DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
 import { cn } from "@/lib/infra/utils";
 
@@ -42,7 +44,16 @@ export function PanelModelSelector({
     onModelChange,
 }: PanelModelSelectorProps) {
     const [isUpdating, setIsUpdating] = useState(false);
-    const [isOpen, setIsOpen] = useState(false);
+
+    // Use the portal positioning hook
+    const {
+        isOpen,
+        position: dropdownPosition,
+        triggerRef,
+        toggle,
+        close,
+        setIsOpen
+    } = usePortalPosition({ width: 256 });
 
     const config = MODEL_CONFIG[modelType];
     const Icon = config.icon;
@@ -80,7 +91,7 @@ export function PanelModelSelector({
     const handleModelChange = async (value: string) => {
         if (isUpdating) return;
         setIsUpdating(true);
-        setIsOpen(false);
+        close();
         try {
             // "default" means use Episode's model (set to null)
             await onModelChange(value === "default" ? null : value);
@@ -91,10 +102,17 @@ export function PanelModelSelector({
 
     const durationInfo = selectedModelData ? getDurationInfo(selectedModelData) : "";
 
+    const handleToggle = () => {
+        if (!isUpdating && !isLoading) {
+            toggle();
+        }
+    };
+
     return (
-        <div className="relative">
+        <>
             <button
-                onClick={() => !isUpdating && setIsOpen(!isOpen)}
+                ref={triggerRef as React.RefObject<HTMLButtonElement>}
+                onClick={handleToggle}
                 disabled={isUpdating || isLoading}
                 className={cn(
                     "flex items-center gap-1.5 px-2 py-1 rounded text-xs border transition-colors",
@@ -118,13 +136,20 @@ export function PanelModelSelector({
                 {isUpdating && <Loader2 className="w-3 h-3 animate-spin" />}
             </button>
 
-            {isOpen && (
+            {isOpen && dropdownPosition && createPortal(
                 <>
-                    {/* Backdrop */}
-                    <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
+                    {/* Backdrop for click outside */}
+                    <div className="fixed inset-0 z-[9998]" onClick={() => setIsOpen(false)} />
 
                     {/* Dropdown */}
-                    <div className="absolute right-0 mt-1 w-64 bg-popover border border-border rounded-md shadow-lg z-50 max-h-80 overflow-y-auto">
+                    <div
+                        className="fixed z-[9999] bg-popover border border-border rounded-md shadow-lg max-h-80 overflow-y-auto"
+                        style={{
+                            top: dropdownPosition.top,
+                            left: dropdownPosition.left,
+                            width: dropdownPosition.width,
+                        }}
+                    >
                         {/* Use Episode Default Option */}
                         <button
                             onClick={() => handleModelChange("default")}
@@ -158,39 +183,39 @@ export function PanelModelSelector({
                                 const isSelected = isUsingCustomModel && panelModel === model.id;
 
                                 return (
-                                <button
-                                    key={model.id}
-                                    onClick={() => handleModelChange(model.id)}
-                                    className={cn(
-                                        "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors flex items-center gap-2",
-                                        isSelected && "bg-accent"
-                                    )}
-                                    type="button"
-                                >
-                                    <Check
+                                    <button
+                                        key={model.id}
+                                        onClick={() => handleModelChange(model.id)}
                                         className={cn(
-                                            "w-4 h-4",
-                                            isSelected ? "opacity-100" : "opacity-0"
+                                            "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors flex items-center gap-2",
+                                            isSelected && "bg-accent"
                                         )}
-                                    />
-                                    <div className="flex-1">
-                                        <div className="flex items-center gap-1.5">
-                                            <span className="font-medium">{model.name}</span>
-                                            {model.badge && (
-                                                <span className="text-[9px] px-1 py-0.5 bg-muted text-muted-foreground rounded">
-                                                    {model.badge}
-                                                </span>
+                                        type="button"
+                                    >
+                                        <Check
+                                            className={cn(
+                                                "w-4 h-4",
+                                                isSelected ? "opacity-100" : "opacity-0"
+                                            )}
+                                        />
+                                        <div className="flex-1">
+                                            <div className="flex items-center gap-1.5">
+                                                <span className="font-medium">{model.name}</span>
+                                                {model.badge && (
+                                                    <span className="text-[9px] px-1 py-0.5 bg-muted text-muted-foreground rounded">
+                                                        {model.badge}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {modelDurationInfo && (
+                                                <div className="text-xs text-muted-foreground">
+                                                    {modelDurationInfo}
+                                                </div>
                                             )}
                                         </div>
-                                        {modelDurationInfo && (
-                                            <div className="text-xs text-muted-foreground">
-                                                {modelDurationInfo}
-                                            </div>
-                                        )}
-                                    </div>
-                                </button>
-                            );
-                        })}
+                                    </button>
+                                );
+                            })}
 
                         {activeModels.filter((m) => m.id !== episodeDefaultModel).length === 0 && !isLoading && (
                             <div className="px-3 py-2 text-sm text-muted-foreground text-center">
@@ -198,8 +223,9 @@ export function PanelModelSelector({
                             </div>
                         )}
                     </div>
-                </>
+                </>,
+                document.body
             )}
-        </div>
+        </>
     );
 }
