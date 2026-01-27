@@ -161,7 +161,7 @@ export function ShotTimelineSection({
                                         ))
                                     ) : (
                                         <div className="py-8 text-center text-muted-foreground/50 text-[10px]">
-                                            暂无镜头，点击上方 "+" 添加
+                                            暂无镜头，点击上方 &quot;+&quot; 添加
                                         </div>
                                     )}
                                 </div>

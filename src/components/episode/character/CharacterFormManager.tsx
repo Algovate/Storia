@@ -119,7 +119,7 @@ export function CharacterFormManager({
             }
 
             // Sync forms list
-            let newFormsList = forms.map(f => f.id === formId ? updatedForm : f);
+            const newFormsList = forms.map(f => f.id === formId ? updatedForm : f);
 
             setForms(newFormsList);
             onFormsChange?.(newFormsList);
@@ -147,7 +147,7 @@ export function CharacterFormManager({
                 throw new Error(data.message || data.error || "Failed to delete form");
             }
 
-            let updatedForms = forms.filter(f => f.id !== formId);
+            const updatedForms = forms.filter(f => f.id !== formId);
 
             // Check against activeDefaultId
             const wasDefault = formId === activeDefaultId;
