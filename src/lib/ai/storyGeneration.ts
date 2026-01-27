@@ -40,7 +40,7 @@ ${storyText}
       "panels": [
         {
           "action": "这个分镜具体描述",
-          "emotion": "neutral | happy | sad | angry | surprised | scared | determined | calm",
+          "emotion": "neutral（平静） | happy（开心） | sad（难过） | angry（生气） | surprised（惊讶） | scared（害怕） | determined（坚定） | calm（冷静） | anxious（焦虑） | confused（困惑）",
           "cameraType": "close-up（特写：面部表情、关键物品等细节） | medium（中景：上半身或膝盖以上，适合对话） | wide（远景：展示全身、人物与环境关系）",
           "cameraAngle": "eye-level（平视：标准视角） | high-angle（俯视：使角色显得弱小） | low-angle（仰视：使角色显得强大） | dutch（倾斜：不安/紧张感） | bird-eye（鸟瞰：全局俯视） | worm-eye（虫视：极低角度戏剧效果）",
           "rhythmTag": "slow（慢节奏：情感沉淀、独白、回忆） | normal（标准节奏：日常叙事、对话） | fast（快节奏：动作、追逐、紧张） | dramatic（戏剧节奏：高潮、转折、揭示） | pause（停顿：留白、反应、过渡）",

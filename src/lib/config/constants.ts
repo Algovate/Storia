@@ -68,6 +68,9 @@ export const EMOTIONS = [
     { value: "surprised", label: "惊讶", emoji: "😮" },
     { value: "scared", label: "害怕", emoji: "😨" },
     { value: "neutral", label: "平静", emoji: "😐" },
+    { value: "normal", label: "平常", emoji: "😐" },  // Legacy value mapping to 平静/平常
+    { value: "calm", label: "冷静", emoji: "😌" },
+    { value: "anxious", label: "焦虑", emoji: "😰" },
     { value: "determined", label: "坚定", emoji: "💪" },
     { value: "confused", label: "困惑", emoji: "🤔" },
 ] as const;

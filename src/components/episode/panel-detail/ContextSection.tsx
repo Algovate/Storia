@@ -18,6 +18,8 @@ import {
 import { Badge, Button } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
 import { parseStringArray } from "./utils";
+import { EMOTIONS } from "@/lib/config/constants";
+import { RHYTHM_TAGS } from "@/lib/config/rhythm";
 import { TraceabilitySection } from "./sections/TraceabilitySection";
 import type { Panel, Character, EpisodeItem, SeriesItem } from "@/types/episode";
 import { getSceneLocationDisplay } from "@/lib/scene/utils";
@@ -265,13 +267,13 @@ export function ContextSection({
                                 {panel.emotion && (
                                     <div className="flex items-center gap-1 shrink-0">
                                         <Heart className="h-3 w-3 text-pink-500/70" />
-                                        <span className="text-[10px]">{panel.emotion}</span>
+                                        <span className="text-[10px]">{EMOTIONS.find(e => e.value === panel.emotion)?.label || panel.emotion}</span>
                                     </div>
                                 )}
                                 {panel.rhythmTag && (
                                     <div className="flex items-center gap-1 shrink-0">
                                         <Gauge className="h-3 w-3 text-blue-500/70" />
-                                        <span className="text-[10px]">{panel.rhythmTag}</span>
+                                        <span className="text-[10px]">{RHYTHM_TAGS.find(r => r.value === panel.rhythmTag)?.label || panel.rhythmTag}</span>
                                     </div>
                                 )}
                                 <div className="h-3 w-px bg-border/50 shrink-0" />
@@ -310,13 +312,13 @@ export function ContextSection({
                                 {panel.emotion && (
                                     <Badge variant="secondary" className="h-5 px-1.5 text-[10px] font-normal text-pink-700 bg-pink-50 dark:bg-pink-900/20 dark:text-pink-300 border-pink-200/50">
                                         <Heart className="h-3 w-3 mr-1" />
-                                        {panel.emotion}
+                                        {EMOTIONS.find(e => e.value === panel.emotion)?.label || panel.emotion}
                                     </Badge>
                                 )}
                                 {panel.rhythmTag && (
                                     <Badge variant="secondary" className="h-5 px-1.5 text-[10px] font-normal text-blue-700 bg-blue-50 dark:bg-blue-900/20 dark:text-blue-300 border-blue-200/50">
                                         <Gauge className="h-3 w-3 mr-1" />
-                                        {panel.rhythmTag}
+                                        {RHYTHM_TAGS.find(r => r.value === panel.rhythmTag)?.label || panel.rhythmTag}
                                     </Badge>
                                 )}
                                 {scene?.mood && (
@@ -437,14 +439,14 @@ export function ContextSection({
 
                                         return (
                                             <Badge key={i} variant="secondary" className="pl-1 pr-2 py-0.5 h-6 gap-1.5 bg-background border border-border/60">
-                                                <div className="relative w-4 h-4 rounded-full overflow-hidden bg-muted">
+                                                <div className="relative w-4 h-4 rounded-full overflow-hidden bg-primary/10 border border-primary/20 flex-shrink-0 flex items-center justify-center">
                                                     {char.imageUrl ? (
                                                         <Image src={char.imageUrl} alt={char.name} fill className="object-cover" />
                                                     ) : (
-                                                        <div className="w-full h-full flex items-center justify-center text-[8px]">{char.name[0]}</div>
+                                                        <span className="text-[8px] font-bold uppercase text-primary/80">{char.name[0]}</span>
                                                     )}
                                                 </div>
-                                                <span className="font-normal">{displayName}</span>
+                                                <span className="font-normal text-xs truncate">{displayName}</span>
                                             </Badge>
                                         );
                                     }) : (
