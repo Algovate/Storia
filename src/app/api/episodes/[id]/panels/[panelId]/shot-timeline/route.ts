@@ -199,7 +199,8 @@ export async function POST(
                         characterDescription,
                         aspectRatio: episode.aspectRatio || "16:9",
                         dryRun: isDryRun,
-                        prependBlackFrame: body.prependBlackFrame,
+                        // Use episode default (true) when prependBlackFrame is not explicitly provided
+                        prependBlackFrame: body.prependBlackFrame ?? episode.prependBlackFrame ?? true,
                     }
                 );
 

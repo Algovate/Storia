@@ -55,11 +55,13 @@ interface UseVideoConfigProps {
  */
 function useShotTimelineControls({
     episodeId,
+    episode,
     selectedPanel,
     setPanels,
     toastRef,
 }: {
     episodeId: string;
+    episode: Episode | null;
     selectedPanel: Panel | undefined;
     setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
     toastRef: React.MutableRefObject<{
@@ -217,8 +219,10 @@ function useShotTimelineControls({
                 throw new Error("请先选择一个分镜");
             }
 
-            const { saveToPanel = false, regeneratePlan = false, dryRun = false, prependBlackFrame = false } = options;
-            console.log('[useVideoConfig] handleGenerateShotTimelineGrid options:', { saveToPanel, regeneratePlan, dryRun, prependBlackFrame });
+            const { saveToPanel = false, regeneratePlan = false, dryRun = false, prependBlackFrame } = options;
+            // Use episode default (true) if prependBlackFrame is not explicitly provided
+            const effectivePrependBlackFrame = prependBlackFrame ?? episode?.prependBlackFrame ?? true;
+            console.log('[useVideoConfig] handleGenerateShotTimelineGrid options:', { saveToPanel, regeneratePlan, dryRun, prependBlackFrame: effectivePrependBlackFrame });
 
             // 如果不需要重新生成时间轴，检查是否已有时间轴
             if (!regeneratePlan) {
@@ -255,7 +259,7 @@ function useShotTimelineControls({
                             savePlan: regeneratePlan ? saveToPanel : false,
                             saveGrid: saveToPanel,
                             dryRun,
-                            prependBlackFrame,
+                            prependBlackFrame: effectivePrependBlackFrame,
                         }),
                     }
                 );
@@ -979,6 +983,7 @@ export function useVideoConfig({
         handleGenerateShotTimelineGrid,
     } = useShotTimelineControls({
         episodeId,
+        episode,
         selectedPanel,
         setPanels,
         toastRef,

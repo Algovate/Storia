@@ -143,6 +143,7 @@ model Episode {
   sanitizationConfig           String? // JSON: EpisodeSanitizationConfig - episode-level sanitize settings
   productionStrategy           String? // Optimization strategy: "cost-saving" | "balanced" | "quality"
   referenceStrategy            String             @default("SINGLE_FRAME") // "SINGLE_FRAME" | "SMART_GRID"
+  prependBlackFrame            Boolean            @default(true) // Prepend black frame (C00) in timeline grids for Sora compatibility
   // Editing Buffer (post-production workflow support)
   editingBuffer                Float?             @default(1.0) // Multiplier for generating extra material (e.g., 2.0 = 2x footage)
   effectiveDuration            Int? // Actual total generation duration (targetDuration × editingBuffer)
