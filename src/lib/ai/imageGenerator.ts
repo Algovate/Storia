@@ -1616,7 +1616,7 @@ export function selectCharacterReferenceImages(
                 images.push({
                     data: img.data,
                     mimeType: "image/png",
-                    label: `ref_char_${idx}_${role}`
+                    label: img.label || `ref_char_${idx}_${role}`
                 });
                 addedForThisChar.add(img.data);
                 return true;
@@ -1641,7 +1641,7 @@ export function selectCharacterReferenceImages(
             images.push({
                 data: referenceImages[0].data,
                 mimeType: "image/png",
-                label: `ref_char_${idx}_fallback`
+                label: referenceImages[0].label || `ref_char_${idx}_fallback`
             });
         }
     });
