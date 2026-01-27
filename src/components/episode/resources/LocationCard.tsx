@@ -1,115 +1,149 @@
-import { MapPin } from "lucide-react";
-import { ResourceCard } from "./ResourceCard";
+
+"use client";
+
+import { useState } from "react";
+import { Loader2, MapPin, Wand2, Check } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import type { EpisodeLocation } from "@/types/episode";
-import { Badge } from "@/components/ui";
+import Image from "next/image";
+import { cn } from "@/lib/infra/utils";
 
 interface LocationCardProps {
     location: EpisodeLocation;
     isGenerating?: boolean;
-    isExpanded: boolean;
+    isSelected?: boolean;
     onGenerate?: () => void;
-    onDryRun?: () => void;
     onConfirm?: () => void;
-    onImageClick?: () => void;
-    onToggleExpand: () => void;
+    onClick?: () => void;
+    // Legacy props to handle potential parent expectations, but effectively unused for expansion
+    onToggleExpand?: () => void;
+    isExpanded?: boolean;
+    onDryRun?: () => void;
     onEdit?: () => void;
+    onImageClick?: () => void;
     episodeId?: string;
 }
 
-export function LocationCard(props: LocationCardProps) {
-    const { location, episodeId, ...restProps } = props;
+export function LocationCard({
+    location,
+    isGenerating,
+    isSelected = false,
+    onGenerate,
+    onConfirm,
+    onClick,
+    onDryRun,
+}: LocationCardProps) {
+    const [isHovered, setIsHovered] = useState(false);
+
+    // Get display image
+    const mainImage = location.imageUrl || location.thumbnailUrl;
+    const hasImage = !!mainImage;
+
+    const handleGenerate = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        onGenerate?.();
+    };
+
+    const handleConfirm = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        onConfirm?.();
+    };
 
     return (
-        <ResourceCard
-            resource={location}
-            icon={MapPin}
-            episodeId={episodeId}
-            usageApiPath={episodeId ? `/api/episodes/${episodeId}/locations/${location.id}/usage` : undefined}
-            editButtonLabel="编辑地点资料"
-            resourceType="location"
-            showHistoryButton={true}
-            onUpload={async (file) => {
-                if (!episodeId) return;
-
-                const formData = new FormData();
-                formData.append("file", file);
-
-                try {
-                    // Reuse existing location image route
-                    // POST /api/episodes/[id]/locations/[locationId]/image
-                    const res = await fetch(`/api/episodes/${episodeId}/locations/${location.id}/image`, {
-                        method: "POST",
-                        body: formData,
-                    });
-
-                    if (!res.ok) throw new Error("Upload failed");
-
-                    const data = await res.json();
-
-                    // We don't have an onUpdate prop here in LocationCardProps?
-                    // Let's check... 
-                    // interface LocationCardProps { ... onGenerate, onConfirm, onEdit ... } 
-                    // It seems it lacks a general update callback.
-                    // But maybe the parent refreshes on change?
-                    // Or we can reload the page?
-                    // "Ensure ItemCard and LocationCard also have this functionality enabled."
-                    // If the card doesn't support updating state, the UI won't reflect the new image until refresh.
-                    // That might be acceptable for "adding functionality".
-                    // Ideally check if we can trigger refresh.
-
-                    // Wait, `onGenerate` and `onConfirm` exist.
-                    // If I look at `SeriesLocationLibrary.tsx` or similar parents, they probably pass handlers that refresh.
-
-                    // For now, simply enabling the upload is the key. 
-                    // If we can't easily update UI, we can reload or just let it succeed silently (ResourceCard might not update image automatically unless resource prop changes).
-
-                    // NOTE: ResourceCard receives `resource` prop. If that reference doesn't change, the image won't update.
-                    // We need to invalidate the query or state.
-                    // Since I can't see the parent, I'll assume for now that standard usage implies a mechanism.
-                    // However, `LocationCard` props don't show `onUpdate` or `onChange`.
-                    // I will leave it as is, but maybe I should add `window.location.reload()` as a fallback if no other way? No that's bad.
-                    // I'll trust the user will refresh or the systems reactive nature (if using SWR/React Query and keys invalidate). 
-                    // Actually, if existing logic uses specific routes, maybe they have listeners.
-                } catch (error) {
-                    console.error("Upload failed:", error);
+        <div
+            className={cn(
+                "flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all",
+                "bg-card hover:bg-accent/50",
+                isSelected && "ring-2 ring-primary bg-accent/30",
+                isHovered && !isSelected && "bg-accent/30"
+            )}
+            onClick={onClick}
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
+            onContextMenu={(e) => {
+                if (onDryRun) {
+                    e.preventDefault();
+                    onDryRun();
                 }
             }}
-            {...restProps}
-            renderHeader={(resource) => (
-                <>
-                    <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-sm truncate text-foreground/90">{resource.name}</h4>
+        >
+            {/* Thumbnail */}
+            <div className="w-14 h-14 rounded-md bg-muted flex items-center justify-center overflow-hidden flex-shrink-0 relative border border-border/50">
+                {mainImage ? (
+                    <Image
+                        src={mainImage}
+                        alt={location.name}
+                        fill
+                        className="object-cover"
+                        sizes="56px"
+                    />
+                ) : (
+                    <MapPin className="w-6 h-6 text-muted-foreground/50" />
+                )}
+                {/* Has image indicator (if confirmed) */}
+                {location.isConfirmed && (
+                    <div className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-tl-md flex items-center justify-center">
+                        <Check className="w-3 h-3 text-white" />
                     </div>
-                    <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-                        {/* Only show description if not generic and different from name */}
-                        {resource.description && !resource.description.startsWith("From scene setting") && resource.description !== resource.name && (
-                            <span className="line-clamp-2 opacity-70 text-[11px] leading-snug">
-                                {resource.description}
-                            </span>
+                )}
+            </div>
+
+            {/* Content */}
+            <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                    <span className="font-medium text-sm truncate">{location.name}</span>
+                    {location.setting && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-medium bg-secondary text-secondary-foreground rounded">
+                            {location.setting}
+                        </span>
+                    )}
+                </div>
+                <p className="text-xs text-muted-foreground truncate mt-0.5">
+                    {location.description || location.mood || "暂无描述"}
+                </p>
+                {/* Mood Tag */}
+                {location.mood && (
+                    <div className="flex flex-wrap gap-1 mt-1">
+                        <span className="text-[10px] bg-muted px-1 rounded text-muted-foreground">{location.mood}</span>
+                    </div>
+                )}
+            </div>
+
+            {/* Actions */}
+            <div className="flex items-center gap-1 flex-shrink-0">
+
+                {/* Generate */}
+                {onGenerate && (
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 hover:bg-muted"
+                        onClick={handleGenerate}
+                        disabled={isGenerating}
+                        title={hasImage ? "重新生成 (右键预览)" : "AI 生成场景"}
+                    >
+                        {isGenerating ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                            <Wand2 className="w-3.5 h-3.5" />
                         )}
-                    </div>
-                </>
-            )}
-            renderDetails={(resource) => (
-                <>
-                    {/* Only show detailed description if not generic and different from name */}
-                    {resource.description && !resource.description.startsWith("From scene setting") && resource.description !== resource.name && (
-                        <div>
-                            <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1">描述</div>
-                            <p className="text-sm text-foreground/90 leading-relaxed">{resource.description}</p>
-                        </div>
-                    )}
-                </>
-            )}
-            renderBadges={(resource) => (
-                <>
-                    {resource.mood && (
-                        <Badge variant="secondary" className="text-xs bg-indigo-500/10 text-indigo-600 border-indigo-500/30">
-                            氛围: {resource.mood}
-                        </Badge>
-                    )}
-                </>
-            )}
-        />
+                    </Button>
+                )}
+
+                {/* Confirm */}
+                {hasImage && onConfirm && !location.isConfirmed && (
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-green-600 hover:text-green-700 hover:bg-green-100 dark:hover:bg-green-900/30"
+                        onClick={handleConfirm}
+                        title="确认图片"
+                    >
+                        <Check className="w-3.5 h-3.5" />
+                    </Button>
+                )}
+
+            </div>
+        </div>
     );
 }

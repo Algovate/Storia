@@ -1,11 +1,16 @@
+
 "use client";
 
 import { CharacterDetailView } from "./CharacterDetailView";
+import { LocationDetailView } from "./LocationDetailView";
+import { ItemDetailView } from "./ItemDetailView";
+import { LocationEditForm } from "./LocationEditForm";
+import { ItemEditForm } from "./ItemEditForm";
 
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ScrollArea } from "@/components/ui";
-import type { Character, EpisodeItem, EpisodeLocation, InspectableItem } from "@/types/episode";
+import type { Character, EpisodeItem, EpisodeLocation, InspectableItem, SeriesItem, SeriesLocation } from "@/types/episode";
 import { Trash2, ArrowDownToLine, ArrowUpToLine, Upload, User, Loader2 } from "lucide-react";
 import Image from "next/image";
 import { CharacterEditForm } from "./CharacterEditForm";
@@ -16,11 +21,14 @@ interface ResourceInspectorProps {
     seriesId?: string | null;
     episodeId?: string;
     onUse?: (item: InspectableItem) => void;
+    // onEdit is deprecated for episode resources in favor of inline editing, keep for series if needed
     onEdit?: (item: InspectableItem) => void;
     onDelete?: (item: InspectableItem) => void;
     onPromote?: (item: InspectableItem) => void;
     onPush?: (item: InspectableItem) => void;
-    onCharacterUpdate?: (characterId: string, updates: Partial<Character>) => void;
+    onCharacterUpdate?: (characterId: string, updates: Partial<Character>) => Promise<any>;
+    onLocationUpdate?: (locationId: string, updates: Partial<EpisodeLocation>) => Promise<any>;
+    onItemUpdate?: (itemId: string, updates: Partial<EpisodeItem>) => Promise<any>;
     isPromoting?: boolean;
 }
 
@@ -34,6 +42,8 @@ export function ResourceInspector({
     onPromote,
     onPush,
     onCharacterUpdate,
+    onLocationUpdate,
+    onItemUpdate,
     isPromoting = false
 }: ResourceInspectorProps) {
     const [activeTab, setActiveTab] = useState<"view" | "edit">("view");
@@ -43,11 +53,18 @@ export function ResourceInspector({
     const [lightboxImages, setLightboxImages] = useState<LightboxImage[]>([]);
     const [lightboxIndex, setLightboxIndex] = useState(0);
 
-    const openLightbox = (images: any[], clickedIndex: number, formName: string) => {
+    const [currentItemId, setCurrentItemId] = useState<string | null>(null);
+    const itemId = item?.id ?? null;
+    if (itemId !== currentItemId) {
+        setCurrentItemId(itemId);
+        setActiveTab("view");
+    }
+
+    const openLightbox = (images: any[], clickedIndex: number, contextName: string) => {
         const lbImages: LightboxImage[] = images.map((img, i) => ({
-            src: img.imageUrl || img.thumbnailUrl || '',
-            alt: formName,
-            title: `${formName} - ${img.imageType || '参考图'} (${i + 1}/${images.length})`
+            src: img.imageUrl || img.thumbnailUrl || img.src || '',
+            alt: contextName,
+            title: `${contextName} (${i + 1}/${images.length})`
         }));
         setLightboxImages(lbImages);
         setLightboxIndex(clickedIndex);
@@ -62,28 +79,12 @@ export function ResourceInspector({
         );
     }
 
-    const getImageUrl = (item: InspectableItem) => {
-        if ("imageUrl" in item && item.imageUrl) return item.imageUrl;
-        if (item.type === "episode-character") {
-            const char = item as Character;
-            const f = char.defaultForm;
-            if (f) {
-                return f.faceSheetImageUrl ||
-                    f.threeViewImageUrl ||
-                    f.actionPoseImageUrl ||
-                    f.outfitDesignImageUrl ||
-                    f.itemDesignImageUrl ||
-                    null;
-            }
-        }
-        return null;
-    };
-
-    const imageUrl = getImageUrl(item);
     const isSeries = item.type.startsWith("series-");
     const isCharacter = item.type.includes("character");
     const isItem = item.type.includes("item");
+    const isLocation = item.type.includes("location");
 
+    // Permissions
     const canPromote = (item.type === "episode-location" &&
         seriesId &&
         !isSeries &&
@@ -114,112 +115,71 @@ export function ResourceInspector({
 
     return (
         <div className="w-[560px] border-l bg-background h-full flex flex-col">
-            {/* Header */}
-            {/* Header (Non-Character Items Only) */}
-            {!isCharacter && (
-                <div className="p-4 border-b">
-                    <div className="flex items-center gap-3">
-                        <div
-                            className={`w-12 h-12 rounded-lg bg-muted flex items-center justify-center overflow-hidden flex-shrink-0 ${imageUrl ? 'cursor-pointer hover:ring-2 hover:ring-primary transition-all' : ''}`}
-                            onClick={() => {
-                                if (imageUrl) {
-                                    setLightboxImages([{ src: imageUrl, alt: item.name, title: item.name }]);
-                                    setLightboxIndex(0);
-                                    setLightboxImage({ src: imageUrl, alt: item.name, title: item.name });
-                                }
-                            }}
-                        >
-                            {imageUrl ? (
-                                <Image
-                                    src={imageUrl}
-                                    alt={item.name}
-                                    width={48}
-                                    height={48}
-                                    className="object-cover w-full h-full"
-                                />
-                            ) : (
-                                <div className="w-full h-full flex items-center justify-center bg-secondary/50">
-                                    <span className="text-[10px] text-muted-foreground">No Img</span>
-                                </div>
-                            )}
-                        </div>
-                        <div className="min-w-0">
-                            <h2 className="font-medium text-base leading-tight truncate">{item.name}</h2>
-                            <p className="text-xs text-muted-foreground">
-                                {isItem ? "物品" : "地点"} · {isSeries ? "系列库" : "本集"}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            )}
 
+            {/* Content Area - Conditional Rendering */}
 
-
-            {/* Content Area */}
-            {isCharacter && !isSeries && onCharacterUpdate && activeTab === 'view' ? (
-                /* Premium Character Detail View */
-                <CharacterDetailView
-                    character={charData!}
-                    onImageClick={(images, index, title) => openLightbox(images, index, title)}
-                    onEdit={() => setActiveTab('edit')}
-                />
-            ) : activeTab === 'edit' && isCharacter && !isSeries ? (
-                /* Edit Form */
-                /* Edit Form */
-                <div className="flex-1 relative mt-0 min-h-0 flex flex-col">
-                    <div className="absolute inset-0">
-                        <ScrollArea className="h-full w-full">
-                            <div className="p-4 pb-20">
-                                <CharacterEditForm
-                                    character={charData!}
-                                    onChange={handleCharacterChange}
-                                    episodeId={episodeId}
-                                />
-                            </div>
-                        </ScrollArea>
-                    </div>
-                </div>
+            {/* 1. Character View/Edit */}
+            {isCharacter ? (
+                activeTab === 'edit' && !isSeries && onCharacterUpdate ? (
+                    <CharacterEditForm
+                        character={charData!}
+                        onUpdate={onCharacterUpdate}
+                        episodeId={episodeId}
+                    />
+                ) : (
+                    /* Detail View (Both Series and Episode) */
+                    <CharacterDetailView
+                        character={item as Character | any} // Cast for SeriesCharacter compat
+                        onImageClick={(images, index, title) => openLightbox(images, index, title)}
+                        onEdit={(!isSeries && onCharacterUpdate) ? () => setActiveTab('edit') : undefined}
+                    />
+                )
+            ) : isLocation ? (
+                /* 2. Location View/Edit */
+                activeTab === 'edit' && !isSeries && onLocationUpdate ? (
+                    <LocationEditForm
+                        location={item as EpisodeLocation}
+                        onUpdate={onLocationUpdate}
+                        episodeId={episodeId}
+                    />
+                ) : (
+                    <LocationDetailView
+                        location={item as EpisodeLocation | SeriesLocation}
+                        onImageClick={(url, title) => openLightbox([{ src: url }], 0, title)}
+                        onEdit={(!isSeries && onLocationUpdate) ? () => setActiveTab('edit') : undefined}
+                    />
+                )
+            ) : isItem ? (
+                /* 3. Item View/Edit */
+                activeTab === 'edit' && !isSeries && onItemUpdate ? (
+                    <ItemEditForm
+                        item={item as EpisodeItem}
+                        onUpdate={onItemUpdate}
+                        episodeId={episodeId}
+                    />
+                ) : (
+                    <ItemDetailView
+                        item={item as EpisodeItem | SeriesItem}
+                        onImageClick={(url, title) => openLightbox([{ src: url }], 0, title)}
+                        onEdit={(!isSeries && onItemUpdate) ? () => setActiveTab('edit') : undefined}
+                    />
+                )
             ) : (
-                /* Fallback / Generic View for Items/Locations/Series */
+                /* 4. Fallback */
                 <ScrollArea className="flex-1">
                     <div className="p-4 space-y-4">
-                        {/* Generic Header for non-character items since CharacterDetailView handles its own header */}
-                        {!isCharacter && (
-                            <div className="flex items-center gap-3 pb-4 border-b">
-                                <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
-                                    {imageUrl ? (
-                                        <Image src={imageUrl} alt={item.name} width={48} height={48} className="object-cover w-full h-full" />
-                                    ) : (
-                                        <div className="w-full h-full bg-secondary/50" />
-                                    )}
-                                </div>
-                                <div>
-                                    <h2 className="font-medium text-base leading-tight">{item.name}</h2>
-                                    <p className="text-xs text-muted-foreground">{isItem ? "物品" : "地点"} · {isSeries ? "系列库" : "本集"}</p>
-                                </div>
+                        <div className="flex items-center gap-3 pb-4 border-b">
+                            <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
+                                <div className="w-full h-full bg-secondary/50" />
                             </div>
-                        )}
-
-                        <div>
-                            <h4 className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-2">简介</h4>
-                            <p className="text-sm leading-relaxed text-foreground/80">
-                                {item.description || "暂无描述"}
-                            </p>
-                        </div>
-
-                        {isItem && (item as EpisodeItem).category && (
                             <div>
-                                <h4 className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-2">分类</h4>
-                                <p className="text-sm">{(item as EpisodeItem).category}</p>
+                                <h2 className="font-medium text-base leading-tight">{item.name}</h2>
+                                <p className="text-xs text-muted-foreground">{isSeries ? "系列库" : "本集"}资源</p>
                             </div>
-                        )}
-
-                        {/* Show generic detail view for Series Character (read-only) used to have its own block, now fallback here for simplicity or add specific logic */}
-                        {isCharacter && isSeries && (
-                            <div className="text-sm text-muted-foreground italic">
-                                系列角色详情可预览...
-                            </div>
-                        )}
+                        </div>
+                        <div className="text-sm text-muted-foreground italic">
+                            暂不支持预览此类型详情...
+                        </div>
                     </div>
                 </ScrollArea>
             )}
@@ -227,39 +187,37 @@ export function ResourceInspector({
             {/* Actions Footer */}
             <div className="p-3 border-t bg-background/50 backdrop-blur-sm absolute bottom-0 left-0 right-0 z-10 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                    {/* View/Edit Toggle for Characters */}
-                    {isCharacter && !isSeries && onCharacterUpdate && (
-                        <div className="flex bg-muted/50 rounded-lg p-0.5">
-                            <Button
-                                variant={activeTab === 'view' ? 'secondary' : 'ghost'}
-                                size="sm"
-                                onClick={() => setActiveTab('view')}
-                                className="h-7 text-xs px-3 shadow-none bg-transparent hover:bg-background/80 data-[state=active]:bg-background data-[state=active]:shadow-sm"
-                                data-state={activeTab === 'view' ? 'active' : 'inactive'}
-                            >
-                                预览
-                            </Button>
-                            <Button
-                                variant={activeTab === 'edit' ? 'secondary' : 'ghost'}
-                                size="sm"
-                                onClick={() => setActiveTab('edit')}
-                                className="h-7 text-xs px-3 shadow-none bg-transparent hover:bg-background/80 data-[state=active]:bg-background data-[state=active]:shadow-sm"
-                                data-state={activeTab === 'edit' ? 'active' : 'inactive'}
-                            >
-                                编辑
-                            </Button>
-                        </div>
-                    )}
+                    {/* View/Edit Toggle Button Group (Only for Episode resources) */}
+                    {!isSeries && (
+                        (isCharacter && onCharacterUpdate) ||
+                        (isLocation && onLocationUpdate) ||
+                        (isItem && onItemUpdate)
+                    ) && (
+                            <div className="flex bg-muted/50 rounded-lg p-0.5">
+                                <Button
+                                    variant={activeTab === 'view' ? 'secondary' : 'ghost'}
+                                    size="sm"
+                                    onClick={() => setActiveTab('view')}
+                                    className="h-7 text-xs px-3 shadow-none bg-transparent hover:bg-background/80 data-[state=active]:bg-background data-[state=active]:shadow-sm"
+                                    data-state={activeTab === 'view' ? 'active' : 'inactive'}
+                                >
+                                    预览
+                                </Button>
+                                <Button
+                                    variant={activeTab === 'edit' ? 'secondary' : 'ghost'}
+                                    size="sm"
+                                    onClick={() => setActiveTab('edit')}
+                                    className="h-7 text-xs px-3 shadow-none bg-transparent hover:bg-background/80 data-[state=active]:bg-background data-[state=active]:shadow-sm"
+                                    data-state={activeTab === 'edit' ? 'active' : 'inactive'}
+                                >
+                                    编辑
+                                </Button>
+                            </div>
+                        )}
 
                     {isSeries && onUse && (
                         <Button variant="default" size="sm" onClick={() => onUse(item)} className="text-xs h-8">
                             引入本集
-                        </Button>
-                    )}
-
-                    {!isCharacter && !isSeries && onEdit && (
-                        <Button variant="outline" size="sm" onClick={() => onEdit(item)} className="text-xs h-8">
-                            编辑
                         </Button>
                     )}
                 </div>

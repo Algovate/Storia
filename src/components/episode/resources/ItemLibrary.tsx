@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -62,7 +63,9 @@ export function ItemLibrary({
     const [newItemImageUrl, setNewItemImageUrl] = useState("");
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [expandedId, setExpandedId] = useState<string | null>(null);
+
+    // Removed expansion state as we now use inspector
+
     const [generatingId, setGeneratingId] = useState<string | null>(null);
     const [isDryRunOpen, setIsDryRunOpen] = useState(false);
     const [isDryRunLoading, setIsDryRunLoading] = useState(false);
@@ -266,6 +269,16 @@ export function ItemLibrary({
                     <p className="text-xs text-muted-foreground">
                         这些是已分配给本集的物品实例。通常从系列库引入，也可以创建本集专用的临时物品。
                     </p>
+                    {items.length > 0 && (
+                        <div className="flex items-center gap-3 mt-2 text-[10px] text-muted-foreground">
+                            <span>
+                                已确认: {confirmedCount}/{items.length}
+                            </span>
+                            {allConfirmed && (
+                                <span className="text-green-600 dark:text-green-400">✓ 全部确认</span>
+                            )}
+                        </div>
+                    )}
                 </div>
                 <Button
                     variant="ghost"
@@ -285,10 +298,10 @@ export function ItemLibrary({
                     <p className="text-xs opacity-60 mt-1">请从上方&ldquo;系列资源库&rdquo;引入</p>
                 </div>
             ) : (
-                <div className="flex-1 overflow-y-auto pb-4 custom-scrollbar space-y-3">
+                <div className="flex-1 overflow-y-auto pb-4 custom-scrollbar space-y-2">
                     {/* Progress bar */}
                     {items.length > 0 && !allConfirmed && (
-                        <div className="h-0.5 w-full bg-muted overflow-hidden rounded-full">
+                        <div className="h-0.5 w-full bg-muted overflow-hidden rounded-full mb-1">
                             <div
                                 className="h-full bg-primary/50 transition-all duration-700 ease-out"
                                 style={{ width: `${(confirmedCount / items.length) * 100}%` }}
@@ -296,25 +309,20 @@ export function ItemLibrary({
                         </div>
                     )}
 
-                    {/* Item Cards */}
+                    {/* Item Cards - Simpler list style */}
                     {items.map((item) => (
-                        <div
+                        <ItemCard
                             key={item.id}
+                            item={item}
+                            isGenerating={generatingId === item.id}
+                            isSelected={selectedId === item.id}
                             onClick={() => onSelect?.(item)}
-                            className={cn("transition-all rounded-lg", selectedId === item.id ? "ring-2 ring-primary ring-offset-2" : "")}
-                        >
-                            <ItemCard
-                                item={item}
-                                isGenerating={generatingId === item.id}
-                                isExpanded={expandedId === item.id}
-                                onToggleExpand={() => setExpandedId(expandedId === item.id ? null : item.id)}
-                                onGenerate={() => handleGenerateImage(item.id)}
-                                onDryRun={() => handleDryRun(item.id)}
-                                onConfirm={() => handleConfirm(item.id)}
-                                onImageClick={onImageClick ? () => onImageClick(item) : undefined}
-                                episodeId={episodeId}
-                            />
-                        </div>
+                            onGenerate={() => handleGenerateImage(item.id)}
+                            onDryRun={() => handleDryRun(item.id)}
+                            onConfirm={() => handleConfirm(item.id)}
+                            onImageClick={onImageClick ? () => onImageClick(item) : undefined}
+                            episodeId={episodeId}
+                        />
                     ))}
                 </div>
             )}
@@ -374,13 +382,15 @@ export function ItemLibrary({
                                 })}
                             </div>
                         </div>
-                    </div>
-                    <div>
-                        <ImageUploadInput
-                            imageUrl={newItemImageUrl}
-                            onImageUrlChange={setNewItemImageUrl}
-                            onFileSelect={setSelectedFile}
-                        />
+
+                        <div>
+                            <ImageUploadInput
+                                imageUrl={newItemImageUrl}
+                                onImageUrlChange={setNewItemImageUrl}
+                                onFileSelect={setSelectedFile}
+                            />
+                        </div>
+
                     </div>
 
                     <DialogFooter>

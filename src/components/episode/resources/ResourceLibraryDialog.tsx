@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -252,6 +253,16 @@ export function ResourceLibraryDialog({
         setEditingResource(item);
     };
 
+    // Callback Wrappers for updates to return Promise<any> as expected by Inspector
+    const handleLocationUpdateWrapper = async (id: string, updates: Partial<EpisodeLocation>) => {
+        return onUpdateLocation(id, updates);
+    };
+
+    const handleItemUpdateWrapper = async (id: string, updates: Partial<EpisodeItem>) => {
+        return onUpdateItem(id, updates);
+    };
+
+
     const {
         isPromoting,
         confirmation,
@@ -313,7 +324,8 @@ export function ResourceLibraryDialog({
                         selectedId={selectedItem?.id}
                         episodeId={episodeId}
                         onImageClick={handleResourceImageClick}
-                        onEditLocation={(loc) => handleEdit({ ...loc, type: "episode-location" })}
+                    // Removing onEditLocation to disable modal popup, rely on inspector inline edit.
+                    // onEditLocation={(loc) => handleEdit({ ...loc, type: "episode-location" })} 
                     />
                 );
             case "series-characters":
@@ -402,9 +414,12 @@ export function ResourceLibraryDialog({
                 seriesId={seriesId}
                 episodeId={episodeId}
                 onUse={handleUseItem}
-                onEdit={selectedItem?.type !== "episode-character" ? handleEdit : undefined}
+                // onEdit removed for Episode resources to enforce inline editing
+                onEdit={selectedItem?.type.startsWith("series-") ? handleEdit : undefined}
                 onDelete={handleDeleteResource}
                 onCharacterUpdate={(charId, updates) => characters.handleCharacterUpdate(charId, updates)}
+                onLocationUpdate={handleLocationUpdateWrapper}
+                onItemUpdate={handleItemUpdateWrapper}
                 onPromote={(item) => {
                     if (item.type === "episode-location") {
                         handlePromoteEpisodeLocation(item);
@@ -427,7 +442,7 @@ export function ResourceLibraryDialog({
                 isPromoting={isPromoting}
             />
 
-            {/* Edit Resource Dialog */}
+            {/* Edit Resource Dialog - Kept strictly for Series resources (if editable) or as fallback */}
             <EditResourceDialog
                 isOpen={!!editingResource}
                 onClose={() => setEditingResource(null)}

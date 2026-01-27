@@ -1,7 +1,7 @@
+
 "use client";
 
 import { useMemo } from "react";
-import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/infra/utils";
 import { Button } from "@/components/ui/Button";
 import { MapPin, Image as ImageIcon, Check, ArrowDownToLine, Search } from "lucide-react";
@@ -28,10 +28,9 @@ export function SeriesLocationLibrary({
     selectedId
 }: SeriesLocationLibraryProps) {
     const [searchQuery, setSearchQuery] = useState("");
+    const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-    // Identify which series locations are already "linked" or "used" in this episode
-    // We match by name for simplicity if no direct ID link exists yet in EpisodeLocation
-    // (Schema check: EpisodeLocation doesn't have seriesLocationId, but Concept sets them equivalent)
+    // Identify used locations
     const usedLocationNames = useMemo(() =>
         new Set(episodeLocations.map(l => l.name)),
         [episodeLocations]);
@@ -52,7 +51,7 @@ export function SeriesLocationLibrary({
 
     if (seriesLocations.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground bg-muted/10 rounded-lg border border-dashed">
+            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground bg-muted/10 rounded-lg border border-dashed m-1">
                 <MapPin className="w-10 h-10 mb-3 opacity-20" />
                 <p>系列资源库暂无地点</p>
                 <p className="text-xs opacity-60 mt-1">从单集&ldquo;提升&rdquo;地点后将显示在这里</p>
@@ -72,70 +71,96 @@ export function SeriesLocationLibrary({
                 />
             </div>
 
-            <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 overflow-y-auto pb-4 custom-scrollbar flex-1 content-start">
+            <div className="flex-1 overflow-y-auto pb-4 custom-scrollbar space-y-2">
                 {filteredLocations.map((loc) => {
                     const isSelected = selectedId === loc.id;
                     const isUsed = usedLocationNames.has(loc.name);
+                    const isHovered = hoveredId === loc.id;
 
                     return (
-                        <Card
+                        <div
                             key={loc.id}
                             className={cn(
-                                "group relative border overflow-hidden hover:shadow-md transition-all flex flex-col cursor-pointer",
-                                isSelected ? "ring-2 ring-primary border-primary" : "border-border"
+                                "flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all",
+                                "bg-card hover:bg-accent/50",
+                                isSelected && "ring-2 ring-primary bg-accent/30",
+                                isHovered && !isSelected && "bg-accent/30"
                             )}
                             onClick={() => onSelect?.(loc)}
+                            onMouseEnter={() => setHoveredId(loc.id)}
+                            onMouseLeave={() => setHoveredId(null)}
                         >
-                            <div className="aspect-video bg-muted relative">
+                            {/* Thumbnail */}
+                            <div className="w-14 h-14 rounded-md bg-muted flex items-center justify-center overflow-hidden flex-shrink-0 relative border border-border/50">
                                 {loc.imageUrl ? (
                                     <Image
                                         src={loc.imageUrl}
                                         alt={loc.name}
                                         fill
-                                        sizes="(max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
                                         className="object-cover"
+                                        sizes="56px"
                                     />
                                 ) : (
-                                    <div className="absolute inset-0 flex items-center justify-center text-muted-foreground/30">
-                                        <ImageIcon className="w-8 h-8" />
-                                    </div>
+                                    <MapPin className="w-6 h-6 text-muted-foreground/50" />
                                 )}
-
-                                {/* Status Indicator */}
+                                {/* Used Indicator */}
                                 {isUsed && (
-                                    <div className="absolute top-2 right-2 bg-green-500/90 text-white text-[10px] px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1 backdrop-blur-sm">
-                                        <Check className="w-3 h-3" />
-                                        <span>已引入</span>
+                                    <div className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-tl-md flex items-center justify-center">
+                                        <Check className="w-3 h-3 text-white" />
                                     </div>
                                 )}
                             </div>
 
-                            <div className="p-3 flex-1 flex flex-col">
-                                <h4 className="font-medium truncate text-sm" title={loc.name}>{loc.name}</h4>
-                                {loc.description && (
-                                    <p className="text-xs text-muted-foreground line-clamp-2 mt-1 opacity-70 flex-1">
-                                        {loc.description}
-                                    </p>
-                                )}
-
-                                <Button
-                                    className="w-full mt-3 h-8 text-xs"
-                                    variant={isUsed ? "outline" : "default"}
-                                    size="sm"
-                                    onClick={() => !isUsed && onUseLocation(loc)}
-                                    disabled={isUsed}
-                                >
-                                    {isUsed ? (
-                                        <span className="text-muted-foreground">已在剧集中</span>
-                                    ) : (
-                                        <>
-                                            <ArrowDownToLine className="w-3 h-3 mr-1.5" />
-                                            引入到本集
-                                        </>
+                            {/* Content */}
+                            <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                    <span className="font-medium text-sm truncate">{loc.name}</span>
+                                    {isUsed && (
+                                        <span className="px-1.5 py-0.5 text-[10px] font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 rounded">
+                                            已引入
+                                        </span>
                                     )}
-                                </Button>
+                                </div>
+                                <p className="text-xs text-muted-foreground truncate mt-0.5">
+                                    {loc.description || "暂无描述"}
+                                </p>
+                                {loc.setting && (
+                                    <div className="mt-1">
+                                        <span className="text-[10px] bg-secondary text-secondary-foreground px-1.5 py-0.5 rounded">
+                                            {loc.setting}
+                                        </span>
+                                    </div>
+                                )}
                             </div>
-                        </Card>
+
+                            {/* Actions */}
+                            <div className="flex items-center gap-1 flex-shrink-0">
+                                {!isUsed ? (
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8 hover:bg-muted"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            onUseLocation(loc);
+                                        }}
+                                        title="引入到本集"
+                                    >
+                                        <ArrowDownToLine className="w-4 h-4" />
+                                    </Button>
+                                ) : (
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        disabled
+                                        className="h-8 w-8 opacity-50"
+                                        title="已在剧集中"
+                                    >
+                                        <Check className="w-4 h-4 text-green-600" />
+                                    </Button>
+                                )}
+                            </div>
+                        </div>
                     );
                 })}
             </div>

@@ -1,6 +1,6 @@
 
 import { useState, useRef, useCallback } from "react";
-import { useToast } from "@/components/ui";
+// import { useToast } from "@/components/ui";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 
 interface UseResourceImageProps {
@@ -9,6 +9,11 @@ interface UseResourceImageProps {
     resourceType: "episode-item" | "episode-location" | string;
     initialImageUrl?: string;
     onImageUpdated?: (newUrl: string | null, thumbnailUrl?: string | null) => void;
+    toast?: {
+        success: (message: string) => void;
+        error: (message: string) => void;
+        info: (message: string) => void;
+    };
 }
 
 export function useResourceImage({
@@ -16,9 +21,10 @@ export function useResourceImage({
     resourceId,
     resourceType,
     initialImageUrl = "",
-    onImageUpdated
+    onImageUpdated,
+    toast
 }: UseResourceImageProps) {
-    const toast = useToast();
+    // const toast = useToast();
     const [imageUrl, setImageUrl] = useState(initialImageUrl);
 
     const [isUploading, setIsUploading] = useState(false);
@@ -43,7 +49,7 @@ export function useResourceImage({
     const handleImageUpload = async (file: File) => {
         const basePath = getBaseApiPath();
         if (!basePath) {
-            toast.error("不支持的资源类型");
+            toast?.error("不支持的资源类型");
             return;
         }
 
@@ -69,9 +75,9 @@ export function useResourceImage({
                 onImageUpdated(result.imageUrl, result.thumbnailUrl);
             }
 
-            toast.success("图片上传成功");
+            toast?.success("图片上传成功");
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "上传失败");
+            toast?.error(err instanceof Error ? err.message : "上传失败");
         } finally {
             setIsUploading(false);
         }
@@ -121,9 +127,9 @@ export function useResourceImage({
             if (onImageUpdated) {
                 onImageUpdated(null, null);
             }
-            toast.success("图片已删除");
+            toast?.success("图片已删除");
         } catch (err) {
-            toast.error("删除失败");
+            toast?.error("删除失败");
         } finally {
             setIsDeleting(false);
         }
@@ -132,7 +138,7 @@ export function useResourceImage({
     const handleGenerateImage = async () => {
         const basePath = getBaseApiPath();
         if (!basePath) {
-            toast.error("暂不支持此类型生成");
+            toast?.error("暂不支持此类型生成");
             return;
         }
 
@@ -154,7 +160,7 @@ export function useResourceImage({
             const data = await res.json();
 
             if (data.taskId) {
-                toast.info("正在生成图片，请稍候...");
+                toast?.info("正在生成图片，请稍候...");
                 await waitForTask(data.taskId);
 
                 // Fetch updated resource
@@ -168,20 +174,20 @@ export function useResourceImage({
                         if (onImageUpdated) {
                             onImageUpdated(freshItem.imageUrl, freshItem.thumbnailUrl);
                         }
-                        toast.success("图片生成成功");
+                        toast?.success("图片生成成功");
                     } else {
-                        toast.success("生成完成，但在更新视图时未找到图片");
+                        toast?.success("生成完成，但在更新视图时未找到图片");
                     }
                 } else {
-                    toast.success("生成完成 (刷新失败)");
+                    toast?.success("生成完成 (刷新失败)");
                 }
             } else {
-                toast.success("生成任务已提交");
+                toast?.success("生成任务已提交");
             }
 
         } catch (err) {
             console.error(err);
-            toast.error("生成失败");
+            toast?.error("生成失败");
         } finally {
             setIsGenerating(false);
         }

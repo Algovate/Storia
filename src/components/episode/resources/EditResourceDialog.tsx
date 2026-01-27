@@ -115,7 +115,8 @@ export function EditResourceDialog({
                     onResourceUpdated({ ...editingResource, imageUrl: newUrl } as InspectableItem);
                 }
             })();
-        }
+        },
+        toast: toast
     });
 
     // Update internal image state when resource changes
@@ -310,11 +311,18 @@ export function EditResourceDialog({
 
                     {/* Forms */}
                     {editingResource.type === "episode-character" && editChar ? (
-                        <CharacterEditForm
-                            character={editChar}
-                            onChange={(updates) => setEditChar({ ...editChar, ...updates })}
-                            episodeId={episodeId}
-                        />
+                        <div className="border rounded-lg overflow-hidden h-[600px]">
+                            <CharacterEditForm
+                                character={editChar}
+                                onUpdate={async (id, updates) => {
+                                    if (characters.handleCharacterUpdate) {
+                                        await characters.handleCharacterUpdate(id, updates);
+                                        if (onResourceUpdated) onResourceUpdated({ ...editingResource, ...editChar, ...updates } as InspectableItem);
+                                    }
+                                }}
+                                episodeId={episodeId}
+                            />
+                        </div>
                     ) : (
                         <>
                             <div className="space-y-2">
@@ -338,10 +346,12 @@ export function EditResourceDialog({
                         </>
                     )}
 
-                    <div className="flex justify-end gap-2 pt-2">
-                        <Button variant="outline" onClick={onClose}>取消</Button>
-                        <Button onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? "保存中..." : "保存"}</Button>
-                    </div>
+                    {editingResource.type !== "episode-character" && (
+                        <div className="flex justify-end gap-2 pt-2">
+                            <Button variant="outline" onClick={onClose}>取消</Button>
+                            <Button onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? "保存中..." : "保存"}</Button>
+                        </div>
+                    )}
                 </div>
             </DialogContent>
         </Dialog>

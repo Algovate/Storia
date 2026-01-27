@@ -1,10 +1,10 @@
+
 "use client";
 
 import { useState } from "react";
 import type { EpisodeLocation } from "@/types/episode";
 import { Button } from "@/components/ui/Button";
 import { Plus, MapPin } from "lucide-react";
-import { cn } from "@/lib/infra/utils";
 import {
     Dialog,
     DialogContent,
@@ -53,7 +53,9 @@ export function LocationLibrary({
     const [newImageUrl, setNewImageUrl] = useState("");
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [expandedId, setExpandedId] = useState<string | null>(null);
+
+    // Removed expansion state as we now use inspector
+
     const [generatingLocationIds, setGeneratingLocationIds] = useState<Set<string>>(new Set());
     const [isDryRunOpen, setIsDryRunOpen] = useState(false);
     const [isDryRunLoading, setIsDryRunLoading] = useState(false);
@@ -64,7 +66,7 @@ export function LocationLibrary({
     const { waitForTask } = useAsyncTaskWaiter({
         episodeId: episodeId || "",
         resolveResult: (payload) => payload.resultUrl,
-        timeoutMs: 180000, // 3 minutes
+        timeoutMs: 180000,
         enabled: !!episodeId,
     });
 
@@ -101,11 +103,9 @@ export function LocationLibrary({
             return;
         }
 
-        // Mark as generating
         setGeneratingLocationIds(prev => new Set(prev).add(locationId));
 
         try {
-            // Call the generate API
             const res = await fetch(`/api/episodes/${episodeId}/locations/${locationId}/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -127,12 +127,10 @@ export function LocationLibrary({
 
             toast.success("地点图片生成任务已启动");
 
-            // Wait for task completion via WebSocket
             try {
                 await waitForTask(taskId);
                 toast.success(`地点「${location.name}」的图片已生成`);
 
-                // Refresh locations to show new image
                 if (onRefresh) {
                     await onRefresh();
                 }
@@ -144,7 +142,6 @@ export function LocationLibrary({
             const errorMessage = error instanceof Error ? error.message : "启动生成任务失败";
             toast.error(errorMessage);
         } finally {
-            // Remove from generating set
             setGeneratingLocationIds(prev => {
                 const next = new Set(prev);
                 next.delete(locationId);
@@ -209,7 +206,6 @@ export function LocationLibrary({
         setGeneratingLocationIds(prev => new Set(prev).add(dryRunLocationId));
 
         try {
-            // Call the generate API without dryRun flag
             const res = await fetch(`/api/episodes/${episodeId}/locations/${dryRunLocationId}/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -231,12 +227,10 @@ export function LocationLibrary({
 
             toast.success("地点图片生成任务已启动");
 
-            // Wait for task completion via WebSocket
             try {
                 await waitForTask(taskId);
                 toast.success(`地点「${location.name}」的图片已生成`);
 
-                // Refresh locations to show new image
                 if (onRefresh) {
                     await onRefresh();
                 }
@@ -310,10 +304,10 @@ export function LocationLibrary({
                     <p className="text-xs opacity-60 mt-1">请从上方&ldquo;系列资源库&rdquo;引入</p>
                 </div>
             ) : (
-                <div className="flex-1 overflow-y-auto pb-4 custom-scrollbar space-y-3">
+                <div className="flex-1 overflow-y-auto pb-4 custom-scrollbar space-y-2">
                     {/* Progress bar */}
                     {locations.length > 0 && !allConfirmed && (
-                        <div className="h-0.5 w-full bg-muted overflow-hidden rounded-full">
+                        <div className="h-0.5 w-full bg-muted overflow-hidden rounded-full mb-1">
                             <div
                                 className="h-full bg-primary/50 transition-all duration-700 ease-out"
                                 style={{ width: `${(confirmedCount / locations.length) * 100}%` }}
@@ -321,25 +315,20 @@ export function LocationLibrary({
                         </div>
                     )}
 
-                    {/* Location Cards */}
+                    {/* Location Cards - Now using simpler list style */}
                     {locations.map((location) => (
-                        <div
+                        <LocationCard
                             key={location.id}
+                            location={location}
+                            isGenerating={generatingLocationIds.has(location.id)}
+                            isSelected={selectedId === location.id}
                             onClick={() => onSelect?.(location)}
-                            className={cn("transition-all rounded-lg", selectedId === location.id ? "ring-2 ring-primary ring-offset-2" : "")}
-                        >
-                            <LocationCard
-                                location={location}
-                                isExpanded={expandedId === location.id}
-                                isGenerating={generatingLocationIds.has(location.id)}
-                                onToggleExpand={() => setExpandedId(expandedId === location.id ? null : location.id)}
-                                onGenerate={() => handleGenerateImage(location.id)}
-                                onDryRun={() => handleDryRun(location.id)}
-                                onConfirm={() => handleConfirm(location.id)}
-                                onImageClick={onImageClick ? () => onImageClick(location) : undefined}
-                                episodeId={episodeId}
-                            />
-                        </div>
+                            onGenerate={() => handleGenerateImage(location.id)}
+                            onDryRun={() => handleDryRun(location.id)}
+                            onConfirm={() => handleConfirm(location.id)}
+                            onImageClick={onImageClick ? () => onImageClick(location) : undefined}
+                            episodeId={episodeId}
+                        />
                     ))}
                 </div>
             )}
