@@ -222,7 +222,6 @@ function useShotTimelineControls({
             const { saveToPanel = false, regeneratePlan = false, dryRun = false, prependBlackFrame } = options;
             // Use episode default (true) if prependBlackFrame is not explicitly provided
             const effectivePrependBlackFrame = prependBlackFrame ?? episode?.prependBlackFrame ?? true;
-            console.log('[useVideoConfig] handleGenerateShotTimelineGrid options:', { saveToPanel, regeneratePlan, dryRun, prependBlackFrame: effectivePrependBlackFrame });
 
             // 如果不需要重新生成时间轴，检查是否已有时间轴
             if (!regeneratePlan) {
