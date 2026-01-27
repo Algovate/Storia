@@ -60,6 +60,7 @@ interface PanelDetailTabsProps {
     // Shot Timeline props
     onGenerateShotTimelineGrid?: (options?: { saveToPanel?: boolean; regeneratePlan?: boolean }) => Promise<{ plan: any; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
     isGeneratingShotTimelineGrid?: boolean;
+    onGridDryRun?: () => Promise<void>;
     shotTimelinePlan?: any;
     shotTimelineGridImage?: string | null;
     currentTotalDuration?: number;
@@ -110,6 +111,7 @@ export function PanelDetailTabs({
     onPlayChange,
     onGenerateShotTimelineGrid,
     isGeneratingShotTimelineGrid,
+    onGridDryRun,
     shotTimelinePlan,
     shotTimelineGridImage,
     singleClipMode,
@@ -122,9 +124,9 @@ export function PanelDetailTabs({
     const splitDialog = usePanelSplitDialog({
         episodeId,
         panels: panels || [],
-        setPanels: setPanels || (() => {}),
-        refreshEpisode: refreshEpisode || (async () => {}),
-        toast: toast || { success: () => {}, error: () => {} },
+        setPanels: setPanels || (() => { }),
+        refreshEpisode: refreshEpisode || (async () => { }),
+        toast: toast || { success: () => { }, error: () => { } },
         setSelectedPanelId,
     });
     const { audioEnabled, isLoading } = useAudioSettings();
@@ -293,6 +295,7 @@ export function PanelDetailTabs({
                             singleClipMode={singleClipMode}
                             onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
                             isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
+                            onGridDryRun={onGridDryRun}
                             shotTimelinePlan={shotTimelinePlan}
                             shotTimelineGridImage={shotTimelineGridImage}
                         />

@@ -368,6 +368,8 @@ export interface EpisodeVideoGenerationConfig {
     transitionDuration?: number;
     /** 单片段模式：true 表示单个分镜生成连续的单视频片段，false 表示允许分段拼接 */
     singleClipMode?: boolean;
+    /** Set to true to prepend a black frame in the generated reference grid (top-left) */
+    gridIncludeBlackFrame?: boolean;
 }
 // Sound Design Types
 export interface SoundDesignSpec {

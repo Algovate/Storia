@@ -37,6 +37,7 @@ const videoGenerationConfigSchema = z.object({
     enableModelAudio: z.boolean().optional(),
     transitionDuration: z.number().min(0).max(2).optional(),
     singleClipMode: z.boolean().optional(),
+    gridIncludeBlackFrame: z.boolean().optional(),
 }).nullable();
 
 // Helper to parse JSON config fields from database

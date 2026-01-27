@@ -45,14 +45,53 @@ export function collectPanelReferenceImages(
     if (episode?.characters) {
         const textToAnalyze = ((panel.action || "") + " " + (panel.dialogue || "")).toLowerCase();
 
+        // Start with text-detected characters
         const foundCharacters = episode.characters.filter(c =>
             textToAnalyze.includes(c.name.toLowerCase())
         );
 
+        // Add explicitly assigned characters from charactersOnScreen (JSON or String)
+        if (panel.charactersOnScreen) {
+            let charNames: string[] = [];
+
+            // 1. Try parsing as JSON array (e.g. legacy format or rich data)
+            try {
+                const parsed = JSON.parse(panel.charactersOnScreen);
+                if (Array.isArray(parsed)) {
+                    // Handle ["Name1", "Name2"] or [{name:"Name1"}, ...]
+                    charNames = parsed.map(c => typeof c === 'string' ? c : c?.name).filter(Boolean);
+                }
+            } catch {
+                // Ignore JSON error
+            }
+
+            // 2. If no names found yet, try comma/newline splitting (e.g. simple string format)
+            if (charNames.length === 0 && panel.charactersOnScreen) {
+                charNames = panel.charactersOnScreen.split(/[\n,]/).map(s => s.trim()).filter(Boolean);
+            }
+
+            for (const name of charNames) {
+                // Match with episode character by NAME (case-insensitive)
+                const fullChar = episode.characters.find(ec => ec.name.toLowerCase() === name.toLowerCase());
+
+                if (fullChar) {
+                    // Check if already found
+                    const existingIdx = foundCharacters.findIndex(c => c.id === fullChar.id);
+                    if (existingIdx !== -1) {
+                        // Move to front (higher priority as explicitly assigned)
+                        const [c] = foundCharacters.splice(existingIdx, 1);
+                        foundCharacters.unshift(c);
+                    } else {
+                        foundCharacters.unshift(fullChar);
+                    }
+                }
+            }
+        }
+
         // Parse character forms mapping from panel constraints
         const characterForms = parseCharacterForms(panel.characterConstraints);
 
-        // Handle manually constrained character
+        // Handle manually constrained character (Legacy single constraint)
         const constraints = panel.characterConstraints ? (() => {
             try {
                 return JSON.parse(panel.characterConstraints);
@@ -64,12 +103,19 @@ export function collectPanelReferenceImages(
         if (constraints?.characterReferenceId) {
             const charId = constraints.characterReferenceId;
             const constrainedChar = episode.characters.find(c => c.id === charId);
-            if (constrainedChar && !foundCharacters.find(c => c.id === constrainedChar.id)) {
-                foundCharacters.unshift(constrainedChar);
+            if (constrainedChar) {
+                // Move to front or add
+                const existingIdx = foundCharacters.findIndex(c => c.id === constrainedChar.id);
+                if (existingIdx !== -1) {
+                    const [c] = foundCharacters.splice(existingIdx, 1);
+                    foundCharacters.unshift(c);
+                } else {
+                    foundCharacters.unshift(constrainedChar);
+                }
             }
         }
 
-        // Dedup
+        // Dedup (by ID)
         const uniqueChars = Array.from(new Map(foundCharacters.map(c => [c.id, c])).values());
 
         for (const char of uniqueChars) {

@@ -26,6 +26,7 @@ export interface FrameActionHandlers {
     onRemove?: () => void;
     onPreview?: (url: string, title: string) => void;
     onHistory?: () => void;
+    onDryRun?: () => void;
 }
 
 export interface FrameLoadingState {

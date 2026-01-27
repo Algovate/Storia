@@ -202,7 +202,7 @@ function useShotTimelineControls({
 
     const handleGenerateShotTimelineGrid = useCallback(
         async (
-            options: { saveToPanel?: boolean; regeneratePlan?: boolean } = {}
+            options: { saveToPanel?: boolean; regeneratePlan?: boolean; dryRun?: boolean } = {}
         ): Promise<{
             plan: unknown;
             formattedTimeline: string | null;
@@ -210,13 +210,14 @@ function useShotTimelineControls({
             saved?: boolean;
             savedPlan?: boolean;
             savedGrid?: boolean;
+            dryRunResult?: unknown;
         }> => {
             if (!selectedPanel) {
                 toastRef.current.warning("请先选择一个分镜");
                 throw new Error("请先选择一个分镜");
             }
 
-            const { saveToPanel = false, regeneratePlan = false } = options;
+            const { saveToPanel = false, regeneratePlan = false, dryRun = false } = options;
 
             // 如果不需要重新生成时间轴，检查是否已有时间轴
             if (!regeneratePlan) {
@@ -229,9 +230,14 @@ function useShotTimelineControls({
                 }
             }
 
+            // 起始帧不再是强制要求
+            // if (!selectedPanel.imageUrl) { ... }
+
             setIsGeneratingShotTimelineGrid(true);
             try {
-                if (regeneratePlan) {
+                if (dryRun) {
+                    toastRef.current.info("正在获取 Grid 生成预览...");
+                } else if (regeneratePlan) {
                     toastRef.current.info("正在重新生成时间轴和网格图...");
                 } else {
                     toastRef.current.info("正在生成镜头时间轴网格图...");
@@ -247,6 +253,7 @@ function useShotTimelineControls({
                             generateGrid: true,
                             savePlan: regeneratePlan ? saveToPanel : false,
                             saveGrid: saveToPanel,
+                            dryRun,
                         }),
                     }
                 );
@@ -257,7 +264,14 @@ function useShotTimelineControls({
                 }
 
                 const data = await res.json();
-                const { plan, formattedTimeline, gridImageUrl, saved, savedPlan, savedGrid } = data;
+                const { plan, formattedTimeline, gridImageUrl, saved, savedPlan, savedGrid, dryRunResult } = data;
+
+                if (dryRun) {
+                    if (dryRunResult) {
+                        toastRef.current.success("Grid 预览获取成功");
+                        return { plan: null, formattedTimeline: null, dryRunResult };
+                    }
+                }
 
                 if (plan) {
                     setShotTimelinePlan(plan);
@@ -296,7 +310,7 @@ function useShotTimelineControls({
                     }
                 }
 
-                return { plan, formattedTimeline, gridImageUrl, saved, savedPlan, savedGrid };
+                return { plan, formattedTimeline, gridImageUrl, saved, savedPlan, savedGrid, dryRunResult };
             } catch (error) {
                 const errorMessage = error instanceof Error ? error.message : "生成失败";
                 toastRef.current.error(`生成失败：${errorMessage}`);

@@ -468,7 +468,10 @@ export async function handleQueuedVideoTask(task: {
                     );
 
                     if (imageUrls.length > 0) {
-                        const gridBuffer = await generateReferenceGrid(imageUrls);
+                        const gridIncludeBlackFrame = episodeVideoConfig?.gridIncludeBlackFrame ?? false;
+                        const gridBuffer = await generateReferenceGrid(imageUrls, {
+                            prependBlackTile: gridIncludeBlackFrame
+                        });
                         // Convert to Data URI
                         const base64 = gridBuffer.toString('base64');
                         const dataUri = `data:image/jpeg;base64,${base64}`;
@@ -478,7 +481,7 @@ export async function handleQueuedVideoTask(task: {
                         // Clear character ref to avoid double-influence (optional, but cleaner)
                         panelInput.characterReferenceUrl = undefined;
 
-                        console.log(`[VideoQueue] Using SMART_GRID strategy with ${imageUrls.length} images.`);
+                        console.log(`[VideoQueue] Using SMART_GRID strategy with ${imageUrls.length} images (Prepending Black Frame: ${gridIncludeBlackFrame}).`);
                     }
                 } catch (e) {
                     console.error("[VideoQueue] Failed to generate reference grid during queue processing:", e);

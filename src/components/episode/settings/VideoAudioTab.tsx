@@ -59,11 +59,11 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
 
     // Fetch active video models dynamically
     const { models: activeVideoModels, isLoading: isLoadingVideo } = useActiveModels("video", { withCapabilities: true });
-    
+
     // Get model capabilities for aspect ratio filtering
     const modelCapabilities = useVideoModelCapabilities(formState.videoModel);
     const supportedAspectRatios = modelCapabilities?.supportedAspectRatios;
-    
+
     // Filter aspect ratios based on model capabilities
     const availableAspectRatios = useMemo(() => {
         if (!supportedAspectRatios || supportedAspectRatios.length === 0) {
@@ -73,7 +73,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
         // Filter to only show supported ratios
         return ASPECT_RATIOS.filter(ratio => supportedAspectRatios.includes(ratio.value));
     }, [supportedAspectRatios]);
-    
+
     // Check if current aspect ratio is supported, if not, suggest first available
     const currentRatioSupported = useMemo(() => {
         if (!supportedAspectRatios || supportedAspectRatios.length === 0) return true;
@@ -282,9 +282,9 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                             onChange={(v) => updateField("targetDuration", parseInt(v, 10))}
                             disabled={!!seriesLocks.targetDuration || isVideoDisabled}
                         />
-                            <p className="text-xs text-muted-foreground">
-                                {seriesLocks.targetDuration && <LockedBadge />} 智能导演将尝试把内容控制在该时长内。
-                            </p>
+                        <p className="text-xs text-muted-foreground">
+                            {seriesLocks.targetDuration && <LockedBadge />} 智能导演将尝试把内容控制在该时长内。
+                        </p>
 
                     </div>
 
@@ -313,6 +313,17 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                         <p className="text-xs text-muted-foreground">
                             智能拼图会将场景、道具、角色等参考图自动排版，以最大化视觉信息的传递。
                         </p>
+
+                        {formState.referenceStrategy === "SMART_GRID" && (
+                            <SwitchRow
+                                icon={Square}
+                                label="在拼图首位插入黑屏"
+                                description="在生成的拼图左上角插入纯黑帧，这有助于某些模型更好地理解画面结构"
+                                checked={formState.gridIncludeBlackFrame}
+                                onCheckedChange={(v) => updateField("gridIncludeBlackFrame", v)}
+                                disabled={isVideoDisabled}
+                            />
+                        )}
                     </div>
 
                     {!isVideoDisabled && supportsAudio(formState.videoModel) && (
@@ -355,72 +366,72 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                             <CompactSelect label="语音模型" value={formState.ttsModel} options={ttsOptions} onChange={() => { }} disabled badge="创建后不可改" />
                             <ChipSelector label="旁白密度" options={NARRATION_PREFERENCES} value={formState.narrationPreference} onChange={(v) => updateField("narrationPreference", v as "auto" | "low" | "none")} />
 
-                        <div className="space-y-3 pt-2">
-                            <div className="flex items-center justify-between">
-                                <label className="text-sm font-medium">旁白音色</label>
-                                <button onClick={handleRecommendNarrator} disabled={isRecommendingNarrator} className="flex items-center gap-1.5 text-xs text-primary hover:underline disabled:opacity-50 transition-colors">
-                                    {isRecommendingNarrator ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />} 智能推荐
-                                </button>
-                            </div>
-
-                            {narratorRecommendReason && (
-                                <div className="flex items-start gap-2 p-3 rounded-lg bg-primary/5 border border-primary/10">
-                                    <Sparkles className="h-3.5 w-3.5 text-primary flex-shrink-0 mt-0.5" />
-                                    <span className="text-xs text-primary/90 leading-relaxed">{narratorRecommendReason}</span>
+                            <div className="space-y-3 pt-2">
+                                <div className="flex items-center justify-between">
+                                    <label className="text-sm font-medium">旁白音色</label>
+                                    <button onClick={handleRecommendNarrator} disabled={isRecommendingNarrator} className="flex items-center gap-1.5 text-xs text-primary hover:underline disabled:opacity-50 transition-colors">
+                                        {isRecommendingNarrator ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />} 智能推荐
+                                    </button>
                                 </div>
-                            )}
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[300px] overflow-y-auto pr-1 custom-scrollbar">
-                                <button
-                                    onClick={() => updateField("narratorVoiceId", "")}
-                                    className={`flex items-center gap-3 p-3 rounded-lg text-left transition-all border ${formState.narratorVoiceId === ""
-                                        ? "bg-primary/5 border-primary ring-1 ring-primary/20"
-                                        : "bg-card hover:bg-muted/50 border-input"}`}
-                                >
-                                    <div className={`p-2 rounded-full ${formState.narratorVoiceId === "" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
-                                        <Sparkles className="h-3.5 w-3.5" />
+                                {narratorRecommendReason && (
+                                    <div className="flex items-start gap-2 p-3 rounded-lg bg-primary/5 border border-primary/10">
+                                        <Sparkles className="h-3.5 w-3.5 text-primary flex-shrink-0 mt-0.5" />
+                                        <span className="text-xs text-primary/90 leading-relaxed">{narratorRecommendReason}</span>
                                     </div>
-                                    <span className="text-xs font-medium">自动匹配</span>
-                                </button>
+                                )}
 
-                                {displayedVoices.map((voice) => (
-                                    <div key={voice.id} className={`flex items-center justify-between p-2 rounded-lg transition-all border ${formState.narratorVoiceId === voice.id
-                                        ? "bg-primary/5 border-primary ring-1 ring-primary/20"
-                                        : "bg-card hover:bg-muted/50 border-input"}`}>
-                                        <button onClick={() => updateField("narratorVoiceId", voice.id)} className="flex items-center gap-3 flex-1 text-left min-w-0">
-                                            <div className={`p-2 rounded-full flex-shrink-0 ${formState.narratorVoiceId === voice.id ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
-                                                <Mic className="h-3.5 w-3.5" />
-                                            </div>
-                                            <div className="min-w-0">
-                                                <div className="font-medium text-xs truncate">{voice.name}</div>
-                                                <div className="text-[10px] text-muted-foreground">{voice.gender === "male" ? "男声" : "女声"}</div>
-                                            </div>
-                                        </button>
-                                        {/* Preview button */}
-                                        <button onClick={() => handlePreviewVoice(voice.id)} disabled={previewingVoiceId === voice.id} className="p-2 rounded-md hover:bg-muted transition-colors flex-shrink-0">
-                                            {previewingVoiceId === voice.id ? <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" /> : <Play className="h-3.5 w-3.5 text-muted-foreground" />}
-                                        </button>
-                                    </div>
-                                ))}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[300px] overflow-y-auto pr-1 custom-scrollbar">
+                                    <button
+                                        onClick={() => updateField("narratorVoiceId", "")}
+                                        className={`flex items-center gap-3 p-3 rounded-lg text-left transition-all border ${formState.narratorVoiceId === ""
+                                            ? "bg-primary/5 border-primary ring-1 ring-primary/20"
+                                            : "bg-card hover:bg-muted/50 border-input"}`}
+                                    >
+                                        <div className={`p-2 rounded-full ${formState.narratorVoiceId === "" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+                                            <Sparkles className="h-3.5 w-3.5" />
+                                        </div>
+                                        <span className="text-xs font-medium">自动匹配</span>
+                                    </button>
+
+                                    {displayedVoices.map((voice) => (
+                                        <div key={voice.id} className={`flex items-center justify-between p-2 rounded-lg transition-all border ${formState.narratorVoiceId === voice.id
+                                            ? "bg-primary/5 border-primary ring-1 ring-primary/20"
+                                            : "bg-card hover:bg-muted/50 border-input"}`}>
+                                            <button onClick={() => updateField("narratorVoiceId", voice.id)} className="flex items-center gap-3 flex-1 text-left min-w-0">
+                                                <div className={`p-2 rounded-full flex-shrink-0 ${formState.narratorVoiceId === voice.id ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+                                                    <Mic className="h-3.5 w-3.5" />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <div className="font-medium text-xs truncate">{voice.name}</div>
+                                                    <div className="text-[10px] text-muted-foreground">{voice.gender === "male" ? "男声" : "女声"}</div>
+                                                </div>
+                                            </button>
+                                            {/* Preview button */}
+                                            <button onClick={() => handlePreviewVoice(voice.id)} disabled={previewingVoiceId === voice.id} className="p-2 rounded-md hover:bg-muted transition-colors flex-shrink-0">
+                                                {previewingVoiceId === voice.id ? <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" /> : <Play className="h-3.5 w-3.5 text-muted-foreground" />}
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                {NARRATOR_VOICES.length > 4 && (
+                                    <Button variant="ghost" size="sm" onClick={() => setShowAllVoices(!showAllVoices)} className="w-full text-xs h-8">
+                                        {showAllVoices ? "收起列表" : `显示全部 ${NARRATOR_VOICES.length} 种音色`}
+                                    </Button>
+                                )}
                             </div>
-
-                            {NARRATOR_VOICES.length > 4 && (
-                                <Button variant="ghost" size="sm" onClick={() => setShowAllVoices(!showAllVoices)} className="w-full text-xs h-8">
-                                    {showAllVoices ? "收起列表" : `显示全部 ${NARRATOR_VOICES.length} 种音色`}
-                                </Button>
-                            )}
                         </div>
-                    </div>
 
-                    <Separator />
+                        <Separator />
 
-                    <SwitchRow
-                        icon={Sparkles}
-                        label="智能导演 BGM"
-                        description="分析分镜情绪，自动生成并铺设背景音乐"
-                        checked={formState.audioDirectorAutoGenerateBgm}
-                        onCheckedChange={(v) => updateField("audioDirectorAutoGenerateBgm", v)}
-                    />
+                        <SwitchRow
+                            icon={Sparkles}
+                            label="智能导演 BGM"
+                            description="分析分镜情绪，自动生成并铺设背景音乐"
+                            checked={formState.audioDirectorAutoGenerateBgm}
+                            onCheckedChange={(v) => updateField("audioDirectorAutoGenerateBgm", v)}
+                        />
                     </div>
                 </AudioGuard>
 

@@ -40,8 +40,8 @@ function extractSingleClipMode(
         return dataWithOptionalSingleClipMode.singleClipMode;
     }
     // Otherwise read from parsed productionLocks
-    return typeof locks.singleClipMode === 'boolean' 
-        ? locks.singleClipMode 
+    return typeof locks.singleClipMode === 'boolean'
+        ? locks.singleClipMode
         : DEFAULT_SINGLE_CLIP_MODE;
 }
 
@@ -59,26 +59,30 @@ function isLockEnabled(lockValue: unknown): boolean {
 // Helper function to build production locks object from form state
 function buildProductionLocks(formState: SeriesFormState): Record<string, string | boolean> {
     const locks: Record<string, string | boolean> = {};
-    
+
     // Model locks (store the actual value)
     if (formState.lockImageGenModel) locks.imageGenModel = formState.imageGenModel;
     if (formState.lockImageEditModel) locks.imageEditModel = formState.imageEditModel;
     if (formState.lockVideoModel) locks.videoModel = formState.videoModel;
-    
+
     // Boolean locks (store true)
     if (formState.lockImageResolution) locks.imageResolution = true;
     if (formState.lockHighFidelityMode) locks.highFidelityMode = true;
     if (formState.lockTargetDuration) locks.targetDuration = true;
     if (formState.lockAspectRatio) locks.aspectRatio = true;
     if (formState.lockProductionStrategy) locks.productionStrategy = true;
-    
+
     // Special handling for singleClipMode
     // Store lockSingleClipMode explicitly to distinguish between default (undefined) and unlocked (false)
     locks.lockSingleClipMode = formState.lockSingleClipMode;
-    
+
     // Store singleClipMode value in productionLocks since it's not a column
     locks.singleClipMode = formState.singleClipMode;
-    
+
+    // Special handling for gridIncludeBlackFrame
+    locks.lockGridIncludeBlackFrame = formState.lockGridIncludeBlackFrame;
+    locks.gridIncludeBlackFrame = formState.gridIncludeBlackFrame;
+
     return locks;
 }
 
@@ -151,6 +155,8 @@ const DEFAULT_FORM_STATE: SeriesFormState = {
     lockProductionStrategy: true,
     singleClipMode: DEFAULT_SINGLE_CLIP_MODE,
     lockSingleClipMode: true,
+    gridIncludeBlackFrame: false,
+    lockGridIncludeBlackFrame: false,
 };
 
 export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
@@ -221,9 +227,15 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 productionStrategy: data.productionStrategy || "cost-saving",
                 lockProductionStrategy: isLockEnabled(locks.productionStrategy),
                 singleClipMode: singleClipModeValue,
-                lockSingleClipMode: typeof locks.lockSingleClipMode === 'boolean' 
-                    ? locks.lockSingleClipMode 
+                lockSingleClipMode: typeof locks.lockSingleClipMode === 'boolean'
+                    ? locks.lockSingleClipMode
                     : true,
+                gridIncludeBlackFrame: typeof locks.gridIncludeBlackFrame === 'boolean'
+                    ? locks.gridIncludeBlackFrame
+                    : false,
+                lockGridIncludeBlackFrame: typeof locks.lockGridIncludeBlackFrame === 'boolean'
+                    ? locks.lockGridIncludeBlackFrame
+                    : false,
             });
         } catch (error) {
             console.error("Failed to fetch series:", error);

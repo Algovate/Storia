@@ -19,22 +19,25 @@ interface GridOptions {
  */
 export async function generateReferenceGrid(
     imageUrls: string[],
-    options: GridOptions = {}
+    options: GridOptions & { prependBlackTile?: boolean } = {}
 ): Promise<Buffer> {
     const {
         size = 1536, // This will be treated as the MAX dimension
+        prependBlackTile = false
     } = options;
 
-    const count = imageUrls.length;
+    const actualImageCount = imageUrls.length;
+    const totalCount = actualImageCount + (prependBlackTile ? 1 : 0);
+
     let columns = options.columns;
     let rows = options.rows;
 
     // Auto-detect layout if not explicitly provided
     if (!columns || !rows) {
-        if (count <= 4) {
+        if (totalCount <= 4) {
             columns = 2;
             rows = 2;
-        } else if (count <= 6) {
+        } else if (totalCount <= 6) {
             columns = 3;
             rows = 2;
         } else {
@@ -54,10 +57,43 @@ export async function generateReferenceGrid(
 
     // 1. Fetch and resize all images
     // Limit to max cells
-    const maxImages = columns * rows;
-    const processUrls = imageUrls.slice(0, maxImages);
+    const maxCells = columns * rows;
+    const reservedCells = prependBlackTile ? 1 : 0;
+    const availableImageSlots = Math.max(0, maxCells - reservedCells);
+
+    const processUrls = imageUrls.slice(0, availableImageSlots);
 
     const composites: sharp.OverlayOptions[] = [];
+
+    // Add black tile if requested (always at index 0)
+    if (prependBlackTile) {
+        try {
+            const blackTile = await sharp({
+                create: {
+                    width: tileWidth,
+                    height: tileHeight,
+                    channels: 3,
+                    background: { r: 0, g: 0, b: 0 }
+                }
+            })
+                .png() // Convert to buffer format
+                .toBuffer();
+
+            composites.push({
+                input: blackTile,
+                top: 0,
+                left: 0
+            });
+        } catch (error) {
+            logger.error(
+                `[GridGenerator] Failed to create black tile`,
+                {
+                    context: 'generateReferenceGrid',
+                    error: error instanceof Error ? error.message : String(error)
+                }
+            );
+        }
+    }
 
     for (let i = 0; i < processUrls.length; i++) {
         try {
@@ -78,8 +114,11 @@ export async function generateReferenceGrid(
                 })
                 .toBuffer();
 
-            const col = i % columns;
-            const row = Math.floor(i / columns);
+            // Calculate position in grid
+            // If prependBlackTile is true, valid images start at index 1
+            const gridIndex = i + reservedCells;
+            const col = gridIndex % columns;
+            const row = Math.floor(gridIndex / columns);
 
             composites.push({
                 input: tile,
@@ -101,7 +140,7 @@ export async function generateReferenceGrid(
         }
     }
 
-    // Validate that at least one image was processed successfully
+    // Validate that at least one image was processed successfully (or we have a black tile)
     if (composites.length === 0) {
         throw new Error(
             `[GridGenerator] No images could be processed for grid generation. ` +
@@ -111,16 +150,18 @@ export async function generateReferenceGrid(
     }
 
     // Log warning if some images failed
-    if (composites.length < processUrls.length) {
-        const failedCount = processUrls.length - composites.length;
+    if (composites.length < (processUrls.length + reservedCells)) {
+        const expectedCount = processUrls.length + reservedCells;
+        const failedCount = expectedCount - composites.length;
         logger.warn(
-            `[GridGenerator] ${failedCount} of ${processUrls.length} image(s) failed to process. ` +
-            `Grid will be generated with ${composites.length} image(s).`,
+            `[GridGenerator] ${failedCount} of ${expectedCount} tile(s) failed to process. ` +
+            `Grid will be generated with ${composites.length} tile(s).`,
             {
                 context: 'generateReferenceGrid',
                 totalImages: processUrls.length,
-                successfulImages: composites.length,
-                failedImages: failedCount
+                prependBlackTile,
+                successfulTiles: composites.length,
+                failedTiles: failedCount
             }
         );
     }

@@ -37,6 +37,7 @@ interface MotionTabProps {
     // Shot Timeline props
     onGenerateShotTimelineGrid?: (options?: { saveToPanel?: boolean; regeneratePlan?: boolean }) => Promise<{ plan: any; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
     isGeneratingShotTimelineGrid?: boolean;
+    onGridDryRun?: () => Promise<void>;
     shotTimelinePlan?: any;
     shotTimelineGridImage?: string | null;
 }
@@ -54,6 +55,7 @@ export function MotionTab({
     singleClipMode,
     onGenerateShotTimelineGrid,
     isGeneratingShotTimelineGrid,
+    onGridDryRun,
     shotTimelinePlan,
     shotTimelineGridImage,
 }: MotionTabProps) {
@@ -116,6 +118,7 @@ export function MotionTab({
                 shotTimelineGridImage={shotTimelineGridImage}
                 onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
                 isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
+                onGridDryRun={onGridDryRun}
                 onPanelChange={onPanelUpdate ? (field: string, value: unknown) => {
                     onPanelUpdate({ [field]: value } as Partial<Panel>);
                 } : undefined}

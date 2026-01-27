@@ -158,11 +158,13 @@ export async function POST(
             }
         }
 
+        // Start frame is optional for grid generation (can use context/references instead)
+
         let gridImage: { imageData: string; mimeType: string; prompt: string } | null = null;
         let gridImageUrl: string | null = null;
 
-        // Optionally generate grid image (only if we have a plan and a start frame)
-        if (generateGrid && plan && panel.imageUrl) {
+        // Optionally generate grid image (only if we have a plan)
+        if (generateGrid && plan) {
             try {
                 // Collect reference images
                 const referenceImageUrls = collectPanelReferenceImages(
@@ -190,20 +192,36 @@ export async function POST(
                 const gridResult = await generateTimelineGridDirectly(
                     plan?.phases ?? [],
                     {
-                        startFrameImageUrl: panel.imageUrl, // Pass URL, provider will convert to base64
+                        startFrameImageUrl: panel.imageUrl ?? undefined, // Pass URL, provider will convert to base64
                         startFrameDescription: panel.startFrameDescription ?? undefined,
                         referenceImages,
                         styleContext,
                         characterDescription,
                         aspectRatio: episode.aspectRatio || "16:9",
+                        dryRun: isDryRun,
                     }
                 );
 
-                gridImage = {
-                    imageData: gridResult.imageData,
-                    mimeType: gridResult.mimeType,
-                    prompt: gridResult.prompt,
-                };
+                if (isDryRun) {
+                    dryRunResult = {
+                        ...gridResult,
+                        // Ensure referenceImages matches DryRunResult format
+                        // DryRunResult expects { data: string; mimeType?: string; label?: string }
+                        // gridResult.referenceImages should typically be passed through or we use the input referenceImages
+                        referenceImages: gridResult.referenceImages || referenceImages,
+                        inputs: {
+                            startImage: panel.imageUrl || undefined,
+                            aspectRatio: episode.aspectRatio || "16:9",
+                            characterDescription,
+                        }
+                    };
+                } else {
+                    gridImage = {
+                        imageData: gridResult.imageData,
+                        mimeType: gridResult.mimeType,
+                        prompt: gridResult.prompt,
+                    };
+                }
 
                 // Save grid image to file if requested
                 if (saveGrid && gridResult.imageData) {

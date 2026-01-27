@@ -33,4 +33,6 @@ export interface SeriesFormState {
     lockProductionStrategy: boolean;
     singleClipMode: boolean;
     lockSingleClipMode: boolean;
+    gridIncludeBlackFrame: boolean;
+    lockGridIncludeBlackFrame: boolean;
 }

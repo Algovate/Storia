@@ -199,9 +199,16 @@ export function ReferenceFrameCard({ frame, handlers, loadingState }: ReferenceF
                             {frame.canGenerate && (
                                 <button
                                     onClick={handlers.onGenerate}
-                                    disabled={isLoading}
+                                    onContextMenu={(e) => {
+                                        if (handlers.onDryRun) {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            handlers.onDryRun();
+                                        }
+                                    }}
+                                    disabled={isLoading || (frame.type === 'end' && !frame.isSupported)}
                                     className="flex-1 px-1.5 py-1 text-[9px] rounded border border-border/60 bg-background/50 hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1"
-                                    title="重新生成"
+                                    title={handlers.onDryRun ? "重新生成 (右键 Dry Run)" : "重新生成"}
                                 >
                                     {loadingState.isGenerating ? (
                                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -260,8 +267,15 @@ export function ReferenceFrameCard({ frame, handlers, loadingState }: ReferenceF
                                 {frame.canGenerate && (
                                     <button
                                         onClick={handlers.onGenerate}
+                                        onContextMenu={(e) => {
+                                            if (handlers.onDryRun) {
+                                                e.preventDefault();
+                                                handlers.onDryRun();
+                                            }
+                                        }}
                                         disabled={isLoading || (frame.type === 'end' && !frame.isSupported)}
                                         className="px-2.5 py-1 text-[9px] rounded border border-border/60 bg-background/50 hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
+                                        title={handlers.onDryRun ? "生成 (右键 Dry Run)" : "生成"}
                                     >
                                         {loadingState.isGenerating ? (
                                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -282,7 +296,8 @@ export function ReferenceFrameCard({ frame, handlers, loadingState }: ReferenceF
                         )}
                     </div>
                 </>
-            )}
-        </div>
+            )
+            }
+        </div >
     );
 }

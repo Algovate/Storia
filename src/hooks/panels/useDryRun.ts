@@ -12,16 +12,28 @@ export function useDryRun({ episodeId }: UseDryRunProps) {
     const [dryRunData, setDryRunData] = useState<any>(null);
     const [isDryRunLoading, setIsDryRunLoading] = useState(false);
     const [currentPanel, setCurrentPanel] = useState<Panel | null>(null);
-    const [dryRunType, setDryRunType] = useState<'image' | 'video' | null>(null);
+    const [dryRunType, setDryRunType] = useState<'image' | 'video' | 'grid_generation' | null>(null);
     const [videoModel, setVideoModel] = useState<string | undefined>(undefined);
 
-    const handleDryRun = useCallback(async (panel: Panel, type: 'image' | 'video', model?: string) => {
+    const handleDryRun = useCallback(async (
+        panel: Panel,
+        type: 'image' | 'video' | 'grid_generation',
+        model?: string,
+        existingData?: any
+    ) => {
         if (!panel || !panel.episodeId) return;
 
         setCurrentPanel(panel);
         setDryRunType(type);
         setVideoModel(model);
         setIsDryRunOpen(true);
+
+        if (existingData) {
+            setDryRunData(existingData);
+            setIsDryRunLoading(false);
+            return;
+        }
+
         setIsDryRunLoading(true);
         setDryRunData(null);
 
@@ -35,13 +47,18 @@ export function useDryRun({ episodeId }: UseDryRunProps) {
                     panelId: panel.id,
                     dryRun: true
                 };
-            } else {
+            } else if (type === 'video') {
                 url = `/api/episodes/${panel.episodeId}/shots/generate`;
                 body = {
                     panelId: panel.id,
                     dryRun: true,
                     model: model
                 };
+            } else if (type === 'grid_generation') {
+                // If no existing data provided, we normally wouldn't be here or would need to fetch
+                // But typically grid generation dry run result is passed in.
+                setIsDryRunLoading(false);
+                return;
             }
 
             const res = await fetch(url, {
@@ -76,6 +93,13 @@ export function useDryRun({ episodeId }: UseDryRunProps) {
     const handleRealRun = useCallback(async (customData: any) => {
         if (!currentPanel || !currentPanel.episodeId) return;
 
+        // specific handler for grid generation not here, usually external
+        if (dryRunType === 'grid_generation') {
+            setIsDryRunOpen(false);
+            toastSuccess("请直接点击生成按钮 (暂不支持从 Dry Run 修改后生成 Grid)");
+            return;
+        }
+
         setIsDryRunLoading(true);
         setIsDryRunOpen(false); // Close dialog
 
@@ -102,7 +126,7 @@ export function useDryRun({ episodeId }: UseDryRunProps) {
                 }
                 toastSuccess("已开始生成视频");
 
-            } else {
+            } else if (dryRunType === 'image') {
                 const url = `/api/episodes/${currentPanel.episodeId}/panels/generate`;
                 const body = {
                     panelId: currentPanel.id,

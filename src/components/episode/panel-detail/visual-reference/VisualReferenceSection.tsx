@@ -39,6 +39,7 @@ interface VisualReferenceSectionProps {
     }>;
     isGeneratingShotTimelineGrid?: boolean;
     onPanelChange?: (field: string, value: unknown) => void;
+    onGridDryRun?: () => Promise<void>;
 }
 
 // Custom hook for managing linked end frame logic
@@ -94,6 +95,7 @@ export function VisualReferenceSection({
     onGenerateShotTimelineGrid,
     isGeneratingShotTimelineGrid = false,
     onPanelChange,
+    onGridDryRun,
 }: VisualReferenceSectionProps) {
     // Loading states
     const [isUploadingStartFrame, setIsUploadingStartFrame] = useState(false);
@@ -305,6 +307,7 @@ export function VisualReferenceSection({
                 setHistoryType("GRID_IMAGE");
                 setShowHistory(true);
             };
+            handlers.onDryRun = onGridDryRun;
         }
 
         return handlers;

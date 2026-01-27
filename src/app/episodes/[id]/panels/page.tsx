@@ -837,6 +837,19 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     onCollapse={() => setIsDetailPanelOpen(false)}
                                                     onGenerateShotTimelineGrid={handleGenerateShotTimelineGrid}
                                                     isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
+                                                    onGridDryRun={async () => {
+                                                        try {
+                                                            const result = await handleGenerateShotTimelineGrid({ dryRun: true });
+                                                            if (result.dryRunResult) {
+                                                                handleDryRun(selectedPanel, 'grid_generation', undefined, {
+                                                                    ...result.dryRunResult as any,
+                                                                    referenceImages: (result.dryRunResult as any).referenceImages
+                                                                });
+                                                            }
+                                                        } catch (e) {
+                                                            // Error already handled in hook
+                                                        }
+                                                    }}
                                                     shotTimelinePlan={shotTimelinePlan}
                                                     shotTimelineGridImage={shotTimelineGridImage}
                                                     currentTotalDuration={currentTotalDuration}

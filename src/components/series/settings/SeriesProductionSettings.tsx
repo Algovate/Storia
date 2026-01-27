@@ -54,11 +54,11 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
         : TTS_MODELS, [activeTTSModels]);
 
     const isVideoDisabled = formState.sandiaoMode;
-    
+
     // Get model capabilities for aspect ratio filtering
     const modelCapabilities = useVideoModelCapabilities(formState.videoModel);
     const supportedAspectRatios = modelCapabilities?.supportedAspectRatios;
-    
+
     // Filter aspect ratios based on model capabilities
     const availableAspectRatios = useMemo(() => {
         if (!supportedAspectRatios || supportedAspectRatios.length === 0) {
@@ -68,7 +68,7 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
         // Filter to only show supported ratios
         return ASPECT_RATIOS.filter(ratio => supportedAspectRatios.includes(ratio.value));
     }, [supportedAspectRatios]);
-    
+
     // Build aspect ratio options from available ratios
     const aspectRatioOptions = useMemo(() => {
         return availableAspectRatios.map(ratio => ({
@@ -213,6 +213,24 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
                                 description="强制所有剧集遵循此设置"
                                 checked={formState.lockSingleClipMode}
                                 onCheckedChange={(v) => updateField("lockSingleClipMode", v)}
+                                disabled={isVideoDisabled}
+                            />
+                        </div>
+                        <div className="rounded-xl border border-slate-200/70 bg-white px-4 py-4">
+                            <SwitchRow
+                                icon={Square}
+                                label="在拼图首位插入黑屏"
+                                description="强制在生成的参考图拼图左上角插入纯黑帧，这有助于某些模型更好地理解画面结构"
+                                checked={formState.gridIncludeBlackFrame}
+                                onCheckedChange={(v) => updateField("gridIncludeBlackFrame", v)}
+                                disabled={isVideoDisabled}
+                            />
+                            <SwitchRow
+                                icon={Lock}
+                                label="锁定拼图黑屏设置"
+                                description="强制所有剧集遵循此设置"
+                                checked={formState.lockGridIncludeBlackFrame}
+                                onCheckedChange={(v) => updateField("lockGridIncludeBlackFrame", v)}
                                 disabled={isVideoDisabled}
                             />
                         </div>
