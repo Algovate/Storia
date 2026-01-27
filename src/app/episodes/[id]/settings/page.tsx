@@ -84,17 +84,13 @@ export default function SettingsPage({ params }: SettingsPageProps) {
 
             <div className="flex-1 overflow-hidden">
                 <div className="flex h-full flex-col lg:flex-row">
-                    <aside className="border-b border-border/40 bg-background/80 px-6 py-6 lg:w-72 lg:border-b-0 lg:border-r">
-                        <div className="mb-5 space-y-1">
-                            <p className="text-xs uppercase tracking-[0.25em] text-muted-foreground">
+                    <aside className="border-b border-border/40 bg-background/80 px-4 py-4 lg:w-64 lg:border-b-0 lg:border-r">
+                        <div className="mb-4 space-y-1">
+                            <p className="text-[10px] uppercase tracking-[0.25em] text-muted-foreground font-semibold">
                                 导航
                             </p>
-                            <h2 className="text-lg font-semibold text-foreground">选项卡</h2>
-                            <p className="text-xs text-muted-foreground">
-                                桌面端优化布局
-                            </p>
                         </div>
-                        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-1">
+                        <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-1">
                             {navItems.map((item) => {
                                 const Icon = item.icon;
                                 const isActive = activeTab === item.id;
@@ -103,25 +99,22 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                         key={item.id}
                                         onClick={() => setActiveTab(item.id as SettingsTab)}
                                         aria-pressed={isActive}
-                                        className={`group flex items-start gap-3 rounded-2xl border p-3 text-left transition-shadow duration-200 ${isActive
-                                            ? "border-primary/40 bg-primary/5 shadow-lg"
-                                            : "border-border/40 bg-card hover:border-border/70"
+                                        className={`group flex items-center gap-3 rounded-lg border px-3 py-2 text-left transition-all duration-200 ${isActive
+                                            ? "border-primary/40 bg-primary/5 shadow-sm"
+                                            : "border-transparent hover:bg-muted/50"
                                             }`}
                                     >
                                         <div
-                                            className={`flex h-9 w-9 items-center justify-center rounded-2xl text-sm ${isActive
+                                            className={`flex h-7 w-7 items-center justify-center rounded-md text-xs ${isActive
                                                 ? "bg-primary text-primary-foreground"
-                                                : "bg-muted/20 text-muted-foreground"
+                                                : "bg-muted text-muted-foreground"
                                                 }`}
                                         >
-                                            <Icon className="h-4 w-4" />
+                                            <Icon className="h-3.5 w-3.5" />
                                         </div>
                                         <div className="flex-1 min-w-0">
-                                            <p className={`text-sm font-semibold ${isActive ? "text-foreground" : "text-foreground"}`}>
+                                            <p className={`text-sm font-medium ${isActive ? "text-foreground" : "text-muted-foreground group-hover:text-foreground"}`}>
                                                 {item.label}
-                                            </p>
-                                            <p className="text-[10px] text-muted-foreground mt-0.5">
-                                                {item.description}
                                             </p>
                                         </div>
                                     </button>
@@ -130,9 +123,9 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                         </div>
                     </aside>
 
-                    <main className="flex-1 overflow-y-auto bg-background/80">
-                        <div className="flex flex-col space-y-6 px-6 py-6 lg:px-10 lg:py-8">
-                            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
+                    <main className="flex-1 overflow-y-auto bg-background/50">
+                        <div className="flex flex-col space-y-6 px-6 py-6 max-w-6xl mx-auto">
+                            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
                                 {activeTab === "general" && (
                                     <GeneralTab
                                         episode={episode}
@@ -151,7 +144,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                         formState={formState}
                                         seriesLocks={seriesLocks}
                                         styleLocks={styleLocks}
-                                        linkedSeries={linkedSeries ? { ...linkedSeries, id: linkedSeries.id } as { id: string; [key: string]: unknown } : null}
+                                        linkedSeries={linkedSeries ? { ...linkedSeries, id: linkedSeries.id } as { id: string;[key: string]: unknown } : null}
                                         episodeId={episodeId}
                                         updateField={updateField}
                                     />

@@ -69,12 +69,12 @@ export function GeneralTab({
 
     const handleNameSave = async () => {
         const trimmedName = editingName.trim();
-        
+
         if (!trimmedName) {
             setNameError("剧集名称不能为空");
             return;
         }
-        
+
         if (trimmedName.length > MAX_NAME_LENGTH) {
             setNameError(`剧集名称不能超过${MAX_NAME_LENGTH}个字符`);
             return;
@@ -154,18 +154,14 @@ export function GeneralTab({
     ];
 
     return (
-        <div className="space-y-6">
-            {/* Episode Name Editor */}
-            <div className="rounded-xl border border-border bg-card text-card-foreground shadow-sm space-y-4 p-5">
-                <div className="space-y-2">
+        <div className="grid gap-6">
+            {/* Top Row: Name & Series (Primary Info) */}
+            <div className="grid gap-6 md:grid-cols-[1.5fr,1fr]">
+                {/* Name Editor */}
+                <div className="rounded-xl border bg-card p-4 space-y-3">
                     <div className="flex items-center justify-between">
-                        <label className="text-sm font-medium text-muted-foreground">
-                            剧集名称 <span className="text-destructive">*</span>
-                        </label>
-                        <span className={cn(
-                            "text-xs",
-                            isNameNearLimit ? "text-amber-600" : "text-muted-foreground"
-                        )}>
+                        <label className="text-sm font-medium">剧集名称</label>
+                        <span className={cn("text-[10px]", isNameNearLimit ? "text-amber-600" : "text-muted-foreground")}>
                             {nameLength}/{MAX_NAME_LENGTH}
                         </span>
                     </div>
@@ -175,113 +171,79 @@ export function GeneralTab({
                             value={editingName}
                             onChange={(e) => handleNameChange(e.target.value)}
                             onBlur={handleNameSave}
-                            onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                    e.preventDefault();
-                                    handleNameSave();
-                                }
-                            }}
+                            onKeyDown={(e) => e.key === "Enter" && handleNameSave()}
                             disabled={isUpdatingName || isSaving}
                             maxLength={MAX_NAME_LENGTH}
                             className={cn(
-                                "w-full h-12 px-4 rounded-lg border bg-background text-lg font-medium",
+                                "w-full h-9 px-3 rounded-md border bg-background text-sm font-medium",
                                 "focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all",
-                                nameError && "border-destructive focus:border-destructive focus:ring-destructive/20"
+                                nameError && "border-destructive focus:border-destructive"
                             )}
                             placeholder="请输入剧集名称"
                         />
-                        {nameError && (
-                            <p className="mt-1 text-xs text-destructive">{nameError}</p>
-                        )}
                         {isUpdatingName && (
                             <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                                <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
                             </div>
                         )}
                     </div>
+                    {nameError && <p className="text-[10px] text-destructive mt-1">{nameError}</p>}
                 </div>
-            </div>
 
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                {summaryCards.map((card) => (
-                    <div key={card.title} className="rounded-2xl border border-border/40 bg-card/80 p-4 text-left shadow-sm">
-                        <p className="text-[10px] uppercase tracking-[0.35em] text-muted-foreground">{card.title}</p>
-                        <div className="mt-2 text-lg font-semibold text-foreground">{card.value}</div>
-                        <p className="mt-1 text-xs text-muted-foreground">{card.hint}</p>
+                {/* Series Connection */}
+                <div className="rounded-xl border bg-card p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <label className="text-sm font-medium">所属系列</label>
+                            {isSyncing && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+                        </div>
+                        {episode?.seriesId && (
+                            <Button variant="ghost" size="sm" onClick={() => syncSeries()} disabled={isSyncing} className="h-6 text-[10px] px-2">
+                                <RefreshCw className="h-3 w-3 mr-1" /> 同步设定
+                            </Button>
+                        )}
                     </div>
-                ))}
-            </div>
-
-            <div className="flex items-center gap-2">
-                <Layers className="h-4 w-4 text-primary" />
-                <div>
-                    <h4 className="text-lg font-semibold">系列归属</h4>
-                    <p className="text-sm text-muted-foreground">选择的系列会影响角色/地点库、风格与视觉锁定。</p>
-                </div>
-            </div>
-
-            <div className="rounded-xl border border-border bg-card text-card-foreground shadow-sm space-y-4 p-5">
-                <div className="space-y-2">
-                    <label className="text-sm font-medium">所属系列</label>
                     <div className="relative">
                         <select
                             value={episode?.seriesId || ""}
                             onChange={(e) => updateSeriesLink(e.target.value || null)}
                             disabled={isSaving}
-                            className="w-full h-10 px-3 pr-8 rounded-lg border border-input bg-background/50 hover:bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
+                            className="w-full h-9 px-3 pr-8 rounded-md border border-input bg-background text-xs focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
                         >
                             <option value="">不关联系列（独立剧集）</option>
-                            {seriesList.map((series) => (
-                                <option key={series.id} value={series.id}>
-                                    {series.name}
-                                </option>
+                            {seriesList.map((s) => (
+                                <option key={s.id} value={s.id}>{s.name}</option>
                             ))}
                         </select>
-                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground pointer-events-none" />
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
-                        关联系列后，剧集自动继承系列的角色库、地点库与统一风格。
-                    </p>
-                </div>
-
-                {episode?.seriesId && (
-                    <div className="space-y-3 pt-2">
-                        <div className="flex items-center justify-between p-3 rounded-lg bg-primary/5 border border-primary/10">
-                            <div className="flex items-center gap-3">
-                                <div className="h-8 w-8 rounded-md bg-white/80 dark:bg-black/20 flex items-center justify-center">
-                                    <Layers className="h-4 w-4 text-primary" />
-                                </div>
-                                <div>
-                                    <div className="flex items-center gap-2">
-                                        <p className="text-sm font-medium">
-                                            已关联：{seriesList.find((s) => s.id === episode.seriesId)?.name}
-                                        </p>
-                                        <Link href={`/series/${episode.seriesId}`} target="_blank">
-                                            <ExternalLink className="h-3 w-3 text-muted-foreground hover:text-primary transition-colors" />
-                                        </Link>
-                                    </div>
-                                    <p className="text-xs text-muted-foreground">
-                                        剧集 {episode.episodeNumber ? `#${episode.episodeNumber}` : "-"}
-                                    </p>
-                                </div>
-                            </div>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => syncSeries()}
-                                disabled={isSyncing}
-                                className="h-8 gap-1.5"
-                            >
-                                {isSyncing ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                    <RefreshCw className="h-3.5 w-3.5" />
-                                )}
-                                同步设定
-                            </Button>
+                    {episode?.seriesId && (
+                        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                            <Layers className="h-3 w-3" />
+                            已关联: <Link href={`/series/${episode.seriesId}`} target="_blank" className="hover:underline hover:text-primary transition-colors">{seriesList.find((s) => s.id === episode.seriesId)?.name}</Link>
                         </div>
-                    </div>
-                )}
+                    )}
+                </div>
+            </div>
+
+            {/* Status Grid */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="rounded-lg border bg-muted/30 p-3">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">当前集数</p>
+                    <p className="text-sm font-medium mt-1">{episode?.episodeNumber ? `第 ${episode.episodeNumber} 集` : "未设置"}</p>
+                </div>
+                <div className="rounded-lg border bg-muted/30 p-3">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">状态</p>
+                    <div className="mt-1">{renderStatusBadge()}</div>
+                </div>
+                <div className="rounded-lg border bg-muted/30 p-3">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">更新时间</p>
+                    <p className="text-sm font-medium mt-1">{formatUpdatedAt()}</p>
+                </div>
+                <div className="rounded-lg border bg-muted/30 p-3">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">ID</p>
+                    <p className="text-xs font-mono text-muted-foreground mt-1 truncate" title={episode?.id}>{episode?.id?.slice(0, 8)}...</p>
+                </div>
             </div>
         </div>
     );
