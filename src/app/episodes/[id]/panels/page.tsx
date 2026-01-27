@@ -50,6 +50,8 @@ import { useCharacters } from "@/hooks/useCharacters";
 import { getSingleClipModeFromEpisode } from "@/lib/video/utils/videoConfigUtils";
 import { DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
 import { useDirectorActionMode } from "@/hooks/useDirectorActionMode";
+import { useDryRun } from "@/hooks/panels/useDryRun";
+import { DryRunDialog } from "@/components/common/DryRunDialog";
 
 
 interface PanelsPageProps {
@@ -142,6 +144,15 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         toast,
         setSelectedPanelId,
     });
+
+    const {
+        isDryRunOpen,
+        setIsDryRunOpen,
+        dryRunData,
+        isDryRunLoading,
+        handleDryRun,
+        handleRealRun,
+    } = useDryRun({ episodeId });
 
     usePanelsSelectionRouting({
         panels,
@@ -621,9 +632,17 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             const panel = panels.find(p => p.id === panelId);
                                             if (panel) handleRegeneratePanel(panel);
                                         }}
+                                        onDryRunImage={(panelId) => {
+                                            const panel = panels.find(p => p.id === panelId);
+                                            if (panel) handleDryRun(panel, 'image');
+                                        }}
                                         onGenerateVideo={(panelId) => {
                                             const panel = panels.find(p => p.id === panelId);
                                             if (panel) handleGenerateVideo(episode?.videoModel || DEFAULT_VIDEO_MODEL, panel);
+                                        }}
+                                        onDryRunVideo={(panelId) => {
+                                            const panel = panels.find(p => p.id === panelId);
+                                            if (panel) handleDryRun(panel, 'video', episode?.videoModel || DEFAULT_VIDEO_MODEL);
                                         }}
                                         onDelete={(panelId) => {
                                             const panel = panels.find(p => p.id === panelId);
@@ -658,9 +677,17 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             const panel = panels.find(p => p.id === panelId);
                                             if (panel) handleRegeneratePanel(panel);
                                         }}
+                                        onDryRunImage={(panelId) => {
+                                            const panel = panels.find(p => p.id === panelId);
+                                            if (panel) handleDryRun(panel, 'image');
+                                        }}
                                         onGenerateVideo={(panelId) => {
                                             const panel = panels.find(p => p.id === panelId);
                                             if (panel) handleGenerateVideo(episode?.videoModel || DEFAULT_VIDEO_MODEL, panel);
+                                        }}
+                                        onDryRunVideo={(panelId) => {
+                                            const panel = panels.find(p => p.id === panelId);
+                                            if (panel) handleDryRun(panel, 'video', episode?.videoModel || DEFAULT_VIDEO_MODEL);
                                         }}
                                         onDelete={(panelId) => {
                                             const panel = panels.find(p => p.id === panelId);
@@ -845,6 +872,15 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         </div>
                     )
                     }
+
+                    {/* Global Dry Run Dialog */}
+                    <DryRunDialog
+                        open={isDryRunOpen}
+                        onOpenChange={setIsDryRunOpen}
+                        data={dryRunData}
+                        isLoading={isDryRunLoading}
+                        onRun={handleRealRun}
+                    />
 
                     {/* Smart Video Config Dialog */}
                     <SmartVideoConfigDialog

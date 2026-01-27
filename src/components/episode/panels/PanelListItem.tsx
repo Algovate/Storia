@@ -27,7 +27,9 @@ interface PanelListItemProps {
     onPlayVideo?: () => void;
     // Actions
     onRegenerateImage?: () => void;
+    onDryRunImage?: () => void;
     onGenerateVideo?: () => void;
+    onDryRunVideo?: () => void;
     onDelete?: () => void;
     onSplit?: () => void;
     isGenerating?: boolean;
@@ -46,7 +48,9 @@ export function PanelListItem({
     onInspectItem,
     onPlayVideo,
     onRegenerateImage,
+    onDryRunImage,
     onGenerateVideo,
+    onDryRunVideo,
     onDelete,
     onSplit,
     isGenerating
@@ -280,7 +284,9 @@ export function PanelListItem({
                 className="absolute right-2 top-2"
                 onPreview={onDoubleClick}
                 onRegenerateImage={onRegenerateImage}
+                onDryRunImage={onDryRunImage}
                 onGenerateVideo={onGenerateVideo}
+                onDryRunVideo={onDryRunVideo}
                 onDelete={onDelete}
                 onSplit={onSplit}
                 isGenerating={isGenerating}

@@ -194,18 +194,18 @@ function normalizeMotionInference(
 ): MotionInference {
     // Clamp motionLevel to valid range
     result.motionLevel = Math.max(1, Math.min(10, result.motionLevel || 5));
-    
+
     // Validate cameraMotion
     const validCameraMotions = ['zoom_in', 'zoom_out', 'pan_left', 'pan_right', 'shake', 'static'] as const;
     if (!validCameraMotions.includes(result.cameraMotion as typeof validCameraMotions[number])) {
         result.cameraMotion = 'static';
     }
-    
+
     // Ensure motionPrompt exists
     if (!result.motionPrompt) {
         result.motionPrompt = buildMotionPrompt(action, emotion);
     }
-    
+
     return result;
 }
 
@@ -217,10 +217,10 @@ function logParseError(
     parseError: Error | null,
     parsedJson: unknown | null
 ): void {
-    const textPreview = text.length > 500 
-        ? `${text.substring(0, 500)}... [truncated, total length: ${text.length}]` 
+    const textPreview = text.length > 500
+        ? `${text.substring(0, 500)}... [truncated, total length: ${text.length}]`
         : text;
-    
+
     if (parseError) {
         console.warn(
             `[MotionPlanner] Failed to parse JSON response, using defaults.\n` +
@@ -296,7 +296,7 @@ export async function inferMotionFromAction(
         // Resolve model alias to full model ID
         const modelAlias = getEffectiveModel("action_analysis", "text");
         const { realModelId } = resolveModelProvider(modelAlias);
-        
+
         // Prepare AI call context for verbose logging
         const context: AICallContext = {
             caller: 'MotionPlanner.inferMotionFromAction',
@@ -304,7 +304,7 @@ export async function inferMotionFromAction(
                 modelConfig: `config/models.yaml -> action_analysis (${modelAlias})`,
             },
         };
-        
+
         const response = await genAI.models.generateContent({
             model: realModelId,
             contents,
@@ -320,10 +320,10 @@ export async function inferMotionFromAction(
         }
 
         const defaultResult = createDefaultMotionInference(action, emotion);
-        
+
         // Attempt to parse JSON to capture error details
         const { error: parseError, parsed: parsedJson } = attemptJsonParse(text);
-        
+
         // Use parseAIResponse with validator
         const result = parseAIResponse<MotionInference>(text, defaultResult, isValidMotionInference);
 
@@ -426,9 +426,9 @@ export async function generateShotSpecFromPanel(
     const modelCaps = getVideoModelCapabilities(modelName);
     // Get start image
     const startImage = panel.imageUrl;
-    if (!startImage) {
-        throw new Error('Panel has no image for ShotSpec generation');
-    }
+    // if (!startImage) {
+    //    throw new Error('Panel has no image for ShotSpec generation');
+    // }
 
     // Determine duration from panel settings or rhythm
     const requestedDuration = panel.videoDuration

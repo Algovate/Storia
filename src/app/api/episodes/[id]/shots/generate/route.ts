@@ -47,9 +47,9 @@ export async function POST(
             return notFoundResponse("Panels");
         }
 
-        // Validate all panels have images
+        // Validate all panels have images (unless dryRun)
         const panelsWithoutImages = panels.filter(p => !p.imageUrl);
-        if (panelsWithoutImages.length > 0) {
+        if (panelsWithoutImages.length > 0 && !dryRun) {
             return badRequestResponse(
                 `Panels without images: ${panelsWithoutImages.map(p => p.order).join(', ')} `
             );
@@ -60,9 +60,9 @@ export async function POST(
             where: { id: episodeId },
             select: { videoModel: true }
         });
-        
+
         const { DEFAULT_VIDEO_MODEL } = await import("@/lib/config/constants");
-        
+
         // Helper to determine model for each panel
         // Priority: API param > Panel.videoModel > Episode.videoModel > default
         const getModelForPanel = (panel: typeof panels[0]) => {
@@ -129,7 +129,7 @@ export async function POST(
 
         // Collect unique models used
         const modelsUsed = [...new Set(panels.map(p => getModelForPanel(p)))];
-        const modelMessage = modelsUsed.length === 1 
+        const modelMessage = modelsUsed.length === 1
             ? `using ${modelsUsed[0]}`
             : `using models: ${modelsUsed.join(', ')}`;
 

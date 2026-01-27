@@ -24,7 +24,9 @@ interface PanelCardViewProps {
     // Actions
     onDoubleClick?: (index: number) => void;
     onRegenerateImage?: (panelId: string) => void;
+    onDryRunImage?: (panelId: string) => void;
     onGenerateVideo?: (panelId: string) => void;
+    onDryRunVideo?: (panelId: string) => void;
     onDelete?: (panelId: string) => void;
     onSplit?: (panelId: string) => void;
     isGenerating?: boolean;
@@ -42,7 +44,9 @@ export function PanelCardView({
     onInspectItem,
     onDoubleClick,
     onRegenerateImage,
+    onDryRunImage,
     onGenerateVideo,
+    onDryRunVideo,
     onDelete,
     onSplit,
     isGenerating
@@ -121,7 +125,9 @@ export function PanelCardView({
                                     className="absolute top-2 right-2 flex bg-black/60 border-white/10 z-10"
                                     onPreview={() => onDoubleClick?.(index)}
                                     onRegenerateImage={() => onRegenerateImage?.(panel.id)}
+                                    onDryRunImage={() => onDryRunImage?.(panel.id)}
                                     onGenerateVideo={() => onGenerateVideo?.(panel.id)}
+                                    onDryRunVideo={() => onDryRunVideo?.(panel.id)}
                                     onDelete={() => onDelete?.(panel.id)}
                                     onSplit={() => onSplit?.(panel.id)}
                                     isGenerating={isGenerating}

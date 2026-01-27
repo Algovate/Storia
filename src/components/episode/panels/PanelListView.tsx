@@ -19,7 +19,9 @@ interface PanelListViewProps {
     // Actions
     onDoubleClick?: (index: number) => void;
     onRegenerateImage?: (panelId: string) => void;
+    onDryRunImage?: (panelId: string) => void;
     onGenerateVideo?: (panelId: string) => void;
+    onDryRunVideo?: (panelId: string) => void;
     onDelete?: (panelId: string) => void;
     onSplit?: (panelId: string) => void;
     isGenerating?: boolean;
@@ -37,7 +39,9 @@ export function PanelListView({
     onInspectItem,
     onDoubleClick,
     onRegenerateImage,
+    onDryRunImage,
     onGenerateVideo,
+    onDryRunVideo,
     onDelete,
     onSplit,
     isGenerating
@@ -75,7 +79,9 @@ export function PanelListView({
                         onInspectItem={onInspectItem}
                         onPlayVideo={() => setPlayingVideoId(panel.id)}
                         onRegenerateImage={() => onRegenerateImage?.(panel.id)}
+                        onDryRunImage={() => onDryRunImage?.(panel.id)}
                         onGenerateVideo={() => onGenerateVideo?.(panel.id)}
+                        onDryRunVideo={() => onDryRunVideo?.(panel.id)}
                         onDelete={() => onDelete?.(panel.id)}
                         onSplit={() => onSplit?.(panel.id)}
                         isGenerating={isGenerating}

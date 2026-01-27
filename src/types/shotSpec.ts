@@ -51,7 +51,7 @@ export type VideoModel =
  */
 export interface VideoInputs {
     /** Start frame image URL (optional, for keyframe constraint) */
-    startImage?: string;
+    startImage?: string | null;
     /** End frame image URL (optional, for first-last frame locking) */
     endImage?: string;
     /** Positive prompt describing the motion/action */
@@ -198,7 +198,7 @@ export type ShotSpec = VideoShotSpec | AudioTTSShotSpec | AudioSFXShotSpec;
  */
 export function createDefaultVideoShotSpec(
     panelId: string,
-    startImage: string,
+    startImage: string | null | undefined,
     action: string,
     options?: Partial<VideoModelParameters>
 ): VideoShotSpec {
@@ -207,7 +207,7 @@ export function createDefaultVideoShotSpec(
         panelId,
         type: 'video',
         inputs: {
-            startImage,
+            startImage: startImage || undefined,
             positivePrompt: action,
             negativePrompt: 'distorted, blur, text, watermark, low quality',
         },

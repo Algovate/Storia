@@ -44,9 +44,9 @@ export async function prepareVideoGenerationContext(
         throw new Error("Panel not found");
     }
 
-    if (!panel.imageUrl) {
-        throw new Error("Panel missing imageUrl");
-    }
+    // if (!panel.imageUrl) {
+    //    throw new Error("Panel missing imageUrl");
+    // }
 
     const episode = await prisma.episode.findUnique({
         where: { id: panel.episodeId },
@@ -372,7 +372,8 @@ export async function prepareVideoGenerationContext(
     // Format the result for Dry Run preview
     // Priority: Use shotTimelineGridImageUrl if available, otherwise fall back to panel.imageUrl
     // Note: For Sora models (supports_start_frame: false), this is a reference image, not a start frame
-    const startImageUrl = panel.shotTimelineGridImageUrl || panelInput.imageUrl;
+    // Note: For Sora models (supports_start_frame: false), this is a reference image, not a start frame
+    const startImageUrl = panel.shotTimelineGridImageUrl || panelInput.imageUrl || undefined;
     const inputs: Record<string, unknown> = {
         imageUrl: startImageUrl,
         startImage: startImageUrl,
