@@ -23,20 +23,20 @@ const DEFAULT_STYLE = 'anime';
  */
 function snapDurationUp(modelName: string, requestedDuration: number): number {
     const caps = getVideoModelCapabilities(modelName);
-    
+
     // Clamp to min/max first
     const clampedDuration = Math.max(caps.minDuration, Math.min(caps.maxDuration, requestedDuration));
-    
+
     // If model has discrete supported durations, round up to the next one
     if (caps.supportedDurations && caps.supportedDurations.length > 0) {
         // Sort durations (should already be sorted, but ensure)
         const sortedDurations = [...caps.supportedDurations].sort((a, b) => a - b);
-        
+
         // Find first supported duration that is >= requested duration
         // If not found (shouldn't happen after clamping), fallback to max
         return sortedDurations.find(d => d >= clampedDuration) ?? sortedDurations[sortedDurations.length - 1];
     }
-    
+
     return Math.round(clampedDuration);
 }
 
@@ -91,7 +91,7 @@ async function urlPathToBuffer(urlPath: string): Promise<Buffer | null> {
     try {
         const { loadImageBuffer } = await import('../utils/imageLoader');
         const buffer = await loadImageBuffer(urlPath, `[${ADAPTER_NAME}]`);
-        
+
         if (!buffer && urlPath.startsWith('/')) {
             // For yunwu adapter, throw error if local file not found (strict validation)
             const publicPath = path.resolve(process.cwd(), 'public', urlPath.replace(/^\/+/, ''));
@@ -100,7 +100,7 @@ async function urlPathToBuffer(urlPath: string): Promise<Buffer | null> {
                 `Please ensure the shot timeline grid image has been generated and saved.`
             );
         }
-        
+
         return buffer;
     } catch (error) {
         // Re-throw if it's already our custom error
@@ -153,27 +153,27 @@ async function processReferenceImage(
 ): Promise<{ buffer: Buffer; info: ImageInfo } | null> {
     const isRefImageData = characterReferenceUrl?.startsWith('data:') ?? false;
     const isStartImageData = startImage?.startsWith('data:') ?? false;
-    
+
     // Priority 1: characterReferenceUrl (data URI)
     if (isRefImageData && characterReferenceUrl) {
         return await parseDataUriImage(characterReferenceUrl, 'reference_image.jpg');
     }
-    
+
     // Priority 2: characterReferenceUrl (URL path)
     if (characterReferenceUrl && !isRefImageData) {
         return await parseUrlPathImage(characterReferenceUrl, 'reference_image.jpg');
     }
-    
+
     // Priority 3: startImage (data URI)
     if (isStartImageData && startImage) {
         return await parseDataUriImage(startImage, 'start_image.jpg');
     }
-    
+
     // Priority 4: startImage (URL path)
     if (startImage && !isStartImageData) {
         return await parseUrlPathImage(startImage, 'start_image.jpg');
     }
-    
+
     return null;
 }
 
@@ -215,8 +215,8 @@ export function createYunwuAdapter(): VideoAdapter {
                     // Note: For Sora models, these are reference images (not start frames)
                     // Images are automatically resized to Sora's standard reference size (1280x720)
                     const imageResult = await processReferenceImage(
-                        inputs.characterReferenceUrl,
-                        inputs.startImage
+                        inputs.characterReferenceUrl || undefined,
+                        inputs.startImage || undefined
                     );
 
                     const imageBuffers: { referenceImage?: Buffer } = {};
@@ -226,7 +226,7 @@ export function createYunwuAdapter(): VideoAdapter {
                         imageBuffers.referenceImage = imageResult.buffer;
                         imageInfos.push(imageResult.info);
                     }
-                    
+
                     const params = {
                         model: modelId,
                         prompt: inputs.positivePrompt,
@@ -253,7 +253,7 @@ export function createYunwuAdapter(): VideoAdapter {
                                     { name: 'private', value: String(params.private ?? false), type: 'text' },
                                     { name: 'style', value: params.style || DEFAULT_STYLE, type: 'text' },
                                 ];
-                                
+
                                 // Add image fields
                                 imageInfos.forEach((img) => {
                                     formDataFields.push({
@@ -267,7 +267,7 @@ export function createYunwuAdapter(): VideoAdapter {
                                         },
                                     });
                                 });
-                                
+
                                 const requestInfo: VideoRequestInfo = {
                                     adapter: 'YunwuAdapter',
                                     model: modelId,
@@ -299,7 +299,7 @@ export function createYunwuAdapter(): VideoAdapter {
                 }
 
                 // Standard JSON generation (No Image or URL-based)
-                
+
                 const params = {
                     model: modelId,
                     prompt: inputs.positivePrompt,
@@ -323,7 +323,7 @@ export function createYunwuAdapter(): VideoAdapter {
                                     });
                                 });
                             }
-                            
+
                             const requestInfo: VideoRequestInfo = {
                                 adapter: 'YunwuAdapter',
                                 model: modelId,

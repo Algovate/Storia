@@ -100,7 +100,7 @@ export function PanelModelSelector({
         }
     };
 
-    const durationInfo = selectedModelData ? getDurationInfo(selectedModelData) : "";
+    const selectedModelDurationInfo = selectedModelData ? getDurationInfo(selectedModelData) : "";
 
     const handleToggle = () => {
         if (!isUpdating && !isLoading) {
@@ -125,8 +125,8 @@ export function PanelModelSelector({
             >
                 <Icon className="w-3 h-3" />
                 <span className="font-medium">{selectedLabel}</span>
-                {durationInfo && (
-                    <span className="text-[10px] opacity-70">({durationInfo})</span>
+                {selectedModelDurationInfo && (
+                    <span className="text-[10px] opacity-70">({selectedModelDurationInfo})</span>
                 )}
                 {isUsingCustomModel && (
                     <span className="text-[9px] px-1 py-0.5 bg-current text-white rounded opacity-90">

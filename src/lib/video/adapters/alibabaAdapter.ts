@@ -54,7 +54,7 @@ export class AlibabaAdapter implements VideoAdapter {
             };
         }
 
-        let imgUrl: string | undefined = inputs.startImage;
+        let imgUrl: string | undefined = inputs.startImage || undefined;
         if (imgUrl && !imgUrl.startsWith('data:') && !imgUrl.startsWith('http://') && !imgUrl.startsWith('https://')) {
             imgUrl = `data:image/png;base64,${imgUrl}`;
         }

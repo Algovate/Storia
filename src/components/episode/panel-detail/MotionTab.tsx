@@ -126,6 +126,13 @@ export function MotionTab({
                 <ShotTimelineSection
                     panel={panel}
                     shotTimelinePlan={shotTimelinePlan}
+                    onPlanChange={(newPlan) => {
+                        if (onPanelUpdate) {
+                            onPanelUpdate({
+                                shotTimelinePlanJson: newPlan ? JSON.stringify(newPlan) : null,
+                            });
+                        }
+                    }}
                 />
             )}
 
