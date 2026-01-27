@@ -39,7 +39,6 @@ export async function POST(
             colors: "",
             gender: "unknown" as string | null,
             ageRange: "unknown" as string | null,
-            profession: null as string | null,
             storyRole: "SUPPORTING" as string | null,
             personality: null as string | null,
         };
@@ -57,7 +56,6 @@ export async function POST(
                     colors: extracted.colors || "",
                     gender: extracted.gender || "unknown",
                     ageRange: extracted.ageRange || "unknown",
-                    profession: extracted.profession,
                     storyRole: extracted.storyRole || "SUPPORTING",
                     personality: extracted.personality,
                 };
@@ -81,7 +79,6 @@ export async function POST(
                 clothing: characterData.clothing,
                 colors: characterData.colors,
                 personality: characterData.personality,
-                profession: characterData.profession,
                 forms: {
                     create: {
                         name: "默认形态",

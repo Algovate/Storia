@@ -55,11 +55,7 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
                                 {character.storyRole}
                             </span>
                         )}
-                        {character.profession && (
-                            <span className="px-3 py-1.5 rounded-full bg-blue-50 text-blue-700 text-xs border border-blue-200">
-                                {character.profession}
-                            </span>
-                        )}
+
                         {character.gender && (
                             <span className="px-3 py-1.5 rounded-full bg-slate-50 text-slate-700 text-xs border border-slate-200">
                                 {character.gender}
@@ -117,7 +113,6 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
                                     <InfoTile title="性别" content={character.gender} />
                                     <InfoTile title="年龄段" content={character.ageRange} />
-                                    <InfoTile title="职业/身份" content={character.profession} />
                                 </div>
                             </CardContent>
                         </Card>
@@ -139,17 +134,7 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
                             </CardContent>
                         </Card>
 
-                        <Card className="bg-card/70 border-border/70 shadow-sm">
-                            <CardContent className="p-4 space-y-3">
-                                <div className="text-sm font-medium text-muted-foreground">背景故事 (Background)</div>
-                                <div className="min-h-[96px] rounded-lg border border-input/50 bg-muted/20 px-3.5 py-2.5 text-sm text-foreground/90 whitespace-pre-line">
-                                    {character.background || "暂未补充背景故事。"}
-                                </div>
-                                <p className="text-[11px] text-muted-foreground leading-tight">
-                                    桌面填写提示：用短句分段，突出设定钩子，便于后续剧本引用。
-                                </p>
-                            </CardContent>
-                        </Card>
+
                     </div>
 
                     <div className="col-span-12 lg:col-span-5 space-y-4 lg:sticky lg:top-5 self-start">
@@ -194,8 +179,8 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
                                         <div className="font-medium">{character.storyRole || "未选择"}</div>
                                     </div>
                                     <div className="p-2.5 rounded-lg bg-muted/60 border border-border/60">
-                                        <div className="text-[11px] text-muted-foreground">职业</div>
-                                        <div className="font-medium">{character.profession || "未填写"}</div>
+                                        <div className="text-[11px] text-muted-foreground">年龄段</div>
+                                        <div className="font-medium">{character.ageRange || "未填写"}</div>
                                     </div>
                                     <div className="p-2.5 rounded-lg bg-muted/60 border border-border/60">
                                         <div className="text-[11px] text-muted-foreground">年龄段</div>
@@ -209,7 +194,6 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
                                 <ul className="text-xs text-muted-foreground space-y-1.5">
                                     <li>• 外貌/服饰使用短句，方便批量查看</li>
                                     <li>• 性格写 3-5 个关键词，保持输出一致</li>
-                                    <li>• 背景可放钩子：秘密、动机、限制</li>
                                 </ul>
                             </CardContent>
                         </Card>

@@ -61,9 +61,7 @@ export async function POST(
             personality: episodeCharacter.personality,
             gender: episodeCharacter.gender,
             ageRange: episodeCharacter.ageRange,
-            profession: episodeCharacter.profession,
             storyRole: episodeCharacter.storyRole,
-            background: episodeCharacter.background,
             voiceConfig: episodeCharacter.voiceConfig ?? undefined,
         };
 

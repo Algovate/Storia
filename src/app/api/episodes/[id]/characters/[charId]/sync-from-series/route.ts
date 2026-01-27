@@ -39,9 +39,7 @@ export async function POST(
                 personality: sc.personality,
                 gender: sc.gender,
                 ageRange: sc.ageRange,
-                profession: sc.profession,
                 storyRole: sc.storyRole,
-                background: sc.background,
                 voiceConfig: sc.voiceConfig,
                 // Sync tracking
                 lastSyncedAt: new Date(),

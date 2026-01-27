@@ -83,7 +83,6 @@ export async function POST(
                 data: {
                     seriesCharacterId: seriesCharacter.id,
                     voiceConfig: existingCharacter.voiceConfig ?? seriesCharacter.voiceConfig ?? undefined,
-                    background: existingCharacter.background ?? seriesCharacter.background ?? undefined,
                 },
                 include: {
                     defaultForm: true
@@ -141,9 +140,7 @@ export async function POST(
                     personality: seriesCharacter.personality,
                     gender: seriesCharacter.gender,
                     ageRange: seriesCharacter.ageRange,
-                    profession: seriesCharacter.profession,
                     storyRole: seriesCharacter.storyRole,
-                    background: seriesCharacter.background,
                     voiceConfig: seriesCharacter.voiceConfig,
                     isMain: episode.characters.length === 0, // First character is main
                     seriesCharacterId: seriesCharacter.id,

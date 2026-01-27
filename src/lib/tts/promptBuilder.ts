@@ -115,17 +115,7 @@ export function buildCharacterIdentityPrompt(character: Character): string {
  * Priority: profession field > description extraction
  */
 export function extractProfessionFromDescription(character: Character): string {
-    // Priority 1: Use profession field if available
-    if (character.profession) {
-        const professionStyle = findInMap(PROFESSION_VOICE_STYLE_MAP, character.profession);
-        if (professionStyle) {
-            return professionStyle;
-        }
-        // Fallback: use profession name directly
-        return `as a ${character.profession}`;
-    }
-
-    // Priority 2: Extract from description
+    // Priority: Extract from description since dedicated field is removed
     if (character.description) {
         return findInMapBySubstring(PROFESSION_VOICE_STYLE_MAP, character.description);
     }
@@ -177,7 +167,7 @@ export function convertPersonalityToVoiceTraits(personality?: string | null): st
     // Try keyword matching - find all matching traits
     const personalityLower = personality.toLowerCase();
     const matchedTraits: string[] = [];
-    
+
     for (const [key, value] of Object.entries(PERSONALITY_TRAIT_MAP)) {
         if (personalityLower.includes(key.toLowerCase())) {
             matchedTraits.push(value);
@@ -302,7 +292,7 @@ export function buildTTSPrompt(
     if (isNarration) {
         // Narration uses narrator identity
         parts.push('As a narrator');
-        
+
         // Add narration-specific style from speechHabits if available
         if (voiceConfig.speechHabits) {
             parts.push(voiceConfig.speechHabits);
@@ -440,7 +430,7 @@ export function buildNarrationPrompt(
     narrationStyle?: 'objective' | 'dramatic' | 'warm' | 'epic'
 ): string {
     const parts: string[] = [];
-    
+
     // Narration identity
     const style = narrationStyle || 'objective';
     if (style === 'dramatic' || style === 'epic') {
@@ -448,7 +438,7 @@ export function buildNarrationPrompt(
     } else {
         parts.push('As a narrator');
     }
-    
+
     // Narration style description
     const styleDescriptions: Record<string, string> = {
         objective: 'speak clearly and objectively, with a neutral tone',
@@ -457,17 +447,17 @@ export function buildNarrationPrompt(
         epic: 'speak with grandeur and authority',
     };
     parts.push(styleDescriptions[style] || styleDescriptions.objective);
-    
+
     // Speed and timbre (if specified)
     const styleParts = buildStyleInstructionParts(voiceConfig);
     parts.push(...styleParts);
-    
+
     // Build the final prompt
     if (parts.length > 0) {
         const instruction = parts.join(', ');
         return `${instruction}: "${text}"`;
     }
-    
+
     return text;
 }
 

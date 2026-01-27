@@ -47,9 +47,7 @@ export async function POST(
                 personality: character.personality,
                 gender: character.gender,
                 ageRange: character.ageRange,
-                profession: character.profession,
                 storyRole: character.storyRole,
-                background: character.background,
                 voiceConfig: character.voiceConfig,
                 // Sync image from best reference image
                 imageUrl: displayImageUrl || undefined,

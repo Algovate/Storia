@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { z } from "zod";
-import { AsyncTaskType } from "@prisma/client";
+import { AsyncTaskType, Prisma } from "@prisma/client";
 import {
     getRouteParams,
     handleApiError,
@@ -28,6 +28,9 @@ const generateReferenceSchema = z.object({
     dryRun: z.boolean().optional(),
 });
 
+type CharacterWithForm = Prisma.CharacterGetPayload<{
+    include: { defaultForm: true }
+}>;
 
 // POST /api/episodes/[id]/characters/[charId]/reference - Generate reference image (async)
 export async function POST(
@@ -39,11 +42,11 @@ export async function POST(
         const body = await request.json().catch(() => ({})); // Allow empty body for backward compatibility
         const requestData = generateReferenceSchema.parse(body);
 
-        const character: any = await prisma.character.findFirst({
+        const character = await prisma.character.findFirst({
             where: { id: charId, episodeId },
             include: {
                 defaultForm: true
-            } as any,
+            },
         });
 
         if (!character) {
@@ -88,7 +91,14 @@ export async function POST(
         // 1. First, try to use series-level style reference images
         if (episode?.series?.styleReferenceImages) {
             try {
-                const seriesRefImages = JSON.parse(episode.series.styleReferenceImages) as Array<{ imageUrl: string; thumbnailUrl?: string | null }>;
+                // Check if it's already an object (if Prisma handles Json) or string
+                let seriesRefImages: Array<{ imageUrl: string; thumbnailUrl?: string | null }> | null = null;
+                if (typeof episode.series.styleReferenceImages === 'string') {
+                    seriesRefImages = JSON.parse(episode.series.styleReferenceImages);
+                } else if (Array.isArray(episode.series.styleReferenceImages)) {
+                    seriesRefImages = episode.series.styleReferenceImages as any;
+                }
+
                 if (seriesRefImages && seriesRefImages.length > 0) {
                     styleReferenceImageUrls = seriesRefImages.map(img => img.imageUrl);
                 }
@@ -103,11 +113,11 @@ export async function POST(
                 where: { episodeId },
                 include: {
                     defaultForm: true
-                } as any,
+                },
             });
 
             // Helper: Get ALL confirmed images for a character (from new direct fields)
-            const getConfirmedImages = (c: any) => {
+            const getConfirmedImages = (c: CharacterWithForm) => {
                 const f = c.defaultForm;
                 if (!f) return [];
                 const imgs = [];
@@ -159,8 +169,8 @@ export async function POST(
 
             // 2. Load style reference images (using the same logic as above)
             const styleReferenceImageDataArray = await loadStyleReferenceImages(
-                episode.styleReferenceImages,
-                episode.series?.styleReferenceImages,
+                episode.styleReferenceImages as string | null,
+                episode.series?.styleReferenceImages as any, // Type adaptation
                 styleReferenceImageUrls,
                 undefined,
                 "character-dry-run"
@@ -212,9 +222,6 @@ export async function POST(
             data: {
                 episodeId,
                 type: AsyncTaskType.IMAGE_GENERATION,
-                // Wait, checking original code context... "CHARACTER_REF" in metadata implies generic type usage or specific enum
-                // Using GENERATE_IMAGE based on context usually, but let's check Prism enum if needed. 
-                // Assuming standard creation pattern:
                 status: "PENDING",
                 metadata: JSON.stringify({
                     subType: "CHARACTER_REF",
@@ -263,11 +270,11 @@ export async function PATCH(
         // "Confirm" essentially just triggers the check for episode readiness.
 
         if (isConfirmed) {
-            const allCharacters: any[] = await prisma.character.findMany({
+            const allCharacters = await prisma.character.findMany({
                 where: { episodeId },
                 include: {
                     defaultForm: true
-                } as any,
+                },
             });
 
             // Check if ALL characters have AT LEAST ONE confirmed image (one of the valid fields set)
@@ -328,9 +335,9 @@ export async function DELETE(
         };
         const fieldName = typeToFieldMap[imageId] || "faceSheetImageUrl"; // Fallback?
 
-        const character: any = await prisma.character.findUnique({
+        const character = await prisma.character.findUnique({
             where: { id: charId },
-            include: { defaultForm: true } as any
+            include: { defaultForm: true }
         });
 
         if (character?.defaultForm) {
@@ -341,8 +348,6 @@ export async function DELETE(
                 }
             });
         }
-
-        return successResponse({ message: "Reference image deleted" });
 
         return successResponse({
             message: "Reference image deleted successfully",

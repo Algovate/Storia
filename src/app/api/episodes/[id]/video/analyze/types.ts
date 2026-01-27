@@ -52,7 +52,6 @@ export interface CharacterForAnalysis {
     name: string;
     gender: string | null;
     ageRange: string | null;
-    profession: string | null;
     personality: string | null;
     voiceConfig: string | null; // JSON string
 }

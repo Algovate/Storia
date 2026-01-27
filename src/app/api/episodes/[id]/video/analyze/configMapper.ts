@@ -103,7 +103,6 @@ export async function loadPanelDataForAnalysis(
             name: char.name,
             gender: char.gender || null,
             ageRange: char.ageRange || null,
-            profession: char.profession || null,
             personality: char.personality,
             voiceConfig: typeof char.voiceConfig === 'string'
                 ? char.voiceConfig

@@ -83,9 +83,7 @@ export async function runCharactersCommand(episodeId: string, options: Character
                 clothing: char.clothing,
                 colors: char.colors,
                 personality: char.personality || null,
-                profession: char.profession || null,
                 storyRole: char.storyRole || null,
-                background: char.background || null,
                 hasVoice: !!char.voiceConfig,
                 hasReferenceImage,
                 fromSeries: !!char.seriesCharacterId,
@@ -121,8 +119,7 @@ export async function runCharactersCommand(episodeId: string, options: Character
                     const hasRef = hasReferenceImage ? '🖼️' : ' ';
                     const hasVoice = char.voiceConfig ? '🎙️' : ' ';
 
-                    const genderAge = [char.gender, char.ageRange].filter(Boolean).join('/');
-                    const extraInfo = [genderAge, char.profession].filter(Boolean).join(' | ');
+                    const extraInfo = [char.gender, char.ageRange].filter(Boolean).join('/');
 
                     console.log(`${role} ${hasRef}${hasVoice} \x1b[1m${char.name}\x1b[0m \x1b[2m${source}\x1b[0m  ${extraInfo}`);
 
@@ -132,7 +129,6 @@ export async function runCharactersCommand(episodeId: string, options: Character
                         if (char.appearance) console.log(`    App: ${char.appearance}`);
                         if (char.clothing) console.log(`    Clothe: ${char.clothing}`);
                         if (char.colors) console.log(`    Colors: ${char.colors}`);
-                        if (char.background) console.log(`    Background: ${char.background}`);
                         console.log();
                     } else {
                         const brief = char.appearance.substring(0, 80).replace(/\n/g, ' ');

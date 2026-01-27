@@ -197,7 +197,6 @@ async function syncCharacters(
                         data: {
                             seriesCharacterId: sc.id,
                             voiceConfig: existing.voiceConfig ?? sc.voiceConfig ?? undefined,
-                            background: existing.background ?? sc.background ?? undefined,
                         },
                     });
 
@@ -220,9 +219,7 @@ async function syncCharacters(
                     personality: sc.personality,
                     gender: sc.gender,
                     ageRange: sc.ageRange,
-                    profession: sc.profession,
                     storyRole: sc.storyRole,
-                    background: sc.background,
                     voiceConfig: sc.voiceConfig,
                     isMain: episodeCharacters.length === 0 && createdNames.length === 0,
                     seriesCharacterId: sc.id,
@@ -309,9 +306,7 @@ async function syncCharactersRefactored(
                     personality: sc.personality,
                     gender: sc.gender,
                     ageRange: sc.ageRange,
-                    profession: sc.profession,
                     storyRole: sc.storyRole,
-                    background: sc.background,
                     voiceConfig: sc.voiceConfig,
                     isMain: episodeCharacters.length === 0 && createdNames.length === 0,
                     seriesCharacterId: sc.id,

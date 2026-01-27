@@ -120,7 +120,7 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
     } else {
         console.log(`[processCharacterRefTask] Using standard image GENERATION model`);
 
-        // Standard generation flow
+        // Standard generation flow - START WITH FACE SHEET
         const { generateReferenceImage } = await import("@/lib/ai/imageGenerator");
         result = await generateReferenceImage(
             characterName,
@@ -128,10 +128,13 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
             clothing,
             colors,
             getEpisodeStyleContext(episode),
-            styleReferenceImageDataArray.length > 0 ? styleReferenceImageDataArray : undefined, // Pass array of base64 images
+            styleReferenceImageDataArray.length > 0 ? styleReferenceImageDataArray : undefined,
             imageGenModel,
-            improvementNote, // Still pass it for text-based hint if no existing image
-            task.episodeId
+            improvementNote,
+            task.episodeId,
+            {
+                outputInstruction: "Create a detailed face close-up character reference sheet. Focus on facial features and expression. Front view portrait. High quality."
+            }
         );
     }
 
@@ -200,8 +203,80 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
     const targetField = typeToFieldMap[imageType] || "faceSheetImageUrl";
 
     // Update the direct field on CharacterForm
+    // 'result' is now the FACE SHEET
     const updateData: any = {};
-    updateData[targetField] = savedImageUrl as string;
+    updateData["faceSheetImageUrl"] = savedImageUrl as string;
+
+    // --- SEQUENTIAL GENERATION: Three-View based on Face ---
+    // Now generate the Three-View using the Face as reference
+    if (imageType === "three_view" && result.imageData) {
+        try {
+            console.log("[processCharacterRefTask] Generating consistent Three-View from Face Sheet...");
+
+            const { generateReferenceImage: genRef } = await import("@/lib/ai/imageGenerator");
+
+            // Use the just-generated Face as a CHARACTER REFERENCE
+            const threeViewResult = await genRef(
+                characterName,
+                appearance,
+                clothing,
+                colors,
+                getEpisodeStyleContext(episode),
+                [result.imageData], // Pass the face base64 as reference
+                imageGenModel,
+                improvementNote,
+                task.episodeId,
+                {
+                    referenceType: "character",
+                    outputInstruction: "Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference. Maintain character consistency with the reference image."
+                }
+            );
+
+            if (threeViewResult && threeViewResult.imageData) {
+                // Save the Three-View
+                const threeViewSaveRes = await saveImageWithThumbnail(
+                    threeViewResult.imageData,
+                    characterId,
+                    "ref_3view_",
+                    "processCharacterRefTask_3View"
+                );
+
+                // Update DB for Three-View
+                updateData["threeViewImageUrl"] = threeViewSaveRes.savedImageUrl;
+
+                // Save secondary artifact
+                try {
+                    const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
+                    const batchId = (metadata.batchId as string | undefined) || undefined;
+
+                    await ImageArtifactService.saveImageArtifact({
+                        artifactType: "CHARACTER_REFERENCE",
+                        resourceId: characterId as string,
+                        resourceType: "character",
+                        imageUrl: threeViewSaveRes.savedImageUrl,
+                        thumbnailUrl: threeViewSaveRes.thumbnailUrl || null,
+                        prompt: threeViewResult.prompt || null,
+                        model: imageGenModel || imageEditModel || null,
+                        metadata: {
+                            imageType: "three_view",
+                            isMain: isMain || false,
+                            improvementNote: improvementNote,
+                            generatedFromFaceSheet: true
+                        },
+                        episodeId: task.episodeId,
+                        seriesId: episode.seriesId || null,
+                        batchId: batchId || null,
+                        setActive: false,
+                    });
+                } catch (e) {
+                    console.warn("Failed to save three-view artifact", e);
+                }
+            }
+        } catch (error) {
+            console.error("[processCharacterRefTask] Failed to generate consistent three-view:", error);
+        }
+    }
+    // ---------------------------------------------------
 
     await prisma.characterForm.update({
         where: { id: formId },

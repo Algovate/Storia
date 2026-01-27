@@ -189,7 +189,7 @@ export function recommendTimbre(character: Character): 'light' | 'thick' | undef
         // Adult females: can be either, but slightly lean towards light
         if (key === 'adult-female') {
             // Check profession to refine
-            if (matchesProfession(character.profession, PROFESSION_CATEGORIES.thickVoice)) {
+            if (matchesProfession(character.description, PROFESSION_CATEGORIES.thickVoice)) {
                 return 'thick';
             }
             return 'light';
@@ -202,11 +202,11 @@ export function recommendTimbre(character: Character): 'light' | 'thick' | undef
     }
 
     // 2. Based on profession
-    if (character.profession) {
-        if (matchesProfession(character.profession, PROFESSION_CATEGORIES.lightVoice)) {
+    if (character.description) {
+        if (matchesProfession(character.description, PROFESSION_CATEGORIES.lightVoice)) {
             return 'light';
         }
-        if (matchesProfession(character.profession, PROFESSION_CATEGORIES.thickVoice)) {
+        if (matchesProfession(character.description, PROFESSION_CATEGORIES.thickVoice)) {
             return 'thick';
         }
     }
@@ -234,11 +234,11 @@ export function recommendSpeed(
     }
 
     // 2. Based on profession
-    if (character.profession) {
-        if (matchesProfession(character.profession, PROFESSION_CATEGORIES.fastSpeed)) {
+    if (character.description) {
+        if (matchesProfession(character.description, PROFESSION_CATEGORIES.fastSpeed)) {
             return 'fast';
         }
-        if (matchesProfession(character.profession, PROFESSION_CATEGORIES.slowSpeed)) {
+        if (matchesProfession(character.description, PROFESSION_CATEGORIES.slowSpeed)) {
             return 'slow';
         }
     }
@@ -307,11 +307,11 @@ export function recommendEmotionVariation(character: Character): boolean {
     }
 
     // 4. Based on profession
-    if (character.profession) {
-        if (matchesProfession(character.profession, PROFESSION_CATEGORIES.expressive)) {
+    if (character.description) {
+        if (matchesProfession(character.description, PROFESSION_CATEGORIES.expressive)) {
             return true;
         }
-        if (matchesProfession(character.profession, PROFESSION_CATEGORIES.reserved)) {
+        if (matchesProfession(character.description, PROFESSION_CATEGORIES.reserved)) {
             return false;
         }
     }
@@ -328,8 +328,8 @@ export function recommendSpeechHabits(character: Character): string | undefined 
     const habits: string[] = [];
 
     // 1. Based on profession
-    if (character.profession) {
-        const professionHabit = findSpeechHabit(character.profession, PROFESSION_SPEECH_HABITS);
+    if (character.description) {
+        const professionHabit = findSpeechHabit(character.description, PROFESSION_SPEECH_HABITS);
         if (professionHabit) {
             habits.push(professionHabit);
         }

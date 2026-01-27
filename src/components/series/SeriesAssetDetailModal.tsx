@@ -13,22 +13,7 @@ import { getItemCategoryLabel } from "@/lib/infra/utils/itemCategories";
 
 // AssetUsage is imported from @/types/episode
 
-interface SeriesCharacterDetail {
-    id: string;
-    name: string;
-    seriesId: string;
-    description?: string | null;
-    appearance: string;
-    clothing: string;
-    colors: string;
-    personality?: string | null;
-    gender?: string | null;
-    ageRange?: string | null;
-    profession?: string | null;
-    storyRole?: string | null;
-    background?: string | null;
-    imageUrl?: string | null;
-    thumbnailUrl?: string | null;
+interface SeriesCharacterDetail extends SeriesCharacter {
     usages: AssetUsage[];
     usageCount: number;
 }
@@ -245,7 +230,6 @@ export function SeriesAssetDetailModal({
     const metadataChips = assetType === "character" && character ? [
         { label: "性别", value: character.gender },
         { label: "年龄段", value: character.ageRange },
-        { label: "职业/身份", value: character.profession },
         { label: "剧情定位", value: character.storyRole },
         { label: "色彩/道具", value: character.colors },
     ].filter(chip => chip.value) : assetType === "location" && location ? [
@@ -365,11 +349,7 @@ export function SeriesAssetDetailModal({
                                                             {character.ageRange}
                                                         </span>
                                                     )}
-                                                    {character?.profession && (
-                                                        <span className="px-3 py-1.5 rounded-full bg-blue-500/15 text-blue-100 text-xs border border-blue-400/30">
-                                                            {character.profession}
-                                                        </span>
-                                                    )}
+
                                                     {character?.colors && (
                                                         <span className="px-3 py-1.5 rounded-full bg-purple-500/15 text-purple-100 text-xs border border-purple-400/30">
                                                             {character.colors}
@@ -452,9 +432,6 @@ export function SeriesAssetDetailModal({
                                             <InfoTile title="外貌特征" content={character.appearance} />
                                             <InfoTile title="服饰/色彩" content={character.clothing || character.colors} />
                                             <InfoTile title="性格标签" content={character.personality} />
-                                            <div className="md:col-span-2">
-                                                <InfoTile title="背景故事" content={character.background} />
-                                            </div>
                                         </div>
                                     )}
 
@@ -517,12 +494,7 @@ export function SeriesAssetDetailModal({
                                                                 <div className="font-medium text-foreground">{character.ageRange}</div>
                                                             </div>
                                                         )}
-                                                        {character.profession && (
-                                                            <div className="p-2 rounded-lg bg-muted/60 border border-border/60">
-                                                                <div className="text-[11px] text-muted-foreground">职业</div>
-                                                                <div className="font-medium text-foreground">{character.profession}</div>
-                                                            </div>
-                                                        )}
+
                                                         {character.storyRole && (
                                                             <div className="p-2 rounded-lg bg-muted/60 border border-border/60">
                                                                 <div className="text-[11px] text-muted-foreground">定位</div>

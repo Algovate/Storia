@@ -11,7 +11,6 @@ export interface ExtractedCharacter {
     colors: string;
     gender: string | null;
     ageRange: string | null;
-    profession: string | null;
     storyRole: string | null;
     personality: string | null;
 }
@@ -49,7 +48,6 @@ export async function analyzeCharacter(
             colors: "",
             gender: null,
             ageRange: null,
-            profession: null,
             storyRole: "supporting",
             personality: null,
         };
@@ -64,7 +62,6 @@ export async function analyzeCharacter(
         colors: Array.isArray(parsed.colors) ? parsed.colors.join(", ") : (parsed.colors || ""),
         gender: parsed.gender || null,
         ageRange: parsed.ageRange || null,
-        profession: parsed.profession || null,
         storyRole: parsed.storyRole || "supporting",
         personality: parsed.personality || null,
     };

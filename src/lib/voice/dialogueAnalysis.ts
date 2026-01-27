@@ -22,7 +22,6 @@ export async function analyzeDialogueForVoiceParams(
         characterName: character.name,
         gender: character.gender || "未指定",
         ageRange: character.ageRange || "未指定",
-        profession: character.profession || "未指定",
         personality: character.personality || "未指定",
         emotion: emotion || "未指定"
     });

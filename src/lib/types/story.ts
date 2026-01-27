@@ -12,7 +12,6 @@ export interface ParsedCharacter {
     colors: string[] | string;
     gender?: string;
     ageRange?: string;
-    profession?: string;
     storyRole?: string;
     personality?: string;
     seriesCharacterRef?: string; // Reference to SeriesCharacter name for binding

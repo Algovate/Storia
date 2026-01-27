@@ -22,7 +22,6 @@ export function convertCharacters(characters: AnalyzedCharacter[]): ParsedCharac
         gender: char.gender,
         ageRange: char.ageRange,
         personality: char.personality,
-        profession: char.profession,
         storyRole: char.storyRole,
     }));
 }

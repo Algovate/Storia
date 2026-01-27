@@ -24,8 +24,8 @@ interface CharacterReferenceManagerProps {
 }
 
 const CATEGORIES = [
-    { id: "three_view", label: "三视图", desc: "全身/多角度视图 (用于 AI 学习体态)", needsMetadata: false },
     { id: "sheet", label: "面部特写", desc: "正面/侧面大头照 (用于 AI 学习五官)", needsMetadata: false },
+    { id: "three_view", label: "三视图", desc: "全身/多角度视图 (用于 AI 学习体态)", needsMetadata: false },
     { id: "item_design", label: "随身物品", desc: "武器、道具等独立参考图", needsMetadata: true },
     { id: "action_pose", label: "动作参考", desc: "特定跑跳、战斗姿势", needsMetadata: true },
     { id: "outfit_design", label: "服饰细节", desc: "服装局部或变体", needsMetadata: false },

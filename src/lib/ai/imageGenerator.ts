@@ -467,7 +467,9 @@ function buildCharacterReferencePrompt(
     hasReferences: boolean,
     referenceCount: number,
     strength: "light" | "medium" | "strong" = "light",
-    featureExclusion: boolean = true
+    featureExclusion: boolean = true,
+    referenceType: "style" | "character" = "style",
+    outputInstruction?: string
 ): string {
     let prompt = `Create a character reference sheet.
 Name: ${name}
@@ -476,22 +478,31 @@ Clothing: ${clothing}
 Colors: ${colors}`;
 
     if (hasReferences) {
-        prompt += buildStyleReferenceInstructions(
-            true,
-            referenceCount,
-            strength,
-            featureExclusion
-        );
+        if (referenceType === "character") {
+            prompt += `
+IMPORTANT - CHARACTER REFERENCE USAGE:
+The provided reference image(s) represent the EXACT character to be drawn.
+- You MUST maintain consistency with the reference character's physical features: hair, eyes, face, accessories, body type.
+- Keep the same artistic style as the reference.
+`;
+        } else {
+            prompt += buildStyleReferenceInstructions(
+                true,
+                referenceCount,
+                strength,
+                featureExclusion
+            );
+        }
+
         prompt += `
 
 Style: ${style?.positive}.
 Avoid: ${style?.negative}.
 
 NEGATIVE PROMPT / RESTRICTIONS:
-- ${buildBaseNegativePrompt(true)}
+- ${buildBaseNegativePrompt(referenceType === "style")}
 - DO NOT include any text, names, or labels from the reference image(s).
-- DO NOT make the character look like the reference character(s).
-- DO NOT copy horns, antlers, wings, tails, or any decorative features from the reference image(s).
+${referenceType === "style" ? "- DO NOT make the character look like the reference character(s)." : ""}
 - NO watermarks, NO signature.`;
     } else {
         prompt += `
@@ -505,7 +516,7 @@ NEGATIVE PROMPT / RESTRICTIONS:
 
     prompt += `
 
-Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
+${outputInstruction || "Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference."}`;
 
     return prompt;
 }
@@ -896,7 +907,11 @@ export async function generateReferenceImage(
     styleReferenceImages?: string[],
     imageGenModel?: string,
     improvementNote?: string,
-    episodeId?: string
+    episodeId?: string,
+    options?: {
+        referenceType?: "style" | "character";
+        outputInstruction?: string;
+    }
 ): Promise<ImageGenerationResult> {
     const style = await composeStylePrompt(styleContext);
 
@@ -936,7 +951,9 @@ export async function generateReferenceImage(
         hasReferences || false,
         referenceImages?.length || 0,
         strength,
-        featureExclusion
+        featureExclusion,
+        options?.referenceType,
+        options?.outputInstruction
     );
 
     const targetModel = getTargetModel(imageGenModel);
@@ -972,7 +989,10 @@ export async function editReferenceImage(
     editInstruction: string,
     styleContext?: StyleContext,
     imageEditModel?: string,
-    episodeId?: string
+    episodeId?: string,
+    options?: {
+        preserveStructure?: boolean;
+    }
 ): Promise<ImageGenerationResult> {
     const DEFAULT_EDIT_MODEL = getAIConfig().image_generation.default_edit_model;
     const targetModel = imageEditModel || DEFAULT_EDIT_MODEL;
@@ -982,14 +1002,25 @@ export async function editReferenceImage(
 
     // Optionally add style context to instruction
     let finalPrompt = safeInstruction;
-    if (styleContext) {
-        const style = await composeStylePrompt(styleContext);
-        finalPrompt = `保持原图人物、构图和细节完全不变，仅执行以下修改：${safeInstruction}。
+
+    if (options?.preserveStructure === false) {
+        // Flexible edit (allows cropping/zooming/composition change)
+        finalPrompt = `${safeInstruction}`;
+        if (styleContext) {
+            const style = await composeStylePrompt(styleContext);
+            finalPrompt += `\n风格要求：${style.positive}`;
+        }
+    } else {
+        // Strict edit (default)
+        if (styleContext) {
+            const style = await composeStylePrompt(styleContext);
+            finalPrompt = `保持原图人物、构图和细节完全不变，仅执行以下修改：${safeInstruction}。
 注意：这是对现有图片的局部修改，不要重绘整个图片。
 风格上下文：${style.positive}`;
-    } else {
-        finalPrompt = `保持原图人物、构图和细节完全不变，仅执行以下修改：${safeInstruction}。
+        } else {
+            finalPrompt = `保持原图人物、构图和细节完全不变，仅执行以下修改：${safeInstruction}。
 注意：这是对现有图片的局部修改，不要重绘整个图片。`;
+        }
     }
 
     console.log(`[editReferenceImage] Editing with instruction: "${finalPrompt}"`);

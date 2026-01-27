@@ -171,7 +171,6 @@ async function performDialogueAnalysis(
         isMain: false,
         gender: charForAnalysis.gender,
         ageRange: charForAnalysis.ageRange,
-        profession: charForAnalysis.profession,
         voiceConfig: parseVoiceConfig(charForAnalysis.voiceConfig),
     };
 
@@ -214,10 +213,10 @@ export async function analyzePanel(
     // Perform panel enrichment if enabled
     const visualEnrichment = enableEnrichment
         ? await performPanelEnrichment(
-              panel,
-              config.enrich_panel.enabled,
-              config.enrich_panel.min_action_len
-          )
+            panel,
+            config.enrich_panel.enabled,
+            config.enrich_panel.min_action_len
+        )
         : null;
 
     // Perform dialogue analysis if needed

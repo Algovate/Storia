@@ -98,10 +98,8 @@ async function upsertCharacter(
         isMain: index === 0,
         gender: char.gender || existing?.gender || seriesCharacter?.gender || null,
         ageRange: char.ageRange || existing?.ageRange || seriesCharacter?.ageRange || null,
-        profession: char.profession || existing?.profession || seriesCharacter?.profession || null,
         storyRole: char.storyRole || existing?.storyRole || seriesCharacter?.storyRole || null,
         personality: char.personality || existing?.personality || seriesCharacter?.personality || null,
-        background: existing?.background || seriesCharacter?.background || null,
         voiceConfig: existing?.voiceConfig || seriesCharacter?.voiceConfig || null,
         seriesCharacterId: seriesCharacter?.id || existing?.seriesCharacterId || null,
     };

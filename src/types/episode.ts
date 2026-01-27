@@ -150,9 +150,7 @@ export interface SeriesCharacter {
     personality?: string | null;
     gender?: string | null;
     ageRange?: string | null;
-    profession?: string | null;
     storyRole?: string | null;
-    background?: string | null;
     voiceConfig?: VoiceConfig | null;
     imageUrl?: string | null;
     thumbnailUrl?: string | null;
@@ -274,10 +272,7 @@ export interface Character {
     isMain: boolean;
     gender?: string | null;     // "male" | "female" | "other"
     ageRange?: string | null;   // "child" | "teen" | "adult" | "elder"
-    age?: string | null;        // 具体年龄描述（可选，例如 "17 岁"）
-    profession?: string | null; // Profession/occupation (e.g., "teacher", "warrior", "mage")
     storyRole?: string | null;  // Story role/position (e.g., "protagonist", "mentor", "antagonist")
-    background?: string | null; // Background story/description
     voiceConfig?: VoiceConfig | null; // JSON parsed VoiceConfig
     seriesCharacterId?: string | null;
     seriesCharacter?: SeriesCharacter | null;
