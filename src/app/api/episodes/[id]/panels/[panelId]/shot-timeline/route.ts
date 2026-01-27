@@ -199,6 +199,7 @@ export async function POST(
                         characterDescription,
                         aspectRatio: episode.aspectRatio || "16:9",
                         dryRun: isDryRun,
+                        prependBlackFrame: body.prependBlackFrame,
                     }
                 );
 

@@ -60,7 +60,7 @@ const defaultFormState: SettingsFormState = {
     productionStrategy: "cost-saving",
     referenceStrategy: "SINGLE_FRAME",
     singleClipMode: DEFAULT_SINGLE_CLIP_MODE,
-    gridIncludeBlackFrame: false,
+    gridIncludeBlackFrame: true,
     styleReferenceImages: null,
 };
 
@@ -82,7 +82,7 @@ function buildFormStateFromEpisode(data: Episode): SettingsFormState {
         enableModelAudio: data.videoGenerationConfig?.enableModelAudio ?? true,
         transitionDuration: data.videoGenerationConfig?.transitionDuration ?? 0.35,
         singleClipMode: getSingleClipMode(data.videoGenerationConfig),
-        gridIncludeBlackFrame: data.videoGenerationConfig?.gridIncludeBlackFrame ?? false,
+        gridIncludeBlackFrame: data.videoGenerationConfig?.gridIncludeBlackFrame ?? true,
         targetDuration: data.targetDuration || EPISODE_DEFAULTS.targetDuration,
         narrationPreference: (data.narrationPreference && ["auto", "low", "none"].includes(data.narrationPreference)
             ? data.narrationPreference : "auto") as "auto" | "low" | "none",

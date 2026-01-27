@@ -313,17 +313,6 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                         <p className="text-xs text-muted-foreground">
                             智能拼图会将场景、道具、角色等参考图自动排版，以最大化视觉信息的传递。
                         </p>
-
-                        {formState.referenceStrategy === "SMART_GRID" && (
-                            <SwitchRow
-                                icon={Square}
-                                label="在拼图首位插入黑屏"
-                                description="在生成的拼图左上角插入纯黑帧，这有助于某些模型更好地理解画面结构"
-                                checked={formState.gridIncludeBlackFrame}
-                                onCheckedChange={(v) => updateField("gridIncludeBlackFrame", v)}
-                                disabled={isVideoDisabled}
-                            />
-                        )}
                     </div>
 
                     {!isVideoDisabled && supportsAudio(formState.videoModel) && (
@@ -355,6 +344,15 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                             <span className="text-xs text-muted-foreground">0 表示关闭转场</span>
                         </div>
                     </div>
+
+                    <SwitchRow
+                        icon={Square}
+                        label="在网格图前添加黑帧"
+                        description="生成分镜时间轴网格时，在第一张参考图前插入黑色帧"
+                        checked={formState.gridIncludeBlackFrame}
+                        onCheckedChange={(v) => updateField("gridIncludeBlackFrame", v)}
+                        disabled={isVideoDisabled}
+                    />
                 </div>
 
                 {/* Audio & Narrator - Only show when audio is enabled */}

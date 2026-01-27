@@ -357,7 +357,7 @@ export async function getNextPanel(
 export async function resolveAutoLinkEndFrame(
     panel: { episodeId: string; order: number; autoLinkEndFrame: boolean | null }
 ): Promise<string | null> {
-    if (panel.autoLinkEndFrame === false) {
+    if (panel.autoLinkEndFrame !== true) {
         return null;
     }
 

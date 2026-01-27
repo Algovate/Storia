@@ -202,7 +202,7 @@ function useShotTimelineControls({
 
     const handleGenerateShotTimelineGrid = useCallback(
         async (
-            options: { saveToPanel?: boolean; regeneratePlan?: boolean; dryRun?: boolean } = {}
+            options: { saveToPanel?: boolean; regeneratePlan?: boolean; dryRun?: boolean; prependBlackFrame?: boolean } = {}
         ): Promise<{
             plan: unknown;
             formattedTimeline: string | null;
@@ -217,7 +217,8 @@ function useShotTimelineControls({
                 throw new Error("请先选择一个分镜");
             }
 
-            const { saveToPanel = false, regeneratePlan = false, dryRun = false } = options;
+            const { saveToPanel = false, regeneratePlan = false, dryRun = false, prependBlackFrame = false } = options;
+            console.log('[useVideoConfig] handleGenerateShotTimelineGrid options:', { saveToPanel, regeneratePlan, dryRun, prependBlackFrame });
 
             // 如果不需要重新生成时间轴，检查是否已有时间轴
             if (!regeneratePlan) {
@@ -254,6 +255,7 @@ function useShotTimelineControls({
                             savePlan: regeneratePlan ? saveToPanel : false,
                             saveGrid: saveToPanel,
                             dryRun,
+                            prependBlackFrame,
                         }),
                     }
                 );

@@ -14,7 +14,7 @@ import { parsePanelKeyframes } from "@/lib/panels/keyframes";
 import { canGenerateGrid } from "@/lib/modelCapabilities/gridSupport";
 import { ReferenceFrameCard } from "./ReferenceFrameCard";
 import type { ReferenceFrameData, FrameActionHandlers, FrameLoadingState } from "./types";
-import { Switch } from "@/components/ui";
+import { Switch, Button } from "@/components/ui";
 import { ArtifactHistoryDialog } from "@/components/artifacts";
 
 interface VisualReferenceSectionProps {
@@ -27,7 +27,8 @@ interface VisualReferenceSectionProps {
     shotTimelineGridImage?: string | null;
     onGenerateShotTimelineGrid?: (options?: {
         saveToPanel?: boolean;
-        regeneratePlan?: boolean
+        regeneratePlan?: boolean;
+        prependBlackFrame?: boolean;
     }) => Promise<{
         plan: any;
         formattedTimeline: string | null;
@@ -53,7 +54,7 @@ function useLinkedEndFrame(
 
     useEffect(() => {
         const fetchLinkedFrame = async () => {
-            if (panel.autoLinkEndFrame === false || endFrameUrl || !supportsEndFrame) {
+            if (panel.autoLinkEndFrame !== true || endFrameUrl || !supportsEndFrame) {
                 setLinkedEndFrame(null);
                 return;
             }
@@ -110,7 +111,10 @@ export function VisualReferenceSection({
     // Extract model capabilities
     const supportsStartFrame = modelCapabilities?.supportsStartFrame ?? true;
     const supportsEndFrame = modelCapabilities?.supportsEndFrame ?? true;
-    const canShowGrid = useMemo(() => canGenerateGrid(modelCapabilities), [modelCapabilities]);
+    const canShowGrid = useMemo(() =>
+        canGenerateGrid(modelCapabilities) || !!onGenerateShotTimelineGrid,
+        [modelCapabilities, onGenerateShotTimelineGrid]
+    );
 
     // Find end frame from keyframes
     const endFrameUrl = useMemo(() => {
@@ -137,7 +141,7 @@ export function VisualReferenceSection({
     // Build frame data
     const frames: ReferenceFrameData[] = useMemo(() => {
         // Logic to determine effective end frame
-        const isAutoLinked = panel.autoLinkEndFrame !== false && !endFrameUrl && !!linkedEndFrame?.imageUrl;
+        const isAutoLinked = panel.autoLinkEndFrame === true && !endFrameUrl && !!linkedEndFrame?.imageUrl;
         const effectiveEndFrameUrl = endFrameUrl || (isAutoLinked ? linkedEndFrame?.imageUrl : null);
 
         return [
@@ -281,7 +285,10 @@ export function VisualReferenceSection({
 
     const handleGenerateGrid = async () => {
         if (!onGenerateShotTimelineGrid) return;
-        await onGenerateShotTimelineGrid({ regeneratePlan: false, saveToPanel: true });
+        await onGenerateShotTimelineGrid({
+            regeneratePlan: false,
+            saveToPanel: true
+        });
     };
 
     // Build handlers for each frame type
@@ -340,10 +347,6 @@ export function VisualReferenceSection({
         return { icon: '○', color: 'text-muted-foreground/60' };
     };
 
-
-
-
-
     return (
         <div className="space-y-2">
             {/* Header */}
@@ -382,35 +385,36 @@ export function VisualReferenceSection({
                 <div className="p-3 rounded-md border border-border/60 bg-muted/10 animate-in fade-in slide-in-from-top-2 duration-200">
                     <div className="grid grid-cols-3 gap-3">
                         {frames.map((frame) => (
-                            <ReferenceFrameCard
-                                key={frame.type}
-                                frame={frame}
-                                handlers={getHandlers(frame.type)}
-                                loadingState={getLoadingState(frame.type)}
-                            />
-                        ))}
-                    </div>
+                            <div key={frame.type} className="flex flex-col gap-2">
+                                <ReferenceFrameCard
+                                    frame={frame}
+                                    handlers={getHandlers(frame.type)}
+                                    loadingState={getLoadingState(frame.type)}
+                                />
 
-                    {/* Auto Link End Frame Toggle */}
-                    {supportsEndFrame && onPanelChange && (
-                        <div className="mt-2 pt-2 border-t border-border/40">
-                            <div className="flex items-center justify-between">
-                                <span className="text-[10px] text-muted-foreground font-medium">自动链接下一镜</span>
-                                <div className="flex items-center gap-2">
-                                    {endFrameUrl && panel.autoLinkEndFrame !== false && (
-                                        <span className="text-[9px] text-yellow-500/80">已手动覆盖</span>
-                                    )}
-                                    <Switch
-                                        className="scale-75 origin-right"
-                                        checked={panel.autoLinkEndFrame !== false}
-                                        onCheckedChange={(checked) => {
-                                            onPanelChange('autoLinkEndFrame', checked);
-                                        }}
-                                    />
-                                </div>
+                                {/* Auto Link End Frame Toggle - shown below end frame */}
+                                {frame.type === 'end' && supportsEndFrame && onPanelChange && (
+                                    <div className="flex items-center justify-between px-2 py-1.5 rounded-md bg-muted/30 border border-border/40">
+                                        <span className="text-[9px] text-muted-foreground font-medium">自动链接</span>
+                                        <div className="flex items-center gap-1.5">
+                                            {endFrameUrl && panel.autoLinkEndFrame === true && (
+                                                <span className="text-[8px] text-yellow-500/80">已覆盖</span>
+                                            )}
+                                            <Switch
+                                                className="scale-[0.65] origin-right"
+                                                checked={panel.autoLinkEndFrame === true}
+                                                onCheckedChange={(checked) => {
+                                                    onPanelChange('autoLinkEndFrame', checked);
+                                                }}
+                                            />
+                                        </div>
+                                    </div>
+                                )}
                             </div>
-                        </div>
-                    )}
+                        ))}
+
+
+                    </div>
 
                     <ArtifactHistoryDialog
                         open={showHistory}

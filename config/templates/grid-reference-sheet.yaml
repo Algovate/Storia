@@ -21,8 +21,8 @@ template: |
   {style}
   {characterDescription}
   All panels share a consistent visual style, color palette, and lighting language.
-  Use neutral compositions with no cinematic framing and no dramatic or narrative action.
-  Avoid opening or ending cues.
+  Each panel must distinctively depict the specific action, emotion, and camera angle described in its phase.
+  Ensure clear visual separation between different states.
 
   REFERENCE IDENTIFIERS:
   Each panel may include a small, unobtrusive reference identifier
@@ -68,8 +68,8 @@ layoutSemantics:
 
 # Default style description when styleContext is not provided
 defaultStyle: |
-  Clean and neutral visual style with consistent color palette and lighting.
-  Avoid dramatic or cinematic framing. Use straightforward compositions that serve as visual references.
+  Clean and clear visual style.
+  Compositions should serve as distinct visual references for the described actions.
 
 # Note about black frame placeholder (inserted before layout semantic when prependBlackFrame is true)
 blackFrameNote: |

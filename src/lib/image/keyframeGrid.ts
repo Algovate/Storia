@@ -32,7 +32,7 @@ export type ReferenceImageLabelType = 'character' | 'scene' | 'item' | 'start_fr
 /**
  * Reference image label format: "type:name" or "type" for special types
  */
-export type ReferenceImageLabel = 
+export type ReferenceImageLabel =
     | `character:${string}`
     | `scene:${string}`
     | `item:${string}`
@@ -126,22 +126,22 @@ function determineLayout(
 ): GridLayout {
     // When prependBlackFrame is true, we need one extra slot for the black frame
     const totalSlotsNeeded = phaseCount + (prependBlackFrame ? 1 : 0);
-    
+
     // Auto-determine layout if not specified or 'auto'
     if (layoutOption === 'auto' || !layoutOption) {
         return determineGridLayout(totalSlotsNeeded);
     }
-    
+
     // Explicit layout specified - validate it has sufficient capacity
     const explicitLayout = layoutOption;
     const { columns, rows } = getGridDimensions(explicitLayout);
     const gridCapacity = columns * rows;
     const availableSlots = prependBlackFrame ? gridCapacity - 1 : gridCapacity;
-    
+
     // If explicit layout doesn't have enough capacity, automatically upgrade
     if (phaseCount > availableSlots) {
         const upgradedLayout = determineGridLayout(totalSlotsNeeded);
-        
+
         // Only warn if we had to upgrade (layout was explicitly specified)
         if (upgradedLayout !== explicitLayout) {
             logger.warn(
@@ -160,10 +160,10 @@ function determineLayout(
                 }
             );
         }
-        
+
         return upgradedLayout;
     }
-    
+
     return explicitLayout;
 }
 
@@ -186,12 +186,12 @@ function validatePhaseCapacity(
     if (phaseCount <= maxPhases) {
         return; // No truncation needed
     }
-    
+
     const truncatedCount = phaseCount - maxPhases;
-    const layoutInfo = layoutOption === 'auto' || !layoutOption 
-        ? `auto-selected ${layout} layout` 
+    const layoutInfo = layoutOption === 'auto' || !layoutOption
+        ? `auto-selected ${layout} layout`
         : `explicit ${layout} layout`;
-    
+
     logger.warn(
         `[generateTimelineGridDirectly] Phase truncation warning: ` +
         `${phaseCount} phase(s) provided, but only ${maxPhases} can fit in ${layoutInfo} ` +
@@ -233,12 +233,12 @@ export function getGridResolution(aspectRatio: string, modelName?: string): stri
     const gridConfig = getGridConfig();
     const resolutionMap = gridConfig.resolution_map || {};
     let targetResolution = resolutionMap[aspectRatio] || gridConfig.default_resolution;
-    
+
     // Adapt resolution for model requirements if model name is provided
     if (modelName) {
         targetResolution = adaptResolutionForModel(targetResolution, modelName);
     }
-    
+
     return targetResolution;
 }
 
@@ -272,10 +272,19 @@ export async function generateTimelineGridDirectly(
     const { columns, rows } = getGridDimensions(layout);
     const gridCount = columns * rows;
     const maxPhases = prependBlackFrame ? gridCount - 1 : gridCount;
-    
+
+    logger.info('[generateTimelineGridDirectly] Layout decision', {
+        inputPhases: phases.length,
+        prependBlackFrame,
+        totalSlotsNeeded: phases.length + (prependBlackFrame ? 1 : 0),
+        selectedLayout: layout,
+        gridCapacity: gridCount,
+        maxPhases
+    });
+
     // Validate and warn if phases will be truncated
     validatePhaseCapacity(phases.length, maxPhases, layout, layoutOption, prependBlackFrame);
-    
+
     const processPhases = phases.slice(0, maxPhases);
 
     // Build grid prompt
@@ -401,35 +410,35 @@ async function buildGridPrompt(
     const { columns, rows } = getGridDimensions(layout);
     const gridCount = columns * rows;
     const gridConfig = getGridTemplatesConfig();
-    
+
     // Default prependBlackFrame to false if undefined
     const shouldPrependBlackFrame = prependBlackFrame ?? false;
-    
+
     // Build grid labels and metadata
     const gridLabels = buildGridLabels(gridCount, shouldPrependBlackFrame);
     const labelRange = buildLabelRange(gridCount, shouldPrependBlackFrame);
     const exampleLabels = buildExampleLabels(gridCount, shouldPrependBlackFrame);
-    
+
     // Build phase descriptions
     const phaseDescriptions = buildPhaseDescriptions(phases, gridLabels, shouldPrependBlackFrame);
-    
+
     // Build optional components
-    const blackFrameDescription = shouldPrependBlackFrame 
+    const blackFrameDescription = shouldPrependBlackFrame
         ? `${gridConfig.blackFrameDescription}\n`
         : '';
-    
+
     const startFrameContext = startFrameDescription && startFrameDescription.trim()
         ? `START FRAME CONTEXT:\n首帧画面（C01 对应初始状态）：${startFrameDescription.trim()}\n\n`
         : '';
-    
+
     const [styleDesc, charDesc] = await Promise.all([
         buildStyleDescription(styleContext, gridConfig.defaultStyle),
         buildCharacterDescription(characterDescription)
     ]);
-    
+
     const layoutSemantic = gridConfig.layoutSemantics[layout];
     const blackFrameNote = shouldPrependBlackFrame ? gridConfig.blackFrameNote : '';
-    
+
     // Build prompt from template with variable substitution
     const prompt = substituteTemplateVariables(
         gridConfig.template,
@@ -448,7 +457,7 @@ async function buildGridPrompt(
             startFrameContext
         }
     );
-    
+
     return cleanPromptWhitespace(prompt);
 }
 
@@ -500,7 +509,7 @@ function buildPhaseDescriptions(
         const gridLabel = gridLabels[gridLabelIndex];
         const timeRange = `${phase.startTime.toFixed(1)}-${phase.endTime.toFixed(1)}秒`;
         const description = buildPhaseDescription(phase);
-        
+
         return `${gridLabel} | ${timeRange} | ${description}`;
     }).join('\n');
 }
@@ -510,7 +519,7 @@ function buildPhaseDescriptions(
  */
 function buildPhaseDescription(phase: ShotTimelinePhase): string {
     const parts: string[] = [];
-    
+
     if (phase.sceneDescription) {
         parts.push(`视觉状态：${phase.sceneDescription}。`);
     }
@@ -526,7 +535,7 @@ function buildPhaseDescription(phase: ShotTimelinePhase): string {
     if (phase.cameraInfo) {
         parts.push(`镜头：${phase.cameraInfo}。`);
     }
-    
+
     return parts.join('');
 }
 
@@ -540,7 +549,7 @@ async function buildStyleDescription(
     if (!styleContext) {
         return defaultStyle;
     }
-    
+
     const style = await composeStylePrompt(styleContext);
     return `风格：${style.positive}。避免：${style.negative}。`;
 }
@@ -552,7 +561,7 @@ async function buildCharacterDescription(characterDescription?: string): Promise
     if (!characterDescription) {
         return '';
     }
-    
+
     const safeCharDesc = await sanitizeGenerationText(characterDescription);
     return `角色描述：${safeCharDesc}。人物要严格根据角色描述输出，保持一致性。`;
 }
