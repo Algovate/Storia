@@ -177,22 +177,22 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         const allCharacterRefs: CharacterReferenceInput[] = [];
         for (const char of episode.characters) {
             const form = char.defaultForm;
-            const imagesData: { data: string; type: string }[] = [];
+            const imagesData: { data: string; type: string; label?: string }[] = [];
 
             // Load images from direct fields (new schema)
-            const imageFieldMap: { field: string | null | undefined; type: string }[] = [
-                { field: form?.threeViewImageUrl, type: "three_view" },
-                { field: form?.faceSheetImageUrl, type: "sheet" },
-                { field: form?.itemDesignImageUrl, type: "item_design" },
-                { field: form?.actionPoseImageUrl, type: "action_pose" },
-                { field: form?.outfitDesignImageUrl, type: "outfit_design" },
+            const imageFieldMap: { field: string | null | undefined; type: string; label: string }[] = [
+                { field: form?.threeViewImageUrl, type: "three_view", label: "three-view" },
+                { field: form?.faceSheetImageUrl, type: "sheet", label: "face sheet" },
+                { field: form?.itemDesignImageUrl, type: "item_design", label: "items" },
+                { field: form?.actionPoseImageUrl, type: "action_pose", label: "action" },
+                { field: form?.outfitDesignImageUrl, type: "outfit_design", label: "outfit" },
             ];
 
-            for (const { field: imageUrl, type } of imageFieldMap) {
+            for (const { field: imageUrl, type, label } of imageFieldMap) {
                 if (imageUrl) {
                     const data = await loadImageAsBase64(imageUrl);
                     if (data) {
-                        imagesData.push({ data, type });
+                        imagesData.push({ data, type, label });
                     }
                 }
             }
@@ -210,6 +210,12 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
                     referenceImages: imagesData,
                     isMain: char.isMain,
                     forms: formsData.length > 0 ? formsData : undefined,
+                    defaultForm: form ? {
+                        appearance: form.appearance || char.appearance || "",
+                        clothing: form.clothing || char.clothing || "",
+                        colors: form.colors || char.colors || "",
+                        referenceImages: imagesData,
+                    } : undefined
                 });
             }
         }

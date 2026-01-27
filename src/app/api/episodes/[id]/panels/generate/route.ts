@@ -13,6 +13,7 @@ import { emitBatchProgress } from "@/lib/ws";
 import { getStyleContext } from "@/lib/style/composer";
 import { RepresentationType } from "@/lib/style/profiles";
 import { sceneReferenceImageSelect } from "@/lib/infra/queryBuilders";
+import type { CharacterReferenceInput } from "@/lib/ai/imageGenerator";
 
 /**
  * Check for missing scene and item references in panels
@@ -223,8 +224,11 @@ export async function POST(
                 const df = c.defaultForm as any;
                 const charImages: any[] = [];
                 if (df) {
-                    if (df.faceSheetImageUrl) charImages.push({ data: df.faceSheetImageUrl, type: 'sheet', label: `${c.name} - sheet` });
+                    if (df.faceSheetImageUrl) charImages.push({ data: df.faceSheetImageUrl, type: 'sheet', label: `${c.name} - face` });
                     if (df.threeViewImageUrl) charImages.push({ data: df.threeViewImageUrl, type: 'three_view', label: `${c.name} - three_view` });
+                    if (df.itemDesignImageUrl) charImages.push({ data: df.itemDesignImageUrl, type: 'item_design', label: `${c.name} - items` });
+                    if (df.actionPoseImageUrl) charImages.push({ data: df.actionPoseImageUrl, type: 'action_pose', label: `${c.name} - action` });
+                    if (df.outfitDesignImageUrl) charImages.push({ data: df.outfitDesignImageUrl, type: 'outfit_design', label: `${c.name} - outfit` });
                 }
 
                 // Collect forms data if available (using URLs for preview speed)
@@ -233,25 +237,25 @@ export async function POST(
                     appearance: string;
                     clothing: string;
                     colors: string;
-                    referenceImages: Array<{ data: string; type: string }>;
+                    referenceImages: Array<{ data: string; type: string; label: string }>;
                 }> = [];
 
                 if (c.forms && c.forms.length > 0) {
                     for (const form of c.forms) {
                         const f = form as any;
                         const formImages: any[] = [];
-                        if (f.faceSheetImageUrl) formImages.push({ data: f.faceSheetImageUrl, type: 'sheet', label: `${c.name} - ${form.name} - sheet` });
+                        if (f.faceSheetImageUrl) formImages.push({ data: f.faceSheetImageUrl, type: 'sheet', label: `${c.name} - ${form.name} - face` });
                         if (f.threeViewImageUrl) formImages.push({ data: f.threeViewImageUrl, type: 'three_view', label: `${c.name} - ${form.name} - three_view` });
-
-                        // If form has no images, fallback to character-level images
-                        const finalFormImages = formImages.length > 0 ? formImages : charImages;
+                        if (f.itemDesignImageUrl) formImages.push({ data: f.itemDesignImageUrl, type: 'item_design', label: `${c.name} - ${form.name} - items` });
+                        if (f.actionPoseImageUrl) formImages.push({ data: f.actionPoseImageUrl, type: 'action_pose', label: `${c.name} - ${form.name} - action` });
+                        if (f.outfitDesignImageUrl) formImages.push({ data: f.outfitDesignImageUrl, type: 'outfit_design', label: `${c.name} - ${form.name} - outfit` });
 
                         formsData.push({
                             name: form.name,
                             appearance: form.appearance,
                             clothing: form.clothing,
                             colors: form.colors,
-                            referenceImages: finalFormImages,
+                            referenceImages: formImages,
                         });
                     }
                 }
@@ -261,7 +265,13 @@ export async function POST(
                     referenceImages: charImages,
                     isMain: c.isMain,
                     forms: formsData.length > 0 ? formsData : undefined,
-                };
+                    defaultForm: df ? {
+                        appearance: df.appearance || c.appearance,
+                        clothing: df.clothing || c.clothing,
+                        colors: df.colors || c.colors,
+                        referenceImages: charImages,
+                    } : undefined
+                } as CharacterReferenceInput;
             });
 
             // 3. Identify Characters On Screen (Heuristic)

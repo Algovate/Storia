@@ -1213,6 +1213,7 @@ export interface CharacterReferenceInput {
     referenceImages: {
         data: string;
         type: string; // "portrait" | "sheet" | "other"
+        label?: string;
     }[];
     isMain: boolean;
     // Character forms data (optional, for form selection)
@@ -1225,12 +1226,17 @@ export interface CharacterReferenceInput {
         referenceImages: {
             data: string;
             type: string;
+            label?: string;
         }[];
     }>;
     defaultForm?: {
+        appearance: string;
+        clothing: string;
+        colors: string;
         referenceImages: {
             data: string;
             type: string;
+            label?: string;
         }[];
     };
 }
@@ -1556,8 +1562,14 @@ export function selectCharacterReferenceImages(
         const formName = characterForms?.[charRef.name];
         const selectedForm = selectCharacterForm(charRef, formName);
 
-        // Use form-specific data if available, otherwise use character-level data (defaultForm)
-        const referenceImages = selectedForm?.referenceImages || charRef.defaultForm?.referenceImages || [];
+        // --- Multi-Reference Hierarchy ---
+        // 1. Specific Form References (if form selected)
+        // 2. Default Form References (if form not found/selected)
+        // 3. Top-level Character References (Final fallback)
+        const referenceImages: Array<{ data: string; type: string; label?: string }> = (selectedForm?.referenceImages as any)
+            || (charRef.defaultForm?.referenceImages as any)
+            || charRef.referenceImages
+            || [];
 
         // Store character description for prompt building
         if (selectedForm) {
@@ -1566,16 +1578,26 @@ export function selectCharacterReferenceImages(
                 clothing: selectedForm.clothing,
                 colors: selectedForm.colors,
             };
+        } else if (charRef.defaultForm) {
+            characterDescriptions[charRef.name] = {
+                appearance: charRef.defaultForm.appearance,
+                clothing: charRef.defaultForm.clothing,
+                colors: charRef.defaultForm.colors,
+            };
         }
 
         // --- Multi-Reference Strategy for All 5 Types ---
 
         // 1. Body/Structure (Three-View)
+        // Priority: 'three_view' > 'sheet' (if it looks like a sheet/source)
         const bodyRef = referenceImages.find(img => img.type === "three_view")
-            || referenceImages.find(img => img.type === "sheet" && !img.type.includes("portrait"));
+            || referenceImages.find(img => img.type === "sheet" && (img.label?.includes("three_view") || img.label?.includes("sheet")));
 
         // 2. Face/Identity (Face Sheet)
-        const faceRef = referenceImages.find(img => img.type === "sheet"); // UI "Face Sheet"
+        // Priority: 'sheet' > 'portrait'
+        const faceRef = referenceImages.find(img => img.type === "sheet" && !img.label?.includes("three_view"))
+            || referenceImages.find(img => img.type === "portrait")
+            || referenceImages.find(img => img.type === "sheet"); // Fallback to any sheet
 
         // 3. Outfit Details (Clothing)
         const outfitRef = referenceImages.find(img => img.type === "outfit_design");
@@ -1589,8 +1611,8 @@ export function selectCharacterReferenceImages(
         const addedForThisChar = new Set<string>();
 
         // Helper to add image if unique
-        const addRef = (img: { data: string; type: string } | undefined, role: string) => {
-            if (img && !addedForThisChar.has(img.data)) {
+        const addRef = (img: { data: string; type: string; label?: string } | undefined, role: string) => {
+            if (img && img.data && !addedForThisChar.has(img.data)) {
                 images.push({
                     data: img.data,
                     mimeType: "image/png",
@@ -1602,24 +1624,24 @@ export function selectCharacterReferenceImages(
             return false;
         };
 
-        // Add in specific order for IP-Adapter importance?
+        // Add in specific order for IP-Adapter importance
         // Body is crucial for structure
-        if (bodyRef) addRef(bodyRef, "source");
+        addRef(bodyRef, "source");
 
         // Face is crucial for identity
-        if (faceRef) addRef(faceRef, "face");
+        addRef(faceRef, "face");
 
         // Add auxiliary refs
-        if (outfitRef) addRef(outfitRef, "outfit");
-        if (actionRef) addRef(actionRef, "pose");
-        if (itemRef) addRef(itemRef, "prop");
+        addRef(outfitRef, "outfit");
+        addRef(actionRef, "pose");
+        addRef(itemRef, "prop");
 
         // Fallback: If absolutely nothing found, try ANY image
         if (addedForThisChar.size === 0 && referenceImages.length > 0) {
             images.push({
                 data: referenceImages[0].data,
                 mimeType: "image/png",
-                label: `ref_char_${idx}`
+                label: `ref_char_${idx}_fallback`
             });
         }
     });
@@ -1630,19 +1652,32 @@ export function selectCharacterReferenceImages(
         // Build detailed usage instructions for the prompt
         visibleCharRefs.forEach((charRef, idx) => {
             const formName = characterForms?.[charRef.name];
+            const selectedForm = selectCharacterForm(charRef, formName);
             const formLabel = formName ? ` (${formName} form)` : "";
 
-            // Re-build refs for logging/prompt suffix
-            const formRefs = selectCharacterForm(charRef, characterForms?.[charRef.name])?.referenceImages || charRef.defaultForm?.referenceImages || [];
+            const referenceImages = selectedForm?.referenceImages
+                || charRef.defaultForm?.referenceImages
+                || charRef.referenceImages
+                || [];
 
             promptSuffix += `\n - Character ${idx + 1}: "${charRef.name}${formLabel}"`;
 
-            // Check what we actually sent to describe it
-            if (formRefs.find(i => i.type === "three_view")) promptSuffix += `\n   * Body Reference provided: Use for body proportions and costume silhouette.`;
-            if (formRefs.find(i => i.type === "sheet" || i.type === "portrait")) promptSuffix += `\n   * Face Reference provided: Use for facial features, eye shape/color, and hair details.`;
-            if (formRefs.find(i => i.type === "outfit_design")) promptSuffix += `\n   * Outfit Detail Reference provided: Use for specific clothing textures and design elements.`;
-            if (formRefs.find(i => i.type === "action_pose")) promptSuffix += `\n   * Pose Reference provided: Use as inspiration for the character's dynamic action/pose.`;
-            if (formRefs.find(i => i.type === "item_design")) promptSuffix += `\n   * Item Reference provided: Ensure the character is interacting with or carrying the prop shown.`;
+            // Check what we actually have available to describe it
+            if (referenceImages.find(i => i.type === "three_view")) {
+                promptSuffix += `\n   * Body Reference provided: Use for body proportions and costume silhouette.`;
+            }
+            if (referenceImages.find(i => i.type === "sheet" || i.type === "portrait")) {
+                promptSuffix += `\n   * Face Reference provided: Use for facial features, eye shape/color, and hair details.`;
+            }
+            if (referenceImages.find(i => i.type === "outfit_design")) {
+                promptSuffix += `\n   * Outfit Detail Reference provided: Use for specific clothing textures and design elements.`;
+            }
+            if (referenceImages.find(i => i.type === "action_pose")) {
+                promptSuffix += `\n   * Pose Reference provided: Use as inspiration for the character's dynamic action/pose.`;
+            }
+            if (referenceImages.find(i => i.type === "item_design")) {
+                promptSuffix += `\n   * Item Reference provided: Ensure the character is interacting with or carrying the prop shown.`;
+            }
         });
 
         promptSuffix += `\n\nIMPORTANT: Maintain strict visual consistency. Combine these references to create the final character.`;

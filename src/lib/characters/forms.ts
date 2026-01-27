@@ -226,14 +226,14 @@ export function selectCharacterReferenceImage(
  */
 export function buildFormData(
     form: CharacterForm,
-    formImages: Array<{ data: string; type: string }>,
-    fallbackImages: Array<{ data: string; type: string }>
+    formImages: Array<{ data: string; type: string; label?: string }>,
+    fallbackImages: Array<{ data: string; type: string; label?: string }>
 ): {
     name: string;
     appearance: string;
     clothing: string;
     colors: string;
-    referenceImages: Array<{ data: string; type: string }>;
+    referenceImages: Array<{ data: string; type: string; label?: string }>;
 } {
     return {
         name: form.name,
@@ -259,26 +259,26 @@ export async function buildAllFormsData(
     appearance: string;
     clothing: string;
     colors: string;
-    referenceImages: Array<{ data: string; type: string }>;
+    referenceImages: Array<{ data: string; type: string; label?: string }>;
 }>> {
     // Helper to load images from direct fields
-    const loadFormImages = async (form: CharacterWithForms["defaultForm"]): Promise<Array<{ data: string; type: string }>> => {
+    const loadFormImages = async (form: any): Promise<Array<{ data: string; type: string; label?: string }>> => {
         if (!form) return [];
 
-        const images: Array<{ data: string; type: string }> = [];
-        const imageFieldMap: { field: string | null | undefined; type: string }[] = [
-            { field: form.threeViewImageUrl, type: "three_view" },
-            { field: form.faceSheetImageUrl, type: "sheet" },
-            { field: form.itemDesignImageUrl, type: "item_design" },
-            { field: form.actionPoseImageUrl, type: "action_pose" },
-            { field: form.outfitDesignImageUrl, type: "outfit_design" },
+        const images: Array<{ data: string; type: string; label?: string }> = [];
+        const imageFieldMap: { field: string | null | undefined; type: string; label: string }[] = [
+            { field: form.threeViewImageUrl, type: "three_view", label: "three-view" },
+            { field: form.faceSheetImageUrl, type: "sheet", label: "face sheet" },
+            { field: form.itemDesignImageUrl, type: "item_design", label: "items" },
+            { field: form.actionPoseImageUrl, type: "action_pose", label: "action" },
+            { field: form.outfitDesignImageUrl, type: "outfit_design", label: "outfit" },
         ];
 
-        for (const { field: imageUrl, type } of imageFieldMap) {
+        for (const { field: imageUrl, type, label } of imageFieldMap) {
             if (imageUrl) {
                 const data = await loadImageAsBase64(imageUrl);
                 if (data) {
-                    images.push({ data, type });
+                    images.push({ data, type, label });
                 }
             }
         }
@@ -295,7 +295,7 @@ export async function buildAllFormsData(
         appearance: string;
         clothing: string;
         colors: string;
-        referenceImages: Array<{ data: string; type: string }>;
+        referenceImages: Array<{ data: string; type: string; label?: string }>;
     }> = [];
 
     if (character.forms && character.forms.length > 0) {
