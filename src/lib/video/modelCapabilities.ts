@@ -54,6 +54,24 @@ const MODEL_MAX_DURATIONS: Record<string, number> = {
     // Yunwu Sora 2
     'yunwu-sora-2': 12,
     'yunwu-sora-2-openai': 15,
+
+    // Apimart Sora 2
+    'apimart-sora-2': 15,
+
+    // Apimart Wan 2.6
+    'apimart-wan2.6': 15,
+
+    // Apimart Veo 3
+    'apimart-veo3': 8,
+
+    // Apimart Hailuo
+    'apimart-hailuo': 10,
+
+    // Apimart Seedance
+    'apimart-seedance': 12,
+
+    // Apimart Doubao
+    'apimart-doubao': 12,
 };
 
 /**
@@ -85,6 +103,26 @@ const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
     // Yunwu Sora 2
     'yunwu-sora-2': [4, 8, 12],
     'yunwu-sora-2-openai': [10, 15],
+
+    // Apimart Sora 2
+    'apimart-sora-2': [10, 15],
+
+    // Apimart Wan 2.6
+    'apimart-wan2.6': [5, 10, 15],
+
+    // Apimart Veo 3
+    'apimart-veo3': [8],
+
+    // Apimart Hailuo
+    'apimart-hailuo': [5, 10],
+
+    // Apimart Seedance
+    // Seedance supports range 4-12. We'll offer common values.
+    'apimart-seedance': [5, 8, 10],
+
+    // Apimart Doubao
+    // Seedance 1.0 supports 2-12s. Default 5.
+    'apimart-doubao': [5, 8, 10],
 };
 
 /**

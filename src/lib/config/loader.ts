@@ -140,6 +140,48 @@ export interface GptprotoSora2Config {
     default_duration: number;
 }
 
+export interface ApimartSora2Config {
+    api_url: string;
+    default_resolution: string;
+    default_duration: number;
+    default_aspect_ratio: string;
+}
+
+export interface ApimartWan26Config {
+    api_url: string;
+    default_resolution: string;
+    default_duration: number;
+    default_aspect_ratio: string;
+}
+
+export interface ApimartVeo3Config {
+    api_url: string;
+    default_resolution: string;
+    default_duration: number;
+    default_aspect_ratio: string;
+}
+
+export interface ApimartHailuoConfig {
+    api_url: string;
+    default_resolution: string;
+    default_duration: number;
+    default_aspect_ratio: string;
+}
+
+export interface ApimartSeedanceConfig {
+    api_url: string;
+    default_resolution: string;
+    default_duration: number;
+    default_aspect_ratio: string;
+}
+
+export interface ApimartDoubaoConfig {
+    api_url: string;
+    default_resolution: string;
+    default_duration: number;
+    default_aspect_ratio: string;
+}
+
 export interface AlibabaTextConfig {
     api_url: string;
     models: Record<string, string>;
@@ -172,6 +214,14 @@ export interface ProvidersConfig {
     };
     gptproto?: {
         sora2: GptprotoSora2Config;
+    };
+    apimart?: {
+        sora2: ApimartSora2Config;
+        'wan2.6': ApimartWan26Config;
+        veo3: ApimartVeo3Config;
+        hailuo: ApimartHailuoConfig;
+        seedance: ApimartSeedanceConfig;
+        doubao: ApimartDoubaoConfig;
     };
     alibaba?: {
         text: AlibabaTextConfig;

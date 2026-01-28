@@ -40,7 +40,13 @@ export type VideoModel =
     | 'yunwu-sora-2-openai'       // Yunwu Sora 2 OpenAI
     | 'wan2.6-i2v'                // 阿里云通义万相图像转视频
     | 'wan2.6-t2v'                 // 阿里云通义万相文本转视频
-    | 'veo-beta';                 // Google Veo (future)
+    | 'veo-beta'                  // Google Veo (future)
+    | 'apimart-sora-2'            // Apimart Sora 2
+    | 'apimart-wan2.6'            // Apimart Wan 2.6
+    | 'apimart-veo3'              // Apimart Veo 3
+    | 'apimart-hailuo'            // Apimart Hailuo
+    | 'apimart-seedance'          // Apimart Seedance
+    | 'apimart-doubao';           // Apimart Doubao Seedance 1.0 Pro
 
 // =============================================================================
 // Input Specifications
@@ -118,6 +124,8 @@ export interface VideoModelParameters extends BaseModelParameters {
     cameraMotion?: 'zoom_in' | 'zoom_out' | 'pan_left' | 'pan_right' | 'static' | 'shake';
     /** Aspect ratio for video output */
     aspectRatio?: '16:9' | '9:16' | '1:1' | '4:3' | '3:4';
+    /** Video resolution (e.g. 720p, 1080p) */
+    resolution?: string;
 }
 
 /**

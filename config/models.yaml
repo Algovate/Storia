@@ -511,6 +511,195 @@ video_models:
       - "9:16"
       - "1:1"
     default_aspect_ratio: "16:9"
+    supports_multi_shot_narrative: true
+
+  # Apimart Sora 2
+  apimart-sora-2:
+    name: "Apimart Sora 2"
+    provider: "apimart"
+    model_id: "sora-2"
+    model_family: "sora2"
+    description: "Apimart Sora 2视频生成模型，支持参考图像和角色一致性，支持4-15秒时长。"
+    supports_start_frame: false
+    supports_end_frame: false
+    supports_reference_image: true
+    supports_multi_shot_narrative: true
+    max_reference_images: 1
+    min_duration: 4
+    max_duration: 15
+    default_duration: 10
+    supported_durations:
+      - 5
+      - 10
+      - 15
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+    default_resolution: "720p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+      - "1:1"
+    default_aspect_ratio: "16:9"
+
+  # Apimart Wan 2.6
+  apimart-wan2.6:
+    name: "Apimart Wan 2.6"
+    provider: "apimart"
+    model_id: "wan2.6"
+    model_family: "wan2.6"
+    description: "Apimart Wan 2.6视频生成模型，支持高质量文生视频和图生视频，支持5/10/15秒时长。"
+    supports_start_frame: false
+    supports_end_frame: false
+    supports_reference_image: true
+    supports_multi_shot_narrative: true
+    max_reference_images: 1
+    min_duration: 5
+    max_duration: 15
+    default_duration: 5
+    supported_durations:
+      - 5
+      - 10
+      - 15
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+    default_resolution: "720p"
+    supports_audio: true
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+      - "1:1"
+      - "4:3"
+      - "3:4"
+    default_aspect_ratio: "16:9"
+
+  # Apimart Veo 3
+  apimart-veo3:
+    name: "Apimart Veo 3"
+    provider: "apimart"
+    model_id: "veo3"
+    model_family: "veo3"
+    description: "Apimart Veo 3视频生成模型，支持高质量文生视频和图生视频，固定8秒时长。"
+    supports_start_frame: false
+    supports_end_frame: false
+    supports_reference_image: true
+    supports_multi_shot_narrative: true
+    max_reference_images: 1
+    min_duration: 8
+    max_duration: 8
+    default_duration: 8
+    supported_durations:
+      - 8
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+      - "4k"
+    default_resolution: "720p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+    default_aspect_ratio: "16:9"
+
+  # Apimart MiniMax-Hailuo-02
+  apimart-hailuo:
+    name: "Apimart Hailuo-02"
+    provider: "apimart"
+    model_id: "MiniMax-Hailuo-02"
+    model_family: "hailuo"
+    description: "Apimart MiniMax-Hailuo-02视频生成模型，支持5秒/10秒生成，支持首尾帧控制。"
+    supports_start_frame: true
+    supports_end_frame: true
+    supports_reference_image: true
+    supports_multi_shot_narrative: true
+    max_reference_images: 2
+    min_duration: 5
+    max_duration: 10
+    default_duration: 5
+    supported_durations:
+      - 5
+      - 10
+    async_generation: true
+    resolutions:
+      - "512p"
+      - "768p"
+      - "1080p"
+    default_resolution: "768p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+    default_aspect_ratio: "16:9"
+
+  # Apimart Doubao Seedance 1.5 Pro
+  apimart-seedance:
+    name: "Doubao Seedance 1.5 Pro"
+    provider: "apimart"
+    model_id: "doubao-seedance-1-5-pro"
+    model_family: "seedance"
+    description: "豆包 Seedance 1.5 Pro视频生成模型，支持音频生成，多图参考，时长4-12秒。"
+    supports_start_frame: true
+    supports_end_frame: true
+    supports_reference_image: true
+    supports_multi_shot_narrative: true
+    max_reference_images: 4
+    min_duration: 4
+    max_duration: 12
+    default_duration: 5
+    supported_durations:
+      - 5
+    async_generation: true
+    resolutions:
+      - "480p"
+      - "720p"
+    default_resolution: "720p"
+    supports_audio: true
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+      - "1:1"
+      - "4:3"
+      - "3:4"
+      - "21:9"
+    default_aspect_ratio: "16:9"
+
+  # Apimart Doubao Seedance 1.0 Pro
+  apimart-doubao:
+    name: "Doubao Seedance 1.0 Pro"
+    provider: "apimart"
+    model_id: "doubao-seedance-1-0-pro-quality"
+    model_family: "doubao"
+    description: "豆包 Seedance 1.0 Pro视频生成模型，支持高质量生成，首尾帧控制，时长2-12秒。"
+    supports_start_frame: true
+    supports_end_frame: true
+    supports_reference_image: true
+    supports_multi_shot_narrative: true
+    max_reference_images: 1
+    min_duration: 2
+    max_duration: 12
+    default_duration: 5
+    supported_durations:
+      - 5
+    async_generation: true
+    resolutions:
+      - "480p"
+      - "720p"
+      - "1080p"
+    default_resolution: "1080p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+      - "1:1"
+      - "4:3"
+      - "3:4"
+      - "21:9"
+    default_aspect_ratio: "16:9"
 
 # ------------------------------------------------------------------------------
 # TTS 语音合成模型
