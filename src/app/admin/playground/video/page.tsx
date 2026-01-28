@@ -223,37 +223,68 @@ export default function VideoPlaygroundPage() {
     // - 'text' if supports_multi_shot_narrative && !supports_reference_image
     const supportsMultiShot = caps.supportsMultiShotNarrative === true;
 
+    // Logging state
+    const [logs, setLogs] = useState<{ time: string; message: string; type: 'info' | 'success' | 'error' | 'warning' }[]>([]);
+    const logsEndRef = useRef<HTMLDivElement>(null);
+
+    // Auto-scroll logs
+    useEffect(() => {
+        if (logsEndRef.current) {
+            logsEndRef.current.scrollIntoView({ behavior: 'smooth' });
+        }
+    }, [logs]);
+
+    const addLog = useCallback((message: string, type: 'info' | 'success' | 'error' | 'warning' = 'info') => {
+        const time = new Date().toLocaleTimeString();
+        setLogs(prev => [...prev, { time, message, type }]);
+    }, []);
+
     // Polling function
     const pollTaskStatus = useCallback(async (taskId: string) => {
         try {
+            addLog(`正在查询任务状态: ${taskId}...`, 'info');
             const res = await fetch(`/api/admin/playground/task/${taskId}`);
-            if (!res.ok) return;
+
+            if (!res.ok) {
+                addLog(`查询失败: Status ${res.status}`, 'error');
+                return;
+            }
+
             const data = await res.json();
 
             if (data.status === 'completed' && (data.videoUrl || data.assetUrl)) {
-                setVideoResult({ videoData: data.videoUrl || data.assetUrl, mimeType: 'video/mp4' });
+                addLog(`任务完成! 视频已生成。`, 'success');
+                setVideoResult({ videoData: data.videoUrl || data.assetUrl, mimeType: 'video/mp4', taskId });
                 setCurrentProgress(100);
                 if (pollingIntervalRef.current) {
                     clearInterval(pollingIntervalRef.current);
                     pollingIntervalRef.current = null;
                 }
             } else if (data.status === 'failed') {
-                setError(data.error || '生成失败');
+                const errorMsg = data.error || '生成失败';
+                addLog(`任务失败: ${errorMsg}`, 'error');
+                setError(errorMsg);
                 if (pollingIntervalRef.current) {
                     clearInterval(pollingIntervalRef.current);
                     pollingIntervalRef.current = null;
                 }
-            } else if (data.progress !== undefined) {
-                setCurrentProgress(data.progress);
+            } else {
+                const progress = data.progress !== undefined ? data.progress : 0;
+                addLog(`任务进行中: 状态=${data.status}, 进度=${progress}%`, 'info');
+                if (data.progress !== undefined) {
+                    setCurrentProgress(data.progress);
+                }
             }
         } catch (err) {
             console.error('Polling error:', err);
+            addLog(`查询出错: ${err instanceof Error ? err.message : String(err)}`, 'error');
         }
-    }, [setError]);
+    }, [setError, addLog]);
 
     // Start polling when taskId is available
     useEffect(() => {
         if (videoResult?.taskId && !videoResult.videoData) {
+            addLog(`开始轮询任务: ${videoResult.taskId}`, 'info');
             // Clear any existing interval before starting a new one
             if (pollingIntervalRef.current) {
                 clearInterval(pollingIntervalRef.current);
@@ -271,7 +302,7 @@ export default function VideoPlaygroundPage() {
             clearInterval(pollingIntervalRef.current);
             pollingIntervalRef.current = null;
         }
-    }, [videoResult?.taskId, videoResult?.videoData, pollTaskStatus]);
+    }, [videoResult?.taskId, videoResult?.videoData, pollTaskStatus, addLog]);
 
 
     // Reset settings when model changes
@@ -306,6 +337,8 @@ export default function VideoPlaygroundPage() {
         setError(null);
         setVideoResult(null);
         setCurrentProgress(0);
+        setLogs([]); // Clear logs on new generation
+        addLog(`准备开始生成: 模型=${selectedModel.name}`, 'info');
 
         try {
             const requestBody: Record<string, unknown> = {
@@ -341,8 +374,10 @@ export default function VideoPlaygroundPage() {
                 // Automatically enable multi-shot narrative mode if model supports it
                 // The prompt text and reference image (startFrame) will be used for all shots
                 requestBody.multiShotNarrative = true;
+                addLog('已启用多镜头叙事模式', 'info');
             }
 
+            addLog('发送生成请求...', 'info');
             const res = await fetch("/api/admin/playground/test", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -359,6 +394,7 @@ export default function VideoPlaygroundPage() {
             }
 
             if (data.type === "video" && data.data) {
+                addLog(`请求成功! TaskID=${data.data.taskId || 'Sync'}`, 'success');
                 setVideoResult(data.data);
 
                 // Add to history
@@ -375,10 +411,12 @@ export default function VideoPlaygroundPage() {
                 setGenerationHistory(prev => [newGeneration, ...prev]);
             } else {
                 console.log("Response:", data);
+                addLog('收到未知格式响应', 'warning');
             }
         } catch (error: unknown) {
             const errorMessage = error instanceof Error ? error.message : "发生错误";
             setError(errorMessage);
+            addLog(`请求发生错误: ${errorMessage}`, 'error');
         } finally {
             setIsGenerating(false);
         }
@@ -751,131 +789,107 @@ export default function VideoPlaygroundPage() {
             rightPanel={
                 <>
                     {videoResult ? (
-                        <div className="flex-1 flex flex-col items-center justify-center p-4 overflow-auto">
-                            {videoResult.videoData ? (
-                                <Card className="max-w-2xl w-full shadow-xl border-2">
-                                    <CardHeader className="pb-2">
-                                        <div className="flex items-center justify-between">
-                                            <CardTitle className="text-sm flex items-center gap-1.5">
-                                                <FileVideo className="h-4 w-4 text-primary" />
-                                                生成结果
-                                            </CardTitle>
-                                            <div className="flex items-center gap-1.5">
-                                                {(aiProviderRequest || aiProviderResponse) && (
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        className="gap-1.5 h-7 text-xs"
-                                                        onClick={() => setShowDebugSheet(true)}
-                                                    >
-                                                        <Code className="h-3 w-3" />
-                                                        调试
-                                                    </Button>
-                                                )}
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="gap-1.5 h-7 text-xs"
-                                                    onClick={() => {
-                                                        if (videoResult.taskId) {
-                                                            window.open(`/api/admin/playground/download/${videoResult.taskId}`, '_blank');
-                                                        } else {
-                                                            const link = document.createElement("a");
-                                                            if (videoResult.videoData?.startsWith('http')) {
-                                                                link.href = videoResult.videoData;
-                                                            } else {
-                                                                link.href = `data:${videoResult.mimeType || 'video/mp4'};base64,${videoResult.videoData}`;
-                                                            }
-                                                            link.download = `generated-video-${Date.now()}.${videoResult.mimeType?.split('/')[1] || 'mp4'}`;
-                                                            link.click();
-                                                        }
-                                                    }}
-                                                >
-                                                    <Download className="h-3 w-3" />
-                                                    下载
-                                                </Button>
+                        <div className="flex-1 flex flex-col p-4 overflow-auto">
+                            <div className="w-full max-w-4xl mx-auto space-y-4">
+                                {/* Compact Result Card */}
+                                <Card className="shadow-lg border bg-card/50">
+                                    <div className="p-3 border-b flex items-center justify-between bg-muted/20">
+                                        <div className="flex items-center gap-2">
+                                            <FileVideo className="h-4 w-4 text-primary" />
+                                            <span className="text-sm font-medium">生成结果</span>
+                                        </div>
+                                        <div className="flex items-center gap-1">
+                                            {(aiProviderRequest || aiProviderResponse) && (
                                                 <Button
                                                     variant="ghost"
-                                                    size="sm"
-                                                    className="h-7 w-7 p-0"
-                                                    onClick={() => setVideoResult(null)}
+                                                    size="icon"
+                                                    className="h-6 w-6"
+                                                    onClick={() => setShowDebugSheet(true)}
+                                                    title="查看调试信息"
                                                 >
-                                                    <RotateCcw className="h-3 w-3" />
+                                                    <Code className="h-3.5 w-3.5" />
                                                 </Button>
-                                            </div>
-                                        </div>
-                                    </CardHeader>
-                                    <CardContent className="p-0">
-                                        <div className="relative bg-black rounded-b-lg overflow-hidden">
-                                            {videoResult.videoData.startsWith('http') ? (
-                                                <video
-                                                    controls
-                                                    loop
-                                                    autoPlay
-                                                    className="max-w-full max-h-[60vh] w-full"
-                                                    src={videoResult.videoData}
-                                                />
-                                            ) : (
-                                                <video
-                                                    controls
-                                                    loop
-                                                    autoPlay
-                                                    className="max-w-full max-h-[60vh] w-full"
-                                                    src={`data:${videoResult.mimeType || 'video/mp4'};base64,${videoResult.videoData}`}
-                                                />
                                             )}
                                         </div>
-                                    </CardContent>
-                                </Card>
-                            ) : videoResult.taskId ? (
-                                <Card className="max-w-md w-full shadow-lg">
-                                    <CardHeader className="pb-2">
-                                        <CardTitle className="text-sm flex items-center gap-1.5">
-                                            <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                                            已加入队列
-                                        </CardTitle>
-                                    </CardHeader>
-                                    <CardContent className="space-y-3">
-                                        <div className="space-y-1.5">
-                                            <p className="text-xs text-muted-foreground">任务 ID：</p>
-                                            <code className="text-[10px] bg-muted px-2 py-1.5 rounded-md block break-all font-mono">
-                                                {videoResult.taskId}
-                                            </code>
-                                        </div>
-                                        {currentProgress > 0 && (
-                                            <div className="space-y-1.5">
-                                                <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                                                    <span>生成进度</span>
-                                                    <span>{currentProgress}%</span>
-                                                </div>
-                                                <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                                                    <div
-                                                        className="h-full bg-primary transition-all duration-300"
-                                                        style={{ width: `${currentProgress}%` }}
-                                                    />
+                                    </div>
+
+                                    <div className="p-3">
+                                        {videoResult.videoData ? (
+                                            <div className="relative aspect-video bg-black/5 rounded-md overflow-hidden border">
+                                                <video
+                                                    src={
+                                                        videoResult.videoData.startsWith('http')
+                                                            ? videoResult.videoData
+                                                            : `data:${videoResult.mimeType || 'video/mp4'};base64,${videoResult.videoData}`
+                                                    }
+                                                    controls
+                                                    autoPlay
+                                                    loop
+                                                    className="w-full h-full object-contain"
+                                                />
+                                            </div>
+                                        ) : (
+                                            <div className="aspect-video bg-muted/20 rounded-md flex items-center justify-center border border-dashed">
+                                                <div className="text-center space-y-2">
+                                                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground mx-auto" />
+                                                    <p className="text-xs text-muted-foreground">视频处理中...</p>
                                                 </div>
                                             </div>
                                         )}
-                                        <p className="text-[10px] text-muted-foreground">
-                                            视频生成通常需要 2-5 分钟，请稍候...
-                                        </p>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            className="w-full h-7 text-xs"
-                                            onClick={() => {
-                                                setVideoResult(null);
-                                                if (pollingIntervalRef.current) {
-                                                    clearInterval(pollingIntervalRef.current);
-                                                    pollingIntervalRef.current = null;
-                                                }
-                                            }}
-                                        >
-                                            取消任务
-                                        </Button>
-                                    </CardContent>
+                                        <div className="mt-3 flex items-center justify-end gap-2">
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                className="h-7 text-xs"
+                                                onClick={() => {
+                                                    if (videoResult.taskId) {
+                                                        window.open(`/api/admin/playground/download/${videoResult.taskId}`, '_blank');
+                                                        addLog(`开始下载视频: ${videoResult.taskId}`, 'info');
+                                                    } else {
+                                                        const link = document.createElement("a");
+                                                        if (videoResult.videoData?.startsWith('http')) {
+                                                            link.href = videoResult.videoData;
+                                                        } else {
+                                                            link.href = `data:${videoResult.mimeType || 'video/mp4'};base64,${videoResult.videoData}`;
+                                                        }
+                                                        link.download = `generated-video-${Date.now()}.${videoResult.mimeType?.split('/')[1] || 'mp4'}`;
+                                                        link.click();
+                                                        addLog('开始下载 (Direct)', 'info');
+                                                    }
+                                                }}
+                                            >
+                                                <Download className="h-3.5 w-3.5 mr-1.5" />
+                                                下载视频
+                                            </Button>
+                                        </div>
+                                    </div>
                                 </Card>
-                            ) : null}
+
+                                {/* Compact Logs Console */}
+                                {logs.length > 0 && (
+                                    <div className="bg-muted/30 rounded-lg overflow-hidden border">
+                                        <div className="bg-muted/50 px-3 py-1.5 flex items-center justify-between text-[10px] font-medium text-muted-foreground border-b">
+                                            <span>运行日志</span>
+                                            <Button variant="ghost" size="sm" className="h-4 w-4 p-0 hover:bg-muted" onClick={() => setLogs([])}>
+                                                <X className="h-3 w-3" />
+                                            </Button>
+                                        </div>
+                                        <div className="p-2 space-y-0.5 h-64 overflow-y-auto text-[10px] font-mono bg-card/50">
+                                            {logs.map((log, i) => (
+                                                <div key={i} className={`flex gap-2 ${log.type === 'error' ? 'text-red-500' :
+                                                    log.type === 'success' ? 'text-green-500' :
+                                                        log.type === 'warning' ? 'text-amber-500' :
+                                                            'text-muted-foreground'
+                                                    }`}>
+                                                    <span className="opacity-50 shrink-0">[{log.time}]</span>
+                                                    <span className="break-all">{log.message}</span>
+                                                </div>
+                                            ))}
+                                            <div ref={logsEndRef} />
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     ) : (
                         <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-4">
@@ -892,6 +906,33 @@ export default function VideoPlaygroundPage() {
                                 <p className="text-[10px] mt-3 px-3 py-1.5 rounded-md bg-indigo-500/10 text-indigo-600 border border-indigo-500/20">
                                     💡 此模型支持多镜头叙事功能
                                 </p>
+                            )}
+
+                            {/* Logs Console for Empty State */}
+                            {logs.length > 0 && (
+                                <div className="mt-8 w-full max-w-2xl mx-auto text-left">
+                                    <div className="bg-muted/30 rounded-lg overflow-hidden border">
+                                        <div className="bg-muted/50 px-3 py-1.5 flex items-center justify-between text-[10px] font-medium text-muted-foreground border-b">
+                                            <span>运行日志</span>
+                                            <Button variant="ghost" size="sm" className="h-4 w-4 p-0 hover:bg-muted" onClick={() => setLogs([])}>
+                                                <X className="h-3 w-3" />
+                                            </Button>
+                                        </div>
+                                        <div className="p-2 space-y-0.5 max-h-80 overflow-y-auto text-[10px] font-mono bg-card/50">
+                                            {logs.map((log, i) => (
+                                                <div key={i} className={`flex gap-2 ${log.type === 'error' ? 'text-red-500' :
+                                                    log.type === 'success' ? 'text-green-500' :
+                                                        log.type === 'warning' ? 'text-amber-500' :
+                                                            'text-muted-foreground'
+                                                    }`}>
+                                                    <span className="opacity-50 shrink-0">[{log.time}]</span>
+                                                    <span className="break-all">{log.message}</span>
+                                                </div>
+                                            ))}
+                                            <div ref={logsEndRef} />
+                                        </div>
+                                    </div>
+                                </div>
                             )}
                         </div>
                     )}

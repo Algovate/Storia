@@ -89,11 +89,27 @@ export default function ImagePlaygroundPage() {
     const [referenceImages, setReferenceImages] = useState<(string | null)[]>([null]);
     const [imageResult, setImageResult] = useState<{ imageData: string; mimeType: string } | null>(null);
 
+    // Logging state
+    const [logs, setLogs] = useState<{ time: string; message: string; type: 'info' | 'success' | 'error' | 'warning' }[]>([]);
+    const logsEndRef = useRef<HTMLDivElement>(null);
+
+    // Auto-scroll logs
+    useEffect(() => {
+        if (logsEndRef.current) {
+            logsEndRef.current.scrollIntoView({ behavior: 'smooth' });
+        }
+    }, [logs]);
+
+    const addLog = (message: string, type: 'info' | 'success' | 'error' | 'warning' = 'info') => {
+        const time = new Date().toLocaleTimeString();
+        setLogs(prev => [...prev, { time, message, type }]);
+    };
+
     // Get capabilities from selected model
     const caps = (selectedModel?.detailedCapabilities as ImageCapabilityProps) || {};
     const maxRefs = caps.maxReferenceImages || 5;
     const supportedAspectRatios = caps.supportedAspectRatios?.length ? caps.supportedAspectRatios : ["1:1", "16:9", "9:16", "4:3", "3:4"];
-    
+
     // Resolution presets
     const resolutionPresets = [
         { value: "1K", label: "1K (1024x1024)" },
@@ -153,6 +169,8 @@ export default function ImagePlaygroundPage() {
         setIsGenerating(true);
         setError(null);
         setImageResult(null);
+        setLogs([]); // Clear logs on new generation
+        addLog(`开始生成图像...`, 'info');
 
         try {
             // Collect valid reference images
@@ -194,10 +212,12 @@ export default function ImagePlaygroundPage() {
 
             if (data.type === "image" && data.data) {
                 setImageResult(data.data);
+                addLog('图像生成成功', 'success');
             }
         } catch (error: unknown) {
             const errorMessage = error instanceof Error ? error.message : "发生错误";
             setError(errorMessage);
+            addLog(`生成失败: ${errorMessage}`, 'error');
         } finally {
             setIsGenerating(false);
         }
@@ -280,7 +300,7 @@ export default function ImagePlaygroundPage() {
                                             <div className="min-w-0">
                                                 <div className="text-muted-foreground truncate">参考图</div>
                                                 <div className="font-medium truncate">
-                                                    {caps.maxReferenceImages !== null && caps.maxReferenceImages !== undefined 
+                                                    {caps.maxReferenceImages !== null && caps.maxReferenceImages !== undefined
                                                         ? `最多${caps.maxReferenceImages}个`
                                                         : '支持'}
                                                 </div>
@@ -422,49 +442,79 @@ export default function ImagePlaygroundPage() {
             rightPanel={
                 <>
                     {imageResult ? (
-                        <div className="flex-1 flex flex-col items-center justify-center p-4 overflow-auto">
-                            <Card className="max-w-2xl w-full shadow-xl border-2">
-                                <CardHeader className="pb-2">
-                                    <div className="flex items-center justify-between">
-                                        <CardTitle className="text-sm flex items-center gap-1.5">
+                        <div className="flex-1 flex flex-col p-4 overflow-auto">
+                            <div className="w-full max-w-4xl mx-auto space-y-4">
+                                <Card className="shadow-lg border bg-card/50">
+                                    <div className="p-3 border-b flex items-center justify-between bg-muted/20">
+                                        <div className="flex items-center gap-2">
                                             <ImageIcon className="h-4 w-4 text-primary" />
-                                            生成结果
-                                        </CardTitle>
-                                        <div className="flex items-center gap-1.5">
+                                            <span className="text-sm font-medium">生成结果</span>
+                                        </div>
+                                        <div className="flex items-center gap-1">
                                             {(aiProviderRequest || aiProviderResponse) && (
                                                 <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="gap-1.5 h-7 text-xs"
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="h-6 w-6"
                                                     onClick={() => setShowDebugSheet(true)}
+                                                    title="查看调试信息"
                                                 >
-                                                    <Code className="h-3 w-3" />
-                                                    调试
+                                                    <Code className="h-3.5 w-3.5" />
                                                 </Button>
                                             )}
+                                        </div>
+                                    </div>
+                                    <div className="p-3">
+                                        <div className="relative bg-black/5 rounded-md overflow-hidden border">
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img
+                                                src={`data:${imageResult.mimeType};base64,${imageResult.imageData}`}
+                                                alt="生成结果"
+                                                className="max-h-[70vh] w-auto object-contain mx-auto"
+                                            />
+                                        </div>
+                                        <div className="mt-3 flex items-center justify-end gap-2">
                                             <Button
-                                                onClick={downloadImage}
+                                                onClick={() => {
+                                                    downloadImage();
+                                                    addLog('开始下载图片', 'info');
+                                                }}
                                                 variant="outline"
                                                 size="sm"
-                                                className="gap-1.5 h-7 text-xs"
+                                                className="h-7 text-xs"
                                             >
-                                                <Download className="h-3 w-3" />
-                                                下载
+                                                <Download className="h-3.5 w-3.5 mr-1.5" />
+                                                下载图片
                                             </Button>
                                         </div>
                                     </div>
-                                </CardHeader>
-                                <CardContent className="p-0">
-                                    <div className="relative bg-black rounded-b-lg overflow-hidden">
-                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img
-                                            src={`data:${imageResult.mimeType};base64,${imageResult.imageData}`}
-                                            alt="生成结果"
-                                            className="max-w-full max-h-[60vh] w-full object-contain mx-auto"
-                                        />
+                                </Card>
+
+                                {/* Compact Logs Console */}
+                                {logs.length > 0 && (
+                                    <div className="bg-muted/30 rounded-lg overflow-hidden border">
+                                        <div className="bg-muted/50 px-3 py-1.5 flex items-center justify-between text-[10px] font-medium text-muted-foreground border-b">
+                                            <span>运行日志</span>
+                                            <Button variant="ghost" size="sm" className="h-4 w-4 p-0 hover:bg-muted" onClick={() => setLogs([])}>
+                                                <X className="h-3 w-3" />
+                                            </Button>
+                                        </div>
+                                        <div className="p-2 space-y-0.5 h-64 overflow-y-auto text-[10px] font-mono bg-card/50">
+                                            {logs.map((log, i) => (
+                                                <div key={i} className={`flex gap-2 ${log.type === 'error' ? 'text-red-500' :
+                                                    log.type === 'success' ? 'text-green-500' :
+                                                        log.type === 'warning' ? 'text-amber-500' :
+                                                            'text-muted-foreground'
+                                                    }`}>
+                                                    <span className="opacity-50 shrink-0">[{log.time}]</span>
+                                                    <span className="break-all">{log.message}</span>
+                                                </div>
+                                            ))}
+                                            <div ref={logsEndRef} />
+                                        </div>
                                     </div>
-                                </CardContent>
-                            </Card>
+                                )}
+                            </div>
                         </div>
                     ) : (
                         <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-4">
@@ -476,6 +526,33 @@ export default function ImagePlaygroundPage() {
                                 <p className="text-xs mt-1.5 text-muted-foreground">
                                     使用 <span className="font-medium text-foreground">{selectedModel.name}</span> 进行图像生成
                                 </p>
+                            )}
+
+                            {/* Logs Console for Empty State */}
+                            {logs.length > 0 && (
+                                <div className="mt-8 w-full max-w-2xl mx-auto text-left">
+                                    <div className="bg-muted/30 rounded-lg overflow-hidden border">
+                                        <div className="bg-muted/50 px-3 py-1.5 flex items-center justify-between text-[10px] font-medium text-muted-foreground border-b">
+                                            <span>运行日志</span>
+                                            <Button variant="ghost" size="sm" className="h-4 w-4 p-0 hover:bg-muted" onClick={() => setLogs([])}>
+                                                <X className="h-3 w-3" />
+                                            </Button>
+                                        </div>
+                                        <div className="p-2 space-y-0.5 max-h-80 overflow-y-auto text-[10px] font-mono bg-card/50">
+                                            {logs.map((log, i) => (
+                                                <div key={i} className={`flex gap-2 ${log.type === 'error' ? 'text-red-500' :
+                                                    log.type === 'success' ? 'text-green-500' :
+                                                        log.type === 'warning' ? 'text-amber-500' :
+                                                            'text-muted-foreground'
+                                                    }`}>
+                                                    <span className="opacity-50 shrink-0">[{log.time}]</span>
+                                                    <span className="break-all">{log.message}</span>
+                                                </div>
+                                            ))}
+                                            <div ref={logsEndRef} />
+                                        </div>
+                                    </div>
+                                </div>
                             )}
                         </div>
                     )}

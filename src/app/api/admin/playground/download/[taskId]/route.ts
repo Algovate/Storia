@@ -4,7 +4,7 @@ import { YunwuClient } from "@/lib/video/adapters/yunwu/client";
 
 export async function GET(
     request: Request,
-    { params }: { params: Promise<{ taskId: string }> }
+    { params }: { params: Promise<any> }
 ) {
     try {
         const { taskId } = await params;
