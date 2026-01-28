@@ -22,7 +22,7 @@ export async function GET() {
 
         // 构建查询条件：已登录用户只看自己的，未登录或管理员看全部
         const whereClause = user && user.role !== "admin"
-            ? { userId: user.id }
+            ? { OR: [{ userId: user.id }, { userId: null }] }
             : {};
 
         const episodes = await prisma.episode.findMany({

@@ -6,6 +6,7 @@
 import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
+import { notFoundResponse } from "@/lib/api/utils";
 
 /**
  * 当前用户信息
@@ -88,11 +89,22 @@ export type ResourceType = "episode" | "series";
  * @param userId - 用户 ID
  * @returns 如果用户拥有资源或是管理员返回 true
  */
+
+
+/**
+ * 检查用户是否拥有指定资源
+ * 管理员可以访问所有资源
+ * 
+ * @param resourceType - 资源类型（"episode" 或 "series"）
+ * @param resourceId - 资源 ID
+ * @param userId - 用户 ID
+ * @returns 资源状态对象
+ */
 export async function checkResourceOwnership(
     resourceType: ResourceType,
     resourceId: string,
     userId: string
-): Promise<boolean> {
+): Promise<{ exists: boolean; authorized: boolean }> {
     try {
         let resource: { userId: string | null } | null = null;
 
@@ -109,14 +121,16 @@ export async function checkResourceOwnership(
         }
 
         if (!resource) {
-            return false; // Resource not found
+            return { exists: false, authorized: false };
         }
 
         // Allow access if resource has no owner (legacy data) or user owns it
-        return resource.userId === null || resource.userId === userId;
+        const authorized = resource.userId === null || resource.userId === userId;
+        return { exists: true, authorized };
     } catch (error) {
         console.error(`Error checking ${resourceType} ownership:`, error);
-        return false;
+        // Default to not authorized/not found on error to be safe
+        return { exists: false, authorized: false };
     }
 }
 
@@ -146,9 +160,13 @@ export async function requireOwnership(
     }
 
     // Check ownership
-    const hasOwnership = await checkResourceOwnership(resourceType, resourceId, user.id);
+    const { exists, authorized } = await checkResourceOwnership(resourceType, resourceId, user.id);
 
-    if (!hasOwnership) {
+    if (!exists) {
+        return notFoundResponse(resourceType === "episode" ? "Episode" : "Series");
+    }
+
+    if (!authorized) {
         return NextResponse.json(
             { error: "Forbidden - You do not have permission to access this resource" },
             { status: 403 }

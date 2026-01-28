@@ -24,7 +24,7 @@ export async function GET() {
 
         // 构建查询条件：已登录用户只看自己的，未登录或管理员看全部
         const whereClause = user && user.role !== "admin"
-            ? { userId: user.id }
+            ? { OR: [{ userId: user.id }, { userId: null }] }
             : {};
 
         const series = await prisma.series.findMany({
@@ -46,6 +46,8 @@ export async function GET() {
 export async function POST(request: NextRequest) {
     try {
         let user;
+        let validUserId: string | undefined = undefined;
+
         try {
             user = await getCurrentUser();
             // Verify user exists in DB to avoid FK violation (e.g. if DB was reset but session persists)
@@ -54,7 +56,9 @@ export async function POST(request: NextRequest) {
                     where: { id: user.id },
                     select: { id: true }
                 });
-                if (!dbUser) {
+                if (dbUser) {
+                    validUserId = dbUser.id;
+                } else {
                     console.warn(`User ${user.id} from session not found in DB. treating as anonymous.`);
                     user = undefined;
                 }
@@ -70,7 +74,7 @@ export async function POST(request: NextRequest) {
             data: {
                 name: data.name,
                 description: data.description,
-                userId: user?.id ?? undefined, // 关联当前用户
+                userId: validUserId, // Use verified user ID
                 stylePreset: data.stylePreset,
                 styleDetail: data.styleDetail,
                 globalNegativePrompt: data.globalNegativePrompt,

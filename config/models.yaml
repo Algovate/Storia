@@ -511,7 +511,7 @@ video_models:
       - "9:16"
       - "1:1"
     default_aspect_ratio: "16:9"
-    supports_multi_shot_narrative: true
+
 
   # Apimart Sora 2
   apimart-sora-2:
