@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Loader2, AlertTriangle, CheckCircle, RefreshCcw, AlertCircle } from "lucide-react";
-import { Button, useToast } from "@/components/ui";
+import { Loader2, AlertTriangle, CheckCircle, RefreshCcw, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Button, useToast, ScrollArea } from "@/components/ui";
+import { cn } from "@/lib/infra/utils";
 
 interface ConsistencyIssue {
     id: string;
@@ -51,9 +52,9 @@ export function ConsistencyPanel({ seriesId }: ConsistencyPanelProps) {
 
     const getIcon = (type: string) => {
         return type === "error" ? (
-            <AlertCircle className="h-5 w-5 text-destructive" />
+            <AlertCircle className="h-4 w-4 text-destructive" />
         ) : (
-            <AlertTriangle className="h-5 w-5 text-amber-500" />
+            <AlertTriangle className="h-4 w-4 text-amber-500" />
         );
     };
 
@@ -67,20 +68,20 @@ export function ConsistencyPanel({ seriesId }: ConsistencyPanelProps) {
     };
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-4">
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div>
                     <h3 className="text-lg font-semibold flex items-center gap-2">
-                        <CheckCircle className="h-5 w-5" />
+                        <CheckCircle2 className="h-5 w-5 text-primary" />
                         一致性检查
                     </h3>
                     <p className="text-sm text-muted-foreground">
                         自动检测潜在的剧情漏洞、时间线冲突和未完成项
                     </p>
                 </div>
-                <Button size="sm" variant="outline" onClick={fetchIssues} disabled={isLoading}>
-                    <RefreshCcw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
+                <Button size="sm" variant="outline" onClick={fetchIssues} disabled={isLoading} className="h-8 text-xs">
+                    <RefreshCcw className={cn("h-3.5 w-3.5 mr-2", isLoading && "animate-spin")} />
                     重新检查
                 </Button>
             </div>
@@ -89,57 +90,62 @@ export function ConsistencyPanel({ seriesId }: ConsistencyPanelProps) {
             {isLoading ? (
                 <div className="text-center py-12">
                     <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-3" />
-                    <p className="text-muted-foreground">正在分析故事数据...</p>
+                    <p className="text-muted-foreground text-sm">正在分析故事数据...</p>
                 </div>
             ) : issues.length === 0 ? (
-                <div className="text-center py-12 border-2 border-dashed rounded-xl bg-green-50/50 dark:bg-green-950/10 border-green-200 dark:border-green-900">
-                    <CheckCircle className="h-12 w-12 text-green-500 mx-auto mb-3" />
-                    <h4 className="text-lg font-medium text-green-700 dark:text-green-300">完美！未发现一致性问题</h4>
-                    <p className="text-muted-foreground mt-1">您的系列设定看起来非常连贯。</p>
+                <div className="text-center py-8 rounded-xl border border-dashed bg-green-50/50 border-green-200">
+                    <CheckCircle className="h-10 w-10 text-green-500 mx-auto mb-2" />
+                    <h4 className="text-sm font-medium text-green-700">完美！未发现一致性问题</h4>
+                    <p className="text-xs text-muted-foreground mt-1">您的系列设定看起来非常连贯。</p>
                 </div>
             ) : (
                 <div className="space-y-4">
-                    {/* Summary Cards */}
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    {/* Compact Summary Cards */}
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                         {Object.entries(CATEGORY_LABELS).map(([key, label]) => {
                             const count = issues.filter(i => i.category === key).length;
                             return (
-                                <div key={key} className={`p-3 rounded-lg border ${count > 0 ? "bg-card" : "bg-muted/30 opacity-60"}`}>
+                                <div key={key} className={cn(
+                                    "px-3 py-2 rounded-lg border flex items-center justify-between",
+                                    count > 0 ? "bg-card border-border" : "bg-muted/20 opacity-60 border-transparent"
+                                )}>
                                     <div className="text-xs text-muted-foreground">{label}</div>
-                                    <div className="text-2xl font-bold mt-1">{count}</div>
+                                    <div className={cn("text-base font-bold", count > 0 ? "text-foreground" : "text-muted-foreground")}>{count}</div>
                                 </div>
                             );
                         })}
                     </div>
 
-                    <div className="space-y-3">
-                        {issues.map((issue) => (
-                            <div key={issue.id} className="p-4 rounded-xl border bg-card hover:border-primary/30 transition-colors">
-                                <div className="flex items-start gap-4">
-                                    <div className={`mt-0.5 p-2 rounded-lg bg-background border ${issue.type === "error" ? "border-destructive/30" : "border-amber-200 dark:border-amber-900"
-                                        }`}>
-                                        {getIcon(issue.type)}
-                                    </div>
-                                    <div className="flex-1">
-                                        <div className="flex items-center gap-2 mb-1">
-                                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${getCategoryColor(issue.category)}`}>
-                                                {CATEGORY_LABELS[issue.category as keyof typeof CATEGORY_LABELS]}
-                                            </span>
+                    <ScrollArea className="h-[400px] pr-4">
+                        <div className="space-y-2">
+                            {issues.map((issue) => (
+                                <div key={issue.id} className="p-3 rounded-lg border bg-card hover:border-primary/30 transition-colors group">
+                                    <div className="flex items-start gap-3">
+                                        <div className={cn(
+                                            "mt-0.5 p-1.5 rounded-md border flex-shrink-0",
+                                            issue.type === "error" ? "bg-red-50 border-red-100 dark:bg-red-900/10 dark:border-red-900/30" : "bg-amber-50 border-amber-100 dark:bg-amber-900/10 dark:border-amber-900/30"
+                                        )}>
+                                            {getIcon(issue.type)}
                                         </div>
-                                        <h4 className="font-medium text-sm text-foreground">{issue.title}</h4>
-                                        <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-                                            {issue.description}
-                                        </p>
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex items-center gap-2 mb-1">
+                                                <span className={cn("text-[10px] px-1.5 py-0 rounded-full font-medium", getCategoryColor(issue.category))}>
+                                                    {CATEGORY_LABELS[issue.category as keyof typeof CATEGORY_LABELS]}
+                                                </span>
+                                                <h4 className="font-medium text-xs text-foreground truncate">{issue.title}</h4>
+                                            </div>
+                                            <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2 group-hover:line-clamp-none transition-all">
+                                                {issue.description}
+                                            </p>
+                                        </div>
                                     </div>
-                                    {/* Action Button Placeholder 
-                                    <Button size="sm" variant="ghost">修复</Button>
-                                    */}
                                 </div>
-                            </div>
-                        ))}
-                    </div>
+                            ))}
+                        </div>
+                    </ScrollArea>
                 </div>
             )}
         </div>
     );
 }
+

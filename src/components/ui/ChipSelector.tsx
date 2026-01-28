@@ -1,5 +1,7 @@
 "use client";
 
+import { cn } from "@/lib/infra/utils";
+
 interface ChipSelectorOption {
     value: string;
     label: string;
@@ -13,6 +15,7 @@ interface ChipSelectorProps {
     allowNull?: boolean;
     note?: string;
     disabled?: boolean;
+    className?: string;
 }
 
 export function ChipSelector({
@@ -22,10 +25,11 @@ export function ChipSelector({
     onChange,
     allowNull,
     note,
-    disabled = false
+    disabled = false,
+    className
 }: ChipSelectorProps) {
     return (
-        <div className="space-y-2">
+        <div className={cn("space-y-2", className)}>
             <div className="flex items-center justify-between">
                 <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{label}</label>
                 {note && <span className="text-[10px] text-muted-foreground">{note}</span>}
@@ -36,10 +40,13 @@ export function ChipSelector({
                         key={option.value}
                         onClick={() => !disabled && onChange(option.value)}
                         disabled={disabled}
-                        className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all ${value === option.value
+                        className={cn(
+                            "px-2.5 py-1 rounded-full text-xs font-medium transition-all",
+                            value === option.value
                                 ? "bg-primary text-primary-foreground shadow-sm"
-                                : "bg-muted/50 hover:bg-muted text-foreground"
-                            } ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
+                                : "bg-muted/50 hover:bg-muted text-foreground",
+                            disabled && "opacity-50 cursor-not-allowed"
+                        )}
                     >
                         {option.label}
                     </button>
@@ -48,10 +55,13 @@ export function ChipSelector({
                     <button
                         onClick={() => !disabled && onChange(null)}
                         disabled={disabled}
-                        className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all ${value === null
+                        className={cn(
+                            "px-2.5 py-1 rounded-full text-xs font-medium transition-all",
+                            value === null
                                 ? "bg-primary text-primary-foreground shadow-sm"
-                                : "bg-muted/50 hover:bg-muted text-foreground"
-                            } ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
+                                : "bg-muted/50 hover:bg-muted text-foreground",
+                            disabled && "opacity-50 cursor-not-allowed"
+                        )}
                     >
                         默认
                     </button>

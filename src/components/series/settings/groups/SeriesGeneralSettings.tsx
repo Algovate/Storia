@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import type { SeriesFormState } from "@/types/series";
-import { Settings } from "lucide-react";
+import { Settings, AlignLeft } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
+import { Input, Textarea } from "@/components/ui";
 
 interface SeriesGeneralSettingsProps {
     formState: SeriesFormState;
@@ -34,65 +35,76 @@ export function SeriesGeneralSettings({ formState, updateField }: SeriesGeneralS
     const isDescriptionNearLimit = descriptionLength > MAX_DESCRIPTION_LENGTH * 0.8;
 
     return (
-        <div className="space-y-6">
-            <div>
-                <h3 className="text-lg font-semibold flex items-center gap-2">
-                    <Settings className="h-5 w-5" />
-                    常规设置
-                </h3>
-                <p className="text-sm text-muted-foreground">系列的基本信息管理</p>
+        <div className="space-y-4">
+            <div className="flex items-center gap-2 mb-2">
+                <Settings className="h-4 w-4 text-primary" />
+                <h3 className="text-sm font-semibold text-foreground">常规设置</h3>
             </div>
 
-            <div className="p-8 rounded-xl border bg-card shadow-sm space-y-6">
-                <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                        <label className="text-sm font-medium text-muted-foreground">
-                            系列名称 <span className="text-destructive">*</span>
-                        </label>
-                        <span className={cn(
-                            "text-xs",
-                            isNameNearLimit ? "text-amber-600" : "text-muted-foreground"
-                        )}>
-                            {nameLength}/{MAX_NAME_LENGTH}
-                        </span>
-                    </div>
-                    <div className="relative">
-                        <input
-                            type="text"
-                            value={formState.name}
-                            onChange={(e) => handleNameChange(e.target.value)}
-                            maxLength={MAX_NAME_LENGTH}
-                            className={cn(
-                                "w-full h-12 px-4 rounded-lg border bg-background text-lg font-medium",
-                                "focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all",
-                                nameError && "border-destructive focus:border-destructive focus:ring-destructive/20"
+            <div className="p-5 rounded-lg border bg-card/50 shadow-sm space-y-5">
+                <div className="grid gap-5 md:grid-cols-[1fr_1.5fr]">
+                    {/* Name Section */}
+                    <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                            <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                                <Settings className="h-3.5 w-3.5" />
+                                系列名称 <span className="text-destructive">*</span>
+                            </label>
+                            <span className={cn(
+                                "text-[10px]",
+                                isNameNearLimit ? "text-amber-600" : "text-muted-foreground/60"
+                            )}>
+                                {nameLength}/{MAX_NAME_LENGTH}
+                            </span>
+                        </div>
+                        <div className="relative">
+                            <Input
+                                value={formState.name}
+                                onChange={(e) => handleNameChange(e.target.value)}
+                                maxLength={MAX_NAME_LENGTH}
+                                className={cn(
+                                    "h-9 text-sm font-medium",
+                                    nameError && "border-destructive focus-visible:ring-destructive/20"
+                                )}
+                                placeholder="请输入系列名称"
+                            />
+                            {nameError && (
+                                <p className="mt-1 text-[10px] text-destructive flex items-center gap-1">
+                                    <span className="w-1 h-1 rounded-full bg-destructive" />
+                                    {nameError}
+                                </p>
                             )}
-                            placeholder="请输入系列名称"
+                        </div>
+                        <p className="text-[10px] text-muted-foreground">
+                            系列的唯一标识名称，将显示在列表和面包屑导航中。
+                        </p>
+                    </div>
+
+                    {/* Description Section */}
+                    <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                            <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                                <AlignLeft className="h-3.5 w-3.5" />
+                                系列描述
+                            </label>
+                            <span className={cn(
+                                "text-[10px]",
+                                isDescriptionNearLimit ? "text-amber-600" : "text-muted-foreground/60"
+                            )}>
+                                {descriptionLength}/{MAX_DESCRIPTION_LENGTH}
+                            </span>
+                        </div>
+                        <Textarea
+                            value={formState.description}
+                            onChange={(e) => updateField("description", e.target.value)}
+                            maxLength={MAX_DESCRIPTION_LENGTH}
+                            className="min-h-[120px] text-xs leading-relaxed resize-none focus-visible:ring-primary/20"
+                            placeholder="简要描述这个系列的世界观、故事背景、主要角色关系等..."
                         />
-                        {nameError && (
-                            <p className="mt-1 text-xs text-destructive">{nameError}</p>
-                        )}
                     </div>
-                </div>
-                <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                        <label className="text-sm font-medium text-muted-foreground">系列描述</label>
-                        <span className={cn(
-                            "text-xs",
-                            isDescriptionNearLimit ? "text-amber-600" : "text-muted-foreground"
-                        )}>
-                            {descriptionLength}/{MAX_DESCRIPTION_LENGTH}
-                        </span>
-                    </div>
-                    <textarea
-                        value={formState.description}
-                        onChange={(e) => updateField("description", e.target.value)}
-                        maxLength={MAX_DESCRIPTION_LENGTH}
-                        className="w-full min-h-[160px] p-4 rounded-lg border border-input bg-background/50 focus:bg-background text-base leading-relaxed focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y"
-                        placeholder="简要描述这个系列的世界观、故事背景..."
-                    />
                 </div>
             </div>
         </div>
     );
 }
+

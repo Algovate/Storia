@@ -1,23 +1,15 @@
-import { useState, useRef, useEffect } from "react";
-import { Laugh, Wand2, Image as ImageIcon, Upload, X, Loader2, Lock, Unlock, ShieldCheck, Palette } from "lucide-react";
-import Image from "next/image";
-import { ChipSelector, Separator, SwitchRow, Button, useToast, CompactSelect } from "@/components/ui";
+"use client";
+
+import { useState, useEffect } from "react";
+import { Laugh, Wand2, Lock, Unlock, Loader2, Palette, Settings2 } from "lucide-react";
+import { ChipSelector, Separator, SwitchRow, Button, useToast, CompactSelect, Input, Textarea } from "@/components/ui";
 import { StyleReferenceUploader, type StyleReferenceImage } from "@/components/shared/StyleReferenceUploader";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 import { SORA_STYLES } from "@/lib/video/soraStyles";
 import type { StyleLocks } from "@/types/style";
-import { parseStyleLocks } from "@/lib/style/styleLocks";
-
 import type { SeriesFormState } from "@/types/series";
-import {
-    VIDEO_MODELS,
-    TTS_MODELS,
-    IMAGE_GEN_MODELS,
-    IMAGE_RESOLUTIONS,
-    IMAGE_EDIT_MODELS
-} from "@/lib/config/constants";
-import { useActiveModels } from "@/hooks/useActiveModels";
 import type { Series } from "@/types/episode";
+import { cn } from "@/lib/infra/utils";
 
 interface SeriesStyleSettingsProps {
     formState: SeriesFormState;
@@ -27,12 +19,9 @@ interface SeriesStyleSettingsProps {
     onRefreshSeries?: () => Promise<void>;
 }
 
-
-
 export function SeriesStyleSettings({ formState, updateField, seriesId, series, onRefreshSeries }: SeriesStyleSettingsProps) {
     const toast = useToast();
-
-    const isVideoDisabled = formState.sandiaoMode;
+    const isVideoDisabled = formState.sandiaoMode; // sandiaoMode affects video options
 
     const [styleReferenceImages, setStyleReferenceImages] = useState<StyleReferenceImage[]>([]);
     const [isLoadingImages, setIsLoadingImages] = useState(true);
@@ -139,153 +128,162 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, series, 
     };
 
     const styleFields = [
-        { key: "colorPalette", label: "调色板 (Color Palette)" },
-        { key: "lightingStyle", label: "光照风格 (Lighting Style)" },
-        { key: "textureStyle", label: "纹理质感 (Texture Style)" },
-        { key: "cinematicStyle", label: "拍摄风格 (Cinematic Style)" },
-        { key: "toneGuideline", label: "色调指南 (Tone Guideline)" },
-        { key: "globalNegativePrompt", label: "全局负向提示词 (Negative Prompt)" },
-        { key: "styleDetail", label: "风格细节 (Style Detail)" },
-        { key: "stylePreset", label: "风格预设 (Style Preset)" },
+        { key: "colorPalette", label: "调色板" },
+        { key: "lightingStyle", label: "光照风格" },
+        { key: "textureStyle", label: "纹理质感" },
+        { key: "cinematicStyle", label: "拍摄风格" },
+        { key: "toneGuideline", label: "色调指南" },
+        { key: "globalNegativePrompt", label: "负向提示词" },
+        { key: "styleDetail", label: "风格细节" },
+        { key: "stylePreset", label: "风格预设" },
     ] as const;
 
     return (
-        <div className="space-y-6">
-            <div>
-                <h3 className="text-lg font-semibold">生产规范与风格 (Style & Production)</h3>
-                <p className="text-sm text-muted-foreground">定义系列的整体视觉基调、技术规格与模型策略</p>
+        <div className="space-y-4">
+            <div className="flex items-center gap-2 mb-2">
+                <Settings2 className="h-4 w-4 text-primary" />
+                <h3 className="text-sm font-semibold text-foreground">生产规范与风格</h3>
             </div>
 
+            <div className="p-5 rounded-lg border bg-card/50 shadow-sm space-y-5">
+                {/* Visual Style presets & Mode */}
+                <div className="grid gap-5 md:grid-cols-2">
+                    <div className="space-y-4">
+                        <ChipSelector
+                            label="默认表现类型"
+                            options={REPRESENTATION_TYPES.map(t => ({ value: t.value, label: t.label }))}
+                            value={formState.representationType}
+                            onChange={(v) => { updateField("representationType", v as RepresentationType); updateField("stylePreset", null); }}
+                            className="text-xs"
+                        />
 
+                        {formState.representationType && (
+                            <ChipSelector
+                                label="默认风格预设"
+                                options={STYLE_PRESET_CATALOG[formState.representationType].map(p => ({ value: p.id, label: p.label }))}
+                                value={formState.stylePreset}
+                                onChange={(v) => updateField("stylePreset", v)}
+                                allowNull
+                                className="text-xs"
+                            />
+                        )}
+                    </div>
 
-            <div className="p-6 rounded-xl border bg-card shadow-sm space-y-6">
-                <ChipSelector
-                    label="默认表现类型"
-                    options={REPRESENTATION_TYPES.map(t => ({ value: t.value, label: t.label }))}
-                    value={formState.representationType}
-                    onChange={(v) => { updateField("representationType", v as RepresentationType); updateField("stylePreset", null); }}
-                    note="系列下所有新项目的默认设置"
-                />
+                    <div className="space-y-4">
+                        <SwitchRow
+                            icon={Laugh}
+                            label="沙雕漫模式（长条 9–12 格）"
+                            description="开启后，默认按长条节奏生成分镜（仅漫画生效）"
+                            checked={formState.sandiaoMode}
+                            onCheckedChange={(checked) => updateField("sandiaoMode", checked)}
+                            size="sm"
+                        />
 
-                {/* Dynamic Style Presets based on Type */}
-                {formState.representationType && (
-                    <ChipSelector
-                        label="默认风格预设"
-                        options={STYLE_PRESET_CATALOG[formState.representationType].map(p => ({ value: p.id, label: p.label }))}
-                        value={formState.stylePreset}
-                        onChange={(v) => updateField("stylePreset", v)}
-                        allowNull
-                        note="选择该表现类型下的具体流派或使用参考图"
-                    />
-                )}
+                        <div className="grid grid-cols-2 gap-3">
+                            <CompactSelect
+                                label="拍摄风格"
+                                value={formState.cinematicStyle || ''}
+                                options={[
+                                    { value: '', label: '默认' },
+                                    { value: 'cinematic', label: '🎬 电影化' },
+                                    { value: 'documentary', label: '📹 纪录片' },
+                                    { value: 'music_video', label: '🎵 MV风格' },
+                                    { value: 'vlog', label: '📱 Vlog' },
+                                    { value: 'surveillance', label: '📷 监控' },
+                                ]}
+                                onChange={(v) => updateField("cinematicStyle", v || null)}
+                            />
 
-                <SwitchRow
-                    icon={Laugh}
-                    label="沙雕漫模式（长条 9–12 格）"
-                    description="开启后，默认按长条节奏生成分镜（仅漫画生效）"
-                    checked={formState.sandiaoMode}
-                    onCheckedChange={(checked) => updateField("sandiaoMode", checked)}
-                />
+                            <CompactSelect
+                                label="Sora 导演风格"
+                                value={formState.soraGenerationStyle || ''}
+                                options={[
+                                    { value: '', label: 'AI 自动选择' },
+                                    ...Object.entries(SORA_STYLES).map(([k, v]) => ({ value: k, label: v }))
+                                ]}
+                                onChange={(v) => updateField("soraGenerationStyle", v || null)}
+                            />
+                        </div>
+                    </div>
+                </div>
 
                 <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                        <Wand2 className="h-4 w-4 text-primary" />
-                        <label className="text-sm font-medium">风格细节 (Prompt Detail)</label>
+                    <div className="flex items-center gap-2 mb-1">
+                        <Wand2 className="h-3.5 w-3.5 text-primary" />
+                        <label className="text-xs font-medium">风格细节 (Style Detail)</label>
                     </div>
-                    <textarea
+                    <Textarea
                         placeholder="例如：noir lighting, gritty texture, cinematic composition..."
                         value={formState.styleDetail}
                         onChange={(e) => updateField("styleDetail", e.target.value)}
-                        className="w-full min-h-[100px] p-4 rounded-lg border border-input bg-background/50 focus:bg-background text-sm leading-relaxed focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y"
+                        className="min-h-[60px] text-xs leading-relaxed"
                     />
                 </div>
 
-                <ChipSelector
-                    label="拍摄风格 (Cinematic Style)"
-                    options={[
-                        { value: '', label: '默认' },
-                        { value: 'cinematic', label: '🎬 电影化' },
-                        { value: 'documentary', label: '📹 纪录片' },
-                        { value: 'music_video', label: '🎵 MV风格' },
-                        { value: 'vlog', label: '📱 Vlog' },
-                        { value: 'surveillance', label: '📷 监控' },
-                    ]}
-                    value={formState.cinematicStyle || ''}
-                    onChange={(v) => updateField("cinematicStyle", v || null)}
-                    allowNull
-                    note="全局摄影语言，影响所有镜头的拍摄风格"
-                />
+                <Separator className="bg-border/50" />
 
-                <ChipSelector
-                    label="Sora 导演风格 (Sora Director Style)"
-                    options={Object.entries(SORA_STYLES).map(([k, v]) => ({ value: k, label: v }))}
-                    value={formState.soraGenerationStyle || null}
-                    onChange={(v) => updateField("soraGenerationStyle", v || null)}
-                    allowNull
-                    note="强制指定 Sora 生成视频时的导演风格，覆盖 AI 自动选择"
-                />
-
-                <Separator />
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div className="space-y-3">
-                        <label className="text-sm font-medium text-muted-foreground">调色板 (Color Palette)</label>
-                        <input
-                            type="text"
+                {/* Technical Style Params - 3 col grid */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="space-y-2">
+                        <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                            <Palette className="h-3 w-3" />
+                            调色板
+                        </label>
+                        <Input
                             placeholder="#FF6B6B, #FFC09F..."
                             value={formState.colorPalette}
                             onChange={(e) => updateField("colorPalette", e.target.value)}
-                            className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                            className="h-8 text-xs"
                         />
                     </div>
-                    <div className="space-y-3">
-                        <label className="text-sm font-medium text-muted-foreground">光照风格 (Lighting)</label>
-                        <input
-                            type="text"
+                    <div className="space-y-2">
+                        <label className="text-xs font-medium text-muted-foreground">光照风格</label>
+                        <Input
                             placeholder="soft warm lighting..."
                             value={formState.lightingStyle}
                             onChange={(e) => updateField("lightingStyle", e.target.value)}
-                            className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                            className="h-8 text-xs"
                         />
                     </div>
-                    <div className="space-y-3">
-                        <label className="text-sm font-medium text-muted-foreground">纹理质感 (Texture)</label>
-                        <input
-                            type="text"
+                    <div className="space-y-2">
+                        <label className="text-xs font-medium text-muted-foreground">纹理质感</label>
+                        <Input
                             placeholder="grainy film texture..."
                             value={formState.textureStyle}
                             onChange={(e) => updateField("textureStyle", e.target.value)}
-                            className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                            className="h-8 text-xs"
                         />
                     </div>
                 </div>
 
-                <div className="space-y-3 pt-2">
-                    <label className="text-sm font-medium text-muted-foreground">全局负向提示词 (Negative Prompt)</label>
-                    <textarea
-                        placeholder="text, watermark, blurry..."
-                        value={formState.globalNegativePrompt}
-                        onChange={(e) => updateField("globalNegativePrompt", e.target.value)}
-                        className="w-full min-h-[100px] p-4 rounded-lg border border-input bg-background text-sm leading-relaxed resize-y focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                    />
-                </div>
-                <div className="space-y-3 pt-2">
-                    <label className="text-sm font-medium text-muted-foreground">文案语气指南 (Tone Guideline)</label>
-                    <textarea
-                        placeholder="描述系列的整体语气风格，如：温暖治愈、紧张刺激、幽默轻松..."
-                        value={formState.toneGuideline}
-                        onChange={(e) => updateField("toneGuideline", e.target.value)}
-                        className="w-full min-h-[100px] p-4 rounded-lg border border-input bg-background text-sm leading-relaxed text-slate-700 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all resize-y"
-                    />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <label className="text-xs font-medium text-muted-foreground">全局负向提示词</label>
+                        <Textarea
+                            placeholder="text, watermark, blurry..."
+                            value={formState.globalNegativePrompt}
+                            onChange={(e) => updateField("globalNegativePrompt", e.target.value)}
+                            className="min-h-[80px] text-xs leading-relaxed resize-none"
+                        />
+                    </div>
+                    <div className="space-y-2">
+                        <label className="text-xs font-medium text-muted-foreground">文案语气指南</label>
+                        <Textarea
+                            placeholder="描述系列的整体语气风格..."
+                            value={formState.toneGuideline}
+                            onChange={(e) => updateField("toneGuideline", e.target.value)}
+                            className="min-h-[80px] text-xs leading-relaxed resize-none"
+                        />
+                    </div>
                 </div>
             </div>
 
-            {/* Style Reference Images Section - Only show when use_reference preset is selected */}
+            {/* Style Reference Images Section */}
             {isUsingReferencePreset && (
-                <div>
-                    <div className="mb-4">
-                        <h3 className="text-lg font-semibold">风格参考图</h3>
-                        <p className="text-sm text-muted-foreground">上传参考图用于统一角色、场景、物品的生成风格（画风、线条、着色方式等）</p>
+                <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                        <h3 className="text-sm font-semibold">风格参考图</h3>
+                        <p className="text-[10px] text-muted-foreground">上传参考图用于统一生成风格</p>
                     </div>
 
                     <StyleReferenceUploader
@@ -297,8 +295,6 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, series, 
                                 toast.error("请选择图片文件");
                                 return;
                             }
-
-                            // Check file size (50MB limit)
                             const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
                             if (file.size > MAX_FILE_SIZE) {
                                 toast.error("文件大小超过限制（最大 50 兆）");
@@ -324,12 +320,10 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, series, 
                                 setStyleReferenceImages(result.images || []);
                                 toast.success("风格参考图上传成功");
 
-                                // Auto-clear conflicting stylePreset
                                 if (result.images && result.images.length > 0 && formState.stylePreset && formState.stylePreset !== "use_reference") {
                                     updateField("stylePreset", null);
-                                    toast.info("已自动清除风格预设（与参考图互斥）");
+                                    toast.info("已自动清除风格预设");
                                 }
-
                                 onRefreshSeries?.();
                             } catch (err) {
                                 toast.error("上传失败");
@@ -358,34 +352,36 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, series, 
             )}
 
             {/* Style Locks Configuration Section */}
-            <div>
-                <div className="mb-4">
-                    <h3 className="text-lg font-semibold">风格锁定配置</h3>
-                    <p className="text-sm text-muted-foreground">锁定特定风格字段，强制所有剧集使用统一的系列风格</p>
+            <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                    <Lock className="h-4 w-4 text-primary" />
+                    <h3 className="text-sm font-semibold text-foreground">风格锁定配置</h3>
                 </div>
 
-                <div className="p-6 rounded-xl border bg-card shadow-sm space-y-6">
+                <div className="p-4 rounded-lg border bg-card/50 shadow-sm space-y-4">
                     {isLoadingLocks ? (
                         <div className="flex items-center justify-center py-8">
                             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                         </div>
                     ) : (
                         <>
-                            <div className="space-y-4">
-                                <div className="flex items-center gap-2 mb-3">
-                                    <Lock className="h-4 w-4 text-primary" />
-                                    <label className="text-sm font-medium">锁定字段</label>
+                            <div className="space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <label className="text-xs font-medium text-muted-foreground">锁定字段</label>
+                                    <p className="text-[10px] text-muted-foreground">
+                                        锁定的字段无需手动应用，将强制从系列配置继承
+                                    </p>
                                 </div>
-                                <p className="text-xs text-muted-foreground mb-3">
-                                    选择要锁定的风格字段。锁定的字段将强制所有剧集使用系列级别的值，剧集无法覆盖。
-                                </p>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                                     {styleFields.map((field) => {
                                         const isLocked = styleLocks.lockedFields?.includes(field.key) ?? false;
                                         return (
                                             <label
                                                 key={field.key}
-                                                className="flex items-center gap-2 p-3 rounded-lg border border-input bg-background/50 hover:bg-background cursor-pointer transition-colors"
+                                                className={cn(
+                                                    "flex items-center gap-2 p-2 rounded border cursor-pointer transition-all",
+                                                    isLocked ? "bg-primary/5 border-primary/30" : "bg-background border-input hover:bg-accent/50"
+                                                )}
                                             >
                                                 <input
                                                     type="checkbox"
@@ -399,68 +395,65 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, series, 
                                                             lockedFields: newLockedFields,
                                                         });
                                                     }}
-                                                    className="rounded border-input"
+                                                    className="sr-only"
                                                 />
-                                                <span className="text-sm">{field.label}</span>
-                                                {isLocked && <Lock className="h-3.5 w-3.5 text-primary ml-auto" />}
+                                                <span className={cn("text-[10px] font-medium", isLocked && "text-primary")}>{field.label}</span>
+                                                {isLocked && <Lock className="h-3 w-3 text-primary ml-auto" />}
                                             </label>
                                         );
                                     })}
                                 </div>
                             </div>
 
-                            <Separator />
+                            <Separator className="bg-border/50" />
 
-                            <SwitchRow
-                                icon={styleLocks.allowEpisodeOverride ? Unlock : Lock}
-                                label="允许剧集覆盖未锁定字段"
-                                description="关闭后，所有风格字段都将使用系列值，剧集无法覆盖任何字段"
-                                checked={styleLocks.allowEpisodeOverride !== false}
-                                onCheckedChange={(checked) => {
-                                    handleStyleLocksUpdate({
-                                        ...styleLocks,
-                                        allowEpisodeOverride: checked,
-                                    });
-                                }}
-                            />
+                            <div className="grid md:grid-cols-2 gap-4">
+                                <SwitchRow
+                                    icon={styleLocks.allowEpisodeOverride ? Unlock : Lock}
+                                    label="允许剧集覆盖未锁定字段"
+                                    description="关闭后，即使字段未锁定，剧集也不可修改"
+                                    checked={styleLocks.allowEpisodeOverride !== false}
+                                    onCheckedChange={(checked) => {
+                                        handleStyleLocksUpdate({
+                                            ...styleLocks,
+                                            allowEpisodeOverride: checked,
+                                        });
+                                    }}
+                                    size="sm"
+                                />
 
-                            <SwitchRow
-                                icon={styleLocks.forceSyncToEpisodes ? Lock : Unlock}
-                                label="强制同步到所有剧集"
-                                description="开启后，当系列风格更新时，会自动同步到所有剧集（仅同步锁定的字段）"
-                                checked={styleLocks.forceSyncToEpisodes ?? false}
-                                onCheckedChange={(checked) => {
-                                    handleStyleLocksUpdate({
-                                        ...styleLocks,
-                                        forceSyncToEpisodes: checked,
-                                    });
-                                }}
-                            />
+                                <SwitchRow
+                                    icon={styleLocks.forceSyncToEpisodes ? Lock : Unlock}
+                                    label="强制同步到所有剧集"
+                                    description="开启后，系列风格更新将自动同步至所有剧集"
+                                    checked={styleLocks.forceSyncToEpisodes ?? false}
+                                    onCheckedChange={(checked) => {
+                                        handleStyleLocksUpdate({
+                                            ...styleLocks,
+                                            forceSyncToEpisodes: checked,
+                                        });
+                                    }}
+                                    size="sm"
+                                />
+                            </div>
 
-                            <Separator />
-
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm font-medium">批量同步</p>
-                                    <p className="text-xs text-muted-foreground">
-                                        立即将系列风格同步到所有剧集
-                                    </p>
-                                </div>
+                            <div className="flex items-center justify-end pt-2">
                                 <Button
                                     onClick={handleSyncToAllEpisodes}
                                     disabled={isSavingLocks}
                                     variant="outline"
-                                    className="flex items-center gap-2"
+                                    size="sm"
+                                    className="h-8 text-xs"
                                 >
                                     {isSavingLocks ? (
                                         <>
-                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                            <Loader2 className="h-3 w-3 animate-spin mr-2" />
                                             同步中...
                                         </>
                                     ) : (
                                         <>
-                                            <Lock className="h-4 w-4" />
-                                            同步到所有剧集
+                                            <Lock className="h-3 w-3 mr-2" />
+                                            立即同步到所有剧集
                                         </>
                                     )}
                                 </Button>
@@ -472,3 +465,4 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, series, 
         </div>
     );
 }
+
