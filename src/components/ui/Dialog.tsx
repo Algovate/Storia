@@ -45,7 +45,7 @@ export function Dialog({ open, onOpenChange, children, className }: DialogProps)
 
             {/* Dialog Container */}
             <div className={cn(
-                "relative bg-background rounded-lg shadow-xl border border-border w-full mx-auto animate-in fade-in zoom-in-95 duration-200",
+                "relative bg-background rounded-lg shadow-xl border border-border w-full mx-auto animate-in fade-in zoom-in-95 duration-200 overflow-hidden",
                 className || "max-w-md"
             )}>
                 {children}
@@ -61,7 +61,7 @@ interface DialogContentProps {
 }
 
 export function DialogContent({ children, className }: DialogContentProps) {
-    return <div className={cn("p-6", className)}>{children}</div>;
+    return <div className={cn("p-6 overflow-hidden", className)}>{children}</div>;
 }
 
 interface DialogHeaderProps {

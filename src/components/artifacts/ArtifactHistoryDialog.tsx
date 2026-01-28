@@ -61,12 +61,12 @@ export function ArtifactHistoryDialog({
     const showTabs = hasImages && hasVideos;
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
+        <Dialog open={open} onOpenChange={onOpenChange} className="w-[90vw] max-w-7xl">
+            <DialogContent className="max-h-[90vh] overflow-hidden flex flex-col p-0">
+                <DialogHeader className="shrink-0 px-6 pt-6">
                     <DialogTitle>{title || "历史记录"}</DialogTitle>
                 </DialogHeader>
-                <div className="mt-4">
+                <div className="mt-4 overflow-auto flex-1 min-h-0 px-6 pb-6">
                     {showTabs ? (
                         <Tabs value={currentTab} onValueChange={(value) => setCurrentTab(value as "images" | "videos")}>
                             <TabsList className="mb-4">

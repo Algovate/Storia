@@ -4,19 +4,19 @@ import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import {
     Grid3x3,
-    List,
+    List as ListIcon,
     Columns,
     Clock,
     Heart,
-    HeartOff,
-    CheckCircle2,
     Trash2,
-    RotateCcw,
     Loader2,
-    Star,
+    Check,
+    CheckCircle2,
+    Star
 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
-import { Button, Badge, Card, CardContent } from "@/components/ui";
+import { Button, Badge, Card, CardContent, Separator } from "@/components/ui";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui";
 import type { ImageArtifactType } from "@prisma/client";
 
 export type ResourceType = "character" | "location" | "item" | "panel" | "scene" | "episode" | "series";
@@ -62,7 +62,7 @@ export function ImageArtifactHistoryViewer({
     const [isLoading, setIsLoading] = useState(true);
     const [viewMode, setViewMode] = useState<ViewMode>(defaultViewMode);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-    const [filterFavorite, setFilterFavorite] = useState<boolean | null>(null);
+    const [filterFavorite, setFilterFavorite] = useState<boolean>(false);
     const [batchId, setBatchId] = useState<string | null>(null);
     const [actioningId, setActioningId] = useState<string | null>(null);
 
@@ -71,7 +71,7 @@ export function ImageArtifactHistoryViewer({
         try {
             const params = new URLSearchParams({
                 ...(artifactType && { artifactType }),
-                ...(filterFavorite !== null && { favorite: String(filterFavorite) }),
+                ...(filterFavorite && { favorite: "true" }),
                 ...(batchId && { batchId }),
             });
 
@@ -99,6 +99,8 @@ export function ImageArtifactHistoryViewer({
         if (newSelected.has(artifact.id)) {
             newSelected.delete(artifact.id);
         } else {
+            // Adjust selection behavior based on view mode if needed
+            // For Compare mode, we might want to limit selection count, but keeping it flexible for now
             newSelected.add(artifact.id);
         }
         setSelectedIds(newSelected);
@@ -171,137 +173,129 @@ export function ImageArtifactHistoryViewer({
         }
     };
 
-    // Group by batch if showBatchView is enabled
-    const groupedByBatch = showBatchView && batchId === null
-        ? artifacts.reduce((acc, artifact) => {
-              const key = artifact.batchId || "single";
-              if (!acc[key]) acc[key] = [];
-              acc[key].push(artifact);
-              return acc;
-          }, {} as Record<string, ImageArtifact[]>)
-        : null;
-
     if (isLoading) {
         return (
-            <div className="flex items-center justify-center p-8">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <div className="flex items-center justify-center p-8 min-h-[400px]">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
         );
     }
 
-    if (artifacts.length === 0) {
+    if (artifacts.length === 0 && !filterFavorite) {
         return (
-            <div className="text-center p-8 text-muted-foreground">
+            <div className="flex flex-col items-center justify-center p-8 min-h-[400px] text-muted-foreground gap-2">
+                <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-2">
+                    <Grid3x3 className="h-6 w-6 opacity-50" />
+                </div>
                 <p>暂无历史记录</p>
             </div>
         );
     }
 
     return (
-        <div className="space-y-4">
-            {/* Toolbar */}
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2">
-                    <Button
-                        variant={viewMode === "grid" ? "default" : "ghost"}
-                        size="sm"
-                        onClick={() => setViewMode("grid")}
-                    >
-                        <Grid3x3 className="h-4 w-4 mr-1" />
-                        网格
-                    </Button>
-                    <Button
-                        variant={viewMode === "list" ? "default" : "ghost"}
-                        size="sm"
-                        onClick={() => setViewMode("list")}
-                    >
-                        <List className="h-4 w-4 mr-1" />
-                        列表
-                    </Button>
-                    <Button
-                        variant={viewMode === "compare" ? "default" : "ghost"}
-                        size="sm"
-                        onClick={() => setViewMode("compare")}
-                        disabled={selectedIds.size < 2 || selectedIds.size > 4}
-                    >
-                        <Columns className="h-4 w-4 mr-1" />
-                        对比 ({selectedIds.size})
-                    </Button>
-                    <Button
-                        variant={viewMode === "timeline" ? "default" : "ghost"}
-                        size="sm"
-                        onClick={() => setViewMode("timeline")}
-                    >
-                        <Clock className="h-4 w-4 mr-1" />
-                        时间线
-                    </Button>
-                </div>
+        <div className="w-full min-w-0 space-y-4">
+            {/* Header / Toolbar */}
+            <div className="flex items-center justify-between flex-wrap gap-2">
+                <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as ViewMode)}>
+                    <TabsList>
+                        <TabsTrigger value="grid" className="gap-2">
+                            <Grid3x3 className="h-4 w-4" />
+                            网格
+                        </TabsTrigger>
+                        <TabsTrigger value="list" className="gap-2">
+                            <ListIcon className="h-4 w-4" />
+                            列表
+                        </TabsTrigger>
+                        <TabsTrigger value="compare" className="gap-2" disabled={selectedIds.size < 2}>
+                            <Columns className="h-4 w-4" />
+                            对比 ({selectedIds.size})
+                        </TabsTrigger>
+                        <TabsTrigger value="timeline" className="gap-2">
+                            <Clock className="h-4 w-4" />
+                            时间线
+                        </TabsTrigger>
+                    </TabsList>
+                </Tabs>
 
-                <div className="flex items-center gap-2">
-                    <Button
-                        variant={filterFavorite === true ? "default" : "ghost"}
-                        size="sm"
-                        onClick={() => setFilterFavorite(filterFavorite === true ? null : true)}
-                    >
-                        <Star className="h-4 w-4 mr-1" />
-                        收藏
-                    </Button>
-                </div>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setFilterFavorite(!filterFavorite)}
+                    className={cn(
+                        "gap-2 transition-colors",
+                        filterFavorite ? "text-yellow-500 hover:text-yellow-600 hover:bg-yellow-50" : "text-muted-foreground"
+                    )}
+                >
+                    <Heart className={cn("h-4 w-4", filterFavorite && "fill-current")} />
+                    收藏
+                </Button>
             </div>
 
-            {/* Content */}
-            {viewMode === "grid" && (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                    {artifacts.map((artifact) => (
-                        <ArtifactCard
-                            key={artifact.id}
-                            artifact={artifact}
-                            isSelected={selectedIds.has(artifact.id)}
-                            onToggleSelect={() => handleToggleSelect(artifact)}
-                            onSetActive={() => handleSetActive(artifact)}
-                            onToggleFavorite={() => handleToggleFavorite(artifact)}
-                            onDelete={() => handleDelete(artifact)}
-                            onRestore={() => handleRestore(artifact)}
-                            actioningId={actioningId}
-                        />
-                    ))}
-                </div>
-            )}
+            {/* Content Area */}
+            <div className="w-full min-w-0">
+                {artifacts.length === 0 && filterFavorite ? (
+                    <div className="flex flex-col items-center justify-center p-12 text-muted-foreground">
+                        <p>没有找到收藏的记录</p>
+                        <Button variant="link" onClick={() => setFilterFavorite(false)}>显示所有</Button>
+                    </div>
+                ) : (
+                    <>
+                        {viewMode === "grid" && (
+                            <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                                {artifacts.map((artifact) => (
+                                    <ArtifactCard
+                                        key={artifact.id}
+                                        artifact={artifact}
+                                        isSelected={selectedIds.has(artifact.id)}
+                                        onToggleSelect={() => handleToggleSelect(artifact)}
+                                        onSetActive={() => handleSetActive(artifact)}
+                                        onToggleFavorite={() => handleToggleFavorite(artifact)}
+                                        onDelete={() => handleDelete(artifact)}
+                                        actioningId={actioningId}
+                                    />
+                                ))}
+                            </div>
+                        )}
 
-            {viewMode === "list" && (
-                <div className="space-y-2">
-                    {artifacts.map((artifact) => (
-                        <ArtifactListItem
-                            key={artifact.id}
-                            artifact={artifact}
-                            isSelected={selectedIds.has(artifact.id)}
-                            onToggleSelect={() => handleToggleSelect(artifact)}
-                            onSetActive={() => handleSetActive(artifact)}
-                            onToggleFavorite={() => handleToggleFavorite(artifact)}
-                            onDelete={() => handleDelete(artifact)}
-                            onRestore={() => handleRestore(artifact)}
-                            actioningId={actioningId}
-                        />
-                    ))}
-                </div>
-            )}
+                        {viewMode === "list" && (
+                            <div className="space-y-3">
+                                {artifacts.map((artifact) => (
+                                    <ArtifactListItem
+                                        key={artifact.id}
+                                        artifact={artifact}
+                                        isSelected={selectedIds.has(artifact.id)}
+                                        onToggleSelect={() => handleToggleSelect(artifact)}
+                                        onSetActive={() => handleSetActive(artifact)}
+                                        onToggleFavorite={() => handleToggleFavorite(artifact)}
+                                        onDelete={() => handleDelete(artifact)}
+                                        actioningId={actioningId}
+                                    />
+                                ))}
+                            </div>
+                        )}
 
-            {viewMode === "compare" && selectedIds.size >= 2 && (
-                <CompareView
-                    artifacts={artifacts.filter((a) => selectedIds.has(a.id))}
-                    onSetActive={handleSetActive}
-                    actioningId={actioningId}
-                />
-            )}
+                        {viewMode === "compare" && selectedIds.size >= 2 && (
+                            <CompareView
+                                artifacts={artifacts.filter((a) => selectedIds.has(a.id))}
+                                onSetActive={handleSetActive}
+                                actioningId={actioningId}
+                            />
+                        )}
 
-            {viewMode === "timeline" && (
-                <TimelineView artifacts={artifacts} />
-            )}
+                        {viewMode === "timeline" && (
+                            <TimelineView artifacts={artifacts} />
+                        )}
+                    </>
+                )}
+            </div>
         </div>
     );
 }
 
-// Artifact Card Component
+// ----------------------------------------------------------------------
+// Sub-components
+// ----------------------------------------------------------------------
+
 function ArtifactCard({
     artifact,
     isSelected,
@@ -309,7 +303,6 @@ function ArtifactCard({
     onSetActive,
     onToggleFavorite,
     onDelete,
-    onRestore,
     actioningId,
 }: {
     artifact: ImageArtifact;
@@ -318,115 +311,105 @@ function ArtifactCard({
     onSetActive: () => void;
     onToggleFavorite: () => void;
     onDelete: () => void;
-    onRestore: () => void;
     actioningId: string | null;
 }) {
     const imageUrl = artifact.thumbnailUrl || artifact.imageUrl;
+    const isProcessing = actioningId === artifact.id;
 
     return (
-        <Card
+        <div
             className={cn(
-                "relative cursor-pointer transition-all",
-                isSelected && "ring-2 ring-primary",
-                artifact.isActive && "border-primary"
+                "group relative flex flex-col rounded-xl overflow-hidden border bg-card transition-all duration-200 hover:shadow-md h-full min-w-0",
+                isSelected && "ring-2 ring-primary ring-offset-2",
+                artifact.isActive && "ring-1 ring-primary border-primary"
             )}
             onClick={onToggleSelect}
         >
-            <CardContent className="p-0">
-                <div className="relative aspect-square">
-                    <Image
-                        src={imageUrl}
-                        alt={`Artifact ${artifact.id}`}
-                        fill
-                        className="object-cover rounded-t-lg"
-                        sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                    />
-                    {artifact.isActive && (
-                        <div className="absolute top-2 left-2">
-                            <Badge variant="default" className="text-xs">
-                                <CheckCircle2 className="h-3 w-3 mr-1" />
-                                活动
-                            </Badge>
+            {/* Image Area */}
+            <div className="relative aspect-video w-full bg-muted/20 overflow-hidden shrink-0">
+                <Image
+                    src={imageUrl}
+                    alt={`Generated ${artifact.id}`}
+                    fill
+                    className="object-cover transition-transform duration-300 group-hover:scale-105"
+                    sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                />
+
+                {isSelected && (
+                    <div className="absolute inset-0 bg-primary/10 flex items-center justify-center">
+                        <div className="bg-primary text-primary-foreground rounded-full p-1">
+                            <Check className="h-4 w-4" />
                         </div>
-                    )}
-                    {artifact.isFavorite && (
-                        <div className="absolute top-2 right-2">
-                            <Badge variant="secondary" className="text-xs">
-                                <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                            </Badge>
-                        </div>
-                    )}
+                    </div>
+                )}
+            </div>
+
+            {/* Content Area */}
+            <div className="p-2.5 flex flex-col gap-2.5 flex-1 justify-between">
+                {/* Metadata Row */}
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>{new Date(artifact.createdAt).toLocaleDateString()}</span>
+                    <Badge variant="secondary" className="font-mono text-[10px] h-5 px-1.5 tracking-wider">
+                        #{artifact.generationIndex || "?"}
+                    </Badge>
                 </div>
-                <div className="p-2 space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">
-                            {new Date(artifact.createdAt).toLocaleDateString()}
-                        </span>
-                        {artifact.batchId && (
-                            <Badge variant="outline" className="text-xs">
-                                #{artifact.generationIndex || "?"}
-                            </Badge>
+
+                {/* Actions Row */}
+                <div className="flex items-center gap-2 pt-1">
+                    <Button
+                        variant={artifact.isActive ? "secondary" : "secondary"}
+                        size="sm"
+                        className={cn(
+                            "flex-1 h-8 text-xs font-medium shadow-none",
+                            artifact.isActive && "bg-secondary/80 hover:bg-secondary cursor-default"
                         )}
-                    </div>
-                    <div className="flex gap-1">
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 text-xs flex-1"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onSetActive();
-                            }}
-                            disabled={artifact.isActive || actioningId === artifact.id}
-                        >
-                            {actioningId === artifact.id ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                                "使用"
-                            )}
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 w-6 p-0"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onToggleFavorite();
-                            }}
-                            disabled={actioningId === artifact.id}
-                        >
-                            {actioningId === artifact.id ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : artifact.isFavorite ? (
-                                <Heart className="h-3 w-3 fill-red-500 text-red-500" />
-                            ) : (
-                                <HeartOff className="h-3 w-3" />
-                            )}
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 w-6 p-0 text-destructive"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onDelete();
-                            }}
-                            disabled={actioningId === artifact.id}
-                        >
-                            {actioningId === artifact.id ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                                <Trash2 className="h-3 w-3" />
-                            )}
-                        </Button>
-                    </div>
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            if (!artifact.isActive) onSetActive();
+                        }}
+                        disabled={isProcessing}
+                    >
+                        {isProcessing ? (
+                            <Loader2 className="h-3 w-3 animate-spin mr-2" />
+                        ) : null}
+                        {artifact.isActive ? "当前使用" : "使用"}
+                    </Button>
+
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 shrink-0 hover:bg-red-50 hover:text-red-500"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleFavorite();
+                        }}
+                        disabled={isProcessing}
+                    >
+                        <Heart className={cn("h-4 w-4 transition-colors", artifact.isFavorite ? "fill-red-500 text-red-500" : "text-muted-foreground")} />
+                    </Button>
+
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 shrink-0 hover:bg-red-50 hover:text-red-600"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onDelete();
+                        }}
+                        disabled={isProcessing || artifact.isActive}
+                    >
+                        {isProcessing && actioningId === artifact.id ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                            <Trash2 className="h-4 w-4 text-muted-foreground/70" />
+                        )}
+                    </Button>
                 </div>
-            </CardContent>
-        </Card>
+            </div>
+        </div>
     );
 }
 
-// Artifact List Item Component
 function ArtifactListItem({
     artifact,
     isSelected,
@@ -434,7 +417,6 @@ function ArtifactListItem({
     onSetActive,
     onToggleFavorite,
     onDelete,
-    onRestore,
     actioningId,
 }: {
     artifact: ImageArtifact;
@@ -443,125 +425,90 @@ function ArtifactListItem({
     onSetActive: () => void;
     onToggleFavorite: () => void;
     onDelete: () => void;
-    onRestore: () => void;
     actioningId: string | null;
 }) {
     const imageUrl = artifact.thumbnailUrl || artifact.imageUrl;
+    const isProcessing = actioningId === artifact.id;
 
     return (
         <Card
             className={cn(
-                "cursor-pointer transition-all",
-                isSelected && "ring-2 ring-primary",
-                artifact.isActive && "border-primary"
+                "group cursor-pointer transition-all hover:shadow-sm",
+                isSelected && "ring-2 ring-primary ring-offset-1",
+                artifact.isActive && "border-primary bg-primary/5"
             )}
             onClick={onToggleSelect}
         >
-            <CardContent className="p-3">
-                <div className="flex gap-3">
-                    <div className="relative w-20 h-20 rounded overflow-hidden border shrink-0">
-                        <Image
-                            src={imageUrl}
-                            alt={`Artifact ${artifact.id}`}
-                            fill
-                            className="object-cover"
-                            sizes="80px"
-                        />
-                    </div>
-                    <div className="flex-1 min-w-0 space-y-1">
-                        <div className="flex items-center gap-2">
-                            {artifact.isActive && (
-                                <Badge variant="default" className="text-xs">
-                                    <CheckCircle2 className="h-3 w-3 mr-1" />
-                                    活动
-                                </Badge>
-                            )}
-                            {artifact.isFavorite && (
-                                <Badge variant="secondary" className="text-xs">
-                                    <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                                </Badge>
-                            )}
-                            {artifact.batchId && (
-                                <Badge variant="outline" className="text-xs">
-                                    批次 #{artifact.generationIndex || "?"}
-                                </Badge>
-                            )}
-                            <span className="text-xs text-muted-foreground ml-auto">
-                                {new Date(artifact.createdAt).toLocaleString()}
-                            </span>
-                        </div>
-                        {artifact.prompt && (
-                            <p className="text-xs text-muted-foreground line-clamp-2">
-                                {artifact.prompt}
-                            </p>
-                        )}
-                        {artifact.model && (
-                            <p className="text-xs text-muted-foreground">
-                                模型: {artifact.model}
-                            </p>
+            <CardContent className="p-3 flex items-center gap-4">
+                <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-md border bg-muted">
+                    <Image
+                        src={imageUrl}
+                        alt={`Generated ${artifact.id}`}
+                        fill
+                        className="object-cover"
+                        sizes="96px"
+                    />
+                </div>
+
+                <div className="flex-1 min-w-0 grid gap-1">
+                    <div className="flex items-center gap-2">
+                        <span className="font-medium text-sm truncate">
+                            {artifact.prompt || "无提示词"}
+                        </span>
+                        {artifact.isActive && (
+                            <Badge variant="default" className="text-[10px] h-5">当前使用</Badge>
                         )}
                     </div>
-                    <div className="flex flex-col gap-1 shrink-0">
-                        <Button
-                            variant={artifact.isActive ? "default" : "outline"}
-                            size="sm"
-                            className="h-7 text-xs"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onSetActive();
-                            }}
-                            disabled={artifact.isActive || actioningId === artifact.id}
-                        >
-                            {actioningId === artifact.id ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : artifact.isActive ? (
-                                "已使用"
-                            ) : (
-                                "使用"
-                            )}
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-7 w-7 p-0"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onToggleFavorite();
-                            }}
-                            disabled={actioningId === artifact.id}
-                        >
-                            {actioningId === artifact.id ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : artifact.isFavorite ? (
-                                <Heart className="h-3 w-3 fill-red-500 text-red-500" />
-                            ) : (
-                                <HeartOff className="h-3 w-3" />
-                            )}
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-7 w-7 p-0 text-destructive"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onDelete();
-                            }}
-                            disabled={actioningId === artifact.id}
-                        >
-                            {actioningId === artifact.id ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                                <Trash2 className="h-3 w-3" />
-                            )}
-                        </Button>
+                    <div className="flex items-center text-xs text-muted-foreground gap-3">
+                        <span>{new Date(artifact.createdAt).toLocaleString()}</span>
+                        <span>#{artifact.generationIndex || "?"}</span>
+                        <span>{artifact.model}</span>
                     </div>
+                </div>
+
+                <div className="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleFavorite();
+                        }}
+                    >
+                        <Heart className={cn("h-4 w-4", artifact.isFavorite ? "fill-red-500 text-red-500" : "")} />
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onDelete();
+                        }}
+                        disabled={artifact.isActive}
+                    >
+                        <Trash2 className="h-4 w-4" />
+                    </Button>
+                    <Separator orientation="vertical" className="h-4 mx-1" />
+                    <Button
+                        size="sm"
+                        variant={artifact.isActive ? "secondary" : "default"}
+                        className="h-8 text-xs"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            if (!artifact.isActive) onSetActive();
+                        }}
+                        disabled={isProcessing || artifact.isActive}
+                    >
+                        {isProcessing ? <Loader2 className="h-3 w-3 animate-spin" /> : "使用"}
+                    </Button>
                 </div>
             </CardContent>
         </Card>
     );
 }
 
-// Compare View Component
 function CompareView({
     artifacts,
     onSetActive,
@@ -572,107 +519,82 @@ function CompareView({
     actioningId: string | null;
 }) {
     return (
-        <div className={cn("grid gap-4", artifacts.length === 2 ? "grid-cols-2" : "grid-cols-4")}>
+        <div className={cn("grid gap-6", artifacts.length === 2 ? "grid-cols-2" : "grid-cols-4")}>
             {artifacts.map((artifact) => {
+                // Reuse styled ArtifactCard for consistency even in Compare view, 
+                // but we might want stripped down version. 
+                // For now, let's use a simplified logical card to maximize image space for comparison.
                 const imageUrl = artifact.thumbnailUrl || artifact.imageUrl;
+                const isProcessing = actioningId === artifact.id;
+
                 return (
-                    <Card key={artifact.id} className={artifact.isActive ? "border-primary" : ""}>
-                        <CardContent className="p-0">
-                            <div className="relative aspect-square">
-                                <Image
-                                    src={imageUrl}
-                                    alt={`Artifact ${artifact.id}`}
-                                    fill
-                                    className="object-cover rounded-t-lg"
-                                    sizes="(max-width: 768px) 50vw, 25vw"
-                                />
-                                {artifact.isActive && (
-                                    <div className="absolute top-2 left-2">
-                                        <Badge variant="default" className="text-xs">
-                                            活动
-                                        </Badge>
-                                    </div>
-                                )}
-                            </div>
-                            <div className="p-2">
-                                <Button
-                                    variant={artifact.isActive ? "default" : "outline"}
-                                    size="sm"
-                                    className="w-full text-xs"
-                                    onClick={() => onSetActive(artifact)}
-                                    disabled={artifact.isActive || actioningId === artifact.id}
-                                >
-                                    {actioningId === artifact.id ? (
-                                        <Loader2 className="h-3 w-3 animate-spin" />
-                                    ) : artifact.isActive ? (
-                                        "已使用"
-                                    ) : (
-                                        "使用此版本"
-                                    )}
-                                </Button>
-                            </div>
-                        </CardContent>
-                    </Card>
-                );
+                    <div key={artifact.id} className="space-y-3">
+                        <div className={cn(
+                            "relative aspect-square w-full rounded-lg overflow-hidden border",
+                            artifact.isActive && "ring-2 ring-primary ring-offset-2"
+                        )}>
+                            <Image
+                                src={imageUrl}
+                                alt={`Compare ${artifact.id}`}
+                                fill
+                                className="object-cover"
+                                sizes="(max-width: 768px) 50vw, 25vw"
+                            />
+                        </div>
+                        <Button
+                            variant={artifact.isActive ? "secondary" : "default"}
+                            className="w-full"
+                            disabled={isProcessing || artifact.isActive}
+                            onClick={() => onSetActive(artifact)}
+                        >
+                            {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : artifact.isActive ? "当前使用" : "使用此版本"}
+                        </Button>
+                    </div>
+                )
             })}
         </div>
     );
 }
 
-// Timeline View Component
 function TimelineView({ artifacts }: { artifacts: ImageArtifact[] }) {
     const sorted = [...artifacts].sort(
-        (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
 
     return (
-        <div className="space-y-4">
-            {sorted.map((artifact) => {
-                const imageUrl = artifact.thumbnailUrl || artifact.imageUrl;
-                return (
-                    <div key={artifact.id} className="flex gap-4">
-                        <div className="flex flex-col items-center">
-                            <div className="w-3 h-3 rounded-full bg-primary" />
-                            <div className="w-0.5 h-full bg-border" />
+        <div className="relative space-y-8 pl-4 before:absolute before:inset-0 before:ml-4 before:-translate-x-px before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-muted before:to-transparent">
+            {sorted.map((artifact) => (
+                <div key={artifact.id} className="relative pl-8">
+                    <div className="absolute left-0 top-1 -ml-1.5 h-3 w-3 rounded-full border border-primary bg-background ring-4 ring-background" />
+                    <div className="flex flex-col sm:flex-row gap-4">
+                        <div className="relative h-24 w-32 shrink-0 rounded-lg overflow-hidden border bg-muted">
+                            <Image
+                                src={artifact.thumbnailUrl || artifact.imageUrl}
+                                alt={`Timeline ${artifact.id}`}
+                                fill
+                                className="object-cover"
+                                sizes="128px"
+                            />
                         </div>
-                        <div className="flex-1 pb-4">
-                            <div className="flex gap-3">
-                                <div className="relative w-24 h-24 rounded overflow-hidden border shrink-0">
-                                    <Image
-                                        src={imageUrl}
-                                        alt={`Artifact ${artifact.id}`}
-                                        fill
-                                        className="object-cover"
-                                        sizes="96px"
-                                    />
-                                </div>
-                                <div className="flex-1">
-                                    <div className="flex items-center gap-2 mb-1">
-                                        <span className="text-sm font-medium">
-                                            {new Date(artifact.createdAt).toLocaleString()}
-                                        </span>
-                                        {artifact.isActive && (
-                                            <Badge variant="default" className="text-xs">
-                                                活动
-                                            </Badge>
-                                        )}
-                                        {artifact.isFavorite && (
-                                            <Badge variant="secondary" className="text-xs">
-                                                <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                                            </Badge>
-                                        )}
-                                    </div>
-                                    {artifact.prompt && (
-                                        <p className="text-xs text-muted-foreground line-clamp-2">
-                                            {artifact.prompt}
-                                        </p>
-                                    )}
-                                </div>
+                        <div className="space-y-1 pt-1">
+                            <div className="flex items-center gap-2">
+                                <span className="text-sm font-medium">{new Date(artifact.createdAt).toLocaleString()}</span>
+                                <Badge variant="outline" className="text-[10px]">#{artifact.generationIndex}</Badge>
                             </div>
+                            {artifact.prompt && (
+                                <p className="text-sm text-muted-foreground line-clamp-2 max-w-md">
+                                    {artifact.prompt}
+                                </p>
+                            )}
+                            {artifact.isActive && (
+                                <div className="pt-1">
+                                    <Badge>当前使用</Badge>
+                                </div>
+                            )}
                         </div>
                     </div>
-                );
-            })}
+                </div>
+            ))}
         </div>
     );
 }
