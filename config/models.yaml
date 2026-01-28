@@ -153,7 +153,7 @@ video_models:
     provider: "alibaba"
     model_id: "wan2.6-i2v"
     model_family: "other"
-    description: "阿里云通义万相图像转视频模型，支持角色参考，固定5秒时长，适合短视频生成。"
+    description: "阿里云通义万相图像转视频模型，支持角色参考，适合短视频生成。"
     supports_start_frame: true
     supports_end_frame: false
     supports_reference_image: false
@@ -823,7 +823,6 @@ aliases:
   wan2.6-t2v: wan2.6-t2v
   seedance-1-0-pro: seedance-1-0-pro
   local-ffmpeg: local-ffmpeg
-  yunwu-sora-2: yunwu-sora-2
   yunwu-sora-2-openai: yunwu-sora-2-openai
   yunwu-sora-2-storyboard: yunwu-sora-2-storyboard
 
