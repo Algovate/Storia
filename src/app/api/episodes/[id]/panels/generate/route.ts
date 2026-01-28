@@ -14,6 +14,7 @@ import { getStyleContext } from "@/lib/style/composer";
 import { RepresentationType } from "@/lib/style/profiles";
 import { sceneReferenceImageSelect } from "@/lib/infra/queryBuilders";
 import type { CharacterReferenceInput } from "@/lib/ai/imageGenerator";
+import { identifyCharactersOnScreen } from "@/lib/characters/utils";
 
 /**
  * Check for missing scene and item references in panels
@@ -274,29 +275,18 @@ export async function POST(
                 } as CharacterReferenceInput;
             });
 
-            // 3. Identify Characters On Screen (Heuristic)
             // 3. Identify Characters On Screen
-            let charactersOnScreen: string[] = [];
+            const identifiedChars = identifyCharactersOnScreen(
+                {
+                    action: panel.action,
+                    dialogue: panel.dialogue,
+                    narration: panel.narration,
+                    charactersOnScreen: panel.charactersOnScreen
+                },
+                episode.characters as CharacterWithRef[]
+            );
 
-            // Priority 1: Use explicit panel annotation if available
-            if (panel.charactersOnScreen) {
-                try {
-                    const parsed = JSON.parse(panel.charactersOnScreen);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        charactersOnScreen = parsed.filter(name => typeof name === 'string');
-                    }
-                } catch (e) {
-                    console.warn(`[DryRun] Failed to parse charactersOnScreen for panel ${panel.id}`, e);
-                }
-            }
-
-            // Priority 2: Heuristic (if no explicit characters found)
-            if (charactersOnScreen.length === 0) {
-                const combinText = `${panel.action || ""} ${panel.dialogue || ""} ${panel.narration || ""}`;
-                charactersOnScreen = (episode.characters as CharacterWithRef[])
-                    .filter(c => combinText.includes(c.name))
-                    .map(c => c.name);
-            }
+            const charactersOnScreen = identifiedChars.map(c => c.name);
 
             // Fallback: If no known characters found but Main Char exists, include Main Char
             if (charactersOnScreen.length === 0 && mainCharacter) {

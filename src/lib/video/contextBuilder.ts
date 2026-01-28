@@ -8,6 +8,7 @@ import { generateShotSpecFromPanel, type PanelInput } from "@/lib/story/motionPl
 import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { formatShotTimeline } from "@/lib/video/shotTimelineFormatter";
 import { getSceneLocationName } from "@/lib/scene/utils";
+import { identifyCharactersOnScreen } from "@/lib/characters/utils";
 
 // Initialize adapters
 import { buildKeyframeSegments, parsePanelKeyframes } from "@/lib/panels/keyframes";
@@ -150,27 +151,16 @@ export async function prepareVideoGenerationContext(
     // Note: Video generation relies on action, but we check text to identify who is present
     let charactersOnScreen = null;
     if (ep?.characters) {
-        let foundCharacters: any[] = [];
-
-        // Check explicit annotation first
-        if (panel.charactersOnScreen) {
-            try {
-                const parsed = JSON.parse(panel.charactersOnScreen);
-                if (Array.isArray(parsed) && parsed.length > 0) {
-                    foundCharacters = ep.characters.filter((c: any) => parsed.includes(c.name));
-                }
-            } catch (e) {
-                console.warn("[VideoContextBuilder] Failed to parse charactersOnScreen:", e);
-            }
-        }
-
-        // Fallback to heuristic if empty
-        if (foundCharacters.length === 0) {
-            const textToAnalyze = ((panel.action || "") + " " + (panel.dialogue || "")).toLowerCase();
-            foundCharacters = ep.characters.filter((c: any) =>
-                textToAnalyze.includes(c.name.toLowerCase())
-            );
-        }
+        const foundCharacters = identifyCharactersOnScreen(
+            {
+                action: panel.action,
+                dialogue: panel.dialogue,
+                // narration: panel.narration, // Video gen context builder doesn't strictly use narration for char detection in original logic, but helper supports it. 
+                // Original logic was: (panel.action || "") + " " + (panel.dialogue || "")
+                // Helper uses all three if present. This is safer/better.
+            },
+            ep.characters as any[]
+        );
 
         // If no names found but we have a main character constraint, assume main char
         if (foundCharacters.length === 0 && characterReferenceUrl) {

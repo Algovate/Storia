@@ -66,3 +66,53 @@ export function createFallbackCharacter(name: string): Character {
         voiceConfig: { voiceId: "Puck" }
     };
 }
+
+/**
+ * Identify characters on screen based on panel annotations or text heuristic
+ * @param panel Panel object with action, dialogue, narration, and charactersOnScreen fields
+ * @param availableCharacters List of available characters to potentially find
+ * @returns Array of unique Character objects found on screen
+ */
+export function identifyCharactersOnScreen<T extends { name: string }>(
+    panel: {
+        action?: string | null;
+        dialogue?: string | null;
+        narration?: string | null;
+        charactersOnScreen?: string | null;
+    },
+    availableCharacters: T[]
+): T[] {
+    let foundCharacters: T[] = [];
+
+    // Priority 1: Use explicit panel annotation if available
+    if (panel.charactersOnScreen) {
+        try {
+            const parsed = JSON.parse(panel.charactersOnScreen);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                foundCharacters = availableCharacters.filter(c => parsed.includes(c.name));
+            }
+        } catch (e) {
+            console.warn("Failed to parse charactersOnScreen:", e);
+        }
+    }
+
+    // Priority 2: Heuristic (Name match in Action or Dialogue)
+    // Only used if no explicit characters were found
+    if (foundCharacters.length === 0) {
+        const textToAnalyze = [
+            panel.action,
+            panel.dialogue,
+            panel.narration
+        ].filter(Boolean).join(" ").toLowerCase();
+
+        foundCharacters = availableCharacters.filter(c =>
+            textToAnalyze.includes(c.name.toLowerCase())
+        );
+    }
+
+    // Deduplicate by name (just in case)
+    const uniqueMap = new Map<string, T>();
+    foundCharacters.forEach(c => uniqueMap.set(c.name, c));
+
+    return Array.from(uniqueMap.values());
+}
