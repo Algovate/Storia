@@ -517,11 +517,18 @@ export class AlibabaProvider implements AIProvider {
         };
 
         try {
+            // Increase connection timeout to 60 seconds to handle slow SSL handshakes
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 60000); // 60 seconds
+
             const response = await fetch(apiUrl, {
                 method: "POST",
                 headers: headers,
                 body: JSON.stringify(requestBody),
+                signal: controller.signal,
             });
+
+            clearTimeout(timeoutId);
 
             const responseText = await response.text();
             let responseData: unknown = null;
@@ -542,7 +549,7 @@ export class AlibabaProvider implements AIProvider {
             if (!response.ok) {
                 let parsed: { code?: string; message?: string } | null = null;
                 try {
-                    parsed = typeof responseData === 'object' && responseData !== null 
+                    parsed = typeof responseData === 'object' && responseData !== null
                         ? responseData as { code?: string; message?: string }
                         : null;
                 } catch {
@@ -564,7 +571,7 @@ export class AlibabaProvider implements AIProvider {
             const taskId = data.output.task_id;
 
             const result = await this.pollForTaskResult(taskId, "video");
-            
+
             // Add debug information: AI provider request/response
             return {
                 ...result,
@@ -573,6 +580,34 @@ export class AlibabaProvider implements AIProvider {
 
         } catch (error) {
             console.error("[AlibabaProvider] generateVideo Error:", error);
+
+            // Provide more specific error messages for common network issues
+            if (error instanceof Error) {
+                const errorMessage = error.message.toLowerCase();
+
+                // Check for timeout/connection errors
+                if (errorMessage.includes('abort') || errorMessage.includes('timeout')) {
+                    const timeoutError = new Error(
+                        '连接阿里云 API 超时。这可能是由于网络问题、防火墙阻止或 SSL 握手失败。' +
+                        '\n\n建议检查：\n1. 网络连接是否正常\n2. 是否使用了 VPN 或代理\n3. 防火墙设置是否阻止了 HTTPS 连接'
+                    ) as Error & { debug?: typeof debugInfo; originalError?: Error };
+                    timeoutError.debug = debugInfo;
+                    timeoutError.originalError = error;
+                    throw timeoutError;
+                }
+
+                if (errorMessage.includes('fetch failed') || errorMessage.includes('econnrefused') || errorMessage.includes('ssl')) {
+                    const connectionError = new Error(
+                        '无法连接到阿里云 API (dashscope.aliyuncs.com)。' +
+                        '\n\n可能的原因：\n1. SSL 握手失败（可能是网络拦截或代理问题）\n2. DNS 解析异常\n3. 防火墙或网络策略阻止连接' +
+                        '\n\n原始错误: ' + error.message
+                    ) as Error & { debug?: typeof debugInfo; originalError?: Error };
+                    connectionError.debug = debugInfo;
+                    connectionError.originalError = error;
+                    throw connectionError;
+                }
+            }
+
             throw error;
         }
     }
