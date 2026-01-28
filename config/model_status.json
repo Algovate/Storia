@@ -1,5 +1,5 @@
 {
-  "seedance-1-5-pro": true,
+  "seedance-1-5-pro": false,
   "yunwu-sora-2-openai": true,
   "gemini-3-pro": false,
   "gemini-3-pro-preview": false,
@@ -12,15 +12,16 @@
   "yunwu-sora-2-storyboard": false,
   "sora-2": false,
   "local-ffmpeg": false,
-  "wan2.6-i2v": true,
+  "wan2.6-i2v": false,
   "seedance-1-0-pro": false,
   "seedance-pro-fast": false,
   "wan2.6-t2i": true,
   "gemini-2-5-flash-image": true,
-  "wan2.6-t2v": true,
-  "apimart-sora-2": false,
-  "apimart-hailuo": false,
-  "apimart-veo3": false,
+  "wan2.6-t2v": false,
+  "apimart-sora-2": true,
+  "apimart-hailuo": true,
+  "apimart-veo3": true,
   "apimart-seedance": false,
-  "apimart-wan2.6": false
+  "apimart-wan2.6": false,
+  "apimart-doubao": false
 }

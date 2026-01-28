@@ -20,14 +20,27 @@ export interface ApimartCreateResponse {
 }
 
 export interface ApimartStatusResponse {
-    code: number;
+    code: string;
+    message: string;
     data: {
-        status: 'submitted' | 'processing' | 'succeeded' | 'failed';
         task_id: string;
-        output?: {
-            video_url: string;
+        action: string;
+        status: 'PENDING' | 'QUEUED' | 'SUBMITTED' | 'PROCESSING' | 'IN_PROGRESS' | 'SUCCESS' | 'FAILED' | 'FAILURE' | 'CANCELLED';
+        fail_reason?: string;
+        submit_time: number;
+        start_time: number;
+        finish_time?: number;
+        progress: string; // e.g. "100%"
+        data: {
+            original_video_url?: string;
+            aspect_ratio?: string;
+            audio?: boolean;
+            duration?: number;
+            model?: string;
+            prompt?: string;
+            resolution?: string;
+            [key: string]: any; // Allow other fields
         };
-        error?: string;
     };
 }
 
@@ -62,11 +75,10 @@ export abstract class BaseApimartAdapter implements VideoAdapter {
         try {
             const payload = await this.buildPayload(spec);
 
-            // Log request
-            console.log(`[${this.name}] Generating video:`, {
-                ...payload,
-                prompt: payload.prompt ? payload.prompt.substring(0, 50) + '...' : '(no prompt)',
-            });
+            // Log request summary (avoid logging large image data)
+            const imageCount = payload.image_urls?.length || 0;
+            console.log(`[${this.name}] Generating: model=${payload.model}, images=${imageCount}, prompt="${payload.prompt?.substring(0, 60) || ''}..."`);
+
 
             // Log for CLI
             if (typeof window === 'undefined') {
@@ -168,29 +180,48 @@ export abstract class BaseApimartAdapter implements VideoAdapter {
                 return { status: 'failed', error: `Status check failed: ${response.status} - ${errorText}` };
             }
 
-            const result = await response.json() as ApimartStatusResponse;
+            const response_json = await response.json() as ApimartStatusResponse;
+            const task_data = response_json.data;
 
-            const data = result.data;
-            if (!data) {
+            if (!task_data) {
                 return { status: 'failed', error: 'Invalid status response format' };
             }
 
-            switch (data.status) {
-                case 'submitted':
-                case 'processing':
-                    return { status: 'processing' };
-                case 'succeeded':
-                    if (data.output?.video_url) {
+            // Parse progress percentage string to number (e.g. "100%" -> 100)
+            const progressStr = task_data.progress || '0%';
+            const progressNum = parseInt(progressStr.replace('%', ''), 10) || 0;
+
+            switch (task_data.status) {
+                case 'PENDING':
+                case 'QUEUED':
+                case 'SUBMITTED':
+                    return { status: 'processing', progress: Math.max(progressNum, 5) };
+                case 'PROCESSING':
+                case 'IN_PROGRESS':
+                    return { status: 'processing', progress: Math.max(progressNum, 10) };
+                case 'SUCCESS':
+                    // Video URL is in nested data.data.original_video_url
+                    const videoUrl = task_data.data?.original_video_url;
+                    if (videoUrl) {
                         return {
                             status: 'completed',
-                            assetUrl: data.output.video_url
+                            assetUrl: videoUrl,
+                            progress: 100
                         };
                     }
+                    console.error(`[${this.name}] Task succeeded but no video URL found:`, task_data.task_id);
                     return { status: 'failed', error: 'Completed but no video URL found' };
-                case 'failed':
-                    return { status: 'failed', error: data.error || 'Generation failed' };
+                case 'FAILED':
+                case 'FAILURE':
+                    return {
+                        status: 'failed',
+                        error: task_data.fail_reason || 'Generation failed'
+                    };
+                case 'CANCELLED':
+                    return { status: 'failed', error: 'Task was cancelled' };
                 default:
-                    return { status: 'pending' };
+                    console.warn(`[${this.name}] Unknown status '${task_data.status}' for task:`, taskId);
+                    return { status: 'pending', progress: progressNum };
             }
 
         } catch (error) {

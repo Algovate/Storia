@@ -26,7 +26,7 @@ export function PlaygroundHeader({
     hasDebugData,
 }: PlaygroundHeaderProps) {
     return (
-        <div className="border-b bg-card/80 backdrop-blur-sm px-3 py-1.5 flex items-center justify-between shrink-0 shadow-sm">
+        <div className="relative z-50 border-b bg-card/80 backdrop-blur-sm px-3 py-1.5 flex items-center justify-between shrink-0 shadow-sm">
             <div className="flex items-center gap-2">
                 <Link href="/admin/playground">
                     <Button variant="ghost" size="icon" className="h-6 w-6">

@@ -236,7 +236,7 @@ export default function VideoPlaygroundPage() {
     const pollTaskStatus = useCallback(async (taskId: string) => {
         try {
             addLog(`正在查询任务状态: ${taskId}...`, 'info');
-            const res = await fetch(`/api/admin/playground/task/${taskId}`);
+            const res = await fetch(`/api/admin/playground/task/${taskId}?model=${encodeURIComponent(selectedModel?.id || '')}`);
 
             if (!res.ok) {
                 addLog(`查询失败: Status ${res.status}`, 'error');
@@ -272,7 +272,7 @@ export default function VideoPlaygroundPage() {
             console.error('Polling error:', err);
             addLog(`查询出错: ${err instanceof Error ? err.message : String(err)}`, 'error');
         }
-    }, [setError, addLog]);
+    }, [setError, addLog, selectedModel]);
 
     // Start polling when taskId is available
     useEffect(() => {

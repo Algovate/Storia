@@ -9,10 +9,25 @@ export async function GET(
 ) {
     try {
         const { taskId } = await params;
+        const { searchParams } = new URL(request.url);
+        const model = searchParams.get("model");
 
-        // Use Yunwu adapter specifically since we know this is for the playground video task
-        // In a more generic implementation, we might need to store provider info with the task ID
-        const adapter = getVideoAdapter("yunwu-sora-2");
+        if (!model) {
+            return NextResponse.json(
+                { error: "Model parameter is required" },
+                { status: 400 }
+            );
+        }
+
+        // Get the appropriate adapter for the model
+        const adapter = getVideoAdapter(model);
+
+        if (!adapter) {
+            return NextResponse.json(
+                { error: `No adapter found for model: ${model}` },
+                { status: 400 }
+            );
+        }
 
         if (!adapter.checkStatus) {
             return NextResponse.json(
