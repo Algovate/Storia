@@ -10,6 +10,7 @@ import { usePlaygroundModels } from "@/hooks/usePlaygroundModels";
 import { useDebugInfo } from "@/hooks/useDebugInfo";
 import { useRequireAdmin } from "@/hooks/useRequireAdmin";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+import { PlaygroundLogs, Log } from "@/components/admin/playground/PlaygroundLogs";
 
 interface TTSCapabilities {
     maxTextLength?: number;
@@ -39,6 +40,14 @@ export default function TtsPlaygroundPage() {
     const [language, setLanguage] = useState<string>("");
     const [audioResult, setAudioResult] = useState<{ audioData: string; mimeType: string } | null>(null);
 
+    // Logging state
+    const [logs, setLogs] = useState<Log[]>([]);
+
+    const addLog = (message: string, type: 'info' | 'success' | 'error' | 'warning' = 'info') => {
+        const time = new Date().toLocaleTimeString();
+        setLogs(prev => [...prev, { time, message, type }]);
+    };
+
     // 获取模型能力
     const capabilities = (selectedModel?.detailedCapabilities as TTSCapabilities) || {};
 
@@ -61,7 +70,10 @@ export default function TtsPlaygroundPage() {
 
         setIsGenerating(true);
         setError(null);
+        setError(null);
         setAudioResult(null);
+        setLogs([]); // Clear logs
+        addLog(`开始语音合成...`, 'info');
 
         try {
             const requestBody = {
@@ -88,10 +100,12 @@ export default function TtsPlaygroundPage() {
 
             if (data.type === "tts" && data.data) {
                 setAudioResult(data.data);
+                addLog('语音合成成功', 'success');
             }
         } catch (error: unknown) {
             const errorMessage = error instanceof Error ? error.message : "发生错误";
             setError(errorMessage);
+            addLog(`生成失败: ${errorMessage}`, 'error');
         } finally {
             setIsGenerating(false);
         }
@@ -328,57 +342,69 @@ export default function TtsPlaygroundPage() {
             rightPanel={
                 <>
                     {audioResult ? (
-                        <div className="flex-1 flex flex-col items-center justify-center p-4 overflow-auto">
-                            <Card className="max-w-2xl w-full shadow-xl border-2">
-                                <CardHeader className="pb-2">
-                                    <div className="flex items-center justify-between">
-                                        <CardTitle className="text-sm flex items-center gap-1.5">
+                        <div className="flex-1 flex flex-col p-4 overflow-auto">
+                            <div className="w-full max-w-4xl mx-auto space-y-4">
+                                <Card className="shadow-lg border bg-card/50">
+                                    <div className="p-3 border-b flex items-center justify-between bg-muted/20">
+                                        <div className="flex items-center gap-2">
                                             <Mic className="h-4 w-4 text-primary" />
-                                            生成结果
-                                        </CardTitle>
-                                        <div className="flex items-center gap-1.5">
+                                            <span className="text-sm font-medium">生成结果</span>
+                                        </div>
+                                        <div className="flex items-center gap-1">
                                             {(aiProviderRequest || aiProviderResponse) && (
                                                 <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="gap-1.5 h-7 text-xs"
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="h-6 w-6"
                                                     onClick={() => setShowDebugSheet(true)}
+                                                    title="查看调试信息"
                                                 >
-                                                    <Code className="h-3 w-3" />
-                                                    调试
+                                                    <Code className="h-3.5 w-3.5" />
                                                 </Button>
                                             )}
+                                        </div>
+                                    </div>
+                                    <div className="p-4 space-y-3">
+                                        <div className="flex items-center justify-center h-32 bg-muted/30 rounded-lg text-primary">
+                                            <Mic className="w-12 h-12 opacity-50" />
+                                        </div>
+
+                                        <audio
+                                            controls
+                                            className="w-full"
+                                            src={`data:${audioResult.mimeType};base64,${audioResult.audioData}`}
+                                        />
+
+                                        <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-2 border-t">
+                                            <span>格式: {audioResult.mimeType.split('/')[1].toUpperCase()}</span>
+                                            {capabilities.defaultSampleRate && (
+                                                <span>采样率: {capabilities.defaultSampleRate}Hz</span>
+                                            )}
+                                        </div>
+
+                                        <div className="flex justify-end">
                                             <Button
                                                 variant="outline"
                                                 size="sm"
-                                                className="gap-1.5 h-7 text-xs"
-                                                onClick={downloadAudio}
+                                                className="h-7 text-xs"
+                                                onClick={() => {
+                                                    downloadAudio();
+                                                    addLog('开始下载音频', 'info');
+                                                }}
                                             >
-                                                <Download className="h-3 w-3" />
+                                                <Download className="h-3.5 w-3.5 mr-1.5" />
                                                 下载
                                             </Button>
                                         </div>
                                     </div>
-                                </CardHeader>
-                                <CardContent className="space-y-3 p-4">
-                                    <div className="flex items-center justify-center h-32 bg-muted/30 rounded-lg text-primary">
-                                        <Mic className="w-12 h-12 opacity-50" />
-                                    </div>
+                                </Card>
 
-                                    <audio
-                                        controls
-                                        className="w-full"
-                                        src={`data:${audioResult.mimeType};base64,${audioResult.audioData}`}
-                                    />
-
-                                    <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-2 border-t">
-                                        <span>格式: {audioResult.mimeType.split('/')[1].toUpperCase()}</span>
-                                        {capabilities.defaultSampleRate && (
-                                            <span>采样率: {capabilities.defaultSampleRate}Hz</span>
-                                        )}
-                                    </div>
-                                </CardContent>
-                            </Card>
+                                <PlaygroundLogs
+                                    logs={logs}
+                                    onClear={() => setLogs([])}
+                                    height="h-64"
+                                />
+                            </div>
                         </div>
                     ) : (
                         <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground p-4">

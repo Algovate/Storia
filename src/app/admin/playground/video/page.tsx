@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChipSelector } from "@/components/ui/ChipSelector";
 import { PlaygroundLayout } from "@/components/admin/playground/PlaygroundLayout";
+import { PlaygroundLogs, Log } from "@/components/admin/playground/PlaygroundLogs";
 import { usePlaygroundModels } from "@/hooks/usePlaygroundModels";
 import { useDebugInfo } from "@/hooks/useDebugInfo";
 import { useRequireAdmin } from "@/hooks/useRequireAdmin";
@@ -224,15 +225,7 @@ export default function VideoPlaygroundPage() {
     const supportsMultiShot = caps.supportsMultiShotNarrative === true;
 
     // Logging state
-    const [logs, setLogs] = useState<{ time: string; message: string; type: 'info' | 'success' | 'error' | 'warning' }[]>([]);
-    const logsEndRef = useRef<HTMLDivElement>(null);
-
-    // Auto-scroll logs
-    useEffect(() => {
-        if (logsEndRef.current) {
-            logsEndRef.current.scrollIntoView({ behavior: 'smooth' });
-        }
-    }, [logs]);
+    const [logs, setLogs] = useState<Log[]>([]);
 
     const addLog = useCallback((message: string, type: 'info' | 'success' | 'error' | 'warning' = 'info') => {
         const time = new Date().toLocaleTimeString();
@@ -866,29 +859,11 @@ export default function VideoPlaygroundPage() {
                                 </Card>
 
                                 {/* Compact Logs Console */}
-                                {logs.length > 0 && (
-                                    <div className="bg-muted/30 rounded-lg overflow-hidden border">
-                                        <div className="bg-muted/50 px-3 py-1.5 flex items-center justify-between text-[10px] font-medium text-muted-foreground border-b">
-                                            <span>运行日志</span>
-                                            <Button variant="ghost" size="sm" className="h-4 w-4 p-0 hover:bg-muted" onClick={() => setLogs([])}>
-                                                <X className="h-3 w-3" />
-                                            </Button>
-                                        </div>
-                                        <div className="p-2 space-y-0.5 h-64 overflow-y-auto text-[10px] font-mono bg-card/50">
-                                            {logs.map((log, i) => (
-                                                <div key={i} className={`flex gap-2 ${log.type === 'error' ? 'text-red-500' :
-                                                    log.type === 'success' ? 'text-green-500' :
-                                                        log.type === 'warning' ? 'text-amber-500' :
-                                                            'text-muted-foreground'
-                                                    }`}>
-                                                    <span className="opacity-50 shrink-0">[{log.time}]</span>
-                                                    <span className="break-all">{log.message}</span>
-                                                </div>
-                                            ))}
-                                            <div ref={logsEndRef} />
-                                        </div>
-                                    </div>
-                                )}
+                                <PlaygroundLogs
+                                    logs={logs}
+                                    onClear={() => setLogs([])}
+                                    height="h-64"
+                                />
                             </div>
                         </div>
                     ) : (
@@ -909,31 +884,13 @@ export default function VideoPlaygroundPage() {
                             )}
 
                             {/* Logs Console for Empty State */}
-                            {logs.length > 0 && (
-                                <div className="mt-8 w-full max-w-2xl mx-auto text-left">
-                                    <div className="bg-muted/30 rounded-lg overflow-hidden border">
-                                        <div className="bg-muted/50 px-3 py-1.5 flex items-center justify-between text-[10px] font-medium text-muted-foreground border-b">
-                                            <span>运行日志</span>
-                                            <Button variant="ghost" size="sm" className="h-4 w-4 p-0 hover:bg-muted" onClick={() => setLogs([])}>
-                                                <X className="h-3 w-3" />
-                                            </Button>
-                                        </div>
-                                        <div className="p-2 space-y-0.5 max-h-80 overflow-y-auto text-[10px] font-mono bg-card/50">
-                                            {logs.map((log, i) => (
-                                                <div key={i} className={`flex gap-2 ${log.type === 'error' ? 'text-red-500' :
-                                                    log.type === 'success' ? 'text-green-500' :
-                                                        log.type === 'warning' ? 'text-amber-500' :
-                                                            'text-muted-foreground'
-                                                    }`}>
-                                                    <span className="opacity-50 shrink-0">[{log.time}]</span>
-                                                    <span className="break-all">{log.message}</span>
-                                                </div>
-                                            ))}
-                                            <div ref={logsEndRef} />
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
+                            <div className="mt-8 w-full max-w-2xl mx-auto text-left">
+                                <PlaygroundLogs
+                                    logs={logs}
+                                    onClear={() => setLogs([])}
+                                    height="max-h-80"
+                                />
+                            </div>
                         </div>
                     )}
                 </>
