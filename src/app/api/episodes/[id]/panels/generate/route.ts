@@ -275,10 +275,28 @@ export async function POST(
             });
 
             // 3. Identify Characters On Screen (Heuristic)
-            const combinText = `${panel.action || ""} ${panel.dialogue || ""} ${panel.narration || ""}`;
-            const charactersOnScreen = (episode.characters as CharacterWithRef[])
-                .filter(c => combinText.includes(c.name))
-                .map(c => c.name);
+            // 3. Identify Characters On Screen
+            let charactersOnScreen: string[] = [];
+
+            // Priority 1: Use explicit panel annotation if available
+            if (panel.charactersOnScreen) {
+                try {
+                    const parsed = JSON.parse(panel.charactersOnScreen);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        charactersOnScreen = parsed.filter(name => typeof name === 'string');
+                    }
+                } catch (e) {
+                    console.warn(`[DryRun] Failed to parse charactersOnScreen for panel ${panel.id}`, e);
+                }
+            }
+
+            // Priority 2: Heuristic (if no explicit characters found)
+            if (charactersOnScreen.length === 0) {
+                const combinText = `${panel.action || ""} ${panel.dialogue || ""} ${panel.narration || ""}`;
+                charactersOnScreen = (episode.characters as CharacterWithRef[])
+                    .filter(c => combinText.includes(c.name))
+                    .map(c => c.name);
+            }
 
             // Fallback: If no known characters found but Main Char exists, include Main Char
             if (charactersOnScreen.length === 0 && mainCharacter) {
