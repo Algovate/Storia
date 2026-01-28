@@ -112,6 +112,46 @@ apimart:
     default_duration: 5
     default_aspect_ratio: "16:9"
 
+# GPT-4o Image Generation
+apimart_image:
+  api_url: https://api.apimart.ai/v1/images/generations
+  models:
+    gpt-4o-image:
+      name: "GPT-4o Image"
+      max_reference_images: 5
+      supported_sizes:
+        - "1:1"
+        - "2:3"
+        - "3:2"
+    doubao-seedream-4-5:
+      name: "Doubao Seedream 4.5"
+      max_reference_images: 10
+      supported_sizes:
+        - "1:1"
+        - "4:3"
+        - "3:4"
+        - "16:9"
+        - "9:16"
+        - "3:2"
+        - "2:3"
+        - "21:9"
+        - "9:21"
+    gemini-3-pro-image-preview:
+      name: "Gemini 3 Pro Image"
+      max_reference_images: 14
+      supported_sizes:
+        - "1:1"
+        - "2:3"
+        - "3:2"
+        - "3:4"
+        - "4:3"
+        - "4:5"
+        - "5:4"
+        - "9:16"
+        - "16:9"
+        - "21:9"
+
+
 # ------------------------------------------------------------------------------
 # Alibaba Cloud (DashScope)
 # ------------------------------------------------------------------------------

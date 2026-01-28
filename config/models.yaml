@@ -102,6 +102,77 @@ image_models:
     default_aspect_ratio: "1:1"
     default_resolution: "1024x1024"
 
+  # GPT-4o Image - Apimart 图像生成模型
+  gpt-4o-image:
+    name: "GPT-4o Image"
+    provider: "apimart-image"
+    model_id: "gpt-4o-image"
+    description: "Apimart GPT-4o 图像生成模型，支持文生图和图生图，支持多张参考图像（最多5张），提供1:1、2:3、3:2三种尺寸比例。"
+    supports_aspect_ratio: true
+    supports_resolution: false
+    supports_reference_images: true
+    max_reference_images: 5
+    default_aspect_ratio: "1:1"
+    default_resolution: "1024x1024"
+    supported_aspect_ratios:
+      - "1:1"
+      - "2:3"
+      - "3:2"
+
+  # Doubao Seedream 4.5 - Apimart 豆包即梦图像生成模型
+  doubao-seedream-4-5-apimart:
+    name: "Doubao Seedream-4.5"
+    provider: "apimart-image"
+    model_id: "doubao-seedream-4-5"
+    description: "Apimart 豆包即梦 4.5 图像生成模型，支持2K/4K高分辨率，9种宽高比，最多10张参考图像，支持批量生成（最多15张），适合专业图像生成需求。"
+    supports_aspect_ratio: true
+    supports_resolution: true
+    supports_reference_images: true
+    max_reference_images: 10
+    default_aspect_ratio: "1:1"
+    default_resolution: "2048x2048"
+    supported_aspect_ratios:
+      - "1:1"
+      - "4:3"
+      - "3:4"
+      - "16:9"
+      - "9:16"
+      - "3:2"
+      - "2:3"
+      - "21:9"
+      - "9:21"
+    supported_resolutions:
+      - "2K"
+      - "4K"
+
+  # Gemini 3 Pro Image - Apimart 图像生成模型
+  gemini-3-pro-image-apimart:
+    name: "Gemini-3-Pro (Apimart)"
+    provider: "apimart-image"
+    model_id: "gemini-3-pro-image-preview"
+    description: "Apimart Gemini 3 Pro 图像生成模型（Nano banana2），支持1K/2K/4K分辨率，10种宽高比，最多14张参考图像，适合高质量图像生成。"
+    supports_aspect_ratio: true
+    supports_resolution: true
+    supports_reference_images: true
+    max_reference_images: 14
+    default_aspect_ratio: "1:1"
+    default_resolution: "1024x1024"
+    supported_aspect_ratios:
+      - "1:1"
+      - "2:3"
+      - "3:2"
+      - "3:4"
+      - "4:3"
+      - "4:5"
+      - "5:4"
+      - "9:16"
+      - "16:9"
+      - "21:9"
+    supported_resolutions:
+      - "1K"
+      - "2K"
+      - "4K"
+
 
 # ------------------------------------------------------------------------------
 # 图像编辑模型

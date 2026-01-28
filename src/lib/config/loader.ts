@@ -202,6 +202,15 @@ export interface AlibabaImageConfig {
     api_url: string;
 }
 
+export interface ApimartImageConfig {
+    api_url: string;
+    models?: Record<string, {
+        name: string;
+        max_reference_images?: number;
+        supported_sizes?: string[];
+    }>;
+}
+
 export interface ProvidersConfig {
     volcengine: {
         tts: VolcengineTTSConfig;
@@ -223,6 +232,7 @@ export interface ProvidersConfig {
         seedance: ApimartSeedanceConfig;
         doubao: ApimartDoubaoConfig;
     };
+    apimart_image?: ApimartImageConfig;
     alibaba?: {
         text: AlibabaTextConfig;
         tts?: AlibabaTTSConfig;

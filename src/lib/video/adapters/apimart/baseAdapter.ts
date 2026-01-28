@@ -76,8 +76,25 @@ export abstract class BaseApimartAdapter implements VideoAdapter {
             const payload = await this.buildPayload(spec);
 
             // Log request summary (avoid logging large image data)
-            const imageCount = payload.image_urls?.length || 0;
-            console.log(`[${this.name}] Generating: model=${payload.model}, images=${imageCount}, prompt="${payload.prompt?.substring(0, 60) || ''}..."`);
+            // Log request summary with sanitized payload
+            const safePayload = { ...payload };
+            if (safePayload.image_urls && Array.isArray(safePayload.image_urls)) {
+                safePayload.image_urls = safePayload.image_urls.map((url: string) =>
+                    url.length > 100 ? `${url.substring(0, 50)}... [truncated ${url.length} chars]` : url
+                );
+            }
+            // Safely handle other potential large fields
+            ['input_reference', 'input_source'].forEach(field => {
+                if (safePayload[field] && Array.isArray(safePayload[field])) {
+                    safePayload[field] = safePayload[field].map((url: string) =>
+                        typeof url === 'string' && url.length > 100 ? `${url.substring(0, 50)}... [truncated ${url.length} chars]` : url
+                    );
+                } else if (typeof safePayload[field] === 'string' && safePayload[field].length > 100) {
+                    safePayload[field] = `${safePayload[field].substring(0, 50)}... [truncated ${safePayload[field].length} chars]`;
+                }
+            });
+
+            console.log(`[${this.name}] Generating video:`, JSON.stringify(safePayload, null, 2));
 
 
             // Log for CLI

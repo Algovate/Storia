@@ -18,9 +18,9 @@
   "wan2.6-t2i": true,
   "gemini-2-5-flash-image": true,
   "wan2.6-t2v": false,
-  "apimart-sora-2": true,
-  "apimart-hailuo": true,
-  "apimart-veo3": true,
+  "apimart-sora-2": false,
+  "apimart-hailuo": false,
+  "apimart-veo3": false,
   "apimart-seedance": false,
   "apimart-wan2.6": false,
   "apimart-doubao": false
