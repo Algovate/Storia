@@ -348,7 +348,6 @@ export function createYunwuAdapter(): VideoAdapter {
 }
 
 // Register the adapter for both variants
-registerAdapter('yunwu-sora-2', createYunwuAdapter);
 registerAdapter('yunwu-sora-2-openai', createYunwuAdapter);
 registerAdapter('yunwu-sora-2-storyboard', createYunwuAdapter);
 registerAdapter('sora-2-all', createYunwuAdapter);

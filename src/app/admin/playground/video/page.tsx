@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
-import { 
-    Loader2, Video, Upload, AlertCircle, X, Music, Clock, Monitor, 
-    Info, CheckCircle2, Download, Sparkles, Image as ImageIcon, Film, 
+import {
+    Loader2, Video, Upload, AlertCircle, X, Music, Clock, Monitor,
+    Info, CheckCircle2, Download, Sparkles, Image as ImageIcon, Film,
     Settings, Play, Pause, RotateCcw, Save, Zap, Layers, FileVideo, Code
 } from "lucide-react";
 import Image from "next/image";
@@ -54,13 +54,13 @@ interface VideoGeneration {
 }
 
 // Enhanced Image Uploader Component
-function ImageUploader({ 
-    label, 
-    value, 
-    onChange, 
+function ImageUploader({
+    label,
+    value,
+    onChange,
     onDelete,
     description,
-    required = false 
+    required = false
 }: {
     label: string;
     value: string | null;
@@ -113,10 +113,10 @@ function ImageUploader({
                     {required && <span className="text-destructive">*</span>}
                 </label>
                 {value && onDelete && (
-                    <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        className="h-5 w-5 p-0 text-muted-foreground hover:text-destructive" 
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-5 w-5 p-0 text-muted-foreground hover:text-destructive"
                         onClick={onDelete}
                     >
                         <X className="h-3 w-3" />
@@ -128,13 +128,12 @@ function ImageUploader({
             )}
 
             <div
-                className={`relative border-2 border-dashed rounded-md p-2 transition-all ${
-                    isDragging 
-                        ? 'border-primary bg-primary/10 scale-[1.02]' 
-                        : preview 
-                            ? 'border-primary/50 bg-primary/5' 
-                            : 'border-muted-foreground/20 hover:border-primary/50'
-                }`}
+                className={`relative border-2 border-dashed rounded-md p-2 transition-all ${isDragging
+                    ? 'border-primary bg-primary/10 scale-[1.02]'
+                    : preview
+                        ? 'border-primary/50 bg-primary/5'
+                        : 'border-muted-foreground/20 hover:border-primary/50'
+                    }`}
                 onDrop={handleDrop}
                 onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
                 onDragLeave={() => setIsDragging(false)}
@@ -212,8 +211,8 @@ export default function VideoPlaygroundPage() {
 
     // Get capabilities from selected model
     const caps = (selectedModel?.detailedCapabilities as CapabilityProps) || {};
-    const supportedAspectRatios = caps.supportedAspectRatios?.length 
-        ? caps.supportedAspectRatios 
+    const supportedAspectRatios = caps.supportedAspectRatios?.length
+        ? caps.supportedAspectRatios
         : ["16:9", "9:16", "1:1", "4:3", "3:4"];
     const resolutions = caps.resolutions?.length ? caps.resolutions : ["720p"];
 
@@ -230,9 +229,9 @@ export default function VideoPlaygroundPage() {
             const res = await fetch(`/api/admin/playground/task/${taskId}`);
             if (!res.ok) return;
             const data = await res.json();
-            
-            if (data.status === 'completed' && data.videoUrl) {
-                setVideoResult({ videoData: data.videoUrl, mimeType: 'video/mp4' });
+
+            if (data.status === 'completed' && (data.videoUrl || data.assetUrl)) {
+                setVideoResult({ videoData: data.videoUrl || data.assetUrl, mimeType: 'video/mp4' });
                 setCurrentProgress(100);
                 if (pollingIntervalRef.current) {
                     clearInterval(pollingIntervalRef.current);
@@ -338,7 +337,7 @@ export default function VideoPlaygroundPage() {
                         }
                     }
                 }
-                
+
                 // Automatically enable multi-shot narrative mode if model supports it
                 // The prompt text and reference image (startFrame) will be used for all shots
                 requestBody.multiShotNarrative = true;
@@ -361,7 +360,7 @@ export default function VideoPlaygroundPage() {
 
             if (data.type === "video" && data.data) {
                 setVideoResult(data.data);
-                
+
                 // Add to history
                 const newGeneration: VideoGeneration = {
                     id: Date.now().toString(),
@@ -440,7 +439,7 @@ export default function VideoPlaygroundPage() {
                                             <div className="min-w-0">
                                                 <div className="text-muted-foreground truncate">时长</div>
                                                 <div className="font-medium truncate">
-                                                    {caps.supportedDurations 
+                                                    {caps.supportedDurations
                                                         ? `${caps.supportedDurations.join(', ')}s`
                                                         : `${caps.minDuration}-${caps.maxDuration}s`}
                                                 </div>
@@ -462,9 +461,9 @@ export default function VideoPlaygroundPage() {
                                             <div className="min-w-0">
                                                 <div className="text-muted-foreground truncate">参考图</div>
                                                 <div className="font-medium truncate">
-                                                    {caps.supportsMultipleReferenceImages 
+                                                    {caps.supportsMultipleReferenceImages
                                                         ? `多图${caps.maxReferenceImages !== null && caps.maxReferenceImages !== undefined ? ` (最多${caps.maxReferenceImages}个)` : ''}`
-                                                        : caps.maxReferenceImages !== null && caps.maxReferenceImages !== undefined 
+                                                        : caps.maxReferenceImages !== null && caps.maxReferenceImages !== undefined
                                                             ? `最多${caps.maxReferenceImages}个`
                                                             : '单图'}
                                                 </div>
@@ -610,11 +609,10 @@ export default function VideoPlaygroundPage() {
                                         <button
                                             key={ratio}
                                             onClick={() => setAspectRatio(ratio)}
-                                            className={`px-2 py-0.5 rounded-full text-[10px] font-medium transition-all ${
-                                                aspectRatio === ratio
-                                                    ? "bg-primary text-primary-foreground shadow-sm"
-                                                    : "bg-muted/50 hover:bg-muted text-foreground"
-                                            }`}
+                                            className={`px-2 py-0.5 rounded-full text-[10px] font-medium transition-all ${aspectRatio === ratio
+                                                ? "bg-primary text-primary-foreground shadow-sm"
+                                                : "bg-muted/50 hover:bg-muted text-foreground"
+                                                }`}
                                         >
                                             {ratio}
                                         </button>
@@ -631,11 +629,10 @@ export default function VideoPlaygroundPage() {
                                             <button
                                                 key={res}
                                                 onClick={() => setResolution(res)}
-                                                className={`px-2 py-0.5 rounded-full text-[10px] font-medium transition-all ${
-                                                    resolution === res
-                                                        ? "bg-primary text-primary-foreground shadow-sm"
-                                                        : "bg-muted/50 hover:bg-muted text-foreground"
-                                                }`}
+                                                className={`px-2 py-0.5 rounded-full text-[10px] font-medium transition-all ${resolution === res
+                                                    ? "bg-primary text-primary-foreground shadow-sm"
+                                                    : "bg-muted/50 hover:bg-muted text-foreground"
+                                                    }`}
                                             >
                                                 {res}
                                             </button>
@@ -656,11 +653,10 @@ export default function VideoPlaygroundPage() {
                                             <button
                                                 key={d}
                                                 onClick={() => setDuration(d)}
-                                                className={`px-2 py-0.5 rounded-full text-[10px] font-medium transition-all ${
-                                                    duration === d
-                                                        ? "bg-primary text-primary-foreground shadow-sm"
-                                                        : "bg-muted/50 hover:bg-muted text-foreground"
-                                                }`}
+                                                className={`px-2 py-0.5 rounded-full text-[10px] font-medium transition-all ${duration === d
+                                                    ? "bg-primary text-primary-foreground shadow-sm"
+                                                    : "bg-muted/50 hover:bg-muted text-foreground"
+                                                    }`}
                                             >
                                                 {d}秒
                                             </button>
@@ -678,7 +674,7 @@ export default function VideoPlaygroundPage() {
                                             className="w-full h-7 rounded-md border border-input bg-background px-2 text-xs"
                                         />
                                         <p className="text-[9px] text-muted-foreground">
-                                            {caps.minDuration && caps.maxDuration 
+                                            {caps.minDuration && caps.maxDuration
                                                 ? `${caps.minDuration}-${caps.maxDuration}秒`
                                                 : ''}
                                         </p>
@@ -696,14 +692,12 @@ export default function VideoPlaygroundPage() {
                                 <button
                                     type="button"
                                     onClick={() => setWithAudio(!withAudio)}
-                                    className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
-                                        withAudio ? "bg-primary" : "bg-muted"
-                                    }`}
+                                    className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${withAudio ? "bg-primary" : "bg-muted"
+                                        }`}
                                 >
                                     <span
-                                        className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
-                                            withAudio ? "translate-x-4" : "translate-x-0.5"
-                                        }`}
+                                        className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${withAudio ? "translate-x-4" : "translate-x-0.5"
+                                            }`}
                                     />
                                 </button>
                             </div>
@@ -736,7 +730,7 @@ export default function VideoPlaygroundPage() {
                                     <span>{currentProgress}%</span>
                                 </div>
                                 <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                                    <div 
+                                    <div
                                         className="h-full bg-primary transition-all duration-300"
                                         style={{ width: `${currentProgress}%` }}
                                     />
@@ -783,14 +777,18 @@ export default function VideoPlaygroundPage() {
                                                     size="sm"
                                                     className="gap-1.5 h-7 text-xs"
                                                     onClick={() => {
-                                                        const link = document.createElement("a");
-                                                        if (videoResult.videoData?.startsWith('http')) {
-                                                            link.href = videoResult.videoData;
+                                                        if (videoResult.taskId) {
+                                                            window.open(`/api/admin/playground/download/${videoResult.taskId}`, '_blank');
                                                         } else {
-                                                            link.href = `data:${videoResult.mimeType || 'video/mp4'};base64,${videoResult.videoData}`;
+                                                            const link = document.createElement("a");
+                                                            if (videoResult.videoData?.startsWith('http')) {
+                                                                link.href = videoResult.videoData;
+                                                            } else {
+                                                                link.href = `data:${videoResult.mimeType || 'video/mp4'};base64,${videoResult.videoData}`;
+                                                            }
+                                                            link.download = `generated-video-${Date.now()}.${videoResult.mimeType?.split('/')[1] || 'mp4'}`;
+                                                            link.click();
                                                         }
-                                                        link.download = `generated-video-${Date.now()}.${videoResult.mimeType?.split('/')[1] || 'mp4'}`;
-                                                        link.click();
                                                     }}
                                                 >
                                                     <Download className="h-3 w-3" />
@@ -851,7 +849,7 @@ export default function VideoPlaygroundPage() {
                                                     <span>{currentProgress}%</span>
                                                 </div>
                                                 <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                                                    <div 
+                                                    <div
                                                         className="h-full bg-primary transition-all duration-300"
                                                         style={{ width: `${currentProgress}%` }}
                                                     />
@@ -861,10 +859,10 @@ export default function VideoPlaygroundPage() {
                                         <p className="text-[10px] text-muted-foreground">
                                             视频生成通常需要 2-5 分钟，请稍候...
                                         </p>
-                                        <Button 
-                                            variant="outline" 
-                                            size="sm" 
-                                            className="w-full h-7 text-xs" 
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="w-full h-7 text-xs"
                                             onClick={() => {
                                                 setVideoResult(null);
                                                 if (pollingIntervalRef.current) {

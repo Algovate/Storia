@@ -136,7 +136,10 @@ export class YunwuClient {
             const response = await axios.post(
                 API_ENDPOINTS.GENERATE,
                 data,
-                { headers: this.getHeaders() }
+                {
+                    headers: this.getHeaders(),
+                    timeout: 60000 // 60s timeout for initial request
+                }
             );
 
             this.log('RESPONSE', { status: response.status, data: response.data });
@@ -259,7 +262,10 @@ export class YunwuClient {
         try {
             const response = await axios.get(
                 `${API_ENDPOINTS.CHECK_STATUS}?id=${taskId}`,
-                { headers: this.getHeaders() }
+                {
+                    headers: this.getHeaders(),
+                    timeout: 30000 // 30s timeout for status check
+                }
             );
 
             const data = response.data;
@@ -286,7 +292,13 @@ export class YunwuClient {
 
             } else if (['failed', 'failure'].includes(rawStatus)) {
                 status = 'failed';
-                errorMessage = detail.failure_reason || "Unknown failure";
+                // Try to extract error message from various possible locations
+                errorMessage = detail.failure_reason
+                    || data.error?.message // Standard Yunwu error format
+                    || data.error // Sometimes just a string
+                    || detail.error
+                    || "Unknown failure";
+
                 console.error(`[YunwuClient] checkStatus failed:`, JSON.stringify(data, null, 2));
             } else if (['processing', 'running'].includes(rawStatus)) {
                 status = 'processing';
@@ -321,7 +333,7 @@ export class YunwuClient {
                 {
                     headers: this.getHeaders(),
                     responseType: 'arraybuffer',
-                    timeout: 300000,
+                    timeout: 300000, // 5 minutes for download
                 }
             );
             return Buffer.from(response.data);
