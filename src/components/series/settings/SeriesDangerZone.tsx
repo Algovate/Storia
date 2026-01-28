@@ -8,9 +8,9 @@ interface SeriesDangerZoneProps {
 export function SeriesDangerZone({ onDelete }: SeriesDangerZoneProps) {
     return (
         <div className="space-y-6">
-            <div>
-                <h3 className="text-lg font-semibold text-red-600">危险区域</h3>
-                <p className="text-sm text-muted-foreground">删除系列将不可恢复</p>
+            <div className="flex items-center gap-2 mb-2">
+                <AlertTriangle className="h-4 w-4 text-destructive" />
+                <h3 className="text-sm font-semibold text-foreground">危险区域</h3>
             </div>
             <div className="p-6 rounded-xl bg-red-50/50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/30">
                 <div className="flex items-start justify-between gap-4">

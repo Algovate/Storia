@@ -5,9 +5,9 @@ import { Settings, Palette, ShieldCheck, AlertTriangle, Clapperboard } from "luc
 import type { SeriesFormState } from "@/types/series";
 import type { Series } from "@/types/episode";
 import { SeriesGeneralSettings } from "./SeriesGeneralSettings";
-import { SeriesStyleSettings } from "../SeriesStyleSettings";
-import { SeriesProductionSettings } from "../SeriesProductionSettings";
-import { ConsistencyPanel } from "../ConsistencyPanel";
+import { SeriesStyleSettings } from "./SeriesStyleSettings";
+import { SeriesProductionSettings } from "./SeriesProductionSettings";
+import { ConsistencyPanel } from "./ConsistencyPanel";
 import { SeriesDangerZone } from "../SeriesDangerZone";
 
 interface SeriesSettingsGroupProps {
@@ -88,16 +88,7 @@ export function SeriesSettingsGroup({ formState, updateField, seriesId, series, 
                     <ConsistencyPanel seriesId={seriesId} />
                 )}
                 {activeTab === "danger" && (
-                    <div className="space-y-6">
-                        <div>
-                            <h3 className="text-lg font-semibold flex items-center gap-2 text-red-600">
-                                <AlertTriangle className="h-5 w-5" />
-                                危险区域
-                            </h3>
-                            <p className="text-sm text-muted-foreground">删除或重置系列（不可恢复）</p>
-                        </div>
-                        <SeriesDangerZone onDelete={onDeleteSeries} />
-                    </div>
+                    <SeriesDangerZone onDelete={onDeleteSeries} />
                 )}
             </div>
         </div>
