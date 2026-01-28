@@ -17,5 +17,10 @@
   "seedance-pro-fast": false,
   "wan2.6-t2i": true,
   "gemini-2-5-flash-image": true,
-  "wan2.6-t2v": true
+  "wan2.6-t2v": true,
+  "apimart-sora-2": false,
+  "apimart-hailuo": false,
+  "apimart-veo3": false,
+  "apimart-seedance": false,
+  "apimart-wan2.6": false
 }
