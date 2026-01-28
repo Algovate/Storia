@@ -74,6 +74,11 @@ export function ArtifactHistoryButton({
                     resourceId={resourceId}
                     artifactType={artifactType as ImageArtifactType}
                     title={generateTitle()}
+                    mediaCategory={
+                        artifactType === "VIDEO" || artifactType === "AI_VIDEO"
+                            ? "video"
+                            : "image"
+                    }
                 />
             </>
         );
@@ -98,6 +103,11 @@ export function ArtifactHistoryButton({
                 resourceId={resourceId}
                 artifactType={artifactType as ImageArtifactType}
                 title={generateTitle()}
+                mediaCategory={
+                    artifactType === "VIDEO" || artifactType === "AI_VIDEO"
+                        ? "video"
+                        : "image"
+                }
             />
         </>
     );
