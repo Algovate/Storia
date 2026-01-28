@@ -25,6 +25,7 @@ export interface WizardState {
     isGeneratingPanels: boolean;
     // Error states
     error: string | null;
+    errorCode: string | null;
 }
 
 const initialState: WizardState = {
@@ -39,6 +40,7 @@ const initialState: WizardState = {
     isSplittingScenes: false,
     isGeneratingPanels: false,
     error: null,
+    errorCode: null,
 };
 
 /**
@@ -165,6 +167,7 @@ export function useStoryWizard(episodeId: string) {
                 ...prev,
                 isAnalyzingResources: false,
                 error: error instanceof wizardApi.WizardApiError ? error.message : "资源分析失败",
+                errorCode: error instanceof wizardApi.WizardApiError ? error.code || null : null,
             }));
         }
     }, [episodeId, state.storyText, setError]);
@@ -174,7 +177,7 @@ export function useStoryWizard(episodeId: string) {
      * Updates the scenes state on success, also saves storySummary if generated
      */
     const splitScenes = useCallback(async () => {
-        setState((prev) => ({ ...prev, isSplittingScenes: true, error: null }));
+        setState((prev) => ({ ...prev, isSplittingScenes: true, error: null, errorCode: null }));
         try {
             const result = await wizardApi.splitScenesWithScript(
                 episodeId,
@@ -192,6 +195,7 @@ export function useStoryWizard(episodeId: string) {
                 ...prev,
                 isSplittingScenes: false,
                 error: error instanceof wizardApi.WizardApiError ? error.message : "场景拆分失败",
+                errorCode: error instanceof wizardApi.WizardApiError ? error.code || null : null,
             }));
         }
     }, [episodeId, state.storyText, state.characters]);
@@ -224,6 +228,7 @@ export function useStoryWizard(episodeId: string) {
                 ...prev,
                 isGeneratingPanels: false,
                 error: error instanceof wizardApi.WizardApiError ? error.message : "分镜生成失败",
+                errorCode: error instanceof wizardApi.WizardApiError ? error.code || null : null,
             }));
             return false;
         }

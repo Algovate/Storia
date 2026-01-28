@@ -75,7 +75,8 @@ export class WizardApiError extends Error {
     constructor(
         message: string,
         public readonly operation: string,
-        public readonly statusCode?: number
+        public readonly statusCode?: number,
+        public readonly code?: string
     ) {
         super(message);
         this.name = "WizardApiError";
@@ -211,6 +212,16 @@ export async function splitScenesWithScript(
         });
 
         if (!response.ok) {
+            // Special handling for 504 Gateway Timeout (Nginx/Vercel timeout)
+            if (response.status === 504) {
+                throw new WizardApiError(
+                    "脚本解析耗时较长，请稍候...",
+                    "split-scenes",
+                    504,
+                    "TIMEOUT"
+                );
+            }
+
             const error = await response.json().catch(() => ({ error: "场景拆分失败" }));
             throw new WizardApiError(
                 error.error || "场景拆分失败",

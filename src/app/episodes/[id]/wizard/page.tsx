@@ -87,6 +87,7 @@ export default function StoryWizardPage({ params }: PageProps) {
         <WizardLayout
             currentStep={wizard.currentStep}
             error={wizard.error}
+            errorCode={wizard.errorCode}
             onErrorDismiss={() => wizard.setError(null)}
         >
             {renderStep()}

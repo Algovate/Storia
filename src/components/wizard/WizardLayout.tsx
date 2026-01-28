@@ -4,6 +4,7 @@ import React from "react";
 import { cn } from "@/lib/infra/utils";
 import { Check, AlertCircle, X } from "lucide-react";
 import type { WizardStep } from "@/hooks/useStoryWizard";
+import { useToast } from "@/components/ui/Toast";
 
 /**
  * Props for the WizardLayout component
@@ -13,6 +14,8 @@ interface WizardLayoutProps {
     currentStep: WizardStep;
     /** Error message to display, if any */
     error: string | null;
+    /** Error code to distinguish error types */
+    errorCode?: string | null;
     /** Callback to dismiss the error banner */
     onErrorDismiss: () => void;
     /** Child components to render in the main content area */
@@ -38,9 +41,25 @@ const STEPS = [
 export function WizardLayout({
     currentStep,
     error,
+    errorCode,
     onErrorDismiss,
     children,
 }: WizardLayoutProps) {
+    const { warning } = useToast();
+
+    // Handle TIMEOUT error with Toast instead of banner
+    React.useEffect(() => {
+        if (errorCode === "TIMEOUT" && error) {
+            warning(`处理耗时较长: ${error}`);
+            // Auto dismiss the error state from parent effectively by calling dismiss (optional, or just rely on not rendering)
+            // But if we want to clear the state, we can't do it directly.
+            // Just suppressing the banner is enough.
+        }
+    }, [errorCode, error, warning]);
+
+    // Don't show banner for TIMEOUT errors (handled by Toast)
+    const showErrorBanner = error && errorCode !== "TIMEOUT";
+
     return (
         <div className="min-h-screen bg-background flex flex-col">
             {/* Header with Steps */}
@@ -103,7 +122,7 @@ export function WizardLayout({
             </header>
 
             {/* Error Banner */}
-            {error && (
+            {showErrorBanner && (
                 <div className="bg-destructive/10 border-b border-destructive/20 px-6 py-3">
                     <div className="max-w-5xl mx-auto flex items-center justify-between">
                         <div className="flex items-center gap-2 text-destructive">
