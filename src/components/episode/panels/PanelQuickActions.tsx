@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
 import { Scan, RefreshCw, Video, Trash2, PlusCircle, LucideIcon } from "lucide-react";
@@ -47,7 +48,7 @@ export function PanelQuickActions({
         return null;
     }
 
-    const actions: QuickActionConfig[] = [
+    const actions: QuickActionConfig[] = useMemo(() => [
         {
             key: 'preview',
             icon: Scan,
@@ -93,7 +94,19 @@ export function PanelQuickActions({
             iconClassName: isDeleting ? "animate-spin" : undefined,
             variant: 'destructive',
         }
-    ];
+    ], [
+        onPreview,
+        onRegenerateImage,
+        onDryRunImage,
+        onGenerateVideo,
+        onDryRunVideo,
+        onDelete,
+        onInsertAfter,
+        isInserting,
+        isRegeneratingImage,
+        isDeleting,
+        isGenerating
+    ]);
 
     return (
         <div className={cn(

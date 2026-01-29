@@ -22,7 +22,7 @@ interface SceneListProps {
     hasChanges: (sceneId: string) => boolean;
     onGenerateRef?: (sceneId: string) => void;
     onDryRunRef?: (sceneId: string) => void;
-    onConfirmRef?: (sceneId: string) => void;
+    // onConfirmRef removed
     onImageClick?: (sceneId: string) => void;
     onInspectLocation?: (locationId: string) => void;
     onInspectCharacter?: (characterId: string) => void;
@@ -50,7 +50,7 @@ export function SceneList({
     hasChanges,
     onGenerateRef,
     onDryRunRef,
-    onConfirmRef,
+    // onConfirmRef removed
     onImageClick,
     onInspectLocation,
     onInspectCharacter,
@@ -68,7 +68,19 @@ export function SceneList({
     }
 
     const confirmedRefs = scenes.filter(s => s.referenceImage?.imageUrl).length;
-    const hasAllRefs = confirmedRefs === scenes.length && scenes.length > 0;
+    // We keep 'confirmedRefs' variable name for now but it tracks imageUrl presence as per original code
+    // The original code: const confirmedRefs = scenes.filter(s => s.referenceImage?.imageUrl).length;
+    // It seems it was already tracking image presence, but let's double check if there was an isConfirmed check elsewhere.
+    // In SceneCard, there was 'refConfirmed = scene.referenceImage?.isConfirmed'.
+    // Here we just want to ensure we don't need explicit confirmation.
+
+    // Actually the original code was: 'const confirmedRefs = scenes.filter(s => s.referenceImage?.imageUrl).length;'
+    // So it was ALREADY counting scenes with images, not checking 'isConfirmed'.
+    // So SceneList might already be fine regarding the count? 
+    // Wait, let's just make sure we don't mistakenly use isConfirmed.
+
+    const readyRefs = scenes.filter(s => s.referenceImage?.imageUrl).length;
+    const hasAllRefs = readyRefs === scenes.length && scenes.length > 0;
 
     return (
         <div className="space-y-4">
@@ -81,7 +93,7 @@ export function SceneList({
                         "font-medium",
                         hasAllRefs ? "text-green-600 dark:text-green-400" : "text-foreground dark:text-foreground"
                     )}>
-                        {confirmedRefs}/{scenes.length}
+                        {readyRefs}/{scenes.length}
                     </span>
                 </div>
                 <div className="h-1.5 bg-muted rounded-full overflow-hidden">
@@ -90,7 +102,7 @@ export function SceneList({
                             "h-full transition-all duration-500 rounded-full",
                             hasAllRefs ? "bg-green-500" : "bg-primary"
                         )}
-                        style={{ width: `${(confirmedRefs / scenes.length) * 100}%` }}
+                        style={{ width: `${(readyRefs / scenes.length) * 100}%` }}
                     />
                 </div>
             </div>
@@ -114,7 +126,7 @@ export function SceneList({
                         onChange={(field, value) => onChange(scene.id, field, value)}
                         onGenerateRef={onGenerateRef ? () => onGenerateRef(scene.id) : undefined}
                         onDryRunRef={onDryRunRef ? () => onDryRunRef(scene.id) : undefined}
-                        onConfirmRef={onConfirmRef ? () => onConfirmRef(scene.id) : undefined}
+                        // onConfirmRef removed
                         onImageClick={onImageClick ? () => onImageClick(scene.id) : undefined}
                         locations={locations}
                         episodeId={episodeId}

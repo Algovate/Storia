@@ -114,9 +114,7 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
     };
 
     const isBatchGenerating = !allHaveImages && characters.isBatchGenerating;
-    const actionLabel = !allHaveImages
-        ? (isBatchGenerating ? "生成中..." : "全部生成")
-        : "全部确认";
+    const actionLabel = isBatchGenerating ? "生成中..." : "全部生成";
 
     const handleDryRun = async (characterId: string, appearanceData?: { appearance?: string; clothing?: string; colors?: string; characterName?: string; improvementNote?: string }) => {
         if (!characters.characters.find(c => c.id === characterId)) {
@@ -207,33 +205,24 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
                         </button>
                         <button
                             type="button"
-                            onClick={!allHaveImages ? characters.handleBatchGenerate : characters.handleBatchConfirm}
-                            disabled={
-                                (!allHaveImages && characters.isBatchGenerating)
-                                || (allHaveImages && (!hasAnyImage || allConfirmed))
-                            }
+                            onClick={characters.handleBatchGenerate}
+                            disabled={isBatchGenerating || allHaveImages}
                             className={cn(
                                 "h-7 px-2 rounded-full border border-border/60 text-[10px] shadow-sm transition-colors flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed",
-                                !allHaveImages
-                                    ? "bg-background/80 text-muted-foreground hover:text-foreground hover:bg-background"
-                                    : hasAnyImage && !allConfirmed
-                                        ? "bg-green-500/10 text-green-700 hover:bg-green-500/20"
-                                        : "bg-background/80 text-muted-foreground hover:text-foreground hover:bg-background"
+                                "bg-background/80 text-muted-foreground hover:text-foreground hover:bg-background"
                             )}
                             aria-label={actionLabel}
                             title={actionLabel}
                         >
-                            {!allHaveImages ? (
-                                isBatchGenerating ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                    <Zap className="h-3.5 w-3.5" />
-                                )
-                            ) : (
+                            {isBatchGenerating ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : allHaveImages ? (
                                 <Check className="h-3.5 w-3.5" />
+                            ) : (
+                                <Zap className="h-3.5 w-3.5" />
                             )}
                             <span className="hidden sm:inline">
-                                {actionLabel}
+                                {allHaveImages ? "已完成" : actionLabel}
                             </span>
                         </button>
                         {onCollapse && (
@@ -396,7 +385,7 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
                     characters={characters.characters}
                     generatingId={characters.generatingRef}
                     onGenerate={(id) => characters.handleGenerateReference(id)}
-                    onConfirm={characters.handleConfirmReference}
+                // onConfirm removed
                 />
             )}
 

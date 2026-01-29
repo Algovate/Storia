@@ -245,17 +245,11 @@ export function ItemLibrary({
         }
     };
 
-    const handleConfirm = async (itemId: string) => {
-        try {
-            await onUpdateItem(itemId, { isConfirmed: true });
-            toast.success("已确认物品图片");
-        } catch (error) {
-            toast.error("确认失败，请重试");
-        }
-    };
+    /* confirm handler removed */
 
-    const confirmedCount = items.filter(item => item.isConfirmed).length;
-    const allConfirmed = items.length > 0 && items.every(item => item.isConfirmed);
+    // Track items with images instead of explicit confirmation
+    const readyCount = items.filter(item => item.imageUrl || item.thumbnailUrl).length;
+    const allReady = items.length > 0 && readyCount === items.length;
 
     return (
         <div className="flex flex-col h-full space-y-4">
@@ -272,10 +266,10 @@ export function ItemLibrary({
                     {items.length > 0 && (
                         <div className="flex items-center gap-3 mt-2 text-[10px] text-muted-foreground">
                             <span>
-                                已确认: {confirmedCount}/{items.length}
+                                已生成: {readyCount}/{items.length}
                             </span>
-                            {allConfirmed && (
-                                <span className="text-green-600 dark:text-green-400">✓ 全部确认</span>
+                            {allReady && (
+                                <span className="text-green-600 dark:text-green-400">✓ 全部完成</span>
                             )}
                         </div>
                     )}
@@ -300,14 +294,13 @@ export function ItemLibrary({
             ) : (
                 <div className="flex-1 overflow-y-auto pb-4 custom-scrollbar space-y-2">
                     {/* Progress bar */}
-                    {items.length > 0 && !allConfirmed && (
-                        <div className="h-0.5 w-full bg-muted overflow-hidden rounded-full mb-1">
-                            <div
-                                className="h-full bg-primary/50 transition-all duration-700 ease-out"
-                                style={{ width: `${(confirmedCount / items.length) * 100}%` }}
-                            />
-                        </div>
-                    )}
+                    <div className="h-0.5 w-full bg-muted overflow-hidden rounded-full mb-1">
+                        <div
+                            className="h-full bg-primary/50 transition-all duration-700 ease-out"
+                            style={{ width: `${(readyCount / items.length) * 100}%` }}
+                        />
+                    </div>
+
 
                     {/* Item Cards - Simpler list style */}
                     {items.map((item) => (
@@ -319,7 +312,7 @@ export function ItemLibrary({
                             onClick={() => onSelect?.(item)}
                             onGenerate={() => handleGenerateImage(item.id)}
                             onDryRun={() => handleDryRun(item.id)}
-                            onConfirm={() => handleConfirm(item.id)}
+                            // onConfirm removed
                             onImageClick={onImageClick ? () => onImageClick(item) : undefined}
                             episodeId={episodeId}
                         />

@@ -251,17 +251,11 @@ export function LocationLibrary({
         }
     };
 
-    const handleConfirm = async (locationId: string) => {
-        try {
-            await onUpdateLocation(locationId, { isConfirmed: true });
-            toast.success("已确认地点图片");
-        } catch (error) {
-            toast.error("确认失败，请重试");
-        }
-    };
+    /* confirm handler removed */
 
-    const confirmedCount = locations.filter(loc => loc.isConfirmed).length;
-    const allConfirmed = locations.length > 0 && locations.every(loc => loc.isConfirmed);
+    // Track locations with images instead of explicit confirmation
+    const readyCount = locations.filter(loc => loc.imageUrl || loc.thumbnailUrl).length;
+    const allReady = locations.length > 0 && readyCount === locations.length;
 
     return (
         <div className="flex flex-col h-full space-y-4">
@@ -278,10 +272,10 @@ export function LocationLibrary({
                     {locations.length > 0 && (
                         <div className="flex items-center gap-3 mt-2 text-[10px] text-muted-foreground">
                             <span>
-                                已确认: {confirmedCount}/{locations.length}
+                                已生成: {readyCount}/{locations.length}
                             </span>
-                            {allConfirmed && (
-                                <span className="text-green-600 dark:text-green-400">✓ 全部确认</span>
+                            {allReady && (
+                                <span className="text-green-600 dark:text-green-400">✓ 全部完成</span>
                             )}
                         </div>
                     )}
@@ -306,11 +300,11 @@ export function LocationLibrary({
             ) : (
                 <div className="flex-1 overflow-y-auto pb-4 custom-scrollbar space-y-2">
                     {/* Progress bar */}
-                    {locations.length > 0 && !allConfirmed && (
+                    {locations.length > 0 && !allReady && (
                         <div className="h-0.5 w-full bg-muted overflow-hidden rounded-full mb-1">
                             <div
                                 className="h-full bg-primary/50 transition-all duration-700 ease-out"
-                                style={{ width: `${(confirmedCount / locations.length) * 100}%` }}
+                                style={{ width: `${(readyCount / locations.length) * 100}%` }}
                             />
                         </div>
                     )}
@@ -325,7 +319,7 @@ export function LocationLibrary({
                             onClick={() => onSelect?.(location)}
                             onGenerate={() => handleGenerateImage(location.id)}
                             onDryRun={() => handleDryRun(location.id)}
-                            onConfirm={() => handleConfirm(location.id)}
+                            // onConfirm removed
                             onImageClick={onImageClick ? () => onImageClick(location) : undefined}
                             episodeId={episodeId}
                         />

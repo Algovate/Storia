@@ -34,7 +34,7 @@ export function SceneLocationCard({
     const selectedLocation = locations.find(l => l.id === locationId);
     const hasLocation = !!selectedLocation;
     const hasLocationImage = !!selectedLocation?.imageUrl;
-    const isLocationConfirmed = !!selectedLocation?.isConfirmed;
+    // const isLocationConfirmed = hasLocationImage; // Logic simplified
 
     // --- EDIT MODE ---
     if (isEditing) {
@@ -71,8 +71,8 @@ export function SceneLocationCard({
                         <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2">
                                 <span className="text-xs font-medium truncate text-foreground">{selectedLocation.name}</span>
-                                <Badge variant="outline" className={cn("h-4 px-1 text-[9px]", isLocationConfirmed ? "border-green-500/30 text-green-600 bg-green-50/50" : "border-amber-500/30 text-amber-600 bg-amber-50/50")}>
-                                    {isLocationConfirmed ? "Ready" : "未确认"}
+                                <Badge variant="outline" className={cn("h-4 px-1 text-[9px]", hasLocationImage ? "border-green-500/30 text-green-600 bg-green-50/50" : "border-amber-500/30 text-amber-600 bg-amber-50/50")}>
+                                    {hasLocationImage ? "Ready" : "未确认"}
                                 </Badge>
                             </div>
                         </div>
@@ -122,7 +122,7 @@ export function SceneLocationCard({
                         )}
                         {/* Status Dot */}
                         <div className={cn("absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-background translate-x-[1px] translate-y-[1px]",
-                            isLocationConfirmed ? "bg-green-500" : hasLocationImage ? "bg-amber-500" : "bg-red-500")}
+                            hasLocationImage ? "bg-green-500" : "bg-red-500")}
                         />
                     </div>
                     <div className="flex-1 min-w-0">

@@ -72,7 +72,7 @@ export function ResourceCard<T extends Record<string, any>>({
     showHistoryButton = false,
 }: ResourceCardProps<T>) {
     const hasImage = !!resource.imageUrl;
-    const isConfirmed = resource.isConfirmed || false;
+    // const isConfirmed = hasImage; // Logic simplified
     const [usage, setUsage] = useState<ResourceUsage | null>(null);
     const [loadingUsage, setLoadingUsage] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
@@ -108,7 +108,7 @@ export function ResourceCard<T extends Record<string, any>>({
             className={cn(
                 "relative rounded-xl overflow-hidden border",
                 "bg-card card-hover",
-                isConfirmed && "ring-1 ring-green-500/50 border-green-500/50 bg-green-50/5 dark:bg-green-900/10",
+                hasImage && "ring-1 ring-green-500/50 border-green-500/50 bg-green-50/5 dark:bg-green-900/10",
                 isExpanded && "ring-1 ring-primary/20",
                 "group"
             )}
@@ -141,13 +141,10 @@ export function ResourceCard<T extends Record<string, any>>({
                         </div>
                     )}
                     {/* Status indicator */}
-                    {isConfirmed && (
+                    {hasImage && (
                         <div className="absolute bottom-0 right-0 h-4 w-4 rounded-full bg-green-500 flex items-center justify-center border-[1.5px] border-white dark:border-zinc-900 shadow-sm">
                             <Check className="h-2.5 w-2.5 text-white" />
                         </div>
-                    )}
-                    {hasImage && !isConfirmed && (
-                        <div className="absolute bottom-0 right-0 h-4 w-4 rounded-full bg-amber-400 flex items-center justify-center border-[1.5px] border-white dark:border-zinc-900 animate-pulse shadow-sm" />
                     )}
                 </div>
 
@@ -215,18 +212,13 @@ export function ResourceCard<T extends Record<string, any>>({
                         <Button
                             size="icon"
                             variant="ghost"
-                            className={`h-8 w-8 rounded-full ${isConfirmed
-                                ? 'bg-green-100 dark:bg-green-900/30 text-green-600'
-                                : 'hover:bg-green-100 text-green-600'
-                                }`}
+                            className="h-8 w-8 rounded-full bg-green-100 dark:bg-green-900/30 text-green-600"
                             onClick={(e) => {
                                 e.stopPropagation();
-                                if (!isConfirmed) {
-                                    onConfirm();
-                                }
+                                // Already confirmed/hasImage, so no action needed or strict check
                             }}
-                            disabled={isConfirmed}
-                            title={isConfirmed ? "已确认" : "确认图片"}
+                            disabled={true}
+                            title="已确认"
                         >
                             <Check className="h-4 w-4" />
                         </Button>
@@ -281,7 +273,7 @@ export function ResourceCard<T extends Record<string, any>>({
                             )}
 
                             {/* Floating Status */}
-                            {isConfirmed && (
+                            {hasImage && (
                                 <div className="absolute top-3 right-3 bg-green-500/90 backdrop-blur-sm text-white text-[10px] px-2.5 py-1 rounded-full font-bold shadow-sm flex items-center gap-1.5 border border-white/20">
                                     <Check className="h-3 w-3" /> 已确认
                                 </div>

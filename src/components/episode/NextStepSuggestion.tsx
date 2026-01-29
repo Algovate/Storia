@@ -13,7 +13,7 @@ interface NextStepSuggestionProps {
             scenes?: Array<{
                 id: string;
                 name?: string | null;
-                referenceImage?: { isConfirmed: boolean } | null;
+                referenceImage?: { isConfirmed: boolean; imageUrl?: string | null } | null;
             }>;
         } | null;
         characters?: Array<{
@@ -57,7 +57,7 @@ export function NextStepSuggestion({ episodeId, episode }: NextStepSuggestionPro
 
         // Check scene references
         const scenesWithConfirmedRefs =
-            episode.story?.scenes?.filter((s) => s.referenceImage?.isConfirmed) || [];
+            episode.story?.scenes?.filter((s) => s.referenceImage?.imageUrl) || [];
         const hasAllSceneRefs =
             episode.story?.scenes && episode.story.scenes.length > 0
                 ? scenesWithConfirmedRefs.length === episode.story.scenes.length

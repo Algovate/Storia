@@ -348,7 +348,7 @@ export function ResourceLibraryDialog({
                             characters={characters.characters}
                             generatingId={characters.generatingRef}
                             onGenerate={(id) => characters.handleGenerateReference(id)}
-                            onConfirm={characters.handleConfirmReference}
+                            // onConfirm removed
                             onSelect={(char) => setSelectedItem({ ...char, type: "episode-character" })}
                             selectedId={selectedItem?.id}
                         />

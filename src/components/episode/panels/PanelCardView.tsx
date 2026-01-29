@@ -173,13 +173,13 @@ export function PanelCardView({
                                         {matchedCharacters.slice(0, 2).map(char => {
                                             const f = char.defaultForm;
                                             const hasRefImage = !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl || f.itemDesignImageUrl));
-                                            const isConfirmed = hasRefImage;
+                                            // const isConfirmed = hasRefImage; // Logic simplified
                                             return (
                                                 <div
                                                     key={char.id}
                                                     className={cn(
                                                         "flex items-center gap-0.5 px-1 py-0.5 rounded text-[9px] border transition-colors cursor-pointer",
-                                                        isConfirmed
+                                                        hasRefImage
                                                             ? "bg-green-500/10 text-green-600 border-green-200 dark:border-green-800"
                                                             : (hasRefImage
                                                                 ? "bg-amber-500/10 text-amber-600 border-amber-200 dark:border-amber-800"
@@ -198,13 +198,13 @@ export function PanelCardView({
                                         })}
                                         {panel.items?.slice(0, 2).map(item => {
                                             const hasRefImage = !!item.imageUrl;
-                                            const isConfirmed = hasRefImage && item.isConfirmed;
+                                            // const isConfirmed = hasRefImage; // Logic simplified
                                             return (
                                                 <div
                                                     key={item.id}
                                                     className={cn(
                                                         "flex items-center gap-0.5 px-1 py-0.5 rounded text-[9px] border transition-colors cursor-pointer",
-                                                        isConfirmed
+                                                        hasRefImage
                                                             ? "bg-green-500/10 text-green-600 border-green-200 dark:border-green-800"
                                                             : (hasRefImage
                                                                 ? "bg-amber-500/10 text-amber-600 border-amber-200 dark:border-amber-800"

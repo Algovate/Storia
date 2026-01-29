@@ -9,8 +9,8 @@ interface CharacterGridProps {
     characters: Character[];
     generatingId: string | null;
     onGenerate: (characterId: string) => void;
-    onConfirm: (characterId: string, imageId?: string) => void;
     onSelect?: (character: Character) => void;
+    // onConfirm removed
     selectedId?: string;
 }
 
@@ -18,7 +18,7 @@ export function CharacterGrid({
     characters,
     generatingId,
     onGenerate,
-    onConfirm,
+    // onConfirm removed
     onSelect,
     selectedId
 }: CharacterGridProps) {
@@ -28,8 +28,8 @@ export function CharacterGrid({
         return !!(f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl || f.itemDesignImageUrl);
     };
 
-    const confirmedCount = characters.filter(checkHasImage).length;
-    const allConfirmed = characters.length > 0 && characters.every(checkHasImage);
+    const readyCount = characters.filter(checkHasImage).length;
+    const allReady = characters.length > 0 && readyCount === characters.length;
     const hasAnyImage = characters.some(checkHasImage);
 
     if (characters.length === 0) {
@@ -38,12 +38,11 @@ export function CharacterGrid({
 
     return (
         <div className="space-y-3">
-            {/* Progress bar */}
-            {characters.length > 0 && !allConfirmed && (
+            {characters.length > 0 && !allReady && (
                 <div className="h-0.5 w-full bg-muted overflow-hidden rounded-full">
                     <div
                         className="h-full bg-primary/50 transition-all duration-700 ease-out"
-                        style={{ width: `${(confirmedCount / characters.length) * 100}%` }}
+                        style={{ width: `${(readyCount / characters.length) * 100}%` }}
                     />
                 </div>
             )}
@@ -57,18 +56,14 @@ export function CharacterGrid({
                         isGenerating={generatingId === character.id}
                         isSelected={selectedId === character.id}
                         onGenerate={() => onGenerate(character.id)}
-                        onConfirm={(imageId) => onConfirm(character.id, imageId)}
+                        // onConfirm removed
                         onClick={() => onSelect?.(character)}
                     />
                 ))}
             </div>
 
             {/* Status message */}
-            {!allConfirmed && hasAnyImage && (
-                <p className="text-[10px] text-center text-muted-foreground">
-                    请确认所有角色设定以继续
-                </p>
-            )}
+
         </div>
     );
 }

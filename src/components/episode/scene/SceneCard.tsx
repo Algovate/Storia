@@ -24,7 +24,7 @@ export interface SceneCardProps {
     onChange: (field: string | Partial<Scene>, value?: string | null) => void;
     onGenerateRef?: () => void;
     onDryRunRef?: () => void;
-    onConfirmRef?: () => void;
+    // onConfirmRef removed
     onImageClick?: () => void;
     onInspectLocation?: (locationId: string) => void;
     onInspectCharacter?: (characterId: string) => void;
@@ -64,7 +64,7 @@ export function SceneCard({
     onChange,
     onGenerateRef,
     onDryRunRef,
-    onConfirmRef,
+    // onConfirmRef removed
     onImageClick,
     onInspectLocation,
     onInspectCharacter,
@@ -75,8 +75,8 @@ export function SceneCard({
     items = [],
     seriesId,
 }: SceneCardProps) {
+    // refConfirmed removed
     const hasRef = !!scene.referenceImage?.imageUrl;
-    const refConfirmed = scene.referenceImage?.isConfirmed ?? false;
     const panelCount = scene.panels?.length || 0;
     const generatedPanels = scene.panels?.filter(p => p.imageUrl).length || 0;
 
@@ -86,7 +86,7 @@ export function SceneCard({
         name: scene.name || `场景 ${index + 1}`,
         imageUrl: scene.referenceImage?.imageUrl || undefined,
         thumbnailUrl: scene.referenceImage?.thumbnailUrl || undefined,
-        isConfirmed: refConfirmed,
+        isConfirmed: false, // Always false or true? ResourceCard might use it for checkmark. We want to remove checkmark. Let's send false or remove it if possible. ResourceCard logic: isConfirmed shows checkmark. So false is correct.
         setting: getSceneLocationSetting(scene) || getSceneLocationName(scene), // Backwards compatibility for UI components
     };
 
@@ -100,7 +100,7 @@ export function SceneCard({
             isExpanded={isExpanded}
             onGenerate={onGenerateRef}
             onDryRun={onDryRunRef}
-            onConfirm={onConfirmRef}
+            // onConfirm removed
             onImageClick={onImageClick}
             onToggleExpand={onToggleExpand}
             onEdit={onEdit}

@@ -12,7 +12,7 @@ interface CharacterCardProps {
     isGenerating: boolean;
     isSelected?: boolean;
     onGenerate: () => void;
-    onConfirm: (imageId?: string) => void;
+    // onConfirm removed
     onClick?: () => void;
     onPlayVoice?: () => void;
 }
@@ -22,7 +22,7 @@ export function CharacterCard({
     isGenerating,
     isSelected = false,
     onGenerate,
-    onConfirm,
+    // onConfirm removed
     onClick,
     onPlayVoice
 }: CharacterCardProps) {
@@ -86,10 +86,7 @@ export function CharacterCard({
         onGenerate();
     };
 
-    const handleConfirm = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        onConfirm();
-    };
+    /* confirm handler removed */
 
     return (
         <div
@@ -115,12 +112,6 @@ export function CharacterCard({
                     />
                 ) : (
                     <User className="w-6 h-6 text-muted-foreground/50" />
-                )}
-                {/* Has image indicator */}
-                {hasImage && (
-                    <div className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-tl-md flex items-center justify-center">
-                        <Check className="w-3 h-3 text-white" />
-                    </div>
                 )}
             </div>
 

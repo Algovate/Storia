@@ -273,7 +273,8 @@ export function StoryEditor({
                                     hasChanges={scenes.hasSceneChanges}
                                     onGenerateRef={scenes.handleGenerateSceneRef}
                                     onDryRunRef={handleDryRunSceneRef}
-                                    onConfirmRef={scenes.handleConfirmSceneRef}
+
+                                    // onConfirmRef removed
                                     onImageClick={handleSceneClick}
                                     locations={locations}
                                     episodeId={episodeId}

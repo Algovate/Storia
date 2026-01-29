@@ -32,9 +32,7 @@ export function SceneSidebar({ scenes, hasParsed, onCollapse, onImageClick, epis
     const allHaveImages = scenes.scenes.every((s) => s.referenceImage?.imageUrl);
 
     const isBatchGenerating = !allHaveImages && scenes.isBatchSceneGenerating;
-    const actionLabel = !allHaveImages
-        ? (isBatchGenerating ? "生成中..." : "全部生成")
-        : "全部确认";
+    const actionLabel = isBatchGenerating ? "生成中..." : "全部生成";
 
     const handleDryRun = async (sceneId: string) => {
         if (!episodeId) {
@@ -127,7 +125,7 @@ export function SceneSidebar({ scenes, hasParsed, onCollapse, onImageClick, epis
                     hasChanges={scenes.hasSceneChanges}
                     onGenerateRef={scenes.handleGenerateSceneRef}
                     onDryRunRef={handleDryRun}
-                    onConfirmRef={scenes.handleConfirmSceneRef}
+                    // onConfirmRef removed
                     onImageClick={onImageClick}
                     episodeId={episodeId}
                 />

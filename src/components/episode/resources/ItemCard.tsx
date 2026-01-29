@@ -14,7 +14,7 @@ interface ItemCardProps {
     isGenerating?: boolean;
     isSelected?: boolean;
     onGenerate?: () => void;
-    onConfirm?: () => void;
+    // onConfirm removed
     onClick?: () => void;
     // Legacy props
     onToggleExpand?: () => void;
@@ -30,7 +30,7 @@ export function ItemCard({
     isGenerating,
     isSelected = false,
     onGenerate,
-    onConfirm,
+    // onConfirm removed
     onClick,
     onDryRun,
 }: ItemCardProps) {
@@ -45,10 +45,7 @@ export function ItemCard({
         onGenerate?.();
     };
 
-    const handleConfirm = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        onConfirm?.();
-    };
+    /* confirm handler removed */
 
     return (
         <div
@@ -80,12 +77,6 @@ export function ItemCard({
                     />
                 ) : (
                     <Package className="w-6 h-6 text-muted-foreground/50" />
-                )}
-                {/* Has image indicator (if confirmed) */}
-                {item.isConfirmed && (
-                    <div className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-tl-md flex items-center justify-center">
-                        <Check className="w-3 h-3 text-white" />
-                    </div>
                 )}
             </div>
 
@@ -124,21 +115,8 @@ export function ItemCard({
                         )}
                     </Button>
                 )}
-
-                {/* Confirm */}
-                {hasImage && onConfirm && !item.isConfirmed && (
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-green-600 hover:text-green-700 hover:bg-green-100 dark:hover:bg-green-900/30"
-                        onClick={handleConfirm}
-                        title="确认图片"
-                    >
-                        <Check className="w-3.5 h-3.5" />
-                    </Button>
-                )}
-
             </div>
+
         </div>
     );
 }
