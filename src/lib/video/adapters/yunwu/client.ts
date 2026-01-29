@@ -24,6 +24,7 @@ export interface YunwuGenerateParams {
     watermark?: boolean;
     private?: boolean;
     style?: string;
+    enhance_prompt?: boolean;
 }
 
 export interface YunwuGenerateResponse {
@@ -44,7 +45,7 @@ export interface YunwuStatusResponse {
 }
 
 // Configuration Strategy Pattern
-type SizeStrategy = 'large-preset' | 'explicit-resolution';
+type SizeStrategy = 'large-preset' | 'explicit-resolution' | 'veo-fast' | 'veo-pro';
 
 interface YunwuModelConfig {
     upstreamId: string;
@@ -61,6 +62,21 @@ export const YUNWU_MODELS: Record<string, YunwuModelConfig> = {
     'sora-2-all': {
         upstreamId: 'sora-2-all',
         sizeStrategy: 'explicit-resolution',
+        defaultDuration: 5
+    },
+    'veo2-fast': {
+        upstreamId: 'veo2-fast',
+        sizeStrategy: 'veo-fast',
+        defaultDuration: 5
+    },
+    'veo3.1-fast': {
+        upstreamId: 'veo3.1-fast',
+        sizeStrategy: 'veo-fast',
+        defaultDuration: 5
+    },
+    'veo3.1-pro': {
+        upstreamId: 'veo3.1-pro',
+        sizeStrategy: 'veo-pro',
         defaultDuration: 5
     }
 };
@@ -109,22 +125,30 @@ export class YunwuClient {
         const modelConfig = YUNWU_MODELS[requestedModel] || YUNWU_MODELS['sora-2'];
 
         // 2. Build Base Request
-        const data = {
+        const data: Record<string, unknown> = {
             model: modelConfig.upstreamId,
             prompt: params.prompt,
             image_url: params.images && params.images.length > 0 ? params.images[0] : undefined,
             duration: params.duration || modelConfig.defaultDuration,
             aspect_ratio: params.orientation === 'portrait' ? '9:16' :
                 params.orientation === 'square' ? '1:1' : '16:9',
-            size: "large", // default placeholder
+            enhance_prompt: params.enhance_prompt,
             watermark: false,
             private: true
         };
 
         // 3. Apply Size Strategy
         if (modelConfig.sizeStrategy === 'explicit-resolution') {
-            data.size = getSizeForAspectRatio(data.aspect_ratio);
+            data.size = getSizeForAspectRatio(data.aspect_ratio as string);
             if (data.aspect_ratio === '1:1') data.size = "1024x1024";
+        } else if (modelConfig.sizeStrategy === 'veo-fast' || modelConfig.sizeStrategy === 'veo-pro') {
+            // Veo models typically don't use the 'size' or 'image_url' parameter in the same way as Sora
+            // We use 'images' array for Veo if input image exists
+            if (params.images && params.images.length > 0) {
+                delete data.image_url;
+                data.images = params.images;
+            }
+            // Remove fields that Veo might not support if needed, but 'size' is usually ignored or accepted
         } else {
             data.size = params.size || "large";
         }

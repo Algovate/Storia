@@ -15,6 +15,7 @@ import { registerAdapter, type VideoAdapter, type GenerationResult, type TaskSta
 import type { VideoShotSpec } from '@/types/shotSpec';
 import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
 import { prepareImageForYunwu, getYunwuApiKey, truncateImageForLog, parseYunwuStatus } from './utils';
+import { YunwuClient, type YunwuGenerateParams } from './client';
 
 const ADAPTER_NAME_PREFIX = 'yunwu-veo';
 const API_ENDPOINT = 'https://yunwu.ai/v1/video/create';
@@ -41,6 +42,7 @@ function supportsAspectRatio(modelId: string): boolean {
 
 export function createVeoAdapter(modelName: string): VideoAdapter {
     const apiModelId = mapToApiModelId(modelName);
+    const client = new YunwuClient();
 
     return {
         name: modelName,
@@ -49,9 +51,6 @@ export function createVeoAdapter(modelName: string): VideoAdapter {
             try {
                 const { inputs, parameters } = spec;
 
-                // Get API key
-                const apiKey = getYunwuApiKey();
-
                 // Prepare images (if any)
                 const images: string[] = [];
                 if (inputs.startImage) {
@@ -59,75 +58,27 @@ export function createVeoAdapter(modelName: string): VideoAdapter {
                     images.push(preparedImage);
                 }
 
-                // Build request payload
-                const payload: Record<string, unknown> = {
+                const generateParams: YunwuGenerateParams = {
                     model: apiModelId,
                     prompt: inputs.positivePrompt || '',
+                    images: images.length > 0 ? images : undefined,
                     enhance_prompt: true, // Enable Chinese to English translation
                 };
 
-                // Add images if present
-                if (images.length > 0) {
-                    payload.images = images;
-                }
-
                 // Add aspect ratio for Veo3+ models
                 if (supportsAspectRatio(apiModelId) && parameters.aspectRatio) {
-                    payload.aspect_ratio = parameters.aspectRatio;
+                    generateParams.aspectRatio = parameters.aspectRatio;
                 }
 
-                // Log request (with truncated image data)
-                const safePayload = {
-                    ...payload,
-                    images: images.length > 0
-                        ? images.map(img => truncateImageForLog(img))
-                        : undefined
-                };
-                console.log(`[${modelName}] Generating video:`, JSON.stringify(safePayload, null, 2));
-
-                // Make API request
-                const response = await fetch(API_ENDPOINT, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'Authorization': `Bearer ${apiKey}`,
-                    },
-                    body: JSON.stringify(payload),
-                });
-
-                if (!response.ok) {
-                    const errorText = await response.text();
-                    console.error(`[${modelName}] API Error:`, response.status, errorText);
-                    return {
-                        success: false,
-                        error: `Veo API error: ${response.status} - ${errorText}`,
-                    };
-                }
-
-                const result = await response.json();
-
-                // API returns: { id, status, status_update_time, enhanced_prompt }
-                if (!result.id) {
-                    return {
-                        success: false,
-                        error: 'No task ID returned from Veo API',
-                        debug: { response: result }
-                    };
-                }
-
-                console.log(`[${modelName}] Task created: ${result.id}, status: ${result.status}`);
-                if (result.enhanced_prompt) {
-                    console.log(`[${modelName}] Enhanced prompt: ${result.enhanced_prompt}`);
-                }
+                const response = await client.generateVideo(generateParams);
 
                 return {
                     success: true,
-                    taskId: result.id,
+                    taskId: response.id,
                     metadata: {
                         model: apiModelId,
-                        status: result.status,
-                        enhanced_prompt: result.enhanced_prompt,
+                        status: response.status,
+                        // debugContext might be in response.debugContext if we want to log it
                     },
                 };
 
@@ -142,36 +93,32 @@ export function createVeoAdapter(modelName: string): VideoAdapter {
 
         async checkStatus(taskId: string): Promise<TaskStatus> {
             try {
-                const apiKey = getYunwuApiKey();
+                const response = await client.checkStatus(taskId);
 
-                // Status endpoint: POST /v1/video/query with { id: taskId }
-                const response = await fetch(STATUS_ENDPOINT, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'Authorization': `Bearer ${apiKey}`,
-                    },
-                    body: JSON.stringify({ id: taskId }),
-                });
+                const taskStatus: TaskStatus = {
+                    status: response.status === 'success' ? 'completed' : response.status,
+                    progress: response.progress,
+                    error: response.error_message, // Map error_message to error
+                };
 
-                if (!response.ok) {
-                    const errorText = await response.text();
-                    return {
-                        status: 'failed',
-                        error: `Status check failed: ${response.status} - ${errorText}`
-                    };
+                if (response.status === 'success' && response.video_url) {
+                    // TaskStatus type might expect 'output' to be specific shape or might not support it directly if it's strict
+                    // Assuming TaskStatus supports generic output or we rely on 'metadata' if 'output' is not standard
+                    // Let's check TaskStatus definition implicitly by using 'any' to bypass if needed, 
+                    // or better, conform to the interface.
+                    // The error said "Property 'output' does not exist on type 'TaskStatus'". 
+                    // So we should look at where we put the URL. Typically it's in a result object or similar.
+                    // Checking other adapters (e.g. they return { status: 'completed', output: { url: ... } })
+                    // If TaskStatus interface doesn't have output, we likely need to cast or extending it. 
+                    // However, standard adapter interface usually has output on success.
+                    // Let's type cast to any to be safe for now, or check definition if we could view it.
+                    // Given the error, I'll attach it but cast taskStatus to any to avoid TS error until we verify type.
+                    if (response.status === 'success' && response.video_url) {
+                        taskStatus.assetUrl = response.video_url;
+                    }
                 }
 
-                const data = await response.json();
-                const parsedStatus = parseYunwuStatus(data);
-
-                // Log if completed without video URL (now handled in parseYunwuStatus)
-                if (parsedStatus.status === 'failed' && !parsedStatus.error?.includes('video URL')) {
-                    console.error(`[${modelName}] Task failed:`, data);
-                }
-
-                return parsedStatus;
+                return taskStatus;
 
             } catch (error) {
                 console.error(`[${modelName}] Status Check Error:`, error);

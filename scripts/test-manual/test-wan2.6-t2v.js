@@ -59,7 +59,7 @@ console.log(JSON.stringify(requestBody, null, 2));
 console.log('');
 
 // 发送异步视频生成请求
-function sendVideoRequest() {
+async function sendVideoRequest() {
     return new Promise((resolve, reject) => {
         const postData = JSON.stringify(requestBody);
 

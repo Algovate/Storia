@@ -3,16 +3,21 @@
  * Wan 2.6 I2V (Image-to-Video) Test Script
  * 阿里云通义万相图像转视频测试脚本
  * 
- * Usage: node test-wan2.6-i2v.js [image-path-or-url]
+ * Usage: node test-wan2.6-i2v.js [image-path-or-url] [--use-oss]
+ * 
+ * Options:
+ *   --use-oss  Upload local image to Aliyun OSS and use public URL (requires DASHSCOPE_API_KEY)
  */
 
 require('dotenv').config();
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
+const { uploadFileAndGetUrl } = require('./uploadToOss');
 
 // 配置
 const API_KEY = process.env.ALIBABA_API_KEY;
+const DASHSCOPE_API_KEY = process.env.DASHSCOPE_API_KEY;
 const API_URL = 'https://dashscope.aliyuncs.com/api/v1/services/aigc/video-generation/video-synthesis';
 
 if (!API_KEY) {
@@ -22,18 +27,32 @@ if (!API_KEY) {
     process.exit(1);
 }
 
-// 获取图像路径或 URL（从命令行参数）
-const imageInput = process.argv[2];
+// 解析命令行参数
+const args = process.argv.slice(2);
+const USE_OSS_UPLOAD = args.includes('--use-oss');
+const imageInput = args.find(arg => !arg.startsWith('--'));
 
 if (!imageInput) {
     console.error('❌ Error: Image path or URL required');
     console.error('');
     console.error('Usage:');
-    console.error('  node test-wan2.6-i2v.js <image-path-or-url>');
+    console.error('  node test-wan2.6-i2v.js <image-path-or-url> [--use-oss]');
+    console.error('');
+    console.error('Options:');
+    console.error('  --use-oss  Upload local image to Aliyun OSS and use public URL');
+    console.error('             (requires DASHSCOPE_API_KEY environment variable)');
     console.error('');
     console.error('Examples:');
     console.error('  node test-wan2.6-i2v.js ./test-image.jpg');
+    console.error('  node test-wan2.6-i2v.js ./test-image.jpg --use-oss');
     console.error('  node test-wan2.6-i2v.js https://example.com/image.jpg');
+    process.exit(1);
+}
+
+if (USE_OSS_UPLOAD && !DASHSCOPE_API_KEY) {
+    console.error('❌ Error: --use-oss requires DASHSCOPE_API_KEY environment variable');
+    console.error('   Please set it in your .env file or export it:');
+    console.error('   export DASHSCOPE_API_KEY="your-api-key"');
     process.exit(1);
 }
 
@@ -51,6 +70,9 @@ console.log('🎬 Wan 2.6 I2V (Image-to-Video) Test');
 console.log('='.repeat(60));
 console.log('Model:', TEST_CONFIG.model);
 console.log('Image:', imageInput);
+if (USE_OSS_UPLOAD) {
+    console.log('OSS Upload:', 'Enabled (will upload to Aliyun OSS)');
+}
 console.log('Prompt:', TEST_PROMPT);
 console.log('Duration:', TEST_CONFIG.duration, 'seconds');
 console.log('Resolution:', TEST_CONFIG.resolution);
@@ -58,16 +80,44 @@ console.log('='.repeat(60));
 console.log('');
 
 // 处理图像输入
-function prepareImageUrl(input) {
+async function prepareImageUrl(input) {
     // 如果是 HTTP(S) URL，直接使用
     if (input.startsWith('http://') || input.startsWith('https://')) {
         console.log('📎 Using image URL:', input);
         return input;
     }
 
-    // 如果是本地文件，转换为 base64 data URL
+    // 如果是 OSS URL，直接使用
+    if (input.startsWith('oss://')) {
+        console.log('📎 Using OSS URL:', input);
+        return input;
+    }
+
+    // 如果是本地文件
     if (fs.existsSync(input)) {
         console.log('📁 Loading local image:', input);
+
+        // 如果启用了 OSS 上传
+        if (USE_OSS_UPLOAD) {
+            console.log('☁️  Uploading to Aliyun OSS...');
+            try {
+                const ossUrl = await uploadFileAndGetUrl(
+                    DASHSCOPE_API_KEY,
+                    'wan2.6-i2v',
+                    input
+                );
+                console.log('✅ Upload successful!');
+                console.log('   OSS URL:', ossUrl);
+                console.log('   Valid for: 48 hours');
+                return ossUrl;
+            } catch (error) {
+                console.error('❌ OSS upload failed:', error.message);
+                console.error('   Falling back to base64 encoding...');
+                // Fall through to base64 encoding
+            }
+        }
+
+        // 转换为 base64 data URL
         const imageBuffer = fs.readFileSync(input);
         const base64 = imageBuffer.toString('base64');
         const ext = path.extname(input).toLowerCase();
@@ -89,7 +139,7 @@ function prepareImageUrl(input) {
 
 // 发送异步视频生成请求
 async function sendVideoRequest() {
-    const imgUrl = prepareImageUrl(imageInput);
+    const imgUrl = await prepareImageUrl(imageInput);
 
     const requestBody = {
         model: TEST_CONFIG.model,

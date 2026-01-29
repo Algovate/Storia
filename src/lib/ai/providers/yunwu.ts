@@ -12,12 +12,20 @@ export class YunwuProvider implements AIProvider {
         // Import debug logger
         const { debug, error: logError } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { }, error: () => { } }));
 
-        // Dynamically import adapter
-        const { createYunwuAdapter } = await import('@/lib/video/adapters/yunwu/index').then(m => ({
-            createYunwuAdapter: m.createYunwuAdapter
-        }));
+        // Dynamically import adapters in parallel
+        const [
+            { createYunwuAdapter },
+            { createVeoAdapter }
+        ] = await Promise.all([
+            import('@/lib/video/adapters/yunwu/index'),
+            import('@/lib/video/adapters/yunwu/veoAdapter')
+        ]);
 
-        const adapter = createYunwuAdapter();
+        // Select adapter based on model
+        const modelName = input.modelOverride || 'yunwu-sora-2';
+        const adapter = modelName.startsWith('yunwu-veo') || modelName.startsWith('veo')
+            ? createVeoAdapter(modelName)
+            : createYunwuAdapter();
 
         // Convert VideoGenerationInput to VideoShotSpec
         const spec: import("@/types/shotSpec").VideoShotSpec = {
