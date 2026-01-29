@@ -28,7 +28,10 @@ interface PanelCardViewProps {
     onGenerateVideo?: (panelId: string) => void;
     onDryRunVideo?: (panelId: string) => void;
     onDelete?: (panelId: string) => void;
-    onSplit?: (panelId: string) => void;
+    onInsertAfter?: (panelId: string) => void;
+    insertingPanelId?: string | null;
+    regeneratingPanelId?: string | null;
+    deletingPanelId?: string | null;
     isGenerating?: boolean;
 }
 
@@ -48,7 +51,10 @@ export function PanelCardView({
     onGenerateVideo,
     onDryRunVideo,
     onDelete,
-    onSplit,
+    onInsertAfter,
+    insertingPanelId,
+    regeneratingPanelId,
+    deletingPanelId,
     isGenerating
 }: PanelCardViewProps) {
     const gridRef = useRef<HTMLDivElement>(null);
@@ -129,7 +135,10 @@ export function PanelCardView({
                                     onGenerateVideo={() => onGenerateVideo?.(panel.id)}
                                     onDryRunVideo={() => onDryRunVideo?.(panel.id)}
                                     onDelete={() => onDelete?.(panel.id)}
-                                    onSplit={() => onSplit?.(panel.id)}
+                                    onInsertAfter={() => onInsertAfter?.(panel.id)}
+                                    isInserting={insertingPanelId === panel.id}
+                                    isRegeneratingImage={regeneratingPanelId === panel.id}
+                                    isDeleting={deletingPanelId === panel.id}
                                     isGenerating={isGenerating}
                                 />
                             </div>

@@ -5,8 +5,7 @@ import { cn } from "@/lib/infra/utils";
 import { Video, Info, Volume2, Loader2, Image, Scissors } from "lucide-react";
 import type { Panel, Character, SeriesItem, EpisodeItem } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
-import { PanelSplitDialog } from "./panels/PanelSplitDialog";
-import { usePanelSplitDialog } from "@/hooks/panels/usePanelSplitDialog";
+
 
 // Sub-components
 // Sub-components
@@ -76,6 +75,8 @@ interface PanelDetailTabsProps {
     refreshEpisode?: () => Promise<void>;
     toast?: { success: (msg: string) => void; error: (msg: string) => void };
     setSelectedPanelId?: (panelId: string | null) => void;
+    // Insert panel
+    onInsertPanel?: (panelId: string) => void;
 }
 
 export function PanelDetailTabs({
@@ -115,20 +116,24 @@ export function PanelDetailTabs({
     shotTimelinePlan,
     shotTimelineGridImage,
     singleClipMode,
-    panels,
-    setPanels,
-    refreshEpisode,
-    toast,
-    setSelectedPanelId,
+    // panels,
+    // setPanels,
+    // refreshEpisode,
+    // toast,
+    // setSelectedPanelId,
+    onInsertPanel,
 }: PanelDetailTabsProps) {
-    const splitDialog = usePanelSplitDialog({
-        episodeId,
-        panels: panels || [],
-        setPanels: setPanels || (() => { }),
-        refreshEpisode: refreshEpisode || (async () => { }),
-        toast: toast || { success: () => { }, error: () => { } },
-        setSelectedPanelId,
-    });
+    // Hook for split dialog
+    // We removed split functionality in favor of Insert
+    // Keeping comment to preserve structure if needed later,
+    // const splitDialog = usePanelSplitDialog({
+    //     episodeId,
+    //     panels: panels || [],
+    //     setPanels: setPanels || (() => { }),
+    //     refreshEpisode: refreshEpisode || (async () => { }),
+    //     toast: toast || { success: () => { }, error: () => { } },
+    //     setSelectedPanelId,
+    // });
     const { audioEnabled, isLoading } = useAudioSettings();
     const [activeTab, setActiveTab] = useState<"visuals" | "motion" | "audio">("visuals");
     const [showSavedHint, setShowSavedHint] = useState(false);
@@ -199,9 +204,7 @@ export function PanelDetailTabs({
                     currentTotalDuration={currentTotalDuration}
                     recommendedTotalDuration={recommendedTotalDuration}
                     targetDuration={targetDuration}
-                    onSplit={panels && setPanels && refreshEpisode && toast && setSelectedPanelId
-                        ? () => splitDialog.openSplitDialog(panel)
-                        : undefined}
+                    onInsert={onInsertPanel ? () => onInsertPanel(panel.id) : undefined}
                 />
 
                 {/* Global Context Section */}
@@ -322,20 +325,6 @@ export function PanelDetailTabs({
                     </div>
                 )}
             </div>
-
-            {/* Split Dialog */}
-            {panels && setPanels && refreshEpisode && toast && setSelectedPanelId && splitDialog.splitDialogPanel && (
-                <PanelSplitDialog
-                    isOpen={splitDialog.isOpen}
-                    onOpenChange={(open) => {
-                        if (!open) splitDialog.closeSplitDialog();
-                    }}
-                    panel={splitDialog.splitDialogPanel}
-                    onSplit={splitDialog.handleSplit}
-                    isSplitting={splitDialog.isSplitting}
-                    toast={toast}
-                />
-            )}
         </div>
     );
 }

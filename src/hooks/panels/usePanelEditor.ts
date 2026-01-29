@@ -205,6 +205,44 @@ export function usePanelEditor({
         }
     }, [episodeId, selectedPanel?.id, setPanels, setOriginalPanels, setSelectedPanelId]);
 
+    // Create panel
+    const handleCreatePanel = useCallback(async (action: string, order: number, sceneId: string) => {
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/panels`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    action: action,
+                    order: order,
+                    sceneId: sceneId,
+                }),
+            });
+
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || errorData.message || "创建分镜失败");
+            }
+
+            const data = await res.json();
+            toastRef.current.success(`已插入新分镜 #${data.order}`);
+
+            // Refresh episode data
+            const episodeRes = await fetch(`/api/episodes/${episodeId}`);
+            if (episodeRes.ok) {
+                const episodeData = await episodeRes.json();
+                setEpisode(episodeData);
+                setPanels(episodeData.panels || []);
+                setOriginalPanels(JSON.parse(JSON.stringify(episodeData.panels || [])));
+            }
+
+            return data;
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "创建失败";
+            toastRef.current.error(`添加失败: ${errorMessage}`);
+            throw error;
+        }
+    }, [episodeId, setEpisode, setPanels, setOriginalPanels]);
+
     return {
         // State
         savingPanel,
@@ -216,5 +254,6 @@ export function usePanelEditor({
         handleSavePanel,
         handleDeletePanel,
         handleReorderPanels,
+        handleCreatePanel,
     };
 }

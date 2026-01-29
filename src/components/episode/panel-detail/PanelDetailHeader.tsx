@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/infra/utils";
-import { ChevronRight, AlertTriangle, Scissors } from "lucide-react";
+import { ChevronRight, AlertTriangle, PlusCircle } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import { formatTime } from "@/lib/config/timeline";
 import { Button } from "@/components/ui";
@@ -12,7 +12,7 @@ interface PanelDetailHeaderProps {
     currentTotalDuration?: number;
     recommendedTotalDuration?: number | null;
     targetDuration?: number | null;
-    onSplit?: () => void;
+    onInsert?: () => void;
 }
 
 export function PanelDetailHeader({
@@ -21,7 +21,7 @@ export function PanelDetailHeader({
     currentTotalDuration,
     recommendedTotalDuration,
     targetDuration,
-    onSplit,
+    onInsert,
 }: PanelDetailHeaderProps) {
 
     const formatDeltaLabel = (value: number | null | undefined) => {
@@ -62,16 +62,16 @@ export function PanelDetailHeader({
                         </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                        {onSplit && (
+                        {onInsert && (
                             <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={onSplit}
+                                onClick={onInsert}
                                 className="h-7 px-2 text-xs"
-                                title="拆分分镜"
+                                title="在后方插入 (AI生成)"
                             >
-                                <Scissors className="h-3.5 w-3.5 mr-1" />
-                                拆分
+                                <PlusCircle className="h-3.5 w-3.5 mr-1" />
+                                插入
                             </Button>
                         )}
                         {onCollapse && (

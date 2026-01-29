@@ -44,7 +44,7 @@ export async function POST(
 
         // 4. Create the new panel, copying attributes from source if available
         // Use copyPanelAttributes to ensure startFrameDescription and shotTimeline* are not copied
-        const baseAttributes = sourcePanel 
+        const baseAttributes = sourcePanel
             ? copyPanelAttributes(sourcePanel, {
                 action: validated.action || sourcePanel.action || "New Panel",
             })

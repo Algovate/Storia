@@ -31,7 +31,10 @@ interface PanelListItemProps {
     onGenerateVideo?: () => void;
     onDryRunVideo?: () => void;
     onDelete?: () => void;
-    onSplit?: () => void;
+    onInsertAfter?: () => void;
+    isInserting?: boolean;
+    isRegeneratingImage?: boolean;
+    isDeleting?: boolean;
     isGenerating?: boolean;
 }
 
@@ -52,7 +55,10 @@ export function PanelListItem({
     onGenerateVideo,
     onDryRunVideo,
     onDelete,
-    onSplit,
+    onInsertAfter,
+    isInserting,
+    isRegeneratingImage,
+    isDeleting,
     isGenerating
 }: PanelListItemProps) {
     // Determine aspect ratio for the thumbnail container
@@ -287,8 +293,10 @@ export function PanelListItem({
                 onDryRunImage={onDryRunImage}
                 onGenerateVideo={onGenerateVideo}
                 onDryRunVideo={onDryRunVideo}
-                onDelete={onDelete}
-                onSplit={onSplit}
+                onInsertAfter={onInsertAfter}
+                isInserting={isInserting}
+                isRegeneratingImage={isRegeneratingImage}
+                isDeleting={isDeleting}
                 isGenerating={isGenerating}
             />
         </div>

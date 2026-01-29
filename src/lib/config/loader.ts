@@ -785,6 +785,7 @@ export function getStoryParseTemplatesConfig(): StoryParseTemplatesConfig {
                 'generate-script.yaml': 'generateScript',
                 'expand-panel-actions-batch.yaml': 'expandPanelActionsBatch',
                 'expand-start-frame-descriptions-batch.yaml': 'expandStartFrameDescriptionsBatch',
+                'generate-gap-panels.yaml': 'generateGapPanels',
             };
 
 

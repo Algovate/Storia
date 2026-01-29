@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
-import { Scan, RefreshCw, Video, Trash2, Scissors, LucideIcon } from "lucide-react";
+import { Scan, RefreshCw, Video, Trash2, PlusCircle, LucideIcon } from "lucide-react";
 
 interface PanelQuickActionsProps {
     onPreview?: () => void;
@@ -9,7 +9,10 @@ interface PanelQuickActionsProps {
     onGenerateVideo?: () => void;
     onDryRunVideo?: () => void;
     onDelete?: () => void;
-    onSplit?: () => void;
+    onInsertAfter?: () => void;
+    isInserting?: boolean;
+    isRegeneratingImage?: boolean;
+    isDeleting?: boolean;
     isGenerating?: boolean;
     className?: string; // Allow custom positioning/styling
 }
@@ -33,11 +36,14 @@ export function PanelQuickActions({
     onGenerateVideo,
     onDryRunVideo,
     onDelete,
-    onSplit,
+    onInsertAfter,
+    isInserting,
+    isRegeneratingImage,
+    isDeleting,
     isGenerating,
     className
 }: PanelQuickActionsProps) {
-    if (!onPreview && !onRegenerateImage && !onGenerateVideo && !onDelete && !onSplit) {
+    if (!onPreview && !onRegenerateImage && !onGenerateVideo && !onDelete && !onInsertAfter) {
         return null;
     }
 
@@ -56,8 +62,8 @@ export function PanelQuickActions({
             onClick: onRegenerateImage,
             onContextMenu: onDryRunImage,
             isVisible: !!onRegenerateImage,
-            isDisabled: isGenerating,
-            iconClassName: isGenerating ? "animate-spin" : undefined,
+            isDisabled: isRegeneratingImage || isGenerating,
+            iconClassName: isRegeneratingImage ? "animate-spin" : undefined,
         },
         {
             key: 'generate-video',
@@ -69,11 +75,13 @@ export function PanelQuickActions({
             isDisabled: isGenerating,
         },
         {
-            key: 'split',
-            icon: Scissors,
-            label: "拆分分镜",
-            onClick: onSplit,
-            isVisible: !!onSplit,
+            key: 'insert-after',
+            icon: PlusCircle,
+            label: "在后方插入 (AI生成)",
+            onClick: onInsertAfter,
+            isVisible: !!onInsertAfter,
+            isDisabled: isInserting,
+            iconClassName: isInserting ? "animate-spin" : undefined,
         },
         {
             key: 'delete',
@@ -81,6 +89,8 @@ export function PanelQuickActions({
             label: "删除",
             onClick: onDelete,
             isVisible: !!onDelete,
+            isDisabled: isDeleting,
+            iconClassName: isDeleting ? "animate-spin" : undefined,
             variant: 'destructive',
         }
     ];

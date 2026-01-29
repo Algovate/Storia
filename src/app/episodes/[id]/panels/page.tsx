@@ -38,14 +38,14 @@ import {
     usePanelsDialogs,
     usePanelsSelectionRouting,
     usePanelUpdate,
+    usePanelInsert,
 } from "@/hooks/panels";
 import { useActionExpansion } from "@/hooks/panels/useActionExpansion";
 import { useVideoConfig } from "@/hooks/panels/useVideoConfig";
-import { PanelPreviewCard, PanelListView, PanelCardView } from "@/components/episode/panels";
-import { PanelSplitDialog } from "@/components/episode/panels/PanelSplitDialog";
-import { usePanelSplitDialog } from "@/hooks/panels/usePanelSplitDialog";
+
 import { useLocations } from "@/hooks/useLocations";
 import { useItems } from "@/hooks/useItems";
+import { PanelPreviewCard, PanelListView, PanelCardView } from "@/components/episode/panels";
 import { useCharacters } from "@/hooks/useCharacters";
 import { getSingleClipModeFromEpisode } from "@/lib/video/utils/videoConfigUtils";
 import { DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
@@ -135,14 +135,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         panels,
     });
 
-    // Split dialog hook (after all dependencies are declared)
-    const splitDialog = usePanelSplitDialog({
+    // Insert hook
+    // Insert hook
+    const { insertPanel, insertingPanelId } = usePanelInsert({
         episodeId,
-        panels,
-        setPanels,
         refreshEpisode: refetchEpisode,
         toast,
-        setSelectedPanelId,
     });
 
     const {
@@ -242,6 +240,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         handleSavePanel,
         handleDeletePanel,
         handleReorderPanels,
+        handleCreatePanel,
     } = usePanelEditor({
         episodeId,
         panels,
@@ -648,10 +647,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             const panel = panels.find(p => p.id === panelId);
                                             if (panel) handleDeletePanel(panel);
                                         }}
-                                        onSplit={(panelId) => {
-                                            const panel = panels.find(p => p.id === panelId);
-                                            if (panel) splitDialog.openSplitDialog(panel);
+                                        onInsertAfter={(panelId) => {
+                                            insertPanel(panelId, { position: "after", count: 1 });
                                         }}
+                                        insertingPanelId={insertingPanelId}
+                                        regeneratingPanelId={regeneratingPanel}
+                                        deletingPanelId={deletingPanel}
                                     />
                                 ) : viewMode === "card" ? (
                                     <PanelCardView
@@ -693,10 +694,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             const panel = panels.find(p => p.id === panelId);
                                             if (panel) handleDeletePanel(panel);
                                         }}
-                                        onSplit={(panelId) => {
-                                            const panel = panels.find(p => p.id === panelId);
-                                            if (panel) splitDialog.openSplitDialog(panel);
+                                        onInsertAfter={(panelId) => {
+                                            insertPanel(panelId, { position: "after", count: 1 });
                                         }}
+                                        insertingPanelId={insertingPanelId}
+                                        regeneratingPanelId={regeneratingPanel}
+                                        deletingPanelId={deletingPanel}
                                     />
                                 ) : (
                                     <>
@@ -756,12 +759,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     onSavePanel={handleSavePanel}
                                                     hasUnsavedChanges={selectedPanelHasUnsavedChanges}
                                                     isSaving={isSavingSelectedPanel}
-                                                    episodeId={episodeId}
-                                                    panels={panels}
-                                                    setPanels={setPanels}
-                                                    refreshEpisode={refetchEpisode}
-                                                    toast={toast}
-                                                    setSelectedPanelId={setSelectedPanelId}
                                                 />
                                             </div>
                                         </div>
@@ -914,19 +911,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         panels={episode?.panels}
                         onInsertPanel={handleInsertPanel}
                     />
-                    {/* Split Panel Dialog */}
-                    {splitDialog.splitDialogPanel && (
-                        <PanelSplitDialog
-                            isOpen={splitDialog.isOpen}
-                            onOpenChange={(open) => {
-                                if (!open) splitDialog.closeSplitDialog();
-                            }}
-                            panel={splitDialog.splitDialogPanel}
-                            onSplit={splitDialog.handleSplit}
-                            isSplitting={splitDialog.isSplitting}
-                            toast={toast}
-                        />
-                    )}
+
                     {/* Resource Library Dialog */}
                     <ResourceLibraryDialog
                         isOpen={isResourceLibraryOpen}
@@ -989,23 +974,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                     sceneId = panels[0].sceneId ?? undefined;
                                 }
 
-                                const res = await fetch(`/api/episodes/${episodeId}/panels`, {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({
-                                        action: action,
-                                        order: newOrder,
-                                        sceneId: sceneId,
-                                    }),
-                                });
-
-                                if (!res.ok) {
-                                    throw new Error("Failed to create panel");
-                                }
-
-                                const data = await res.json();
-                                toastRef.current.success(`已插入新分镜 #${data.order}`);
-                                refreshEpisodeData();
+                                await handleCreatePanel(action, newOrder, sceneId || "");
                             } catch (e) {
                                 console.error(e);
                                 toastRef.current.error("添加失败");

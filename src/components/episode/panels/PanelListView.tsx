@@ -23,7 +23,10 @@ interface PanelListViewProps {
     onGenerateVideo?: (panelId: string) => void;
     onDryRunVideo?: (panelId: string) => void;
     onDelete?: (panelId: string) => void;
-    onSplit?: (panelId: string) => void;
+    onInsertAfter?: (panelId: string) => void;
+    insertingPanelId?: string | null;
+    regeneratingPanelId?: string | null;
+    deletingPanelId?: string | null;
     isGenerating?: boolean;
 }
 
@@ -43,7 +46,10 @@ export function PanelListView({
     onGenerateVideo,
     onDryRunVideo,
     onDelete,
-    onSplit,
+    onInsertAfter,
+    insertingPanelId,
+    regeneratingPanelId,
+    deletingPanelId,
     isGenerating
 }: PanelListViewProps) {
     const listRef = useRef<HTMLDivElement>(null);
@@ -83,7 +89,10 @@ export function PanelListView({
                         onGenerateVideo={() => onGenerateVideo?.(panel.id)}
                         onDryRunVideo={() => onDryRunVideo?.(panel.id)}
                         onDelete={() => onDelete?.(panel.id)}
-                        onSplit={() => onSplit?.(panel.id)}
+                        onInsertAfter={() => onInsertAfter?.(panel.id)}
+                        isInserting={insertingPanelId === panel.id}
+                        isRegeneratingImage={regeneratingPanelId === panel.id}
+                        isDeleting={deletingPanelId === panel.id}
                         isGenerating={isGenerating}
                     />
                 </div>

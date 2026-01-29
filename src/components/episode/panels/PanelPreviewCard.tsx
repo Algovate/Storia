@@ -10,8 +10,7 @@ import {
 import { useState, useRef, useEffect } from "react";
 import { FloatingMediaToolbar } from './FloatingMediaToolbar';
 import { PanelScriptEditor } from './PanelScriptEditor';
-import { PanelSplitDialog } from './PanelSplitDialog';
-import { usePanelSplitDialog } from "@/hooks/panels/usePanelSplitDialog";
+
 import type { Panel } from "@/types/episode";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 import { normalizeMediaUrl } from "@/lib/utils/pathUtils";
@@ -56,13 +55,7 @@ interface PanelPreviewCardProps {
     hasUnsavedChanges?: boolean;
     isSaving?: boolean;
     onExit?: () => void;
-    // Split panel
-    episodeId?: string;
-    panels?: Panel[];
-    setPanels?: React.Dispatch<React.SetStateAction<Panel[]>>;
-    refreshEpisode?: () => Promise<void>;
-    toast?: { success: (msg: string) => void; error: (msg: string) => void };
-    setSelectedPanelId?: (panelId: string | null) => void;
+
 }
 
 export function PanelPreviewCard({
@@ -94,26 +87,14 @@ export function PanelPreviewCard({
     onDeletePanel,
     isDeletingPanel = false,
     onExit,
-    episodeId,
-    panels,
-    setPanels,
-    refreshEpisode,
-    toast,
-    setSelectedPanelId,
+
 }: PanelPreviewCardProps) {
     const { error: toastError, success: toastSuccess } = useToast();
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     const [isScriptEditorOpen, setIsScriptEditorOpen] = useState(false);
     const [isSummaryVisible, setIsSummaryVisible] = useState(false);
 
-    const splitDialog = usePanelSplitDialog({
-        episodeId: episodeId || "",
-        panels: panels || [],
-        setPanels: setPanels || (() => {}),
-        refreshEpisode: refreshEpisode || (async () => {}),
-        toast: toast || { success: () => {}, error: () => {} },
-        setSelectedPanelId,
-    });
+
 
     // Keyboard Navigation
     useEffect(() => {
@@ -530,25 +511,11 @@ export function PanelPreviewCard({
 
                     handleDryRun={handleDryRun}
                     onOpenScriptEditor={() => setIsScriptEditorOpen(true)}
-                    onSplitPanel={episodeId && panels && setPanels && refreshEpisode && toast && setSelectedPanelId && panel
-                        ? () => splitDialog.openSplitDialog(panel)
-                        : undefined}
+
                 />
             )}
 
-            {/* Split Dialog */}
-            {episodeId && panels && setPanels && refreshEpisode && toast && setSelectedPanelId && panel && splitDialog.splitDialogPanel && (
-                <PanelSplitDialog
-                    isOpen={splitDialog.isOpen}
-                    onOpenChange={(open) => {
-                        if (!open) splitDialog.closeSplitDialog();
-                    }}
-                    panel={splitDialog.splitDialogPanel}
-                    onSplit={splitDialog.handleSplit}
-                    isSplitting={splitDialog.isSplitting}
-                    toast={toast}
-                />
-            )}
+
 
             {/* Delete confirmation dialog */}
             {onDeletePanel && (

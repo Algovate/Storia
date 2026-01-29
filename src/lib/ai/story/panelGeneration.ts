@@ -119,7 +119,7 @@ function buildQuantityInstruction(
     const defaultInstruction = isSingleScene
         ? "场景内的分镜数量应适中（通常 3-6 个），足以讲清楚该场景的情节。"
         : "每个场景内的分镜数量应适中（通常 3-6 个），足以讲清楚该场景的情节。";
-    
+
     let minShots = 3;
     let maxShots = 6;
 
@@ -535,7 +535,7 @@ export async function generatePanelsForAllScenes(
             });
             throw new Error(
                 "[generatePanelsForAllScenes] AI did not return a valid JSON object. " +
-                    `Response preview: ${text.substring(0, 200)}...`
+                `Response preview: ${text.substring(0, 200)}...`
             );
         }
         const root = resolvePanelsRoot(parsed);
@@ -574,13 +574,100 @@ export async function generatePanelsForAllScenes(
             }
             throw new Error(
                 `[generatePanelsForAllScenes] AI returned invalid or missing panels for ${failed.length} scene(s): ${failed.map((f) => f.sceneKey).join(", ")}. ` +
-                    `Parsed keys: [${keys.join(", ")}]. See logs for structure and response preview.`
+                `Parsed keys: [${keys.join(", ")}]. See logs for structure and response preview.`
             );
         }
 
         return resultMap;
     } catch (error) {
+
         logger.error("[generatePanelsForAllScenes] Batch generation failed:", error as Error);
+        throw error;
+    }
+}
+
+/**
+ * Generate gap panels between/before/after existing panels
+ */
+interface GapPanelResult {
+    action: string;
+    startFrameDescription?: string;
+    shotTimelinePlan?: any; // Keep flexible as we just store it
+}
+
+export async function generateGapPanels(
+    options: {
+        prevAction?: string; // Action of the previous panel (if any)
+        nextAction?: string; // Action of the next panel (if any)
+        count: number;
+        storyContext?: string;
+        characters?: AnalyzedCharacter[];
+        sanitizationConfig?: {
+            episode?: EpisodeSanitizationConfig | null;
+            series?: SeriesSanitizationConfig | null;
+        };
+    }
+): Promise<GapPanelResult[]> {
+    const { prevAction, nextAction, count, storyContext, characters } = options;
+
+    if (count < 1) return [];
+
+    const characterContext = buildCharacterContext(characters || []);
+
+    const prevPanelInfo = prevAction
+        ? `Action: ${prevAction}`
+        : "无（这是起始位置）";
+
+    const nextPanelInfo = nextAction
+        ? `Action: ${nextAction}`
+        : "无（这是结束位置）";
+
+    const storyContextStr = storyContext || "无明确故事概要，请根据前后分镜推断。";
+
+    const template = await getTemplate('generateGapPanels');
+    const prompt = buildPrompt(template, {
+        storyContext: storyContextStr,
+        characterContext: characterContext,
+        prevPanelInfo: prevPanelInfo,
+        nextPanelInfo: nextPanelInfo,
+        count: count.toString()
+    });
+
+    const contents = buildContentArray(prompt);
+
+    try {
+        const response = await genAI.models.generateContent({
+            model: getEffectiveModel("story_parse", "text"),
+            contents,
+            config: {
+                responseMimeType: "application/json",
+                safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
+            },
+        }, {
+            caller: "[generateGapPanels]",
+            businessDescription: `正在生成 ${count} 个中间分镜`,
+        });
+
+        const text = response.text || "";
+        if (!text.trim()) {
+            throw new Error("Empty response from AI for gap panels");
+        }
+
+        const parsed = parseJsonFromText(text) as { panels?: GapPanelResult[] };
+
+        if (parsed && Array.isArray(parsed.panels)) {
+            return parsed.panels.slice(0, count).map(p => ({
+                action: p.action,
+                startFrameDescription: p.startFrameDescription,
+                shotTimelinePlan: p.shotTimelinePlan
+            }));
+        }
+
+        throw new Error("Invalid response format from AI for gap panels");
+
+    } catch (error) {
+        // Simple error handling, could add retry/sanitization here similar to other methods
+        logger.error("[generateGapPanels] Failed:", error as Error);
         throw error;
     }
 }
