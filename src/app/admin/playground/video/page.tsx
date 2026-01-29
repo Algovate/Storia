@@ -249,6 +249,7 @@ export default function VideoPlaygroundPage() {
                 addLog(`任务完成! 视频已生成。`, 'success');
                 setVideoResult({ videoData: data.videoUrl || data.assetUrl, mimeType: 'video/mp4', taskId });
                 setCurrentProgress(100);
+                setIsGenerating(false); // Stop loading state when task completes
                 if (pollingIntervalRef.current) {
                     clearInterval(pollingIntervalRef.current);
                     pollingIntervalRef.current = null;
@@ -257,6 +258,7 @@ export default function VideoPlaygroundPage() {
                 const errorMsg = data.error || '生成失败';
                 addLog(`任务失败: ${errorMsg}`, 'error');
                 setError(errorMsg);
+                setIsGenerating(false); // Stop loading state when task fails
                 if (pollingIntervalRef.current) {
                     clearInterval(pollingIntervalRef.current);
                     pollingIntervalRef.current = null;
@@ -270,7 +272,14 @@ export default function VideoPlaygroundPage() {
             }
         } catch (err) {
             console.error('Polling error:', err);
-            addLog(`查询出错: ${err instanceof Error ? err.message : String(err)}`, 'error');
+            const errorMsg = err instanceof Error ? err.message : String(err);
+            addLog(`查询出错: ${errorMsg}`, 'error');
+            setError(errorMsg);
+            setIsGenerating(false); // Stop loading state on polling error
+            if (pollingIntervalRef.current) {
+                clearInterval(pollingIntervalRef.current);
+                pollingIntervalRef.current = null;
+            }
         }
     }, [setError, addLog, selectedModel]);
 
@@ -812,7 +821,9 @@ export default function VideoPlaygroundPage() {
                                                 <video
                                                     src={
                                                         videoResult.videoData.startsWith('http')
-                                                            ? videoResult.videoData
+                                                            ? videoResult.videoData.includes('gptproto.com/v1/videos') && videoResult.taskId
+                                                                ? `/api/admin/playground/video/${videoResult.taskId}?model=${encodeURIComponent(selectedModel?.id || '')}`
+                                                                : videoResult.videoData
                                                             : `data:${videoResult.mimeType || 'video/mp4'};base64,${videoResult.videoData}`
                                                     }
                                                     controls
@@ -836,7 +847,7 @@ export default function VideoPlaygroundPage() {
                                                 className="h-7 text-xs"
                                                 onClick={() => {
                                                     if (videoResult.taskId) {
-                                                        window.open(`/api/admin/playground/download/${videoResult.taskId}`, '_blank');
+                                                        window.open(`/api/admin/playground/download/${videoResult.taskId}?model=${encodeURIComponent(selectedModel?.id || '')}`, '_blank');
                                                         addLog(`开始下载视频: ${videoResult.taskId}`, 'info');
                                                     } else {
                                                         const link = document.createElement("a");

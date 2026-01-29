@@ -1,7 +1,7 @@
-
 import { NextResponse } from "next/server";
 import "@/lib/video/adapters/loadAdapters";
 import { getVideoAdapter } from "@/lib/video/adapters";
+import { getGPTProtoAdapterName, isGPTProtoModel } from "@/lib/video/adapters/gptproto/utils";
 
 export async function GET(
     request: Request,
@@ -10,28 +10,18 @@ export async function GET(
     try {
         const { taskId } = await params;
         const { searchParams } = new URL(request.url);
-        const model = searchParams.get("model");
+        let model = searchParams.get("model") || "";
 
-        if (!model) {
-            return NextResponse.json(
-                { error: "Model parameter is required" },
-                { status: 400 }
-            );
+        // Convert GPTProto model names to adapter names if needed
+        if (isGPTProtoModel(model)) {
+            model = getGPTProtoAdapterName(model);
         }
 
-        // Get the appropriate adapter for the model
         const adapter = getVideoAdapter(model);
-
-        if (!adapter) {
-            return NextResponse.json(
-                { error: `No adapter found for model: ${model}` },
-                { status: 400 }
-            );
-        }
 
         if (!adapter.checkStatus) {
             return NextResponse.json(
-                { error: "Model does not support status checking" },
+                { error: "Adapter does not support status checking" },
                 { status: 400 }
             );
         }
@@ -42,7 +32,7 @@ export async function GET(
     } catch (error) {
         console.error("[Playground] Task status error:", error);
         return NextResponse.json(
-            { error: "Failed to check task status" },
+            { error: error instanceof Error ? error.message : "Failed to check status" },
             { status: 500 }
         );
     }

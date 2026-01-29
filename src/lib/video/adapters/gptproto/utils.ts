@@ -100,3 +100,72 @@ export async function prepareImageBlob(imagePath: string, logPrefix: string): Pr
         return null;
     }
 }
+
+// ============================================================================
+// NEW UTILITY FUNCTIONS FOR GPTPROTO PROVIDER AND ENDPOINTS
+// ============================================================================
+
+/**
+ * Checks if a URL is a GPTProto content endpoint
+ */
+export function isGPTProtoContentUrl(url: string): boolean {
+    return url.includes('gptproto.com/v1/videos') && url.includes('/content');
+}
+
+/**
+ * Checks if a model ID is a GPTProto model
+ */
+export function isGPTProtoModel(modelId: string): boolean {
+    return modelId?.startsWith('gptproto-');
+}
+
+/**
+ * Converts a GPTProto model ID to its corresponding adapter name
+ * Examples:
+ * - "gptproto-sora-2" -> "gptproto-sora2"
+ * - "sora-2" -> "gptproto-sora2" 
+ * - "sora-2-pro" -> "gptproto-sora2-pro"
+ */
+export function getGPTProtoAdapterName(modelId: string): string {
+    let adapterName = modelId;
+
+    // If it doesn't start with 'gptproto-', add it
+    if (!adapterName.startsWith('gptproto-')) {
+        adapterName = `gptproto-${adapterName}`;
+    }
+
+    // Convert hyphenated model IDs to non-hyphenated adapter names
+    // e.g., "gptproto-sora-2" -> "gptproto-sora2"
+    adapterName = adapterName.replace(/sora-(\d+)/g, 'sora$1');
+
+    return adapterName;
+}
+
+/**
+ * Downloads a GPTProto video with authentication
+ * @param taskId - The GPTProto task ID
+ * @param apiKey - The GPTProto API key
+ * @returns Buffer containing the video content
+ */
+export async function downloadGPTProtoVideo(taskId: string, apiKey: string): Promise<Buffer> {
+    const contentUrl = `https://gptproto.com/v1/videos/${taskId}/content`;
+
+    const response = await fetch(contentUrl, {
+        headers: { 'Authorization': apiKey }
+    });
+
+    if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`GPTProto download failed (${response.status}): ${errorText}`);
+    }
+
+    const arrayBuffer = await response.arrayBuffer();
+    return Buffer.from(arrayBuffer);
+}
+
+/**
+ * Gets the GPTProto content URL for a task
+ */
+export function getGPTProtoContentUrl(taskId: string): string {
+    return `https://gptproto.com/v1/videos/${taskId}/content`;
+}

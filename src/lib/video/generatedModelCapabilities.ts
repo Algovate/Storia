@@ -26,6 +26,8 @@ export const MODEL_MAX_DURATIONS: Record<string, number> = {
     "apimart-hailuo": 10,
     "apimart-seedance": 12,
     "apimart-doubao": 12,
+    "runway-gen4-turbo": 10,
+    "runway-gen3a-turbo": 10,
     "volcengine-seedance": 12,
     "volcengine-seedance-1-5-pro": 12,
     "volcengine-seedance-1-0-pro": 10,
@@ -109,6 +111,14 @@ export const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
     ],
     "apimart-doubao": [
         5
+    ],
+    "runway-gen4-turbo": [
+        5,
+        10
+    ],
+    "runway-gen3a-turbo": [
+        5,
+        10
     ],
     "sora2": [
         4,
