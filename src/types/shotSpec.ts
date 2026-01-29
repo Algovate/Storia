@@ -46,7 +46,9 @@ export type VideoModel =
     | 'apimart-veo3'              // Apimart Veo 3
     | 'apimart-hailuo'            // Apimart Hailuo
     | 'apimart-seedance'          // Apimart Seedance
-    | 'apimart-doubao';           // Apimart Doubao Seedance 1.0 Pro
+    | 'apimart-doubao'            // Apimart Doubao Seedance 1.0 Pro
+    | 'runway-gen4-turbo'         // Runway Gen4 Turbo
+    | 'runway-gen3a-turbo';        // Runway Gen3a Turbo
 
 // =============================================================================
 // Input Specifications
