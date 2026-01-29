@@ -88,7 +88,9 @@ export default function ImagePlaygroundPage() {
     const [aspectRatio, setAspectRatio] = useState("16:9");
     const [resolution, setResolution] = useState<string>("");
     const [referenceImages, setReferenceImages] = useState<(string | null)[]>([null]);
-    const [imageResult, setImageResult] = useState<{ imageData: string; mimeType: string } | null>(null);
+    const [imageResult, setImageResult] = useState<{ imageData?: string; mimeType?: string; taskId?: string } | null>(null);
+    const [currentProgress, setCurrentProgress] = useState<number>(0);
+    const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
     // Logging state
     const [logs, setLogs] = useState<Log[]>([]);
@@ -97,6 +99,77 @@ export default function ImagePlaygroundPage() {
         const time = new Date().toLocaleTimeString();
         setLogs(prev => [...prev, { time, message, type }]);
     };
+
+    // Polling function
+    const pollTaskStatus = async (taskId: string) => {
+        try {
+            addLog(`正在查询任务状态: ${taskId}...`, 'info');
+            const res = await fetch(`/api/admin/playground/image-task/${taskId}`);
+
+            if (!res.ok) {
+                addLog(`查询失败: Status ${res.status}`, 'error');
+                return;
+            }
+
+            const data = await res.json();
+
+            if (data.status === 'completed' && data.imageData) {
+                addLog(`任务完成! 图像已生成。`, 'success');
+                setImageResult({
+                    imageData: data.imageData,
+                    mimeType: data.mimeType || 'image/png',
+                    taskId
+                });
+                setCurrentProgress(100);
+                setIsGenerating(false);
+                if (pollingIntervalRef.current) {
+                    clearInterval(pollingIntervalRef.current);
+                    pollingIntervalRef.current = null;
+                }
+            } else if (data.status === 'failed') {
+                const errorMsg = data.error || '生成失败';
+                addLog(`任务失败: ${errorMsg}`, 'error');
+                setError(errorMsg);
+                setIsGenerating(false);
+                if (pollingIntervalRef.current) {
+                    clearInterval(pollingIntervalRef.current);
+                    pollingIntervalRef.current = null;
+                }
+            } else {
+                const progress = data.progress !== undefined ? data.progress : 0;
+                addLog(`任务进行中: 状态=${data.status}, 进度=${progress}%`, 'info');
+                if (data.progress !== undefined) {
+                    setCurrentProgress(data.progress);
+                }
+            }
+        } catch (err) {
+            console.error('Polling error:', err);
+            addLog(`查询出错: ${err instanceof Error ? err.message : String(err)}`, 'error');
+        }
+    };
+
+    // Start polling when taskId is available
+    useEffect(() => {
+        if (imageResult?.taskId && !imageResult.imageData) {
+            addLog(`开始轮询任务: ${imageResult.taskId}`, 'info');
+            // Clear any existing interval before starting a new one
+            if (pollingIntervalRef.current) {
+                clearInterval(pollingIntervalRef.current);
+            }
+            const interval = setInterval(() => {
+                pollTaskStatus(imageResult.taskId!);
+            }, 3000);
+            pollingIntervalRef.current = interval;
+            return () => {
+                clearInterval(interval);
+                pollingIntervalRef.current = null;
+            };
+        } else if (imageResult?.imageData && pollingIntervalRef.current) {
+            // Stop polling when imageData is available
+            clearInterval(pollingIntervalRef.current);
+            pollingIntervalRef.current = null;
+        }
+    }, [imageResult?.taskId, imageResult?.imageData]);
 
     // Get capabilities from selected model
     const caps = (selectedModel?.detailedCapabilities as ImageCapabilityProps) || {};
@@ -204,20 +277,27 @@ export default function ImagePlaygroundPage() {
             }
 
             if (data.type === "image" && data.data) {
-                setImageResult(data.data);
-                addLog('图像生成成功', 'success');
+                if (data.data.taskId) {
+                    addLog(`请求成功! TaskID=${data.data.taskId}`, 'success');
+                    setImageResult({ taskId: data.data.taskId });
+                    // Don't set isGenerating to false yet, we need to poll
+                } else if (data.data.imageData) {
+                    // Sync result (unlikely for Apimart now, but good fallback)
+                    setImageResult(data.data);
+                    addLog('图像生成成功', 'success');
+                    setIsGenerating(false);
+                }
             }
         } catch (error: unknown) {
             const errorMessage = error instanceof Error ? error.message : "发生错误";
             setError(errorMessage);
             addLog(`生成失败: ${errorMessage}`, 'error');
-        } finally {
             setIsGenerating(false);
         }
     };
 
     const downloadImage = () => {
-        if (!imageResult) return;
+        if (!imageResult || !imageResult.imageData || !imageResult.mimeType) return;
         const link = document.createElement("a");
         link.href = `data:${imageResult.mimeType};base64,${imageResult.imageData}`;
         link.download = `generated-image.${imageResult.mimeType.split("/")[1]}`;
@@ -434,7 +514,7 @@ export default function ImagePlaygroundPage() {
             }
             rightPanel={
                 <>
-                    {imageResult ? (
+                    {imageResult && imageResult.imageData ? (
                         <div className="flex-1 flex flex-col p-4 overflow-auto">
                             <div className="w-full max-w-4xl mx-auto space-y-4">
                                 <Card className="shadow-lg border bg-card/50">

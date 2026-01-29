@@ -6,10 +6,10 @@
     "storia": "./bin/storia"
   },
   "scripts": {
-    "dev": "next dev --turbopack",
-    "dev:ws": "npx tsx src/server/index.ts",
-    "build": "next build",
-    "build:server": "tsc -p tsconfig.server.json --noEmitOnError false && npx tsc-alias -p tsconfig.server.json",
+    "dev": "npx tsx scripts/generate-client-capabilities.ts && next dev --turbopack",
+    "dev:ws": "npx tsx scripts/generate-client-capabilities.ts && npx tsx src/server/index.ts",
+    "build": "npx tsx scripts/generate-client-capabilities.ts && next build",
+    "build:server": "npx tsx scripts/generate-client-capabilities.ts && tsc -p tsconfig.server.json --noEmitOnError false && npx tsc-alias -p tsconfig.server.json",
     "start": "next start",
     "start:ws": "npx tsx src/server/index.ts",
     "start:ws:compiled": "node scripts/start-server.js",

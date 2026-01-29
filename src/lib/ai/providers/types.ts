@@ -1,12 +1,26 @@
 
 export interface GenerateContentParams {
     model: string;
+    prompt?: string;
+    messages?: Array<{ role: string; content: string }>;
+    systemPrompt?: string;
+    modelOverride?: string;
+    maxTokens?: number;
+    temperature?: number;
     contents: any[];
     config?: any;
 }
 
 export interface UnifiedResponse {
     text: string;
+    content?: string;
+    model?: string;
+    provider?: string;
+    usage?: {
+        promptTokens?: number;
+        completionTokens?: number;
+        totalTokens?: number;
+    };
     candidates?: any[];
     usageMetadata?: any;
     promptFeedback?: any;
@@ -30,8 +44,9 @@ export interface ImageGenerationInput {
 }
 
 export interface ImageGenerationOutput {
-    imageData: string;
-    mimeType: string;
+    imageData?: string;
+    mimeType?: string;
+    taskId?: string; // For async generation
 }
 
 export interface ImageEditInput {

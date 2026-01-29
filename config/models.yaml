@@ -5,7 +5,7 @@
 # 适配器使用这些信息来动态过滤不支持的参数
 
 # ------------------------------------------------------------------------------
-# 图像生成模型
+
 # ------------------------------------------------------------------------------
 image_models:
   # Doubao Seedream 4.5 - 火山引擎豆包即梦模型
@@ -108,6 +108,54 @@ image_models:
     provider: "apimart-image"
     model_id: "gpt-4o-image"
     description: "Apimart GPT-4o 图像生成模型，支持文生图和图生图，支持多张参考图像（最多5张），提供1:1、2:3、3:2三种尺寸比例。"
+
+  # Nano Banana (Gemini 2.5 Flash) - Apimart
+  gemini-2.5-flash-image-preview:
+    name: "Gemini 2.5 Flash Image (Nano Banana)"
+    provider: "apimart-image"
+    type: "image"
+    model_id: "gemini-2.5-flash-image-preview"
+    description: "Apimart Nano Banana model, optimized for speed and efficiency. Supports 1K resolution and multiple aspect ratios."
+    capabilities:
+      text_to_image: true
+      image_to_image: true
+    parameters:
+      aspect_ratio:
+        type: "select"
+        label: "Aspect Ratio"
+        default: "1:1"
+        options: ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"]
+      max_reference_images:
+        type: "number"
+        value: 14
+
+  # Nano Banana (Gemini 2.5 Flash) - Apimart
+  nano-banana:
+    provider: "apimart-image"
+    name: "Nano Banana (Gemini 2.5 Flash)"
+    type: "image"
+    model_id: "gemini-2.5-flash-image-preview"
+    description: "Apimart Nano Banana (Gemini 2.5 Flash) model. Fast generation with support for wide aspect ratios including 21:9."
+    capabilities:
+      text_to_image: true
+      image_to_image: true
+    parameters:
+      prompt:
+        type: "string"
+        required: true
+        description: "Image description"
+      negative_prompt:
+        type: "string"
+        required: false
+        description: "Negative prompt"
+      aspect_ratio:
+        type: "string"
+        default: "1:1"
+        options: ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"]
+      reference_image:
+        type: "image"
+        required: false
+        description: "Reference image"
     supports_aspect_ratio: true
     supports_resolution: false
     supports_reference_images: true
@@ -860,6 +908,38 @@ tts_models:
 # 文本生成模型 (LLM)
 # ------------------------------------------------------------------------------
 text_models:
+  # GPT-5 Mini - Apimart
+  apimart-gpt-5-mini:
+    name: "GPT-5 Mini"
+    provider: "apimart"
+    model_id: "gpt-5-mini"
+    description: "OpenAI GPT-5 Mini，轻量级高效模型，适合快速对话和简单任务。"
+    max_tokens: 4096
+    context_window: 128000
+    supports_system_prompt: true
+    supports_streaming: true
+
+  # Gemini 2.5 Flash - Apimart
+  apimart-gemini-2.5-flash:
+    name: "Gemini 2.5 Flash"
+    provider: "apimart"
+    model_id: "gemini-2.5-flash"
+    description: "Google Gemini 2.5 Flash，极速响应，适合高吞吐量应用。"
+    max_tokens: 8192
+    context_window: 1000000
+    supports_system_prompt: true
+    supports_streaming: true
+
+  # Doubao Seed 1.6 - Apimart
+  apimart-doubao-seed-1.6:
+    name: "Doubao Seed 1.6"
+    provider: "apimart"
+    model_id: "doubao-seed-1-6-251015"
+    description: "豆包 Seed 1.6 标准版，均衡的性能与成本。"
+    max_tokens: 4096
+    context_window: 32000
+    supports_system_prompt: true
+    supports_streaming: true
 
   # Doubao 1.8 - 火山引擎最新版大模型
   doubao-1-8:

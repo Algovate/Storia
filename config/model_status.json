@@ -21,7 +21,12 @@
   "apimart-sora-2": false,
   "apimart-hailuo": false,
   "apimart-veo3": false,
+  "nano-banana": true,
   "apimart-seedance": false,
   "apimart-wan2.6": false,
-  "apimart-doubao": false
+  "apimart-doubao": false,
+  "gemini-2.5-flash-image-preview": true,
+  "apimart-gpt-5-mini": true,
+  "apimart-gemini-2.5-flash": true,
+  "apimart-doubao-seed-1.6": true
 }
