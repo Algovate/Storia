@@ -857,6 +857,89 @@ video_models:
     model_id: "gen3a_turbo"
     description: "Runway Gen3a Turbo图生视频模型，支持5/10秒时长，需要输入图像作为第一帧。"
 
+  # Yunwu Veo 2 Fast
+  yunwu-veo2-fast:
+    name: "Yunwu Veo 2 Fast"
+    provider: "yunwu"
+    model_id: "veo2-fast"
+    model_family: "veo2"
+    description: "Google Veo 2快速模式，质量好速度快，支持文生视频和图生视频（首尾帧），5-8秒时长。"
+    supports_start_frame: true
+    supports_end_frame: true
+    supports_reference_image: false
+    supports_multi_shot_narrative: false
+    max_reference_images: 0
+    min_duration: 5
+    max_duration: 8
+    default_duration: 5
+    supported_durations:
+      - 5
+      - 8
+    async_generation: true
+    resolutions:
+      - "720p"
+    default_resolution: "720p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+    default_aspect_ratio: "16:9"
+
+  # Yunwu Veo 3.1 Fast
+  yunwu-veo3.1-fast:
+    name: "Yunwu Veo 3.1 Fast"
+    provider: "yunwu"
+    model_id: "veo3.1-fast"
+    model_family: "veo3"
+    description: "Google Veo 3.1快速模式，自动适配文生视频/图生视频，支持音频生成，性价比最高，5-8秒时长。"
+    supports_start_frame: true
+    supports_end_frame: false
+    supports_reference_image: false
+    supports_multi_shot_narrative: false
+    max_reference_images: 0
+    min_duration: 5
+    max_duration: 8
+    default_duration: 5
+    supported_durations:
+      - 5
+      - 8
+    async_generation: true
+    resolutions:
+      - "720p"
+    default_resolution: "720p"
+    supports_audio: true
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+    default_aspect_ratio: "16:9"
+
+  # Yunwu Veo 3.1 Pro
+  yunwu-veo3.1-pro:
+    name: "Yunwu Veo 3.1 Pro"
+    provider: "yunwu"
+    model_id: "veo3.1-pro"
+    model_family: "veo3"
+    description: "Google Veo 3.1高质量模式，超高质量，支持音频生成，自动适配文生视频/图生视频，5-8秒时长。"
+    supports_start_frame: true
+    supports_end_frame: false
+    supports_reference_image: false
+    supports_multi_shot_narrative: false
+    max_reference_images: 0
+    min_duration: 5
+    max_duration: 8
+    default_duration: 5
+    supported_durations:
+      - 5
+      - 8
+    async_generation: true
+    resolutions:
+      - "1080p"
+    default_resolution: "1080p"
+    supports_audio: true
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+    default_aspect_ratio: "16:9"
+
 # ------------------------------------------------------------------------------
 # TTS 语音合成模型
 # ------------------------------------------------------------------------------

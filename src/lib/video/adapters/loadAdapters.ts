@@ -16,3 +16,5 @@ import './apimart/apimartVeo3Adapter';
 import './apimart/apimartHailuoAdapter';
 import './apimart/apimartSeedanceAdapter';
 import './apimart/apimartDoubaoAdapter';
+import './yunwu/runwayAdapter';
+import './yunwu/veoAdapter';

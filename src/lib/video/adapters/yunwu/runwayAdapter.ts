@@ -8,7 +8,7 @@
 import { registerAdapter, type VideoAdapter, type GenerationResult, type TaskStatus, type AdapterCapabilities } from '../index';
 import type { VideoShotSpec } from '@/types/shotSpec';
 import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
-import * as path from 'path';
+import { prepareImageForYunwu, getYunwuApiKey, truncateImageForLog, parseYunwuStatus } from './utils';
 
 const ADAPTER_NAME = 'runway';
 const API_ENDPOINT = 'https://yunwu.ai/runwayml/v1/image_to_video';
@@ -24,65 +24,7 @@ function mapAspectRatioToRunwayRatio(aspectRatio: string): string {
     return ASPECT_RATIO_TO_RESOLUTION[aspectRatio] || '1280:768';
 }
 
-/**
- * Parse data URI and return base64 data with MIME type
- */
-function parseDataUri(dataUri: string): { mimeType: string; base64Data: string } | null {
-    const matches = dataUri.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
-    if (!matches || matches.length !== 3) {
-        return null;
-    }
-    return {
-        mimeType: matches[1],
-        base64Data: matches[2]
-    };
-}
 
-/**
- * Convert URL path or data URI to Runway's required format
- * Runway requires: HTTPS URL or data URI format
- */
-async function prepareImageForRunway(imagePath: string): Promise<string> {
-    // If already a data URI, return as-is
-    if (imagePath.startsWith('data:')) {
-        return imagePath;
-    }
-
-    // If HTTPS URL, return as-is
-    if (imagePath.startsWith('https://')) {
-        return imagePath;
-    }
-
-    // If local path, need to convert to data URI
-    if (imagePath.startsWith('/') || imagePath.startsWith('file://')) {
-        const fs = await import('fs').catch(() => null);
-        if (!fs) {
-            throw new Error(`[${ADAPTER_NAME}] Cannot read local files in browser environment`);
-        }
-
-        const filePath = imagePath.startsWith('file://')
-            ? imagePath.replace('file://', '')
-            : path.resolve(process.cwd(), 'public', imagePath.replace(/^\/+/, ''));
-
-        if (!fs.existsSync(filePath)) {
-            throw new Error(`[${ADAPTER_NAME}] Image file not found: ${filePath}`);
-        }
-
-        const buffer = fs.readFileSync(filePath);
-        const base64 = buffer.toString('base64');
-
-        // Determine MIME type from extension
-        const ext = path.extname(filePath).toLowerCase();
-        const mimeType = ext === '.png' ? 'image/png'
-            : ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg'
-                : ext === '.webp' ? 'image/webp'
-                    : 'image/jpeg'; // default
-
-        return `data:${mimeType};base64,${base64}`;
-    }
-
-    throw new Error(`[${ADAPTER_NAME}] Unsupported image path format: ${imagePath}`);
-}
 
 export function createRunwayAdapter(): VideoAdapter {
     return {
@@ -101,16 +43,10 @@ export function createRunwayAdapter(): VideoAdapter {
                 }
 
                 // Get API key
-                const apiKey = process.env.YUNWU_API_KEY;
-                if (!apiKey) {
-                    return {
-                        success: false,
-                        error: 'YUNWU_API_KEY environment variable not set.'
-                    };
-                }
+                const apiKey = getYunwuApiKey();
 
                 // Prepare image in required format
-                const promptImage = await prepareImageForRunway(inputs.startImage);
+                const promptImage = await prepareImageForYunwu(inputs.startImage, ADAPTER_NAME);
 
                 // Map model ID
                 const modelId = parameters.model === 'runway-gen3a-turbo' ? 'gen3a_turbo' : 'gen4_turbo';
@@ -132,9 +68,7 @@ export function createRunwayAdapter(): VideoAdapter {
                 // Log request (with truncated image data)
                 const safePayload = {
                     ...payload,
-                    promptImage: promptImage.length > 100
-                        ? `${promptImage.substring(0, 50)}... [truncated ${promptImage.length} chars]`
-                        : promptImage
+                    promptImage: truncateImageForLog(promptImage)
                 };
                 console.log(`[${ADAPTER_NAME}] Generating video:`, JSON.stringify(safePayload, null, 2));
 
@@ -189,10 +123,7 @@ export function createRunwayAdapter(): VideoAdapter {
 
         async checkStatus(taskId: string): Promise<TaskStatus> {
             try {
-                const apiKey = process.env.YUNWU_API_KEY;
-                if (!apiKey) {
-                    return { status: 'failed', error: 'YUNWU_API_KEY not set' };
-                }
+                const apiKey = getYunwuApiKey();
 
                 // Status endpoint: GET /runwayml/v1/image_to_video/{taskId}
                 const statusUrl = `${API_ENDPOINT}/${taskId}`;
@@ -214,54 +145,14 @@ export function createRunwayAdapter(): VideoAdapter {
                 }
 
                 const data = await response.json();
+                const parsedStatus = parseYunwuStatus(data);
 
-                // Parse state from response
-                // Expected states: pending, processing, completed, failed
-                let status: TaskStatus['status'] = 'processing';
-                let progress = 0;
-                let assetUrl: string | undefined;
-                let errorMessage: string | undefined;
-
-                switch (data.state?.toLowerCase()) {
-                    case 'pending':
-                    case 'queued':
-                        status = 'pending';
-                        progress = 5;
-                        break;
-                    case 'processing':
-                    case 'running':
-                        status = 'processing';
-                        progress = data.progress || 50;
-                        break;
-                    case 'success':
-                    case 'succeeded':
-                    case 'completed':
-                        status = 'completed';
-                        progress = 100;
-                        // Video URL might be in different fields
-                        assetUrl = data.video || data.video_url || data.original_video_url;
-                        if (!assetUrl) {
-                            console.error(`[${ADAPTER_NAME}] Completed but no video URL found:`, data);
-                            return { status: 'failed', error: 'Completed but no video URL found' };
-                        }
-                        break;
-                    case 'failed':
-                    case 'failure':
-                        status = 'failed';
-                        errorMessage = data.error_message || data.fail_reason || 'Generation failed';
-                        break;
-                    default:
-                        console.warn(`[${ADAPTER_NAME}] Unknown state '${data.state}' for task:`, taskId);
-                        status = 'processing';
-                        progress = 25;
+                // Log if completed without video URL
+                if (parsedStatus.status === 'failed' && parsedStatus.error?.includes('video URL')) {
+                    console.error(`[${ADAPTER_NAME}] Completed but no video URL found:`, data);
                 }
 
-                return {
-                    status,
-                    progress,
-                    assetUrl,
-                    error: errorMessage,
-                };
+                return parsedStatus;
 
             } catch (error) {
                 console.error(`[${ADAPTER_NAME}] Status Check Error:`, error);

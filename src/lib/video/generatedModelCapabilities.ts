@@ -28,6 +28,9 @@ export const MODEL_MAX_DURATIONS: Record<string, number> = {
     "apimart-doubao": 12,
     "runway-gen4-turbo": 10,
     "runway-gen3a-turbo": 10,
+    "yunwu-veo2-fast": 8,
+    "yunwu-veo3.1-fast": 8,
+    "yunwu-veo3.1-pro": 8,
     "volcengine-seedance": 12,
     "volcengine-seedance-1-5-pro": 12,
     "volcengine-seedance-1-0-pro": 10,
@@ -120,6 +123,18 @@ export const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
         5,
         10
     ],
+    "yunwu-veo2-fast": [
+        5,
+        8
+    ],
+    "yunwu-veo3.1-fast": [
+        5,
+        8
+    ],
+    "yunwu-veo3.1-pro": [
+        5,
+        8
+    ],
     "sora2": [
         4,
         8,
@@ -162,6 +177,7 @@ export const END_FRAME_SUPPORTED_MODELS: string[] = [
     "apimart-hailuo",
     "apimart-seedance",
     "apimart-doubao",
+    "yunwu-veo2-fast",
     "volcengine-seedance",
     "volcengine-seedance-1-5-pro",
     "volcengine-seedance-1-0-pro",
@@ -172,6 +188,8 @@ export const AUDIO_SUPPORTED_MODELS: string[] = [
     "seedance-1-5-pro",
     "apimart-wan2.6",
     "apimart-seedance",
+    "yunwu-veo3.1-fast",
+    "yunwu-veo3.1-pro",
     "volcengine-seedance",
     "volcengine-seedance-1-5-pro"
 ];
