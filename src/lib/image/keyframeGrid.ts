@@ -56,8 +56,9 @@ const REFERENCE_IMAGE_PRIORITY: Record<ReferenceImageLabelType, number> = {
 const DEFAULT_REFERENCE_PRIORITY = 4;
 
 export interface ImageGenerationResult {
-    imageData: string; // Base64 data URI
-    mimeType: string;
+    imageData?: string; // Base64 data URI
+    mimeType?: string;
+    taskId?: string;
     prompt: string;
 }
 

@@ -660,6 +660,16 @@ export async function processSinglePanel(
                 overrides
             );
             latestImagePrompt = result.prompt ?? null;
+
+            // Guard: Panel generation does not support async image generation
+            if (!result.imageData) {
+                throw new Error(
+                    result.taskId
+                        ? `Async image generation (taskId: ${result.taskId}) is not supported in panel generation workflow. Please use a synchronous model.`
+                        : "Image generation returned no data"
+                );
+            }
+
             const fxConfigs = resolvedFxConfigs;
             const finalImageData = fxConfigs && fxConfigs.length > 0
                 ? await applyComicFX(result.imageData, fxConfigs)

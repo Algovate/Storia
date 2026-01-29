@@ -160,7 +160,7 @@ export async function POST(
 
         // Start frame is optional for grid generation (can use context/references instead)
 
-        let gridImage: { imageData: string; mimeType: string; prompt: string } | null = null;
+        let gridImage: { imageData?: string; mimeType?: string; taskId?: string; prompt: string } | null = null;
         let gridImageUrl: string | null = null;
 
         // Optionally generate grid image (only if we have a plan)
@@ -221,6 +221,7 @@ export async function POST(
                     gridImage = {
                         imageData: gridResult.imageData,
                         mimeType: gridResult.mimeType,
+                        taskId: gridResult.taskId,
                         prompt: gridResult.prompt,
                     };
                 }

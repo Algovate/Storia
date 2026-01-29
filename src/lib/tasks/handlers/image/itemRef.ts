@@ -108,6 +108,15 @@ export async function processItemRefTask(task: AsyncTask, metadata: Record<strin
         );
     }
 
+    // Guard: Item reference generation does not support async image generation
+    if (!result.imageData) {
+        throw new Error(
+            result.taskId
+                ? `Async image generation (taskId: ${result.taskId}) is not supported in item reference workflow. Please use a synchronous model.`
+                : "Image generation returned no data"
+        );
+    }
+
     // 6. Save image
     const { savedImageUrl, thumbnailUrl } = await saveImageWithThumbnail(
         result.imageData,
@@ -135,7 +144,7 @@ export async function processItemRefTask(task: AsyncTask, metadata: Record<strin
         const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
         const batchId = (metadata.batchId as string | undefined) || undefined;
         const generationIndex = typeof metadata.generationIndex === "number" ? metadata.generationIndex : undefined;
-        
+
         await ImageArtifactService.saveImageArtifact({
             artifactType: "ITEM_REFERENCE",
             resourceId: itemId,

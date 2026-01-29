@@ -140,6 +140,15 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
 
     if (!result) throw new Error("Image generation failed to produce result");
 
+    // Guard: Character reference generation does not support async image generation
+    if (!result.imageData) {
+        throw new Error(
+            result.taskId
+                ? `Async image generation (taskId: ${result.taskId}) is not supported in character reference workflow. Please use a synchronous model.`
+                : "Image generation returned no data"
+        );
+    }
+
     // 6. Save image
     // Declare variables for scope visibility
     let savedImageUrl: string;

@@ -68,6 +68,10 @@ export async function processLocationRefTask(task: AsyncTask, metadata: Record<s
     );
 
     // 2. Save File
+    if (!result.imageData) {
+        throw new Error("Image generation failed: No image data returned");
+    }
+
     const { savedImageUrl, thumbnailUrl: generatedThumbnailUrl } = await saveImageWithThumbnail(
         result.imageData,
         locationId,
@@ -90,7 +94,7 @@ export async function processLocationRefTask(task: AsyncTask, metadata: Record<s
         const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
         const batchId = (metadata.batchId as string | undefined) || undefined;
         const generationIndex = typeof metadata.generationIndex === "number" ? metadata.generationIndex : undefined;
-        
+
         await ImageArtifactService.saveImageArtifact({
             artifactType: "LOCATION_REFERENCE",
             resourceId: locationId,

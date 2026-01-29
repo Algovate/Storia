@@ -92,6 +92,15 @@ export async function processEndFrameTask(task: AsyncTask, metadata: Record<stri
         task.episodeId
     );
 
+    // Guard: End frame generation does not support async image generation
+    if (!result.imageData) {
+        throw new Error(
+            result.taskId
+                ? `Async image generation (taskId: ${result.taskId}) is not supported in end frame workflow. Please use a synchronous model.`
+                : "Image generation returned no data"
+        );
+    }
+
     // Save
     const filename = `end_frame_${panelId}_${Date.now()}.png`;
     const imageUrl = await saveImageToFile(result.imageData, filename);
@@ -130,7 +139,7 @@ export async function processEndFrameTask(task: AsyncTask, metadata: Record<stri
         const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
         const batchId = (metadata.batchId as string | undefined) || undefined;
         const generationIndex = typeof metadata.generationIndex === "number" ? metadata.generationIndex : undefined;
-        
+
         await ImageArtifactService.saveImageArtifact({
             artifactType: "END_FRAME",
             resourceId: panelId,

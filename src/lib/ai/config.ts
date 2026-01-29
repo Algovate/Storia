@@ -12,8 +12,8 @@ import { getAIConfig } from "@/lib/config/server";
 // Setup proxy support for HTTP requests
 // Proxy URL is stored in environment variables (sensitive credential)
 // Proxy behavior logic is configured in config/ai.yaml (loaded server-side)
-const proxyUrl = process.env.HTTPS_PROXY || process.env.https_proxy || 
-                 process.env.HTTP_PROXY || process.env.http_proxy;
+const proxyUrl = process.env.HTTPS_PROXY || process.env.https_proxy ||
+    process.env.HTTP_PROXY || process.env.http_proxy;
 
 if (proxyUrl) {
     // Load proxy configuration from config file (behavioral logic)
@@ -40,7 +40,7 @@ if (proxyUrl) {
         console.log('[ai/config] Proxy URL is set but proxy is disabled in config');
     } else {
         console.log(`[ai/config] Configuring proxy: ${proxyUrl} (method: ${proxyConfig.preferred_method})`);
-        
+
         let configured = false;
 
         // Method 1: Use undici to replace global fetch (Node.js 18+)
@@ -49,7 +49,7 @@ if (proxyUrl) {
                 // eslint-disable-next-line @typescript-eslint/no-require-imports
                 const { fetch: undiciFetch, ProxyAgent } = require('undici');
                 const proxyAgent = new ProxyAgent(proxyUrl);
-                
+
                 // Replace global fetch with undici fetch that supports proxy
                 globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
                     const urlStr = typeof url === 'string' ? url : url.toString();
@@ -61,7 +61,7 @@ if (proxyUrl) {
                         dispatcher: proxyAgent,
                     } as any);
                 }) as typeof fetch;
-                
+
                 console.log('[ai/config] Successfully configured undici fetch with proxy');
                 configured = true;
             } catch (e) {
@@ -100,8 +100,9 @@ if (proxyUrl) {
 // ============================================================================
 
 export interface ImageGenerationResult {
-    imageData: string;
-    mimeType: string;
+    imageData?: string;
+    mimeType?: string;
+    taskId?: string;
     prompt?: string;
 }
 

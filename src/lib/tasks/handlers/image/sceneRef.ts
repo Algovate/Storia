@@ -63,6 +63,10 @@ export async function processSceneGenerationTask(task: AsyncTask, metadata: Reco
     );
 
     // 4. Save File
+    if (!result.imageData) {
+        throw new Error("Image generation failed: No image data returned");
+    }
+
     const { savedImageUrl, thumbnailUrl: generatedThumbnailUrl } = await saveImageWithThumbnail(
         result.imageData,
         sceneId,
@@ -92,7 +96,7 @@ export async function processSceneGenerationTask(task: AsyncTask, metadata: Reco
         const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
         const batchId = (metadata.batchId as string | undefined) || undefined;
         const generationIndex = typeof metadata.generationIndex === "number" ? metadata.generationIndex : undefined;
-        
+
         await ImageArtifactService.saveImageArtifact({
             artifactType: "SCENE_REFERENCE",
             resourceId: sceneId,

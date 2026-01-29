@@ -178,7 +178,7 @@ image_models:
     supports_reference_images: true
     max_reference_images: 10
     default_aspect_ratio: "1:1"
-    default_resolution: "2048x2048"
+    default_resolution: "1280x720"
     supported_aspect_ratios:
       - "1:1"
       - "4:3"
@@ -204,7 +204,7 @@ image_models:
     supports_reference_images: true
     max_reference_images: 14
     default_aspect_ratio: "1:1"
-    default_resolution: "1024x1024"
+    default_resolution: "1280x720"
     supported_aspect_ratios:
       - "1:1"
       - "2:3"

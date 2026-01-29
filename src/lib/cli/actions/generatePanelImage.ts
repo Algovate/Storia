@@ -4,6 +4,7 @@ import { loadPublicImageAsBase64 } from '@/lib/image/operations';
 import { getSceneLocationSetting, getSceneMood } from '@/lib/scene/utils';
 import type { StepOutput } from './types';
 import { savePanelImage, saveImageWithInfo, formatElapsedTime, extractErrorMessage, logImageGenerationApiCall, formatSuccessMessage, logFilePath } from './utils';
+import { ImageGenerationResult } from '@/lib/ai/config';
 
 /**
  * Load character reference image with detailed logging
@@ -228,13 +229,17 @@ function formatReferenceImagesForLogging(
  * Save generated panel image and update step output
  */
 async function saveGeneratedImage(
-    imageResult: { imageData: string; prompt?: string },
+    imageResult: ImageGenerationResult,
     panel: any,
     stepOutput: StepOutput,
     startTime: number,
     verbose: (message: string) => void,
     success: (message: string) => void
 ): Promise<void> {
+    if (!imageResult.imageData) {
+        throw new Error("Cannot save image: No image data provided");
+    }
+
     const filename = `panel_${panel.id}_${Date.now()}.png`;
     const savedImage = await saveImageWithInfo(
         imageResult.imageData,
@@ -250,6 +255,7 @@ async function saveGeneratedImage(
             resourceType: "panel",
             imageUrl: savedImage.url,
             thumbnailUrl: null,
+
             imageData: Buffer.from(imageResult.imageData, "base64"),
             prompt: imageResult.prompt || null,
             model: undefined, // Could be extracted from panel/episode config if needed
@@ -314,7 +320,7 @@ export async function generatePanelImageAction(
         if (!dryRun) {
             const targetModel = model || 'default';
             const sceneContext = buildSceneContext(panel);
-            
+
             const startFrameDesc = (panel.startFrameDescription ?? panel.action) || "";
             const imageResult = await generatePanelImage(
                 startFrameDesc,
@@ -349,7 +355,7 @@ export async function generatePanelImageAction(
                     previousPanelImage,
                     itemContexts
                 );
-                
+
                 await logImageGenerationApiCall(
                     episode.id,
                     panel.id,
