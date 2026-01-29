@@ -50,7 +50,7 @@ export function SimpleStats({ stats, seriesCount }: SimpleStatsProps) {
             {items.map((item) => (
                 <div
                     key={item.label}
-                    className="relative overflow-hidden rounded-2xl border bg-card/60 p-5 transition-all duration-300 hover:border-primary/30 hover:bg-card/80"
+                    className="relative overflow-hidden rounded-2xl border bg-card/60 p-4 transition-all duration-300 hover:border-primary/30 hover:bg-card/80"
                 >
                     <div className="absolute -right-6 -top-6 h-20 w-20 rounded-full bg-primary/10 blur-2xl" />
                     <div className="relative flex items-center justify-between gap-4">

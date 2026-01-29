@@ -69,16 +69,16 @@ export function DashboardClient({ data }: DashboardClientProps) {
             <div className="pointer-events-none absolute -left-24 top-32 h-72 w-72 rounded-full bg-[radial-gradient(circle,_rgba(14,165,233,0.2),_transparent_70%)] blur-3xl" />
             <div className="pointer-events-none absolute -right-40 top-10 h-80 w-80 rounded-full bg-[radial-gradient(circle,_rgba(16,185,129,0.16),_transparent_70%)] blur-3xl" />
 
-            <PageContainer maxWidth="full" className="relative space-y-10 py-10">
-                <section className="space-y-6">
-                    <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <PageContainer maxWidth="full" className="relative space-y-6 py-6">
+                <section className="space-y-4">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                         <div className="max-w-2xl space-y-4">
                             <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
                                 <Sparkles className="h-4 w-4" />
                                 工作台 · 生产总览
                             </div>
                             <div className="space-y-2">
-                                <h1 className="text-3xl font-semibold tracking-tight font-serif">
+                                <h1 className="text-2xl font-semibold tracking-tight font-serif">
                                     今天继续推进你的故事宇宙
                                 </h1>
                                 <p className="text-muted-foreground">
@@ -138,7 +138,7 @@ export function DashboardClient({ data }: DashboardClientProps) {
                     <SimpleStats stats={stats} seriesCount={series.length} />
                 </section>
 
-                <div className="space-y-4 is-entry-animate">
+                <div className="space-y-3 is-entry-animate">
                     <section className="min-w-0 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="flex items-center gap-2">
@@ -172,7 +172,7 @@ export function DashboardClient({ data }: DashboardClientProps) {
                             </div>
                         </div>
 
-                        <div className="space-y-6 rounded-2xl border bg-card/70 p-6 min-h-[500px] shadow-sm">
+                        <div className="space-y-4 rounded-2xl border bg-card/70 p-4 min-h-[500px] shadow-sm">
                             <EpisodeToolbar
                                 filters={filters}
                                 seriesOptions={series.map(s => ({ value: s.id, label: s.name }))}
@@ -211,7 +211,7 @@ export function DashboardClient({ data }: DashboardClientProps) {
                                     </Link>
                                 </div>
                             ) : viewMode === "grid" ? (
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-6">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
                                     {filteredEpisodes.map((episode, index) => (
                                         <div
                                             key={episode.id}
