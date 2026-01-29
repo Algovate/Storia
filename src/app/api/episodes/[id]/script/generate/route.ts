@@ -58,9 +58,9 @@ export async function POST(
             return successResponse({ error: "Episode not found" }, 404);
         }
 
-        if (!episode.panels || episode.panels.length === 0) {
-            return successResponse({ error: "No panels found. Please generate panels first." }, 400);
-        }
+        // if (!episode.panels || episode.panels.length === 0) {
+        //     return successResponse({ error: "No panels found. Please generate panels first." }, 400);
+        // }
 
         // Generate script from panels
         const script = generateScriptFromPanels(
@@ -143,9 +143,9 @@ export async function GET(
             return successResponse({ error: "Episode not found" }, 404);
         }
 
-        if (!episode.panels || episode.panels.length === 0) {
-            return successResponse({ error: "No panels found. Please generate panels first." }, 400);
-        }
+        // if (!episode.panels || episode.panels.length === 0) {
+        //     return successResponse({ error: "No panels found. Please generate panels first." }, 400);
+        // }
 
         // Generate script from panels
         const script = generateScriptFromPanels(

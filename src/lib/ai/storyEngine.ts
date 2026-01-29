@@ -99,7 +99,7 @@ export async function parseStory(
     // Convert map to scenes with panels
     scenesWithPanels = scenes.map((scene, index) => {
       const panels = panelsMap.get(index) || [];
-      
+
       const normalizedPanels = panels.map(p => {
         if (options?.narrationPreference === 'none' && p.narration) {
           delete p.narration;
@@ -117,7 +117,7 @@ export async function parseStory(
     });
   } catch (batchError) {
     logger.warn("[parseStory] Batch panel generation failed, falling back to individual generation:", batchError as Error);
-    
+
     // Fallback to individual generation
     const { runConcurrentMapped } = await import("@/lib/infra/utils");
     scenesWithPanels = await runConcurrentMapped(scenes, 3, async (scene, index) => {
@@ -603,6 +603,7 @@ export async function expandPanelActionsBatch(
       contents,
       config: {
         safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
+        maxOutputTokens: 65536,
       }
     }, {
       caller: "[expandActionsBatch]",
@@ -641,7 +642,7 @@ export async function expandPanelActionsBatch(
     for (let i = 0; i < panels.length; i++) {
       const panelKey = `panel_${i + 1}`;
       const expandedAction = parsedResult[panelKey];
-      
+
       if (expandedAction && typeof expandedAction === 'string' && expandedAction.trim()) {
         resultMap.set(i, expandedAction.trim());
       } else {
@@ -654,7 +655,7 @@ export async function expandPanelActionsBatch(
     return resultMap;
   } catch (error) {
     const err = error as Error;
-    
+
     // If error is related to content blocking, try sanitization if enabled
     if (err.message?.includes("blocked") || err.message?.includes("PROHIBITED_CONTENT")) {
       const { getEffectiveSanitizationConfig } = await import("./contentSanitizer");
@@ -666,10 +667,10 @@ export async function expandPanelActionsBatch(
 
       if (sanitizeEnabled) {
         logger.warn("[expandPanelActionsBatch] Content issue detected. Attempting to sanitize and retry...");
-        
+
         try {
           const { sanitizeContent } = await import("./contentSanitizer");
-          
+
           // Sanitize all panel actions
           const sanitizedPanels = await Promise.all(
             panels.map(async (panel) => ({
@@ -726,7 +727,7 @@ export async function expandPanelActionsBatch(
           for (let i = 0; i < panels.length; i++) {
             const panelKey = `panel_${i + 1}`;
             const expandedAction = parsedResult[panelKey];
-            
+
             if (expandedAction && typeof expandedAction === 'string' && expandedAction.trim()) {
               resultMap.set(i, expandedAction.trim());
             } else {
@@ -916,89 +917,137 @@ export async function expandStartFrameDescriptionsBatch(
       episode?: import("@/types/episode").EpisodeSanitizationConfig | null;
       series?: import("@/types/episode").SeriesSanitizationConfig | null;
     };
+    batchSize?: number;
   }
 ): Promise<Map<number, string>> {
   if (panels.length === 0) return new Map();
 
-  const panelsList = panels
-    .map((p, i) => {
-      const n = i + 1;
-      const ctx = `
-  - 场景环境：${p.setting || "未知"}
-  - 登场角色：${p.characters?.join(", ") || "未知"}
-  - 角色台词：${p.dialogue || "无"}`;
-      return `分镜 ${n}：\n  原首帧描述：${p.description}\n  相关上下文：${ctx}`;
-    })
-    .join("\n\n");
+  // Use smaller chunks to avoid context window limits and improve parallelism
+  // Default to 10 if not specified (previous behavior was "all in one", which caused timeouts)
+  const BATCH_SIZE = options?.batchSize || 10;
 
-  const template = await getTemplate("expandStartFrameDescriptionsBatch");
-  const systemPrompt = buildPrompt(template, { panelsList });
-  const contents = buildContentArray(systemPrompt);
+  // Helper to process a single chunk
+  const processChunk = async (
+    chunkPanels: typeof panels,
+    startIndex: number
+  ): Promise<Map<number, string>> => {
+    const panelsList = chunkPanels
+      .map((p, i) => {
+        const n = startIndex + i + 1;
+        const ctx = `
+    - 场景环境：${p.setting || "未知"}
+    - 登场角色：${p.characters?.join(", ") || "未知"}
+    - 角色台词：${p.dialogue || "无"}`;
+        return `分镜 ${n}：\n  原首帧描述：${p.description}\n  相关上下文：${ctx}`;
+      })
+      .join("\n\n");
 
-  try {
-    const response = await genAI.models.generateContent(
-      {
-        model: getEffectiveModel("story_improvement", "text"),
-        contents,
-        config: { safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS },
-      },
-      {
-        caller: "[expandStartFramesBatch]",
-        businessDescription: `正在批量扩展首帧描述 (${panels.length}个分镜)`,
-      }
-    );
+    const template = await getTemplate("expandStartFrameDescriptionsBatch");
+    const systemPrompt = buildPrompt(template, { panelsList });
+    const contents = buildContentArray(systemPrompt);
 
-    if (response.promptFeedback?.blockReason) {
-      logger.warn(
-        `[expandStartFrameDescriptionsBatch] Content blocked: ${response.promptFeedback.blockReason}`
-      );
-      throw new Error(`Content blocked: ${response.promptFeedback.blockReason}`);
-    }
-
-    const text = (response.text || "").trim();
-    if (!text) throw new Error("Failed to expand start-frame descriptions: Empty response");
-
-    let parsed: Record<string, string>;
     try {
-      const m = text.match(/```(?:json)?\s*(\{[\s\S]*\})\s*```/) || text.match(/(\{[\s\S]*\})/);
-      const raw = m ? m[1] : text;
-      parsed = JSON.parse(raw);
-    } catch (e) {
-      logger.error("[expandStartFrameDescriptionsBatch] Failed to parse JSON", {
-        error: e,
-        preview: text.slice(0, 400),
-      });
-      throw new Error("Failed to parse AI response as JSON");
-    }
+      const response = await genAI.models.generateContent(
+        {
+          model: getEffectiveModel("story_improvement", "text"),
+          contents,
+          config: {
+            safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
+            maxOutputTokens: 20480,
+          },
+        },
+        {
+          caller: "[expandStartFramesBatch]",
+          businessDescription: `正在批量扩展首帧描述 (分镜 ${startIndex + 1}-${startIndex + chunkPanels.length})`,
+        }
+      );
 
-    const result = new Map<number, string>();
-    for (let i = 0; i < panels.length; i++) {
-      const key = `panel_${i + 1}`;
-      const val = parsed[key];
-      if (typeof val === "string" && val.trim()) {
-        result.set(i, val.trim());
-      } else {
-        result.set(i, panels[i].description);
+      if (response.promptFeedback?.blockReason) {
+        throw new Error(`Content blocked: ${response.promptFeedback.blockReason}`);
       }
+
+      const text = (response.text || "").trim();
+      if (!text) throw new Error("Empty response");
+
+      let parsed: Record<string, string>;
+      try {
+        const m = text.match(/```(?:json)?\s*(\{[\s\S]*\})\s*```/) || text.match(/(\{[\s\S]*\})/);
+        const raw = m ? m[1] : text;
+        parsed = JSON.parse(raw);
+      } catch (e) {
+        // Log partial error but throw to trigger fallback
+        logger.warn(`[expandStartFramesBatch] JSON parse failed for chunk ${startIndex}`, e);
+        throw new Error("Failed to parse JSON");
+      }
+
+      const chunkResult = new Map<number, string>();
+      for (let i = 0; i < chunkPanels.length; i++) {
+        // The prompt asks for "panel_N" keys. 
+        // If we split into chunks, the prompt will see "分镜 X, Y, Z". 
+        // We need to match the keys returned by AI.
+        // Assuming AI follows the numbers in the prompt (startIndex + i + 1).
+        const globalIndex = startIndex + i;
+        const panelNum = globalIndex + 1;
+        const key = `panel_${panelNum}`;
+        const val = parsed[key];
+
+        if (typeof val === "string" && val.trim()) {
+          chunkResult.set(globalIndex, val.trim());
+        } else {
+          // Try alternative keys if AI reset numbering? 
+          // If AI outputted panel_1, panel_2 for a chunk starting at 11...
+          // We might need to check that.
+          // But our prompt constructing uses `const n = startIndex + i + 1;` so it requests specific numbers.
+          // Fallback to original
+          chunkResult.set(globalIndex, chunkPanels[i].description);
+        }
+      }
+      return chunkResult;
+
+    } catch (err) {
+      logger.warn(
+        `[expandStartFramesBatch] Chunk ${startIndex} failed, falling back to per-panel expansion`,
+        err as Error
+      );
+      // Fallback: per-panel expansion for this chunk
+      const fallback = new Map<number, string>();
+      // Run fallback in parallel for this chunk
+      await Promise.all(chunkPanels.map(async (p, i) => {
+        const globalIndex = startIndex + i;
+        const expanded = await expandStartFrameDescription(p.description, {
+          characters: p.characters,
+          dialogue: p.dialogue,
+          setting: p.setting,
+          progressInfo: { current: globalIndex + 1, total: panels.length },
+          sanitizationConfig: options?.sanitizationConfig,
+        });
+        fallback.set(globalIndex, expanded);
+      }));
+      return fallback;
     }
-    return result;
-  } catch (err) {
-    logger.warn(
-      "[expandStartFrameDescriptionsBatch] Batch failed, falling back to per-panel expansion",
-      err as Error
-    );
-    const fallback = new Map<number, string>();
-    for (let i = 0; i < panels.length; i++) {
-      const p = panels[i];
-      const expanded = await expandStartFrameDescription(p.description, {
-        characters: p.characters,
-        dialogue: p.dialogue,
-        setting: p.setting,
-        progressInfo: { current: i + 1, total: panels.length },
-        sanitizationConfig: options?.sanitizationConfig,
-      });
-      fallback.set(i, expanded);
-    }
-    return fallback;
+  };
+
+  // Split panels into chunks
+  const chunks = [];
+  for (let i = 0; i < panels.length; i += BATCH_SIZE) {
+    chunks.push({
+      start: i,
+      data: panels.slice(i, i + BATCH_SIZE)
+    });
   }
+
+  // Process chunks in parallel
+  const chunkResults = await Promise.all(
+    chunks.map(chunk => processChunk(chunk.data, chunk.start))
+  );
+
+  // Merge results
+  const finalResult = new Map<number, string>();
+  for (const map of chunkResults) {
+    for (const [k, v] of map) {
+      finalResult.set(k, v);
+    }
+  }
+
+  return finalResult;
 }

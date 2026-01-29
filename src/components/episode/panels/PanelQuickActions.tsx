@@ -44,10 +44,6 @@ export function PanelQuickActions({
     isGenerating,
     className
 }: PanelQuickActionsProps) {
-    if (!onPreview && !onRegenerateImage && !onGenerateVideo && !onDelete && !onInsertAfter) {
-        return null;
-    }
-
     const actions: QuickActionConfig[] = useMemo(() => [
         {
             key: 'preview',
@@ -107,6 +103,11 @@ export function PanelQuickActions({
         isDeleting,
         isGenerating
     ]);
+
+    const hasVisibleActions = actions.some(a => a.isVisible);
+    if (!hasVisibleActions) {
+        return null;
+    }
 
     return (
         <div className={cn(

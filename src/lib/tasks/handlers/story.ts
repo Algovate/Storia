@@ -805,6 +805,7 @@ export async function processStoryParsingSync(
                                 episode: episodeSanitizationConfig,
                                 series: seriesSanitizationConfig,
                             },
+                            batchSize: 20,
                         }),
                         expansionTimeout,
                         "Batch start-frame expansion timeout"

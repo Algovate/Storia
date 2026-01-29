@@ -1113,7 +1113,7 @@ text_models:
     model_id: "models/gemini-3-flash-preview"
     description: "Google Gemini 3快速预览模型，1M tokens超长上下文，支持多模态视觉输入，推理速度快，适合实时对话和快速问答。"
     context_window: 1000000  # 1M tokens
-    max_output_tokens: 8192
+    max_output_tokens: 20480
     supports_vision: true
     supports_function_calling: true
     supports_json_mode: true
@@ -1128,7 +1128,7 @@ text_models:
     model_id: "models/gemini-3-pro-preview"
     description: "Google Gemini 3专业预览模型，2M tokens超长上下文，支持多模态视觉输入，提供最高质量的推理能力，适合复杂任务和深度分析。"
     context_window: 2000000  # 2M tokens
-    max_output_tokens: 8192
+    max_output_tokens: 20480
     supports_vision: true
     supports_function_calling: true
     supports_json_mode: true
