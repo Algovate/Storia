@@ -919,14 +919,43 @@ text_models:
     supports_system_prompt: true
     supports_streaming: true
 
-  # Gemini 2.5 Flash - Apimart
+  apimart-gpt-5:
+    name: "GPT-5"
+    provider: "apimart"
+    model_id: "gpt-5"
+    description: "OpenAI GPT-5，超大规模语言模型，适合复杂任务处理。"
+    max_tokens: 4096
+    context_window: 128000
+    supports_system_prompt: true
+    supports_streaming: true
+
   apimart-gemini-2.5-flash:
     name: "Gemini 2.5 Flash"
     provider: "apimart"
     model_id: "gemini-2.5-flash"
     description: "Google Gemini 2.5 Flash，极速响应，适合高吞吐量应用。"
-    max_tokens: 8192
-    context_window: 1000000
+    max_tokens: 4096
+    context_window: 128000
+    supports_system_prompt: true
+    supports_streaming: true
+
+  apimart-gemini-2.5-pro:
+    name: "Gemini 2.5 Pro"
+    provider: "apimart"
+    model_id: "gemini-2.5-pro"
+    description: "Google Gemini 2.5 Pro，极速响应，适合高吞吐量应用。"
+    max_tokens: 4096
+    context_window: 128000
+    supports_system_prompt: true
+    supports_streaming: true
+  
+  apimart-gemini-2.5-thinking:
+    name: "Gemini 2.5 Thinking"
+    provider: "apimart"
+    model_id: "gemini-2.5-thinking"
+    description: "Google Gemini 2.5 Thinking，极速响应，适合高吞吐量应用。"
+    max_tokens: 4096
+    context_window: 128000
     supports_system_prompt: true
     supports_streaming: true
 

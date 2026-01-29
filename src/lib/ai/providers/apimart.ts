@@ -110,9 +110,39 @@ export class ApimartProvider implements AIProvider {
         }
 
         const model = params.modelOverride || "gpt-5-mini";
-        const messages = params.messages || [
-            { role: "user", content: params.prompt }
-        ];
+
+        // Transform contents (Gemini format) to messages (OpenAI format)
+        let messages: Array<{ role: string; content: string }>;
+
+        if (params.messages) {
+            // Already in OpenAI format
+            messages = params.messages;
+        } else if (params.contents && Array.isArray(params.contents) && params.contents.length > 0) {
+            // Transform from Gemini format: [{ role, parts: [{ text }] }] -> [{ role, content }]
+            messages = params.contents.map((content: any) => {
+                const role = content.role || "user";
+                const parts = content.parts || [];
+                // Join all text parts into a single content string
+                const textContent = parts
+                    .filter((part: any) => part.text)
+                    .map((part: any) => part.text)
+                    .join("\n");
+                return { role, content: textContent };
+            }).filter((msg: any) => msg.content); // Filter out empty messages
+        } else if (params.prompt) {
+            // Fallback to simple prompt
+            messages = [{ role: "user", content: params.prompt }];
+        } else {
+            throw new Error("No valid input provided: requires messages, contents, or prompt");
+        }
+
+        // Add system instruction from config if provided
+        if (params.config?.systemInstruction) {
+            const hasSystem = messages.some(m => m.role === "system");
+            if (!hasSystem) {
+                messages.unshift({ role: "system", content: params.config.systemInstruction });
+            }
+        }
 
         // Ensure system prompt is added if provided separately
         if (params.systemPrompt) {
