@@ -9,6 +9,7 @@ import {
 } from "@/lib/ai/storyEngine";
 import { generateScript } from "@/lib/ai/scriptGenerator";
 import { StoryService } from "@/lib/episode/services/storyService";
+import { ShotTimelineService } from "@/lib/episode/services/shotTimelineService";
 import { emitTaskComplete, emitTaskUpdate } from "@/lib/ws";
 import { claimAsyncTask } from "@/lib/tasks/handlers/taskClaim";
 import { getAnalysisConfig } from "@/lib/config/server";
@@ -968,7 +969,43 @@ export async function processStoryParsingSync(
             }, metrics);
         }
 
-        // 9. Calculate total time and prepare completion result
+        // 9. Generate Shot Timelines (90%)
+        if (result.panelCount > 0) {
+            const timelineStartTime = Date.now();
+            const timelineTimeout = 600000; // 10 minutes for AI generation
+
+            if (onProgress) {
+                await onProgress(90, "生成分镜时间轴", undefined, metrics);
+            }
+
+            try {
+                const timelineResult = await withTimeout(
+                    ShotTimelineService.generateAndSaveShotTimelines(episodeId),
+                    timelineTimeout,
+                    "分镜时间轴生成超时"
+                );
+
+                if (timelineResult.generated > 0) {
+                    // Update stats for return
+                    if (!shotTimelineStats) {
+                        shotTimelineStats = {
+                            panelsWithTimeline: 0,
+                            totalPanels: timelineResult.total,
+                            totalPhases: 0, // Unknown without fetch, but that's fine
+                            averagePhases: 0,
+                            coverage: 0
+                        };
+                    }
+                    shotTimelineStats.panelsWithTimeline += timelineResult.generated;
+                    shotTimelineStats.coverage = shotTimelineStats.panelsWithTimeline / (shotTimelineStats.totalPanels || 1);
+                }
+            } catch (error) {
+                logger.error(`[StoryTask] Shot timeline generation failed:`, error as Error);
+                // Don't fail the task
+            }
+        }
+
+        // 10. Calculate total time and prepare completion result
         metrics.totalTime = Date.now() - startTime;
 
         // Log performance metrics (debug level to avoid cluttering console in verbose mode)
