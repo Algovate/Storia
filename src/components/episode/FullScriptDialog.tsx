@@ -1,8 +1,6 @@
-"use client";
-
-import { useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/Dialog";
-import { Button } from "@/components/ui";
+import { Button, Switch, Label } from "@/components/ui";
 import { Loader2, Download, X } from "lucide-react";
 import { useFullScript } from "@/hooks/useFullScript";
 import { downloadTextFile } from "@/lib/utils/fileDownload";
@@ -14,12 +12,15 @@ interface FullScriptDialogProps {
 }
 
 export function FullScriptDialog({ open, onOpenChange, episodeId }: FullScriptDialogProps) {
+    const [includeShotTimeline, setIncludeShotTimeline] = useState(false);
+
     const { data, isLoading, error, fetchScript, reset } = useFullScript({
         episodeId,
         groupByScene: true,
         includeSceneInfo: true,
         includeCameraInfo: true,
         includeDuration: true,
+        includeShotTimeline,
     });
 
     useEffect(() => {
@@ -27,6 +28,8 @@ export function FullScriptDialog({ open, onOpenChange, episodeId }: FullScriptDi
             fetchScript();
         } else {
             reset();
+            // Optional: reset toggle state when closing?
+            // setIncludeShotTimeline(false); 
         }
     }, [open, episodeId, fetchScript, reset]);
 
@@ -41,14 +44,26 @@ export function FullScriptDialog({ open, onOpenChange, episodeId }: FullScriptDi
                 <DialogHeader className="px-6 py-4 border-b">
                     <div className="flex items-center justify-between">
                         <DialogTitle>完整剧本</DialogTitle>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={() => onOpenChange(false)}
-                        >
-                            <X className="h-4 w-4" />
-                        </Button>
+                        <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-2">
+                                <Switch
+                                    id="shot-timeline"
+                                    checked={includeShotTimeline}
+                                    onCheckedChange={setIncludeShotTimeline}
+                                />
+                                <Label htmlFor="shot-timeline" className="text-sm font-normal cursor-pointer text-muted-foreground">
+                                    包含 Shot Timeline
+                                </Label>
+                            </div>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8"
+                                onClick={() => onOpenChange(false)}
+                            >
+                                <X className="h-4 w-4" />
+                            </Button>
+                        </div>
                     </div>
                     {data && (data.sceneCount > 0 || data.panelCount > 0) && (
                         <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">

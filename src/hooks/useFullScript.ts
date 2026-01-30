@@ -14,6 +14,7 @@ interface UseFullScriptOptions {
     includeSceneInfo?: boolean;
     includeCameraInfo?: boolean;
     includeDuration?: boolean;
+    includeShotTimeline?: boolean;
 }
 
 export function useFullScript({
@@ -22,6 +23,7 @@ export function useFullScript({
     includeSceneInfo = true,
     includeCameraInfo = true,
     includeDuration = true,
+    includeShotTimeline = false,
 }: UseFullScriptOptions) {
     const [data, setData] = useState<FullScriptData | null>(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -42,6 +44,7 @@ export function useFullScript({
                 includeSceneInfo: String(includeSceneInfo),
                 includeCameraInfo: String(includeCameraInfo),
                 includeDuration: String(includeDuration),
+                includeShotTimeline: String(includeShotTimeline),
             });
 
             const result = await apiGet<FullScriptData>(
@@ -61,7 +64,7 @@ export function useFullScript({
         } finally {
             setIsLoading(false);
         }
-    }, [episodeId, groupByScene, includeSceneInfo, includeCameraInfo, includeDuration]);
+    }, [episodeId, groupByScene, includeSceneInfo, includeCameraInfo, includeDuration, includeShotTimeline]);
 
     const reset = useCallback(() => {
         setData(null);

@@ -13,7 +13,13 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
-        const { groupByScene = true, includeSceneInfo = true, includeCameraInfo = true, includeDuration = true } = await request.json().catch(() => ({}));
+        const {
+            groupByScene = true,
+            includeSceneInfo = true,
+            includeCameraInfo = true,
+            includeDuration = true,
+            includeShotTimeline = false,
+        } = await request.json().catch(() => ({}));
 
         // Fetch episode with panels and scenes
         const episode = await prisma.episode.findUnique({
@@ -35,6 +41,7 @@ export async function POST(
                         charactersOnScreen: true,
                         targetVideoDuration: true,
                         videoDuration: true,
+                        shotTimeline: true, // Include shotTimeline
                     },
                 },
                 story: {
@@ -58,10 +65,6 @@ export async function POST(
             return successResponse({ error: "Episode not found" }, 404);
         }
 
-        // if (!episode.panels || episode.panels.length === 0) {
-        //     return successResponse({ error: "No panels found. Please generate panels first." }, 400);
-        // }
-
         // Generate script from panels
         const script = generateScriptFromPanels(
             episode.panels,
@@ -71,6 +74,7 @@ export async function POST(
                 includeSceneInfo,
                 includeCameraInfo,
                 includeDuration,
+                includeShotTimeline,
             }
         );
 
@@ -99,6 +103,7 @@ export async function GET(
         const includeSceneInfo = searchParams.get("includeSceneInfo") !== "false";
         const includeCameraInfo = searchParams.get("includeCameraInfo") !== "false";
         const includeDuration = searchParams.get("includeDuration") !== "false";
+        const includeShotTimeline = searchParams.get("includeShotTimeline") === "true";
 
         // Fetch episode with panels and scenes
         const episode = await prisma.episode.findUnique({
@@ -120,6 +125,7 @@ export async function GET(
                         charactersOnScreen: true,
                         targetVideoDuration: true,
                         videoDuration: true,
+                        shotTimeline: true, // Include shotTimeline
                     },
                 },
                 story: {
@@ -143,10 +149,6 @@ export async function GET(
             return successResponse({ error: "Episode not found" }, 404);
         }
 
-        // if (!episode.panels || episode.panels.length === 0) {
-        //     return successResponse({ error: "No panels found. Please generate panels first." }, 400);
-        // }
-
         // Generate script from panels
         const script = generateScriptFromPanels(
             episode.panels,
@@ -156,6 +158,7 @@ export async function GET(
                 includeSceneInfo,
                 includeCameraInfo,
                 includeDuration,
+                includeShotTimeline,
             }
         );
 

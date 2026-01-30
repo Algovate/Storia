@@ -12,6 +12,8 @@ export interface GenerateScriptFromPanelsOptions {
     includeCameraInfo?: boolean;
     /** Whether to include duration information */
     includeDuration?: boolean;
+    /** Whether to include shot timeline information */
+    includeShotTimeline?: boolean;
 }
 
 /**
@@ -33,6 +35,7 @@ export function generateScriptFromPanels(
         includeSceneInfo = true,
         includeCameraInfo = true,
         includeDuration = true,
+        includeShotTimeline = false,
     } = options;
 
     // Sort panels by order (handle partial panels)
@@ -51,14 +54,14 @@ export function generateScriptFromPanels(
     // Group panels by scene if requested
     if (groupByScene && scenes && scenes.length > 0) {
         const scriptLines: string[] = [];
-        
+
         // Sort scenes by order (handle partial scenes)
         const sortedScenes = [...scenes].filter(s => s.id && s.order !== undefined).sort((a, b) => (a.order || 0) - (b.order || 0));
-        
+
         for (const scene of sortedScenes) {
             // Get panels for this scene
             const scenePanels = sortedPanels.filter(p => p.sceneId === scene.id);
-            
+
             if (scenePanels.length === 0) continue;
 
             // Scene header
@@ -81,6 +84,7 @@ export function generateScriptFromPanels(
                     scriptLines.push(formatPanel(panel as Panel, {
                         includeCameraInfo,
                         includeDuration,
+                        includeShotTimeline,
                     }));
                 }
             }
@@ -94,6 +98,7 @@ export function generateScriptFromPanels(
             .map(panel => formatPanel(panel as Panel, {
                 includeCameraInfo,
                 includeDuration,
+                includeShotTimeline,
             }))
             .join('\n\n');
     }
@@ -107,25 +112,26 @@ function formatPanel(
     options: {
         includeCameraInfo: boolean;
         includeDuration: boolean;
+        includeShotTimeline: boolean;
     }
 ): string {
     const lines: string[] = [];
-    
+
     lines.push(`分镜 ${panel.order}`);
     lines.push(`动作: ${panel.action}`);
-    
+
     if (panel.dialogue) {
         lines.push(`对白: ${panel.dialogue}`);
     }
-    
+
     if (panel.narration) {
         lines.push(`旁白: ${panel.narration}`);
     }
-    
+
     if (panel.emotion) {
         lines.push(`情绪: ${panel.emotion}`);
     }
-    
+
     if (options.includeCameraInfo) {
         const cameraParts: string[] = [];
         if (panel.cameraType) {
@@ -141,18 +147,18 @@ function formatPanel(
             lines.push(`镜头: ${cameraParts.join(' / ')}`);
         }
     }
-    
+
     if (options.includeDuration) {
         const duration = panel.targetVideoDuration || panel.videoDuration;
         if (duration) {
             lines.push(`时长: ${duration} 秒`);
         }
     }
-    
+
     if (panel.charactersOnScreen) {
         try {
-            const chars = typeof panel.charactersOnScreen === 'string' 
-                ? JSON.parse(panel.charactersOnScreen) 
+            const chars = typeof panel.charactersOnScreen === 'string'
+                ? JSON.parse(panel.charactersOnScreen)
                 : panel.charactersOnScreen;
             if (Array.isArray(chars) && chars.length > 0) {
                 lines.push(`角色: ${chars.join(', ')}`);
@@ -161,6 +167,54 @@ function formatPanel(
             // Ignore parse errors
         }
     }
-    
+
+    if (options.includeShotTimeline && panel.shotTimeline) {
+        lines.push(...formatShotTimeline(panel.shotTimeline));
+    }
+
     return lines.join('\n');
+}
+
+/**
+ * Helper to format shot timeline data
+ */
+function formatShotTimeline(timelineData: unknown): string[] {
+    const lines: string[] = [];
+    try {
+        // Handle both stringified JSON and direct object
+        let timeline = timelineData;
+        if (typeof timeline === 'string') {
+            try {
+                timeline = JSON.parse(timeline);
+            } catch {
+                // If parse fails, treat as raw string description
+            }
+        }
+
+        if (Array.isArray(timeline) && timeline.length > 0) {
+            lines.push(`\n  [Shot Timeline]`);
+            timeline.forEach((phase, index) => {
+                const duration = phase.duration || 0;
+                const action = phase.action || "";
+                const camera = phase.cameraMovement || "";
+
+                lines.push(`  - Phase ${index + 1} (${duration}s): ${action} ${camera ? `[${camera}]` : ''}`);
+            });
+            lines.push(""); // Add empty line after timeline
+        } else if (typeof timeline === 'string' && timeline.trim().length > 0) {
+            // Handle raw string format (legacy or alternative format)
+            lines.push(`\n  [Shot Timeline]`);
+            // Split by newlines and indent
+            const timelineLines = timeline.trim().split('\n');
+            timelineLines.forEach(line => {
+                if (line.trim()) {
+                    lines.push(`  ${line.trim()}`);
+                }
+            });
+            lines.push("");
+        }
+    } catch (e) {
+        // Ignore errors
+    }
+    return lines;
 }
