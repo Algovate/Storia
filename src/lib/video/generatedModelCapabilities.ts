@@ -21,6 +21,7 @@ export const MODEL_MAX_DURATIONS: Record<string, number> = {
     "yunwu-sora-2-openai": 15,
     "yunwu-sora-2-storyboard": 15,
     "apimart-sora-2": 15,
+    "apimart-sora-2-vip": 15,
     "apimart-wan2.6": 15,
     "apimart-veo3": 8,
     "apimart-hailuo": 10,
@@ -93,6 +94,11 @@ export const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
         15
     ],
     "apimart-sora-2": [
+        5,
+        10,
+        15
+    ],
+    "apimart-sora-2-vip": [
         5,
         10,
         15
@@ -206,6 +212,7 @@ export const MULTI_SHOT_NARRATIVE_SUPPORTED_MODELS: string[] = [
     "yunwu-sora-2-openai",
     "yunwu-sora-2-storyboard",
     "apimart-sora-2",
+    "apimart-sora-2-vip",
     "apimart-wan2.6",
     "apimart-veo3",
     "apimart-hailuo",
@@ -267,6 +274,11 @@ export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = {
         "1:1"
     ],
     "apimart-sora-2": [
+        "16:9",
+        "9:16",
+        "1:1"
+    ],
+    "apimart-sora-2-vip": [
         "16:9",
         "9:16",
         "1:1"
