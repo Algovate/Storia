@@ -193,3 +193,159 @@ export const AUDIO_SUPPORTED_MODELS: string[] = [
     "volcengine-seedance",
     "volcengine-seedance-1-5-pro"
 ];
+
+export const MULTI_SHOT_NARRATIVE_SUPPORTED_MODELS: string[] = [
+    "wan2.6-i2v",
+    "wan2.6-t2v",
+    "seedance-1-5-pro",
+    "sora-2",
+    "gptproto-sora-2",
+    "gptproto-sora-2-pro",
+    "gptproto-sora-2-reverse",
+    "gptproto-sora-2-pro-reverse",
+    "yunwu-sora-2-openai",
+    "yunwu-sora-2-storyboard",
+    "apimart-sora-2",
+    "apimart-wan2.6",
+    "apimart-veo3",
+    "apimart-hailuo",
+    "apimart-seedance",
+    "apimart-doubao",
+    "runway-gen4-turbo",
+    "runway-gen3a-turbo",
+    "volcengine-seedance",
+    "volcengine-seedance-1-5-pro",
+    "sora2",
+    "gptproto-sora2",
+    "gptproto-sora2-pro",
+    "gptproto-sora2-v3",
+    "gptproto-sora2-reverse",
+    "gptproto-sora2-pro-reverse",
+    "wan2.6-i2v",
+    "wan2.6-t2v",
+    "yunwu-sora-2-openai",
+    "yunwu-sora-2-storyboard"
+];
+
+export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = {
+    "wan2.6-i2v": [
+        "16:9",
+        "9:16"
+    ],
+    "wan2.6-t2v": [
+        "16:9",
+        "9:16"
+    ],
+    "sora-2": [
+        "16:9",
+        "9:16",
+        "1:1"
+    ],
+    "gptproto-sora-2": [
+        "16:9",
+        "9:16"
+    ],
+    "gptproto-sora-2-pro": [
+        "16:9",
+        "9:16"
+    ],
+    "gptproto-sora-2-reverse": [
+        "16:9",
+        "9:16"
+    ],
+    "gptproto-sora-2-pro-reverse": [
+        "16:9",
+        "9:16"
+    ],
+    "yunwu-sora-2-openai": [
+        "16:9",
+        "9:16"
+    ],
+    "yunwu-sora-2-storyboard": [
+        "16:9",
+        "9:16",
+        "1:1"
+    ],
+    "apimart-sora-2": [
+        "16:9",
+        "9:16",
+        "1:1"
+    ],
+    "apimart-wan2.6": [
+        "16:9",
+        "9:16",
+        "1:1",
+        "4:3",
+        "3:4"
+    ],
+    "apimart-veo3": [
+        "16:9",
+        "9:16"
+    ],
+    "apimart-hailuo": [
+        "16:9",
+        "9:16"
+    ],
+    "apimart-seedance": [
+        "16:9",
+        "9:16",
+        "1:1",
+        "4:3",
+        "3:4",
+        "21:9"
+    ],
+    "apimart-doubao": [
+        "16:9",
+        "9:16",
+        "1:1",
+        "4:3",
+        "3:4",
+        "21:9"
+    ],
+    "runway-gen4-turbo": [
+        "16:9",
+        "9:16",
+        "1:1"
+    ],
+    "runway-gen3a-turbo": [
+        "16:9",
+        "9:16",
+        "1:1"
+    ],
+    "yunwu-veo2-fast": [
+        "16:9"
+    ],
+    "yunwu-veo3.1-fast": [
+        "16:9",
+        "9:16"
+    ],
+    "yunwu-veo3.1-pro": [
+        "16:9",
+        "9:16"
+    ],
+    "sora2": [
+        "16:9",
+        "9:16",
+        "1:1"
+    ],
+    "gptproto-sora2": [
+        "16:9",
+        "9:16"
+    ],
+    "gptproto-sora2-pro": [
+        "16:9",
+        "9:16"
+    ],
+    "gptproto-sora2-v3": [
+        "16:9",
+        "9:16"
+    ],
+    "gptproto-sora2-reverse": [
+        "16:9",
+        "9:16"
+    ],
+    "gptproto-sora2-pro-reverse": [
+        "16:9",
+        "9:16"
+    ]
+};

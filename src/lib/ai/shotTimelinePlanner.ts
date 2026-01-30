@@ -8,7 +8,9 @@ import { getModelsConfig } from "@/lib/config/loader";
 import { unifiedAI } from "./unifiedClient";
 import { parseAIResponse } from "./aiResponseParser";
 import { normalizePhase } from "@/lib/video/utils/phaseNormalizer";
-import type { ShotTimelinePlan } from "@/types/keyframes";
+import { buildShotTimelinePrompt, buildBatchShotTimelinePrompt } from "./prompts/shotTimelinePrompts";
+
+import type { ShotTimelinePlan, ShotTimelinePhase } from "@/types/keyframes";
 
 export interface ShotTimelineInput {
     action: string;
@@ -57,18 +59,7 @@ export async function generateShotTimelinePlan(
         } as unknown as ShotTimelinePlan;
     }
 
-    // Get model max_output_tokens from config, default to 20480 for gemini-3-flash
-    let maxOutputTokens = 20480;
-    try {
-        const modelsConfig = getModelsConfig();
-        const canonicalModelName = modelName.replace(/^models\//, ""); // Remove "models/" prefix if present
-        const modelConfig = modelsConfig.text_models?.[canonicalModelName];
-        if (modelConfig?.max_output_tokens) {
-            maxOutputTokens = modelConfig.max_output_tokens;
-        }
-    } catch (error) {
-        console.warn("[ShotTimeline] Failed to get model config, using default maxOutputTokens:", error);
-    }
+    const maxOutputTokens = getModelMaxOutputTokens(modelName, 20480);
 
     try {
         const response = await unifiedAI.models.generateContent({
@@ -183,21 +174,7 @@ export async function generateShotTimelinePlan(
             throw new Error(errorMessage);
         }
 
-        // Validate and normalize phases
-        if (parsed.phases.length > 9) {
-            console.warn(`[ShotTimeline] Phase count ${parsed.phases.length} exceeds maximum 9, truncating`);
-            parsed.phases = parsed.phases.slice(0, 9);
-            parsed.phaseCount = parsed.phases.length;
-        }
-
-        // Ensure phases are sorted by startTime
-        parsed.phases.sort((a, b) => a.startTime - b.startTime);
-
-        // Normalize phases
-        const totalPhases = parsed.phases.length;
-        parsed.phases = parsed.phases.map((phase, index) => normalizePhase(phase, index, input.duration, totalPhases));
-
-        return parsed;
+        return validateAndNormalizePlan(parsed, input.duration);
     } catch (error) {
         console.error("[ShotTimeline] Generation failed:", error);
         // Throw error instead of returning fallback plan
@@ -206,111 +183,127 @@ export async function generateShotTimelinePlan(
 }
 
 /**
- * Build the AI prompt for Shot Timeline generation
+ * Generate Shot Timeline plans for multiple panels in a single batch
  */
-function buildShotTimelinePrompt(input: ShotTimelineInput): string {
-    const {
-        action,
-        sceneDescription,
-        emotion,
-        mood,
-        cameraMotion,
-        cameraType,
-        focalLength,
-        startFrameDescription,
-        dialogue,
-        narration,
-        duration,
-        visualEnrichment,
-        previousPanelContext,
-    } = input;
-
-    let prompt = `你是一位专业的AI视频镜头时间轴规划专家。现在你需要为一个分镜生成Shot Timeline（镜头时间轴），总时长是${duration}秒。目标是生成一份结构清晰、逻辑连贯的Timeline，用于指导Sora视频生成。
-
-**核心要求：JSON格式必须合法且完整。描述要准确、简洁，避免过度冗长导致输出截断。**
-
-## 分镜信息
-- 动作描述：${action}
-- 场景描述：${sceneDescription || '未指定'}
-- 情绪/气氛：${emotion || '未指定'} / ${mood || '未指定'}
-- 镜头运动：${cameraMotion || '未指定'}
-- 景别：${cameraType || '未指定'}
-- 焦距：${focalLength || '未指定'}
-- 首帧画面描述：${startFrameDescription || '未指定'}
-- 对白：${dialogue || '无'}
-- 旁白：${narration || '无'}
-- 视觉增强信息：${visualEnrichment ? JSON.stringify(visualEnrichment) : '无'}`;
-
-    if (startFrameDescription?.trim()) {
-        prompt += `\n\n**首帧对齐**：Phase 1 须与首帧画面描述一致。`;
+export async function generateShotTimelinePlansBatch(
+    inputs: ShotTimelineInput[]
+): Promise<Map<number, ShotTimelinePlan>> {
+    if (inputs.length === 0) {
+        return new Map();
     }
 
-    if (previousPanelContext) {
-        prompt += `\n## 上一个分镜信息
-- 结束动作：${previousPanelContext.action || '未指定'}
-- 结束情绪：${previousPanelContext.emotion || '未指定'}
-- 镜头运动：${previousPanelContext.cameraMotion || '未指定'}
-- 转场类型：${previousPanelContext.transitionType || 'cut'}`;
+    // Use the model from the first input or default
+    const modelName = inputs[0].model || getEffectiveModel("shot_timeline_analysis", "text");
+
+    const prompt = buildBatchShotTimelinePrompt(inputs);
+
+    // Dry run check
+    if (inputs.some(i => i.dryRun)) {
+        const mockMap = new Map<number, ShotTimelinePlan>();
+        inputs.forEach((input, index) => {
+            mockMap.set(index, {
+                prompt,
+                model: modelName,
+                config: { temperature: 0.85 },
+                inputs: input,
+                phaseCount: 0,
+                phases: []
+            } as unknown as ShotTimelinePlan);
+        });
+        return mockMap;
     }
 
-    const hasDialogue = !!dialogue && dialogue !== "无";
-    const hasNarration = !!narration && narration !== "无";
-    const hasEmotion = !!emotion && emotion !== "未指定";
+    // Increase token limit for batch response (default higher for batch)
+    const maxOutputTokens = getModelMaxOutputTokens(modelName, 65536);
 
-    let suggestedMin = 1;
-    let suggestedMax = Math.min(9, Math.max(3, Math.round(duration / 2)));
+    try {
+        const response = await unifiedAI.models.generateContent({
+            model: modelName,
+            contents: [{ parts: [{ text: prompt }] }],
+            config: {
+                temperature: 0.85,
+                responseMimeType: "application/json",
+                maxOutputTokens, // Higher limit for batch
+                safetySettings: [
+                    { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_NONE" },
+                    { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_NONE" },
+                    { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_NONE" },
+                    { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_NONE" },
+                    { category: "HARM_CATEGORY_CIVIC_INTEGRITY", threshold: "BLOCK_NONE" }
+                ],
+            }
+        });
 
-    if (duration >= 6) {
-        suggestedMin = Math.max(suggestedMin, 3); // Reduced from 5
-        suggestedMax = Math.max(suggestedMax, 6); // Reduced from 7
+        const text = response.text || "";
+
+        if (!text.trim()) {
+            throw new Error(`AI returned empty response text. FinishReason: ${response.candidates?.[0]?.finishReason}`);
+        }
+
+        // Parse batch response
+        // Expected format: { "timelines": { "0": { ...plan... }, "1": { ...plan... } } }
+        let parsedRoot: { timelines: Record<string, ShotTimelinePlan> };
+        try {
+            parsedRoot = parseAIResponse(text, { timelines: {} });
+        } catch (e) {
+            console.error("[ShotTimelineBatch] Failed to parse batch JSON:", text.substring(0, 500));
+            throw e;
+        }
+
+        const resultMap = new Map<number, ShotTimelinePlan>();
+        const timelines = parsedRoot.timelines || {};
+
+        inputs.forEach((input, index) => {
+            let plan = timelines[String(index)];
+
+            // Validation and Fallback (Logic similar to single generation)
+            if (!plan || !plan.phases || plan.phases.length === 0) {
+                console.warn(`[ShotTimelineBatch] Missing or invalid plan for index ${index}`);
+                return; // Skip invalid plans, caller handles missing keys
+            }
+
+            resultMap.set(index, validateAndNormalizePlan(plan, input.duration));
+        });
+
+        return resultMap;
+
+    } catch (error) {
+        console.error("[ShotTimelineBatch] Batch generation failed:", error);
+        throw error;
     }
-    if (hasDialogue || hasNarration) {
-        suggestedMin = Math.max(suggestedMin, 3); // Reduced from 5
-    }
-
-    suggestedMin = Math.min(Math.max(suggestedMin, 1), 9);
-    suggestedMax = Math.min(Math.max(suggestedMax, suggestedMin), 9);
-
-    const phaseSuggestion = `推荐使用 ${suggestedMin}-${suggestedMax} 个 Phase。`;
-
-    prompt += `
-## 任务要求
-生成Shot Timeline规划。
-${phaseSuggestion}
-
-要求：
-1. 识别动作的关键转折点作为Phase边界。
-2. Phase数量适中，确保每个Phase都有明确的视觉变化。
-3. **每个Phase包含**：
-   - 起始/结束时间
-   - **画面描述** (sceneDescription): 简洁具体的环境与构图描述。
-   - **动作描述** (action): 具体的动作与表演。
-   - **综合描述** (description): 整合动作、镜头、光影的综合描述。
-   - **相机的技术参数** (cameraInfo)
-4. **简洁性**：所有描述必须精炼，不要写长篇大论。确保生成的JSON字符数在限制范围内。
-
-## 输出格式
-**只返回JSON，不要包含markdown代码块标记或其他文本**：
-{
-  "phaseCount": 数字,
-  "phases": [
-    {
-      "startTime": 绝对秒数 (如 0.0),
-      "endTime": 绝对秒数 (如 2.4),
-      "label": "Phase标题 (中文, 如 'C01 - 角色登场')",
-      "sceneDescription": "画面描述 (中文, 简洁具体, 如 '晨光透入，角色手握门把。')",
-      "action": "动作描述 (中文, 简洁具体, 如 '缓慢推门，停顿片刻。')",
-      "dialogue": "对白 (按需)",
-      "narration": "旁白 (按需)",
-      "description": "综合视觉描述 (中文, 整合动作镜头光影, 如 '镜头推进，聚焦手部动作，晨光营造期待感。')",
-      "cameraInfo": "镜头参数 (如 '35mm, 缓慢推进')",
-      "purpose": "目的 (中文)"
-    }
-  ],
-  "reasoning": "规划简述 (中文)"
-}`;
-
-    return prompt;
 }
 
 
+
+// Helpers
+
+function getModelMaxOutputTokens(modelName: string, defaultValue: number): number {
+    try {
+        const modelsConfig = getModelsConfig();
+        const canonicalModelName = modelName.replace(/^models\//, "");
+        const modelConfig = modelsConfig.text_models?.[canonicalModelName];
+        if (modelConfig?.max_output_tokens) {
+            return modelConfig.max_output_tokens;
+        }
+    } catch (error) {
+        console.warn("[ShotTimeline] Failed to get model config, using default maxOutputTokens:", error);
+    }
+    return defaultValue;
+}
+
+function validateAndNormalizePlan(plan: ShotTimelinePlan, duration: number): ShotTimelinePlan {
+    if (plan.phases.length > 9) {
+        console.warn(`[ShotTimeline] Phase count ${plan.phases.length} exceeds maximum 9, truncating`);
+        plan.phases = plan.phases.slice(0, 9);
+        plan.phaseCount = plan.phases.length;
+    }
+
+    // Ensure phases are sorted by startTime
+    plan.phases.sort((a, b) => a.startTime - b.startTime);
+
+    // Normalize phases
+    const totalPhases = plan.phases.length;
+    plan.phases = plan.phases.map((phase, index) => normalizePhase(phase, index, duration, totalPhases));
+
+    return plan;
+}

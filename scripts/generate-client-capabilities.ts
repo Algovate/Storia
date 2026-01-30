@@ -10,6 +10,9 @@ interface VideoModel {
     supported_durations: number[] | null;
     supports_end_frame: boolean;
     supports_audio: boolean;
+    supports_multi_shot_narrative?: boolean;
+    supported_aspect_ratios?: string[] | null;
+    default_aspect_ratio?: string;
     // Add other fields as needed
 }
 
@@ -36,6 +39,8 @@ function generateCapabilities() {
     const discreteDurations: Record<string, number[]> = {};
     const endFrameSupported: string[] = [];
     const audioSupported: string[] = [];
+    const multiShotNarrativeSupported: string[] = [];
+    const supportedAspectRatios: Record<string, string[]> = {};
 
     // Process all video models
     // We also need to handle aliases to ensure all model IDs work
@@ -57,6 +62,14 @@ function generateCapabilities() {
         if (model.supports_audio) {
             audioSupported.push(id);
         }
+
+        if (model.supports_multi_shot_narrative) {
+            multiShotNarrativeSupported.push(id);
+        }
+
+        if (Array.isArray(model.supported_aspect_ratios) && model.supported_aspect_ratios.length > 0) {
+            supportedAspectRatios[id] = model.supported_aspect_ratios;
+        }
     }
 
     // Process aliases - map them to the same values as their targets
@@ -67,6 +80,8 @@ function generateCapabilities() {
             if (discreteDurations[target]) discreteDurations[alias] = discreteDurations[target];
             if (endFrameSupported.includes(target)) endFrameSupported.push(alias);
             if (audioSupported.includes(target)) audioSupported.push(alias);
+            if (multiShotNarrativeSupported.includes(target)) multiShotNarrativeSupported.push(alias);
+            if (supportedAspectRatios[target]) supportedAspectRatios[alias] = supportedAspectRatios[target];
         }
     }
 
@@ -86,6 +101,10 @@ export const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = ${JSON.stringi
 export const END_FRAME_SUPPORTED_MODELS: string[] = ${JSON.stringify(endFrameSupported, null, 4)};
 
 export const AUDIO_SUPPORTED_MODELS: string[] = ${JSON.stringify(audioSupported, null, 4)};
+
+export const MULTI_SHOT_NARRATIVE_SUPPORTED_MODELS: string[] = ${JSON.stringify(multiShotNarrativeSupported, null, 4)};
+
+export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = ${JSON.stringify(supportedAspectRatios, null, 4)};
 `;
 
     fs.writeFileSync(OUTPUT_PATH, content);

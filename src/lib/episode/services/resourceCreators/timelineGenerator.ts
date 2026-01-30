@@ -12,7 +12,7 @@
  */
 
 import type { Prisma } from "@prisma/client";
-import { generateShotTimelinePlan } from "@/lib/ai/shotTimelinePlanner";
+import { generateShotTimelinePlan, generateShotTimelinePlansBatch } from "@/lib/ai/shotTimelinePlanner";
 import { formatShotTimeline } from "@/lib/video/shotTimelineFormatter";
 import { getSceneLocationSetting } from "@/lib/scene/utils";
 import type { ShotTimelinePlan } from "@/types/keyframes";
@@ -107,11 +107,11 @@ function buildTimelineInput(
         duration: panel.targetVideoDuration ?? DEFAULT_DURATION,
         previousPanelContext: previousPanel
             ? {
-                  action: previousPanel.action,
-                  emotion: previousPanel.emotion || null,
-                  cameraMotion: previousPanel.cameraMotion || null,
-                  transitionType: DEFAULT_TRANSITION,
-              }
+                action: previousPanel.action,
+                emotion: previousPanel.emotion || null,
+                cameraMotion: previousPanel.cameraMotion || null,
+                transitionType: DEFAULT_TRANSITION,
+            }
             : null,
         dryRun: options.dryRun,
         model: options.model,
@@ -123,6 +123,20 @@ function buildTimelineInput(
  * 
  * Processes panels in batches to control concurrency. Panels are automatically
  * sorted by order to ensure proper previous panel context.
+ * 
+ * @param panels - Array of panel data to generate timelines for (must be sorted by order)
+ * @param options - Generation options
+ * @param options.model - Optional AI model override
+ * @param options.dryRun - If true, returns mock data without AI calls
+ * @param options.concurrency - Max concurrent AI requests (default: DEFAULT_CONCURRENCY)
+ * @param options.onProgress - Optional progress callback (completed, total)
+ * @returns Map of panel ID to timeline result (only successful generations)
+ */
+
+/**
+ * Generate shot timelines for multiple panels
+ * 
+ * Processes panels in batches to control concurrency and reduce AI calls.
  * 
  * @param panels - Array of panel data to generate timelines for (must be sorted by order)
  * @param options - Generation options
@@ -148,75 +162,94 @@ export async function generateShotTimelinesForPanels(
     }
 
     const results = new Map<string, PanelTimelineResult>();
-    const errors: Array<{ panelId: string; order?: number; action?: string; error: string; stack?: string }> = [];
+    const errors: Array<{ panelId: string; order?: number; action?: string; sceneId?: string; error: string; stack?: string }> = [];
 
-    // Process panels in batches to control concurrency
-    for (let i = 0; i < panels.length; i += concurrency) {
-        const batch = panels.slice(i, i + concurrency);
-        
-        const batchPromises = batch.map(async (panel, batchIndex) => {
+    // Batch size for AI calls (group multiple panels into one prompt)
+    const AI_BATCH_SIZE = 5;
+
+    // Split panels into batches for AI processing
+    const panelBatches: PanelTimelineInput[][] = [];
+    for (let i = 0; i < panels.length; i += AI_BATCH_SIZE) {
+        panelBatches.push(panels.slice(i, i + AI_BATCH_SIZE));
+    }
+
+    logger.info(`[TimelineGenerator] Starting batch generation for ${panels.length} panels (${panelBatches.length} AI calls, concurrency: ${concurrency})`);
+
+    // Process AI batches with concurrency
+    for (let i = 0; i < panelBatches.length; i += concurrency) {
+        const concurrentBatches = panelBatches.slice(i, i + concurrency);
+
+        const batchPromises = concurrentBatches.map(async (currentBatch) => {
             try {
-                // Find previous panel for context (panels are sorted by order)
-                const globalIndex = i + batchIndex;
-                const previousPanel = globalIndex > 0 ? panels[globalIndex - 1] : undefined;
-
-                // Build input for generateShotTimelinePlan
-                const input = buildTimelineInput(panel, previousPanel, { model, dryRun });
-
-                // Generate timeline plan
-                const plan = await generateShotTimelinePlan(input);
-                
-                // Validate plan has phases (generateShotTimelinePlan will throw if empty)
-                if (!plan.phases || plan.phases.length === 0) {
-                    throw new Error(`Generated plan has no phases for panel ${panel.id}`);
-                }
-
-                const formattedTimeline = formatShotTimeline(plan.phases);
-
-                // Validate formatted timeline is not empty
-                if (!formattedTimeline || formattedTimeline.trim().length === 0) {
-                    throw new Error(`Formatted timeline is empty for panel ${panel.id}`);
-                }
-
-                return {
-                    panelId: panel.id,
-                    plan,
-                    formattedTimeline,
-                };
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : String(error);
-                const errorStack = error instanceof Error ? error.stack : undefined;
-                
-                // Log detailed error with context
-                logger.error(
-                    `[TimelineGenerator] Failed to generate timeline for panel ${panel.id} ` +
-                    `(action: "${panel.action?.substring(0, 50) || 'N/A'}..."): ${errorMessage}`,
-                    { 
-                        panelId: panel.id,
-                        action: panel.action,
-                        sceneId: panel.sceneId,
-                        error: errorMessage,
-                        stack: errorStack
-                    }
-                );
-                
-                errors.push({ 
-                    panelId: panel.id, 
-                    error: errorMessage,
-                    stack: errorStack
+                // Build inputs for this batch
+                const inputs = currentBatch.map((panel, idx) => {
+                    // Find global index to determine previous panel context
+                    // Note: currentBatch is a slice of panels, which we assume are sorted by order
+                    // Since we simply sliced basic array, looking at index-1 in currentBatch is NOT sufficient if it's the first item of batch
+                    // We need to look at the original 'panels' array for true context.
+                    const distinctPanelIndex = panels.findIndex(p => p.id === panel.id);
+                    const previousPanel = distinctPanelIndex > 0 ? panels[distinctPanelIndex - 1] : undefined;
+                    return buildTimelineInput(panel, previousPanel, { model, dryRun });
                 });
-                return null;
+
+                // Call batch generation
+                const batchPlans = await generateShotTimelinePlansBatch(inputs);
+
+                // Process results
+                currentBatch.forEach((panel, batchIndex) => {
+                    const plan = batchPlans.get(batchIndex);
+
+                    if (!plan) {
+                        // This specific panel failed in the batch
+                        const err = new Error("AI did not return a plan for this panel in the batch response");
+                        errors.push({
+                            panelId: panel.id,
+                            action: panel.action,
+                            sceneId: panel.sceneId,
+                            error: err.message
+                        });
+                        return;
+                    }
+
+                    try {
+                        const formattedTimeline = formatShotTimeline(plan.phases);
+                        if (!formattedTimeline || formattedTimeline.trim().length === 0) {
+                            throw new Error(`Formatted timeline is empty for panel ${panel.id}`);
+                        }
+
+                        // Success
+                        results.set(panel.id, {
+                            panelId: panel.id,
+                            plan,
+                            formattedTimeline
+                        });
+
+                    } catch (fmtError) {
+                        const errorMessage = fmtError instanceof Error ? fmtError.message : String(fmtError);
+                        logger.error(`[TimelineGenerator] Formatting failed for panel ${panel.id}:`, fmtError);
+                        errors.push({
+                            panelId: panel.id,
+                            error: errorMessage
+                        });
+                    }
+                });
+
+            } catch (batchError) {
+                // The whole batch failed (e.g. network error)
+                const errorMessage = batchError instanceof Error ? batchError.message : String(batchError);
+                logger.error(`[TimelineGenerator] Batch AI call failed: ${errorMessage}`);
+
+                // Mark all panels in this batch as failed
+                currentBatch.forEach(panel => {
+                    errors.push({
+                        panelId: panel.id,
+                        error: `Batch failure: ${errorMessage}`
+                    });
+                });
             }
         });
 
-        const batchResults = await Promise.all(batchPromises);
-        
-        // Store successful results
-        for (const result of batchResults) {
-            if (result) {
-                results.set(result.panelId, result);
-            }
-        }
+        await Promise.all(batchPromises);
 
         // Report progress
         if (onProgress) {
@@ -229,34 +262,16 @@ export async function generateShotTimelinesForPanels(
         const successCount = results.size;
         const failureCount = errors.length;
         const failureRate = ((failureCount / panels.length) * 100).toFixed(1);
-        
+
         logger.warn(
             `[TimelineGenerator] Failed to generate timelines for ${failureCount}/${panels.length} panels ` +
             `(${failureRate}% failure rate). ${successCount} succeeded.`
         );
-        
-        // Log first few errors in detail, then summarize the rest
+
+        // Log first few errors in detail
         for (let idx = 0; idx < Math.min(errors.length, MAX_DETAILED_ERRORS); idx++) {
             const { panelId, error } = errors[idx];
             logger.warn(`[TimelineGenerator] Panel ${panelId} error: ${error}`);
-        }
-        
-        if (errors.length > MAX_DETAILED_ERRORS) {
-            logger.warn(
-                `[TimelineGenerator] ... and ${errors.length - MAX_DETAILED_ERRORS} more panel(s) failed. ` +
-                `Check logs above for details.`
-            );
-        }
-
-        // If all panels failed, throw an error to make it more visible
-        if (errors.length === panels.length && panels.length > 0) {
-            const firstError = errors[0]?.error || 'Unknown error';
-            throw new Error(
-                `[TimelineGenerator] All ${panels.length} panel(s) failed to generate shot timelines. ` +
-                `First error: ${firstError}. ` +
-                `This may indicate a systemic issue with AI generation or input validation. ` +
-                `Check logs for detailed error information.`
-            );
         }
     } else {
         logger.info(`[TimelineGenerator] Successfully generated timelines for all ${panels.length} panels`);

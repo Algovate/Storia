@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import type { Panel } from "@/types/episode";
 import { useVideoModelCapabilities } from "@/hooks/useVideoModelCapabilities";
+import { useActiveModels } from "@/hooks/useActiveModels";
 import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
 
 // Sub-components
@@ -59,6 +60,7 @@ export function MotionTab({
     shotTimelinePlan,
     shotTimelineGridImage,
 }: MotionTabProps) {
+
     // Get full model capabilities - use panel's custom model if set, otherwise episode default
     const effectiveVideoModel = panel.videoModel || videoModel;
     const modelCapabilities = useVideoModelCapabilities(effectiveVideoModel);
