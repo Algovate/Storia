@@ -1,7 +1,7 @@
 import prisma from "@/lib/infra/db";
 import { Prisma, Character, EpisodeItem } from "@prisma/client";
 import { transformCharacters } from "@/lib/characters/utils";
-import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
+
 import type { ParsedStoryData, ParsedCharacter, ParsedScene } from "@/lib/types/story";
 import { SeriesService } from "@/lib/episode/services/seriesService";
 import type { ScriptResult } from "@/types/script";
@@ -240,7 +240,7 @@ export class StoryService {
         }
 
         // Auto-configure voices (post-transaction)
-        await this.autoConfigureVoices(episodeId, savedCharacters, parsedData.characters);
+
 
         // Fetch complete data to return
         const completeStory = await prisma.story.findUnique({
@@ -299,65 +299,8 @@ export class StoryService {
             })),
         };
     }
-
-
-
-    /**
-     * Auto-configure voices for characters
-     */
-    private static async autoConfigureVoices(
-        episodeId: string,
-        dbCharacters: Character[],
-        parsedCharacters: ParsedCharacter[]
-    ) {
-        logger.debug(`[Story Service] Auto-configuring voices for ${dbCharacters.length} characters...`);
-        const startTime = Date.now();
-
-        const charactersNeedingVoice = dbCharacters.filter((char) => !char.voiceConfig);
-        if (charactersNeedingVoice.length === 0) {
-            logger.debug("[Story Service] Voice configuration skipped - all characters already configured.");
-            return;
-        }
-
-        // Build params for batch recommendation
-        const voiceParams: VoiceRecommendParams[] = charactersNeedingVoice.map(char => {
-            const parsedChar = parsedCharacters.find(
-                (c) => c.name === char.name
-            );
-            return {
-                name: char.name,
-                gender: char.gender,
-                ageRange: char.ageRange,
-                personality: char.personality || parsedChar?.personality,
-                description: `${char.appearance} ${char.clothing}`,
-                role: char.storyRole,
-            };
-        });
-
-        // Get batch recommendations (single AI call for all characters)
-        try {
-            const voiceRecommendations = await recommendVoicesBatch(voiceParams);
-
-            // Update all characters with their voice configurations
-            await Promise.all(
-                charactersNeedingVoice.map(async (char) => {
-                    const voice = voiceRecommendations[char.name];
-                    if (voice) {
-                        await prisma.character.update({
-                            where: { id: char.id },
-                            data: {
-                                voiceConfig: JSON.stringify({ voiceId: voice.voiceId }),
-                            },
-                        });
-                        logger.debug(`[Story Service] Voice: ${char.name} → ${voice.voiceName} (${voice.reason})`);
-                    }
-                })
-            );
-
-            logger.debug(`[Story Service] Voice configuration completed in ${Date.now() - startTime}ms`);
-        } catch (error) {
-            logger.error("[Story Service] Voice configuration failed:", error as Error);
-            // Don't fail the whole parsing if voice config fails
-        }
-    }
 }
+
+
+
+
