@@ -254,7 +254,7 @@ export async function generateShotTimelinePlansBatch(
         const timelines = parsedRoot.timelines || {};
 
         inputs.forEach((input, index) => {
-            let plan = timelines[String(index)];
+            const plan = timelines[String(index)];
 
             // Validation and Fallback (Logic similar to single generation)
             if (!plan || !plan.phases || plan.phases.length === 0) {
