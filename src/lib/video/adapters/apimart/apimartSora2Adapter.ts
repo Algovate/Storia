@@ -13,7 +13,14 @@ import { getProvidersConfig } from '@/lib/config/loader';
 import { toPublicUrl, isPublicUrl } from '../gptproto/utils';
 
 export class ApimartSora2Adapter extends BaseApimartAdapter {
-    name = 'apimart-sora-2';
+    name: string;
+    private modelId: string;
+
+    constructor(name: string = 'apimart-sora-2', modelId: string = 'sora-2') {
+        super();
+        this.name = name;
+        this.modelId = modelId;
+    }
 
     protected get config() {
         return getProvidersConfig().apimart?.sora2;
@@ -44,7 +51,7 @@ export class ApimartSora2Adapter extends BaseApimartAdapter {
         }
 
         return {
-            model: 'sora-2',
+            model: this.modelId,
             prompt: inputs.positivePrompt,
             duration: duration,
             aspect_ratio: aspectRatio,
@@ -54,4 +61,5 @@ export class ApimartSora2Adapter extends BaseApimartAdapter {
 }
 
 // Register Adapter
-registerAdapter('apimart-sora-2', () => new ApimartSora2Adapter());
+registerAdapter('apimart-sora-2', () => new ApimartSora2Adapter('apimart-sora-2', 'sora-2'));
+registerAdapter('apimart-sora-2-vip', () => new ApimartSora2Adapter('apimart-sora-2-vip', 'sora-2-vip'));

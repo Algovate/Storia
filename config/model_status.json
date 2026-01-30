@@ -15,10 +15,10 @@
   "wan2.6-i2v": false,
   "seedance-1-0-pro": false,
   "seedance-pro-fast": false,
-  "wan2.6-t2i": true,
+  "wan2.6-t2i": false,
   "gemini-2-5-flash-image": true,
   "wan2.6-t2v": false,
-  "apimart-sora-2": false,
+  "apimart-sora-2": true,
   "apimart-hailuo": false,
   "apimart-veo3": false,
   "nano-banana": true,
@@ -28,7 +28,10 @@
   "gemini-2.5-flash-image-preview": true,
   "apimart-gpt-5-mini": true,
   "apimart-gemini-2.5-flash": true,
-  "apimart-doubao-seed-1.6": true,
+  "apimart-doubao-seed-1.6": false,
   "runway-gen4-turbo": false,
-  "runway-gen3a-turbo": false
+  "runway-gen3a-turbo": false,
+  "yunwu-veo3.1-fast": false,
+  "yunwu-veo3.1-pro": false,
+  "yunwu-veo2-fast": false
 }

@@ -300,7 +300,8 @@ export class ApimartProvider implements AIProvider {
 
             if (modelIdLower.includes('sora')) {
                 const { ApimartSora2Adapter } = await import('@/lib/video/adapters/apimart/apimartSora2Adapter');
-                adapterModule = new ApimartSora2Adapter();
+                // Use the requested model ID (e.g., sora-2, sora-2-vip)
+                adapterModule = new ApimartSora2Adapter(`apimart-${modelIdLower}`, modelId);
             } else if (modelIdLower.includes('wan')) {
                 const { ApimartWan26Adapter } = await import('@/lib/video/adapters/apimart/apimartWan26Adapter');
                 adapterModule = new ApimartWan26Adapter();

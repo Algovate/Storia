@@ -663,6 +663,36 @@ video_models:
       - "1:1"
     default_aspect_ratio: "16:9"
 
+  apimart-sora-2-vip:
+    name: "Apimart Sora 2 VIP"
+    provider: "apimart"
+    model_id: "sora-2-vip"
+    model_family: "sora2"
+    description: "Apimart Sora 2 VIP视频生成模型，支持参考图像和角色一致性，支持4-15秒时长。"
+    supports_start_frame: false
+    supports_end_frame: false
+    supports_reference_image: true
+    supports_multi_shot_narrative: true
+    max_reference_images: 1
+    min_duration: 4
+    max_duration: 15
+    default_duration: 10
+    supported_durations:
+      - 5
+      - 10
+      - 15
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+    default_resolution: "720p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+      - "1:1"
+    default_aspect_ratio: "16:9"
+
   # Apimart Wan 2.6
   apimart-wan2.6:
     name: "Apimart Wan 2.6"

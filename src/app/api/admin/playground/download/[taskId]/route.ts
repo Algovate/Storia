@@ -28,12 +28,40 @@ export async function GET(
             console.log(`[Playground] Downloading GPTProto video: ${taskId}`);
             content = await downloadGPTProtoVideo(taskId, apiKey);
             console.log(`[Playground] Successfully downloaded GPTProto video: ${content.length} bytes`);
+        } else if (model && model.startsWith("apimart")) {
+            // Apimart videos: Use adapter to get URL then download
+            console.log(`[Playground] Downloading Apimart video: ${taskId} (${model})`);
+            const { getVideoAdapter } = await import("@/lib/video/adapters/index");
+            const adapter = getVideoAdapter(model);
+            if (!adapter.checkStatus) {
+                throw new Error(`Adapter for model ${model} does not support status checks`);
+            }
+            const status = await adapter.checkStatus(taskId);
 
-        } else {
-            // Yunwu and other videos: Use Yunwu client
+            if (status.status !== "completed" || !status.assetUrl) {
+                throw new Error(`Apimart video not ready or URL missing. Status: ${status.status}`);
+            }
+
+            console.log(`[Playground] Fetching Apimart video from: ${status.assetUrl}`);
+            const videoRes = await fetch(status.assetUrl);
+            if (!videoRes.ok) {
+                throw new Error(`Failed to fetch video content: ${videoRes.statusText}`);
+            }
+            const arrayBuffer = await videoRes.arrayBuffer();
+            content = Buffer.from(arrayBuffer);
+
+        } else if (model && (model.startsWith("yunwu") || model === "sora-2" || model === "sora-2-all" || model.startsWith("veo"))) {
+            // Yunwu videos: Use Yunwu client
             console.log(`[Playground] Downloading Yunwu video: ${taskId}`);
             const client = new YunwuClient();
             content = await client.downloadVideoContent(taskId);
+
+        } else {
+            console.error(`[Playground] Unsupported model for download: ${model}`);
+            return NextResponse.json(
+                { error: `Unsupported model for download: ${model || "unknown"}` },
+                { status: 400 }
+            );
         }
 
         if (!content || content.length === 0) {
