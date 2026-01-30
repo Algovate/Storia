@@ -371,9 +371,23 @@ function extractPanelsFromSceneData(
  * Resolve root object from parsed AI response. Handles nested { data: {...} } or { scenes: {...} }.
  */
 function resolvePanelsRoot(parsed: unknown): Record<string, unknown> {
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    if (typeof parsed !== "object" || parsed === null) {
+        // Should not happen if caller checks, but for safety
         return {};
     }
+
+    // Handle array response (common with some models) - merge into single object
+    if (Array.isArray(parsed)) {
+        logger.warn(`[resolvePanelsRoot] AI returned array (len=${parsed.length}) instead of object. Merging...`);
+        const root: Record<string, unknown> = {};
+        for (const item of parsed) {
+            if (typeof item === 'object' && item !== null) {
+                Object.assign(root, item);
+            }
+        }
+        return root;
+    }
+
     const obj = parsed as Record<string, unknown>;
     const data = obj.data;
     if (typeof data === "object" && data !== null && !Array.isArray(data)) {
@@ -527,19 +541,7 @@ export async function generatePanelsForAllScenes(
         }
 
         const parsed = parseJsonFromText(text) as unknown;
-        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-            logger.error("[generatePanelsForAllScenes] Parsed response is not an object", {
-                responseLength: text.length,
-                responsePreview: text.substring(0, 300),
-                parsedType: typeof parsed,
-            });
-            throw new Error(
-                "[generatePanelsForAllScenes] AI did not return a valid JSON object. " +
-                `Response preview: ${text.substring(0, 200)}...`
-            );
-        }
         const root = resolvePanelsRoot(parsed);
-
         const resultMap = new Map<number, AnalyzedPanel[]>();
         const failed: { sceneKey: string; sceneData: unknown }[] = [];
         for (let i = 0; i < scenes.length; i++) {
