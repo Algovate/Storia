@@ -749,7 +749,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     }}
                                                     onRegenerateImage={handleRegeneratePanel}
                                                     isRegeneratingImage={regeneratingPanel === selectedPanel?.id}
-                                                    onDeletePanel={handleDeletePanel}
+                                                    onDeletePanel={() => handleDeletePanel(undefined, true)}
                                                     onExit={() => {
                                                         setViewMode("list");
                                                         syncViewMode("list");

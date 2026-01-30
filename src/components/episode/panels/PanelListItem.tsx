@@ -296,6 +296,7 @@ export function PanelListItem({
                 onInsertAfter={onInsertAfter}
                 isInserting={isInserting}
                 isRegeneratingImage={isRegeneratingImage}
+                onDelete={onDelete}
                 isDeleting={isDeleting}
                 isGenerating={isGenerating}
             />

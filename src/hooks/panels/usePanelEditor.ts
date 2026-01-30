@@ -112,11 +112,11 @@ export function usePanelEditor({
     }, [selectedPanel, hasUnsavedChanges, handleSavePanel]);
 
     // Delete panel
-    const handleDeletePanel = useCallback(async (targetPanel?: Panel) => {
+    const handleDeletePanel = useCallback(async (targetPanel?: Panel, skipConfirmation?: boolean) => {
         const panelToDelete = targetPanel || selectedPanel;
         if (!panelToDelete) return;
 
-        if (!confirm("确定要删除这个分镜吗？此操作无法撤销。")) {
+        if (!skipConfirmation && !confirm("确定要删除这个分镜吗？此操作无法撤销。")) {
             return;
         }
 
