@@ -75,21 +75,30 @@ export function buildShotTimelinePrompt(input: ShotTimelineInput): string {
     const hasNarration = !!narration && narration !== "无";
     // const hasEmotion = !!emotion && emotion !== "未指定"; // unused currently
 
-    let suggestedMin = 1;
-    let suggestedMax = Math.min(9, Math.max(3, Math.round(duration / 2)));
+    // Logic for phase count suggestion
+    // More aggressive phase count: approx 1 phase every 1.5s is a good baseline for detailed video
+    let suggestedMin = Math.max(2, Math.floor(duration / 2));
+    let suggestedMax = Math.max(3, Math.ceil(duration / 1.2));
 
-    if (duration >= 6) {
-        suggestedMin = Math.max(suggestedMin, 3);
-        suggestedMax = Math.max(suggestedMax, 6);
+    // For very short clips, keep it simple
+    if (duration < 2.5) {
+        suggestedMin = 1;
+        suggestedMax = 2;
+    } else if (duration < 5) {
+        suggestedMin = 2;
+        suggestedMax = 4;
     }
+
     if (hasDialogue || hasNarration) {
-        suggestedMin = Math.max(suggestedMin, 3);
+        suggestedMin = Math.max(suggestedMin, 2);
     }
 
+    // Cap at reasonable limits
     suggestedMin = Math.min(Math.max(suggestedMin, 1), 9);
     suggestedMax = Math.min(Math.max(suggestedMax, suggestedMin), 9);
 
-    const phaseSuggestion = `推荐使用 ${suggestedMin}-${suggestedMax} 个 Phase。`;
+    const phaseSuggestion = `**Phase数量要求**：必须生成 ${suggestedMin}-${suggestedMax} 个 Phase。
+    * 对于长镜头（>5秒），请务必体现“起承转合”结构，或分解细微动作/表情变化，切勿过少。`;
 
     prompt += `
 ## 任务要求

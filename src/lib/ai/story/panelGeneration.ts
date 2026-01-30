@@ -117,16 +117,16 @@ function buildQuantityInstruction(
     isSingleScene: boolean = false
 ): { instruction: string; minShots: number; maxShots: number } {
     const defaultInstruction = isSingleScene
-        ? "场景内的分镜数量应适中（通常 3-6 个），足以讲清楚该场景的情节。"
-        : "每个场景内的分镜数量应适中（通常 3-6 个），足以讲清楚该场景的情节。";
+        ? "场景内的分镜数量应适中（通常 1-6 个），足以讲清楚该场景的情节。"
+        : "每个场景内的分镜数量应适中（通常 1-6 个），足以讲清楚该场景的情节。";
 
-    let minShots = 3;
+    let minShots = 1;
     let maxShots = 6;
 
     if (sceneEffectiveDuration > 0) {
         const targetShots = Math.max(1, Math.round(sceneEffectiveDuration / 10));
         minShots = Math.max(1, targetShots - 1);
-        maxShots = targetShots + 1;
+        maxShots = Math.max(minShots + 2, targetShots + 2); // Ensure some range
 
         const instruction = isSingleScene
             ? `本场景参考分镜数：${minShots} - ${maxShots} 个（基于时长参考 ${sceneEffectiveDuration}s）。这是一个软性建议，如果需要更多分镜来保证质量，请随意调整。`
@@ -143,7 +143,7 @@ function buildQuantityInstruction(
  */
 function validatePanelDurations(panels: AnalyzedPanel[], logPrefix: string = "[validatePanelDurations]"): AnalyzedPanel[] {
     return panels.map(p => {
-        const originalDuration = p.estimatedDuration || 5;
+        const originalDuration = p.estimatedDuration || 10;
         let finalDuration = originalDuration;
 
         if (finalDuration > 10) {

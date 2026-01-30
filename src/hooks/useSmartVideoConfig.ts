@@ -110,7 +110,7 @@ export function useSmartVideoConfig({
             const currentBgmMood = getBgmMoodFromPanel(panel);
             const configBgmMood = config.soundDesign?.bgm?.mood || config.bgmMood;
             const currentConfig = {
-                duration: panel.targetVideoDuration || panel.videoDuration || 5,
+                duration: panel.targetVideoDuration || panel.videoDuration || 10,
                 cameraMotion: panel.cameraMotion || "static",
                 transitionType: panel.transitionType || "cut",
             };
