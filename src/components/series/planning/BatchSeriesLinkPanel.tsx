@@ -51,9 +51,9 @@ export function BatchSeriesLinkPanel({ seriesId, onComplete }: BatchSeriesLinkPa
             const res = await fetch("/api/episodes");
             if (res.ok) {
                 const allEpisodes = await res.json();
-                // Filter episodes that are either not linked or linked to a different series
+                // Only show episodes that are not linked to ANY series
                 const available = allEpisodes.filter(
-                    (ep: Episode) => !ep.seriesId || ep.seriesId !== seriesId
+                    (ep: Episode) => !ep.seriesId
                 );
                 setAvailableEpisodes(available);
             }
