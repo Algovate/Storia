@@ -33,6 +33,7 @@ interface TimelineItemProps {
     onDragStart?: () => void;
     onDragOver?: (e: React.DragEvent) => void;
     onDragEnd?: () => void;
+    onDrop?: (e: React.DragEvent) => void;
     dragRef?: React.RefObject<HTMLDivElement | null>;
     width?: number;
     videoModel?: string;
@@ -53,6 +54,7 @@ export function TimelineItem({
     onDragStart,
     onDragOver,
     onDragEnd,
+    onDrop,
     dragRef,
     width,
     videoModel,
@@ -93,6 +95,7 @@ export function TimelineItem({
             onDragStart={onDragStart}
             onDragOver={onDragOver}
             onDragEnd={onDragEnd}
+            onDrop={onDrop}
             onClick={(e) => {
                 if (isBatchMode && onToggleSelect) {
                     onToggleSelect(e);

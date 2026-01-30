@@ -5,6 +5,7 @@ import type { Panel, Character, EpisodeItem, Scene, EpisodeLocation } from "@/ty
 import { PanelListItem } from "./PanelListItem";
 import { cn } from "@/lib/infra/utils";
 import { VideoPopup } from "./VideoPopup";
+import { usePanelDragAndDrop } from "@/hooks/panels/usePanelDragAndDrop";
 
 interface PanelListViewProps {
     panels: (Panel & { scene?: (Scene & { episodeLocation?: EpisodeLocation | null }) | null })[];
@@ -28,6 +29,7 @@ interface PanelListViewProps {
     regeneratingPanelId?: string | null;
     deletingPanelId?: string | null;
     isGenerating?: boolean;
+    onReorder?: (newOrder: Panel[]) => void;
 }
 
 export function PanelListView({
@@ -50,11 +52,18 @@ export function PanelListView({
     insertingPanelId,
     regeneratingPanelId,
     deletingPanelId,
-    isGenerating
+    isGenerating,
+    onReorder
 }: PanelListViewProps) {
     const listRef = useRef<HTMLDivElement>(null);
     const itemRefs = useRef<(HTMLDivElement | null)[]>([]); // To track item elements for auto-scroll
     const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
+
+    const { getDragProps } = usePanelDragAndDrop({
+        panels,
+        onReorder,
+        isDisabled: isGenerating,
+    });
 
     // Auto-scroll to selected item if needed
     // Note: We might only want to do this if the selection wasn't triggered by clicking in the list itself 
@@ -94,6 +103,8 @@ export function PanelListView({
                         isRegeneratingImage={regeneratingPanelId === panel.id}
                         isDeleting={deletingPanelId === panel.id}
                         isGenerating={isGenerating}
+                        // Drag & Drop
+                        {...getDragProps(index)}
                     />
                 </div>
             ))}

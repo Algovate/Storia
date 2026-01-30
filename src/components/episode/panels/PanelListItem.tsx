@@ -36,6 +36,13 @@ interface PanelListItemProps {
     isRegeneratingImage?: boolean;
     isDeleting?: boolean;
     isGenerating?: boolean;
+    // Drag & Drop
+    draggable?: boolean;
+    onDragStart?: (e: React.DragEvent) => void;
+    onDragOver?: (e: React.DragEvent) => void;
+    onDragEnd?: (e: React.DragEvent) => void;
+    onDrop?: (e: React.DragEvent) => void;
+    onDragLeave?: (e: React.DragEvent) => void;
 }
 
 export function PanelListItem({
@@ -59,7 +66,13 @@ export function PanelListItem({
     isInserting,
     isRegeneratingImage,
     isDeleting,
-    isGenerating
+    isGenerating,
+    draggable,
+    onDragStart,
+    onDragOver,
+    onDragEnd,
+    onDrop,
+    onDragLeave
 }: PanelListItemProps) {
     // Determine aspect ratio for the thumbnail container
     const ratio = aspectRatio.includes(":") ? aspectRatio.replace(":", "/") : aspectRatio;
@@ -74,10 +87,17 @@ export function PanelListItem({
 
     return (
         <div
+            draggable={draggable}
+            onDragStart={onDragStart}
+            onDragOver={onDragOver}
+            onDragEnd={onDragEnd}
+            onDrop={onDrop}
+            onDragLeave={onDragLeave}
             onClick={onClick}
             onDoubleClick={onDoubleClick}
             className={cn(
                 "group flex gap-3 p-3 rounded-lg cursor-pointer border transition-all hover:bg-muted/50 relative",
+                draggable && "cursor-grab active:cursor-grabbing",
                 isSelected
                     ? "bg-muted/60 border-primary/50 shadow-sm ring-1 ring-primary/20"
                     : "bg-background border-border/40 hover:border-border/80"

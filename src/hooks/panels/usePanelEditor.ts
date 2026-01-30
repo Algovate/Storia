@@ -179,9 +179,10 @@ export function usePanelEditor({
                 throw new Error(errorData.error || errorData.message || "重新排序失败");
             }
 
-            // Update local state
-            setPanels(newOrder);
-            setOriginalPanels(JSON.parse(JSON.stringify(newOrder)));
+            // Update local state with correct order indices
+            const updatedPanels = newOrder.map((p, i) => ({ ...p, order: i }));
+            setPanels(updatedPanels);
+            setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
 
             // Adjust selected index if needed
             const selectedId = selectedPanel?.id;

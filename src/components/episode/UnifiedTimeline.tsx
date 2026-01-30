@@ -4,69 +4,83 @@ import { useRef, useEffect, Fragment, useState, useMemo } from "react";
 import { cn } from "@/lib/infra/utils";
 import type { Panel } from "@/types/episode";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
+import { usePanelDragAndDrop } from "@/hooks/panels/usePanelDragAndDrop";
+import { TimelineItem } from "./unified-timeline/TimelineItem";
+import { TimelineConnector } from "./unified-timeline/TimelineConnector";
 import { calculatePanelTimeline } from "@/lib/config/timeline";
-import { TimelineItem } from "@/components/episode/unified-timeline/TimelineItem";
-import { TimelineConnector } from "@/components/episode/unified-timeline/TimelineConnector";
 import { BGM_LIBRARY } from "@/lib/audio/bgm/library";
-import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
-import { Play, Square, Volume2 } from "lucide-react";
 import { AudioGuard } from "@/components/common/AudioGuard";
+import { Play, Square, Volume2 } from "lucide-react";
 
-const MIN_PANEL_WIDTH = 64;
-const MIN_SEGMENT_WIDTH = 12;
-const MIN_PX_PER_SECOND = 12;
-const MAX_PX_PER_SECOND = 48;
-const TARGET_WIDTH = 960;
-const DEFAULT_PX_PER_SECOND = 24;
-const CARD_HEIGHT = 80; // h-20 (缩小了)
-const CONNECTOR_Y = CARD_HEIGHT + 6;
-const LANE_HEIGHT = CONNECTOR_Y + 12;
+// ============================================================================
+// Constants
+// ============================================================================
+
+const TARGET_WIDTH = 1200;
+const MIN_PX_PER_SECOND = 20;
+const MAX_PX_PER_SECOND = 150;
+const DEFAULT_PX_PER_SECOND = 40;
+const MIN_PANEL_WIDTH = 140;
+const MIN_SEGMENT_WIDTH = 60;
+const LANE_HEIGHT = 160;
+const CONNECTOR_Y = 100; // Vertical position of the connector line
 
 const MOOD_LABELS: Record<string, { label: string; tooltip: string }> = {
-    tense: { label: "紧张", tooltip: "紧张 (tense)" },
-    epic: { label: "史诗", tooltip: "史诗 (epic)" },
-    calm: { label: "平静", tooltip: "平静 (calm)" },
-    sad: { label: "悲伤", tooltip: "悲伤 (sad)" },
-    mysterious: { label: "神秘", tooltip: "神秘 (mysterious)" },
+    tense: { label: "紧张", tooltip: "High tension, suspenseful" },
+    epic: { label: "史诗", tooltip: "Grand, heroic, orchestral" },
+    calm: { label: "平静", tooltip: "Peaceful, serene, ambient" },
+    sad: { label: "悲伤", tooltip: "Melancholic, emotional" },
+    mysterious: { label: "神秘", tooltip: "Eerie, unknown, dark" },
+    happy: { label: "欢快", tooltip: "Upbeat, energetic, positive" },
+    action: { label: "动作", tooltip: "Fast-paced, high energy" },
+    suspense: { label: "悬疑", tooltip: "Uncertainty, anticipation" },
 };
 
-function clamp(value: number, min: number, max: number) {
-    return Math.min(max, Math.max(min, value));
+function clamp(val: number, min: number, max: number) {
+    return Math.min(Math.max(val, min), max);
 }
+
+// ============================================================================
+// Props
+// ============================================================================
 
 interface UnifiedTimelineProps {
     panels: Panel[];
     selectedIndex: number;
     onSelect: (index: number) => void;
+    onReorder?: (panels: Panel[]) => void;
     isGenerating?: boolean;
-    regeneratingPanelId?: string | null;
-    className?: string;
-    onReorder?: (newOrder: Panel[]) => void;
-    // Batch selection
+    videoModel?: string;
     isBatchMode?: boolean;
     selectedPanelIds?: Set<string>;
-    onToggleSelect?: (panelId: string) => void;
+    onToggleSelect?: (id: string) => void;
     audioDirectorPlan?: AudioDirectorPlan | string | null;
-    videoModel?: string;
+    regeneratingPanelId?: string | null;
+    className?: string;
 }
+
 export function UnifiedTimeline({
     panels,
     selectedIndex,
     onSelect,
-    isGenerating = false,
-    regeneratingPanelId = null,
-    className,
     onReorder,
+    isGenerating = false,
+    videoModel,
     isBatchMode = false,
     selectedPanelIds = new Set(),
     onToggleSelect,
     audioDirectorPlan,
-    videoModel,
+    regeneratingPanelId,
+    className,
 }: UnifiedTimelineProps) {
     const containerRef = useRef<HTMLDivElement>(null);
     const selectedItemRef = useRef<HTMLDivElement>(null);
-    const dragStartIndex = useRef<number | null>(null);
-    const dragOverIndex = useRef<number | null>(null);
+
+    const { getDragProps } = usePanelDragAndDrop({
+        panels,
+        onReorder,
+        isDisabled: isGenerating,
+    });
 
     // Audio preview state
     const [playingSegmentId, setPlayingSegmentId] = useState<string | null>(null);
@@ -172,12 +186,6 @@ export function UnifiedTimeline({
             }
         }
     }, [selectedIndex]);
-
-    // Hooks are called unconditionally above, safe to return early inside the render or handle empty panels there.
-    // However, to respect Rules of Hooks, we must not return before hooks. 
-    // The previous implementation returned early on line 128, which was AFTER some hooks (useRef, useState, useEffect) but BEFORE others (useMemo further down).
-    // Wait, line 128 is inside the component. useMemo (line 136) is AFTER it. That is the violation.
-    // We will remove the early return and handle the empty state in the final return.
 
     const panelTimelines = useMemo(() => {
         let previousEnd = 0;
@@ -360,32 +368,7 @@ export function UnifiedTimeline({
                                             if (onToggleSelect) onToggleSelect(panel.id);
                                         }}
                                         onDoubleClick={isBatchMode ? () => onSelect(index) : undefined}
-                                        draggable={!!onReorder && !isGenerating}
-                                        onDragStart={() => {
-                                            if (onReorder) dragStartIndex.current = index;
-                                        }}
-                                        onDragOver={(e) => {
-                                            if (onReorder && dragStartIndex.current !== null) {
-                                                e.preventDefault();
-                                                dragOverIndex.current = index;
-                                            }
-                                        }}
-                                        onDragEnd={() => {
-                                            if (onReorder && dragStartIndex.current !== null && dragOverIndex.current !== null) {
-                                                const startIdx = dragStartIndex.current;
-                                                const endIdx = dragOverIndex.current;
-
-                                                if (startIdx !== endIdx) {
-                                                    const newPanels = [...panels];
-                                                    const [removed] = newPanels.splice(startIdx, 1);
-                                                    newPanels.splice(endIdx, 0, removed);
-                                                    onReorder(newPanels);
-                                                }
-
-                                                dragStartIndex.current = null;
-                                                dragOverIndex.current = null;
-                                            }
-                                        }}
+                                        {...getDragProps(index)}
                                         width={widthPx}
                                         videoModel={videoModel}
                                     />

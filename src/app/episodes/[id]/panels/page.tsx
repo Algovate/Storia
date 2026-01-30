@@ -622,6 +622,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             openResourceLibrary({ itemId: id });
                                         }}
                                         isGenerating={isGenerating}
+                                        onReorder={handleReorderPanels}
                                         onDoubleClick={(index) => {
                                             handleSelectPanelIndex(index);
                                             setViewMode("focus");
@@ -669,6 +670,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             openResourceLibrary({ itemId: id });
                                         }}
                                         isGenerating={isGenerating}
+                                        onReorder={handleReorderPanels}
                                         onDoubleClick={(index) => {
                                             handleSelectPanelIndex(index);
                                             setViewMode("focus");

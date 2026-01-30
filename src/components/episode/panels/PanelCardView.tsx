@@ -10,6 +10,7 @@ import { parseAndMatchCharacters } from "@/lib/panels/utils";
 import { VideoPopup } from "./VideoPopup";
 import { VideoThumbnail } from "./VideoThumbnail";
 import { PanelQuickActions } from "./PanelQuickActions";
+import { usePanelDragAndDrop } from "@/hooks/panels/usePanelDragAndDrop";
 
 interface PanelCardViewProps {
     panels: Panel[];
@@ -33,6 +34,7 @@ interface PanelCardViewProps {
     regeneratingPanelId?: string | null;
     deletingPanelId?: string | null;
     isGenerating?: boolean;
+    onReorder?: (newOrder: Panel[]) => void;
 }
 
 export function PanelCardView({
@@ -55,11 +57,18 @@ export function PanelCardView({
     insertingPanelId,
     regeneratingPanelId,
     deletingPanelId,
-    isGenerating
+    isGenerating,
+    onReorder
 }: PanelCardViewProps) {
     const gridRef = useRef<HTMLDivElement>(null);
     const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
     const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
+
+    const { getDragProps } = usePanelDragAndDrop({
+        panels,
+        onReorder,
+        isDisabled: isGenerating,
+    });
 
     // Auto-scroll to selected item if needed
     useEffect(() => {
@@ -87,8 +96,10 @@ export function PanelCardView({
                             ref={el => { itemRefs.current[index] = el }}
                             onClick={() => onSelect(index)}
                             onDoubleClick={() => onDoubleClick?.(index)}
+                            {...getDragProps(index)}
                             className={cn(
                                 "group relative flex flex-col rounded-lg border cursor-pointer transition-all hover:shadow-md overflow-hidden",
+                                !!onReorder && !isGenerating && "cursor-grab active:cursor-grabbing",
                                 selectedIndex === index
                                     ? "ring-2 ring-primary border-primary shadow-lg"
                                     : "border-border/40 hover:border-border/80 bg-background"
