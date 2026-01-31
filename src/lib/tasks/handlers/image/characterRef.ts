@@ -17,6 +17,7 @@ interface CharacterRefTaskMetadata {
     imageGenModel?: string;
     imageEditModel?: string;
     imageType?: string;
+    formId?: string; // Optional: target specific form
     [key: string]: unknown;
 }
 
@@ -34,7 +35,8 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         imageGenModel,
         imageEditModel,
         styleReferenceImageUrls: metadataStyleReferenceImageUrls,
-        imageType: metadataImageType
+        imageType: metadataImageType,
+        formId: metadataFormId
     } = metadata as unknown as CharacterRefTaskMetadata;
 
     if (!characterId) {
@@ -79,17 +81,51 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         return { taskId: task.id, status: "CANCELLED", updated: true };
     }
 
-    // 5. Smart routing: use image edit model if improvement note provided and has existing image
+    // 5.1. Resolve Target Form ID early
+    // If formId is provided in metadata, use it. Otherwise, use defaultFormId.
+    let targetFormId = metadataFormId;
+    if (!targetFormId) {
+        // Fallback to default form logic
+        targetFormId = character.defaultFormId;
+
+        // If still no default form (should be rare if earlier checks passed, but safe to handle)
+        if (!targetFormId) {
+            const newForm = await prisma.characterForm.create({
+                data: {
+                    characterId: character.id,
+                    name: "默认形态",
+                    description: "初始形态",
+                    appearance: character.appearance,
+                    clothing: character.clothing,
+                    colors: character.colors,
+                    order: 0,
+                }
+            });
+            targetFormId = newForm.id;
+            // Link as default
+            await prisma.character.update({
+                where: { id: character.id },
+                data: { defaultFormId: targetFormId } as any
+            });
+        }
+    }
+
+    // Safety check
+    if (!targetFormId) throw new Error("Failed to resolve Target Form ID");
+
+    // 5.2. Smart routing: use image edit model if improvement note provided and has existing image
     let result: ImageGenerationResult;
     if (improvementNote && hasExistingRef) {
         console.log(`[processCharacterRefTask] Using image EDIT model for improvement: "${improvementNote}"`);
 
-        // Load the current (latest) reference image from default form
-        const form = character.defaultForm as any;
-        const currentImageUrl = form?.faceSheetImageUrl || form?.threeViewImageUrl; // Fallback
+        // Load the TARGET form
+        const form = await prisma.characterForm.findUnique({ where: { id: targetFormId } });
+        if (!form) throw new Error(`Target form ${targetFormId} not found`);
+
+        const currentImageUrl = form.faceSheetImageUrl || form.threeViewImageUrl; // Fallback
 
         if (!currentImageUrl) {
-            throw new Error("Cannot edit: no existing reference image found despite hasExistingRef=true");
+            throw new Error("Cannot edit: no existing reference image found on target form despite hasExistingRef=true");
         }
 
         // Check cancellation before loading existing image
@@ -172,33 +208,11 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         return { taskId: task.id, status: "CANCELLED", updated: true, resultUrl: savedImageUrl };
     }
 
-    // 8. Create new reference image attached to Default Form
+    // 8. Create new reference image attached to Target Form
     const imageType = metadataImageType || "three_view";
 
-    // Ensure default form exists
-    let formId = character.defaultFormId;
-    if (!formId) {
-        // Create default form
-        const newForm = await prisma.characterForm.create({
-            data: {
-                characterId: character.id,
-                name: "默认形态",
-                description: "初始形态",
-                appearance: character.appearance,
-                clothing: character.clothing,
-                colors: character.colors,
-                order: 0,
-            }
-        });
-        formId = newForm.id;
-        // Link as default
-        await prisma.character.update({
-            where: { id: character.id },
-            data: { defaultFormId: formId } as any
-        });
-    }
-
-    if (!formId) throw new Error("Failed to resolve Default Form ID");
+    // targetFormId logic handled above in Block 5.1
+    const formId = targetFormId;
 
     // Map image type to field name
     const typeToFieldMap: Record<string, string> = {
@@ -209,6 +223,7 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         outfit_design: "outfitDesignImageUrl",
         facial_expression: "faceSheetImageUrl"
     };
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const targetField = typeToFieldMap[imageType] || "faceSheetImageUrl";
 
     // Update the direct field on CharacterForm

@@ -1,3 +1,4 @@
+import { getAIConfig } from "@/lib/config/server";
 import { sanitizeContent } from "./contentSanitizer";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 
@@ -7,6 +8,34 @@ type PromptConstraints = {
 };
 
 const REDACTED_PROMPT = "[REDACTED]";
+
+export async function getSanitizationConfig(
+    overrides?: {
+        episode?: EpisodeSanitizationConfig | null;
+        series?: SeriesSanitizationConfig | null;
+    } | null
+): Promise<{
+    episodeConfig?: EpisodeSanitizationConfig | null;
+    seriesConfig?: SeriesSanitizationConfig | null;
+    enableLazySanitize: boolean;
+    sanitizeEnabled: boolean;
+}> {
+    const aiConfig = getAIConfig();
+    const sanitizationConfig = aiConfig.sanitization;
+    const isSanitizationEnabled = sanitizationConfig?.enabled ?? true;
+
+    // Note: enable_lazy_sanitize is not in the type definition yet, so we imply it or default it.
+    // If it were added to AIConfig, we would access it here. For now, defaulting to false (strict mode).
+    // Or if we want to support it via env var or similar:
+    const enableLazySanitize = false;
+
+    return {
+        episodeConfig: overrides?.episode,
+        seriesConfig: overrides?.series,
+        enableLazySanitize,
+        sanitizeEnabled: isSanitizationEnabled
+    };
+}
 
 export async function sanitizeGenerationText(
     text?: string | null,

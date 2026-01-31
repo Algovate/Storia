@@ -26,6 +26,7 @@ const generateReferenceSchema = z.object({
     characterName: z.string().optional(),
     improvementNote: z.string().optional(),
     dryRun: z.boolean().optional(),
+    formId: z.string().optional(), // New: target specific form
 });
 
 type CharacterWithForm = Prisma.CharacterGetPayload<{
@@ -208,18 +209,46 @@ export async function POST(
         }
         // --- DRY RUN LOGIC END ---
 
-        // If appearance data was provided in request, update the character in database first
+        // If appearance data was provided in request, update the character or FORM in database first
         // This ensures the database is in sync with what we're generating
         if (requestData.appearance !== undefined || requestData.clothing !== undefined || requestData.colors !== undefined || requestData.characterName !== undefined) {
-            await prisma.character.update({
-                where: { id: charId },
-                data: {
-                    ...(requestData.appearance !== undefined && { appearance }),
-                    ...(requestData.clothing !== undefined && { clothing }),
-                    ...(requestData.colors !== undefined && { colors }),
-                    ...(requestData.characterName !== undefined && { name: characterName }),
-                },
-            });
+
+            if (requestData.formId) {
+                // Update specific FORM
+                // First verify form exists and belongs to character
+                const form = await prisma.characterForm.findFirst({
+                    where: { id: requestData.formId, characterId: charId }
+                });
+
+                if (form) {
+                    await prisma.characterForm.update({
+                        where: { id: requestData.formId },
+                        data: {
+                            ...(requestData.appearance !== undefined && { appearance }),
+                            ...(requestData.clothing !== undefined && { clothing }),
+                            ...(requestData.colors !== undefined && { colors }),
+                            // Note: Character forms usually have their own name field, but if characterName 
+                            // is passed it might be for the prompt, not necessarily renaming the form.
+                            // Form names are usually "Form 1", "Battle Mode", etc.
+                            // We generally don't rename the form based on prompt char name unless explicitly desired.
+                            // For now, let's NOT update form name from characterName to avoid overwriting "Battle Mode" with "Hero Name".
+                        }
+                    });
+                } else {
+                    console.warn(`Form ${requestData.formId} not found for character ${charId}, skipping DB update`);
+                }
+            } else {
+                // Legacy: Update main CHARACTER
+                await prisma.character.update({
+                    where: { id: charId },
+                    data: {
+                        ...(requestData.appearance !== undefined && { appearance }),
+                        ...(requestData.clothing !== undefined && { clothing }),
+                        ...(requestData.colors !== undefined && { colors }),
+                        ...(requestData.characterName !== undefined && { name: characterName }),
+                    },
+                });
+            }
         }
 
         // Create async task
@@ -247,7 +276,8 @@ export async function POST(
                         !!character.defaultForm.actionPoseImageUrl
                     ),
                     imageGenModel: episode?.series?.imageGenModel || undefined,
-                    imageType: "three_view"
+                    imageType: "three_view",
+                    formId: requestData.formId // Pass formId to task
                 }),
             },
         });

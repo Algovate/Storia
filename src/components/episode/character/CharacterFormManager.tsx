@@ -294,6 +294,7 @@ function FormCard({
                     appearance: formData.appearance,
                     clothing: formData.clothing,
                     colors: formData.colors,
+                    formId: form.id, // Target specific form
                     // Note: We don't send characterName here, letting backend use the Character's main name.
                     // form.name is usually "Form 1", "Battle Mode", etc., not the character's actual name.
                 }),
