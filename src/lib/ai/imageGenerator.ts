@@ -2274,7 +2274,10 @@ export async function prepareCharacterGenerationContext(
     styleContext: StyleContext,
     styleReferenceImages?: string[],
     imageGenModel?: string,
-    improvementNote?: string
+    improvementNote?: string,
+    options?: {
+        outputInstruction?: string;
+    }
 ) {
     const style = await composeStylePrompt(styleContext);
 
@@ -2313,7 +2316,9 @@ export async function prepareCharacterGenerationContext(
         hasReferences || false,
         referenceImages?.length || 0,
         strength,
-        featureExclusion
+        featureExclusion,
+        "style", // referenceType defaults to style here as we don't have existing char images usually
+        options?.outputInstruction
     );
 
     const targetModel = getTargetModel(imageGenModel);

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import { Button, Badge, Card, CardContent } from "@/components/ui";
+import { VideoFrameTimeline } from "@/components/video/VideoFrameTimeline";
 import type { VideoArtifactType } from "@prisma/client";
 
 export type VideoResourceType = "panel" | "episode";
@@ -83,7 +84,7 @@ function VideoThumbnail({
     onPlay,
 }: VideoThumbnailProps) {
     const dimensions = size === "small" ? THUMBNAIL_DIMENSIONS : undefined;
-    const containerClass = size === "small" 
+    const containerClass = size === "small"
         ? "relative w-32 h-20 rounded overflow-hidden border shrink-0 bg-muted flex items-center justify-center"
         : "relative aspect-video bg-muted flex items-center justify-center";
 
@@ -673,6 +674,17 @@ function VideoTimelineView({ artifacts, formatDuration }: VideoTimelineViewProps
                                     </p>
                                 )}
                             </div>
+                        </div>
+
+                        {/* Frame Timeline */}
+                        <div className="mt-2">
+                            <VideoFrameTimeline
+                                videoUrl={getVideoUrl(artifact)}
+                                frameCount={8}
+                                height={60}
+                                frameWidth={100}
+                                className="bg-background/50 border-none"
+                            />
                         </div>
                     </div>
                 </div>

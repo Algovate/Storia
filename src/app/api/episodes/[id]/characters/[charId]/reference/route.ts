@@ -191,12 +191,17 @@ export async function POST(
                 styleContext,
                 processedStyleReferenceImages.length > 0 ? processedStyleReferenceImages : undefined,
                 episode.series?.imageGenModel || undefined,
-                improvementNote
+                improvementNote,
+                {
+                    outputInstruction: "Create a detailed face close-up character reference sheet. Focus on facial features and expression. Front view portrait. High quality."
+                }
             );
 
             return successResponse({
                 dryRun: true,
                 prompt: context.prompt,
+                systemPrompt: "注意：角色生成包含两个步骤。\n步骤 1 (当前预览): 生成角色面部特写 (Face Sheet)。\n步骤 2: 基于生成的面部特写，生成角色三视图 (Three-View Sheet)。此步骤将自动执行，并使用步骤 1 的结果作为参考图以保持一致性。",
+                model: context.model,
                 referenceImages: context.referenceImages,
                 inputs: context.inputs,
             });

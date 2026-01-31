@@ -16,12 +16,15 @@ import { useSeriesLocations } from "@/hooks/useSeriesLocations";
 import { useSeriesItems } from "@/hooks/useSeriesItems";
 import { useSeriesCharacters } from "@/hooks/useSeriesCharacters";
 import { useToast } from "@/components/ui";
-import { ResourceSidebar, ResourceCategory } from "./ResourceSidebar";
+import { ResourceSidebar, type ResourceCategory } from "./ResourceSidebar";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { ResourceInspector } from "./ResourceInspector";
-import { ImageLightbox, LightboxImage } from "@/components/common/ImageLightbox";
+import {
+    ResourceInspector,
+} from "./ResourceInspector";
+import { ImageLightbox } from "@/components/common/ImageLightbox";
 import { DryRunDialog, type DryRunResult } from "@/components/common/DryRunDialog";
 import { useResourceOperations } from "./hooks/useResourceOperations";
+import { useCharacterDryRun } from "@/hooks/useCharacterDryRun";
 
 interface ResourceLibraryDialogProps {
     isOpen: boolean;
@@ -146,13 +149,9 @@ export function ResourceLibraryDialog({
     const [editingResource, setEditingResource] = useState<InspectableItem | null>(null);
 
     // Lightbox State
-    const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(null);
+    const [lightboxImage, setLightboxImage] = useState<{ src: string; alt: string; title?: string } | null>(null);
 
-    // Dry Run State
-    const [isDryRunOpen, setIsDryRunOpen] = useState(false);
-    const [isDryRunLoading, setIsDryRunLoading] = useState(false);
-    const [dryRunData, setDryRunData] = useState<DryRunResult | null>(null);
-    const [dryRunCharacterId, setDryRunCharacterId] = useState<string | null>(null);
+    // Dry Run State handled by hook now
 
     const handleResourceImageClick = (item: { name: string, imageUrl?: string | null }) => {
         if (item.imageUrl) {
@@ -164,65 +163,17 @@ export function ResourceLibraryDialog({
         }
     };
 
-    const handleCharacterDryRun = async (characterId: string, appearanceData?: { appearance?: string; clothing?: string; colors?: string; characterName?: string; improvementNote?: string }) => {
-        const character = characters.characters.find(c => c.id === characterId);
-        if (!character) {
-            toast.error("角色不存在");
-            return;
-        }
-
-        setIsDryRunOpen(true);
-        setIsDryRunLoading(true);
-        setDryRunCharacterId(characterId);
-        setDryRunData(null);
-
-        try {
-            const requestBody: { appearance?: string; clothing?: string; colors?: string; characterName?: string; improvementNote?: string; dryRun?: boolean } = {
-                dryRun: true,
-            };
-
-            if (appearanceData) {
-                if (appearanceData.appearance !== undefined) requestBody.appearance = appearanceData.appearance;
-                if (appearanceData.clothing !== undefined) requestBody.clothing = appearanceData.clothing;
-                if (appearanceData.colors !== undefined) requestBody.colors = appearanceData.colors;
-                if (appearanceData.characterName !== undefined) requestBody.characterName = appearanceData.characterName;
-                if (appearanceData.improvementNote !== undefined) requestBody.improvementNote = appearanceData.improvementNote;
-            } else {
-                requestBody.appearance = character.appearance;
-                requestBody.clothing = character.clothing;
-                requestBody.colors = character.colors;
-                requestBody.characterName = character.name;
-            }
-
-            const res = await fetch(`/api/episodes/${episodeId}/characters/${characterId}/reference`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(requestBody),
-            });
-
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || "预览失败");
-            }
-
-            const data = await res.json();
-            setDryRunData(data);
-        } catch (error) {
-            console.error("Dry run error:", error);
-            setDryRunData({ error: (error as Error).message });
-            toast.error("预览失败：" + (error as Error).message);
-        } finally {
-            setIsDryRunLoading(false);
-        }
-    };
-
-    const handleCharacterRealRun = async (dryRunDataResult: DryRunResult) => {
-        if (!dryRunCharacterId) return;
-
-        setIsDryRunOpen(false);
-        await characters.handleGenerateReference(dryRunCharacterId);
-        setDryRunCharacterId(null);
-    };
+    const {
+        isOpen: isDryRunOpen,
+        setIsOpen: setIsDryRunOpen,
+        isLoading: isDryRunLoading,
+        data: dryRunData,
+        handleDryRun: handleCharacterDryRun,
+        handleRealRun: handleCharacterRealRun
+    } = useCharacterDryRun({
+        characters: characters.characters,
+        onGenerate: characters.handleGenerateReference
+    });
 
     const handleCharacterImageClick = (charId: string) => {
         const char = characters.characters.find(c => c.id === charId);
@@ -348,6 +299,7 @@ export function ResourceLibraryDialog({
                             characters={characters.characters}
                             generatingId={characters.generatingRef}
                             onGenerate={(id) => characters.handleGenerateReference(id)}
+                            onDryRun={(id) => handleCharacterDryRun(id)}
                             // onConfirm removed
                             onSelect={(char) => setSelectedItem({ ...char, type: "episode-character" })}
                             selectedId={selectedItem?.id}
@@ -385,101 +337,103 @@ export function ResourceLibraryDialog({
 
     return (
 
-        <Dialog
-            open={isOpen}
-            onOpenChange={onOpenChange}
-            className="max-w-7xl w-[95vw] h-[90vh] flex flex-row p-0 gap-0 overflow-hidden border-none sm:rounded-xl"
-        >
-            {/* 1. Navigation Sidebar */}
-            <ResourceSidebar
-                selectedCategory={selectedCategory}
-                onSelectCategory={(cat) => {
-                    setSelectedCategory(cat);
-                    setSelectedItem(null); // Clear selection on category switch
-                }}
-                seriesId={seriesId}
-            />
-
-            {/* 2. Main Content Area */}
-            <div className="flex-1 flex flex-col min-w-0 max-w-lg bg-background/50 relative">
-                {/* Optional Breadcrumb/Header here if needed */}
-                <div className="flex-1 overflow-hidden relative">
-                    {renderContent()}
-                </div>
-            </div>
-
-            {/* 3. Inspector Panel */}
-            <ResourceInspector
-                item={selectedItem}
-                seriesId={seriesId}
-                episodeId={episodeId}
-                onUse={handleUseItem}
-                // onEdit removed for Episode resources to enforce inline editing
-                onEdit={selectedItem?.type.startsWith("series-") ? handleEdit : undefined}
-                onDelete={handleDeleteResource}
-                onCharacterUpdate={(charId, updates) => characters.handleCharacterUpdate(charId, updates)}
-                onLocationUpdate={handleLocationUpdateWrapper}
-                onItemUpdate={handleItemUpdateWrapper}
-                onPromote={(item) => {
-                    if (item.type === "episode-location") {
-                        handlePromoteEpisodeLocation(item);
-                    } else if (item.type === "episode-item") {
-                        handlePromoteEpisodeItem(item);
-                    } else if (item.type === "episode-character") {
-                        handlePromoteEpisodeCharacter(item);
-                    }
-                }}
-                onPush={(item) => {
-                    if (item.type === "episode-character") {
-                        handlePushEpisodeCharacter(item);
-                    } else if (item.type === "episode-item") {
-                        handlePushEpisodeItem(item);
-                    } else if (item.type === "episode-location") {
-                        handlePushEpisodeLocation(item);
-                    }
-                }}
-
-                isPromoting={isPromoting}
-            />
-
-            {/* Edit Resource Dialog - Kept strictly for Series resources (if editable) or as fallback */}
-            <EditResourceDialog
-                isOpen={!!editingResource}
-                onClose={() => setEditingResource(null)}
-                editingResource={editingResource}
-                episodeId={episodeId}
-                seriesId={seriesId}
-                onUpdateLocation={onUpdateLocation}
-                onUpdateItem={onUpdateItem}
-                characters={characters}
-                onResourceUpdated={(updatedItem) => {
-                    if (selectedItem?.id === updatedItem.id) {
-                        setSelectedItem((prev) => prev ? { ...prev, ...updatedItem } as InspectableItem : null);
-                    }
-                }}
-            />
-
-            {confirmation && (
-                <ConfirmDialog
-                    open={!!confirmation}
-                    onClose={() => !isPromoting && setConfirmation(null)}
-                    onConfirm={async () => {
-                        await confirmation.action();
-                        setConfirmation(null);
+        <>
+            <Dialog
+                open={isOpen}
+                onOpenChange={onOpenChange}
+                className="max-w-7xl w-[95vw] h-[90vh] flex flex-row p-0 gap-0 overflow-hidden border-none sm:rounded-xl"
+            >
+                {/* 1. Navigation Sidebar */}
+                <ResourceSidebar
+                    selectedCategory={selectedCategory}
+                    onSelectCategory={(cat) => {
+                        setSelectedCategory(cat);
+                        setSelectedItem(null); // Clear selection on category switch
                     }}
-                    title={confirmation.title}
-                    message={confirmation.message}
-                    isLoading={isPromoting}
+                    seriesId={seriesId}
                 />
-            )}
 
-            {/* Image Lightbox */}
-            <ImageLightbox
-                image={lightboxImage}
-                onClose={() => setLightboxImage(null)}
-            />
+                {/* 2. Main Content Area */}
+                <div className="flex-1 flex flex-col min-w-0 max-w-lg bg-background/50 relative">
+                    {/* Optional Breadcrumb/Header here if needed */}
+                    <div className="flex-1 overflow-hidden relative">
+                        {renderContent()}
+                    </div>
+                </div>
 
-            {/* Dry Run Dialog */}
+                {/* 3. Inspector Panel */}
+                <ResourceInspector
+                    item={selectedItem}
+                    seriesId={seriesId}
+                    episodeId={episodeId}
+                    onUse={handleUseItem}
+                    // onEdit removed for Episode resources to enforce inline editing
+                    onEdit={selectedItem?.type.startsWith("series-") ? handleEdit : undefined}
+                    onDelete={handleDeleteResource}
+                    onCharacterUpdate={(charId, updates) => characters.handleCharacterUpdate(charId, updates)}
+                    onLocationUpdate={handleLocationUpdateWrapper}
+                    onItemUpdate={handleItemUpdateWrapper}
+                    onPromote={(item) => {
+                        if (item.type === "episode-location") {
+                            handlePromoteEpisodeLocation(item);
+                        } else if (item.type === "episode-item") {
+                            handlePromoteEpisodeItem(item);
+                        } else if (item.type === "episode-character") {
+                            handlePromoteEpisodeCharacter(item);
+                        }
+                    }}
+                    onPush={(item) => {
+                        if (item.type === "episode-character") {
+                            handlePushEpisodeCharacter(item);
+                        } else if (item.type === "episode-item") {
+                            handlePushEpisodeItem(item);
+                        } else if (item.type === "episode-location") {
+                            handlePushEpisodeLocation(item);
+                        }
+                    }}
+
+                    isPromoting={isPromoting}
+                />
+
+                {/* Edit Resource Dialog - Kept strictly for Series resources (if editable) or as fallback */}
+                <EditResourceDialog
+                    isOpen={!!editingResource}
+                    onClose={() => setEditingResource(null)}
+                    editingResource={editingResource}
+                    episodeId={episodeId}
+                    seriesId={seriesId}
+                    onUpdateLocation={onUpdateLocation}
+                    onUpdateItem={onUpdateItem}
+                    characters={characters}
+                    onResourceUpdated={(updatedItem) => {
+                        if (selectedItem?.id === updatedItem.id) {
+                            setSelectedItem((prev: InspectableItem | null) => prev ? { ...prev, ...updatedItem } as InspectableItem : null);
+                        }
+                    }}
+                />
+
+                {confirmation && (
+                    <ConfirmDialog
+                        open={!!confirmation}
+                        onClose={() => !isPromoting && setConfirmation(null)}
+                        onConfirm={async () => {
+                            await confirmation.action();
+                            setConfirmation(null);
+                        }}
+                        title={confirmation.title}
+                        message={confirmation.message}
+                        isLoading={isPromoting}
+                    />
+                )}
+
+                {/* Image Lightbox */}
+                <ImageLightbox
+                    image={lightboxImage}
+                    onClose={() => setLightboxImage(null)}
+                />
+            </Dialog>
+
+            {/* Dry Run Dialog - Moved outside to ensure proper z-index layering */}
             <DryRunDialog
                 open={isDryRunOpen}
                 onOpenChange={setIsDryRunOpen}
@@ -487,7 +441,7 @@ export function ResourceLibraryDialog({
                 isLoading={isDryRunLoading}
                 onRun={handleCharacterRealRun}
             />
-        </Dialog>
+        </>
     );
 
 }

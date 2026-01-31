@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Edit, Trash2, Image as ImageIcon, Check, X, Star } from "lucide-react";
-import { Button } from "@/components/ui";
-import { Input, Textarea, Label } from "@/components/ui";
+import { Plus, Edit, Trash2, Image as ImageIcon, Check, X, Star, Loader2, Sparkles, Wand2 } from "lucide-react";
+import { Button, Input, Textarea, Label, useToast, ScrollArea } from "@/components/ui";
 import type { Character, CharacterForm } from "@/types/episode";
 import { cn } from "@/lib/infra/utils";
 import { CharacterReferenceManager } from "./components/CharacterReferenceManager";
@@ -279,6 +278,49 @@ function FormCard({
         colors: form.colors,
     });
 
+    const toast = useToast();
+    const [isGenerating, setIsGenerating] = useState(false);
+    const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
+
+    const handleGenerate = async (isDryRun: boolean) => {
+        setIsGenerating(true);
+        setGeneratedPrompt(null);
+        try {
+            const response = await fetch(`/api/episodes/${episodeId}/characters/${characterId}/reference`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    dryRun: isDryRun,
+                    appearance: formData.appearance,
+                    clothing: formData.clothing,
+                    colors: formData.colors,
+                    // Note: We don't send characterName here, letting backend use the Character's main name.
+                    // form.name is usually "Form 1", "Battle Mode", etc., not the character's actual name.
+                }),
+            });
+
+            if (!response.ok) {
+                const data = await response.json();
+                throw new Error(data.message || data.error || "Generation failed");
+            }
+
+            const result = await response.json();
+
+            if (isDryRun && result.data?.prompt) {
+                setGeneratedPrompt(result.data.prompt);
+                toast.success("Dry Run 提示词已生成");
+            } else if (!isDryRun) {
+                toast.success("生成任务已提交，请稍后查看结果");
+                // In a real implementation, we might reload or poll for updates
+            }
+        } catch (error) {
+            console.error("Generation error:", error);
+            toast.error(error instanceof Error ? error.message : "未知错误");
+        } finally {
+            setIsGenerating(false);
+        }
+    };
+
     useEffect(() => {
         setFormData({
             name: form.name,
@@ -419,6 +461,63 @@ function FormCard({
                             placeholder="此形态的颜色"
                             className="text-xs"
                         />
+                    </div>
+
+                    <div className="pt-2 border-t space-y-3">
+                        <div className="flex items-center justify-between">
+                            <Label className="text-xs flex items-center gap-1.5">
+                                <Sparkles className="h-3.5 w-3.5 text-orange-500" />
+                                AI 辅助生成
+                            </Label>
+                        </div>
+
+                        {generatedPrompt && (
+                            <div className="space-y-1.5 animate-in fade-in duration-300">
+                                <div className="flex items-center justify-between">
+                                    <Label className="text-[10px] text-muted-foreground">生成的提示词 (Preview)</Label>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-5 text-[10px]"
+                                        onClick={() => setGeneratedPrompt(null)}
+                                    >
+                                        清除
+                                    </Button>
+                                </div>
+                                <div className="relative">
+                                    <ScrollArea className="h-24 w-full rounded-md border border-input bg-muted/30 p-2">
+                                        <p className="text-[11px] text-muted-foreground leading-relaxed font-mono">
+                                            {generatedPrompt}
+                                        </p>
+                                    </ScrollArea>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="flex gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={isGenerating}
+                                onClick={() => handleGenerate(true)}
+                                className="flex-1 h-8 text-xs"
+                            >
+                                {isGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Wand2 className="h-3.5 w-3.5 mr-1.5" />}
+                                预览提示词 (Dry Run)
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="default" // Changed from outline to default for emphasis
+                                size="sm"
+                                disabled={isGenerating}
+                                onClick={() => handleGenerate(false)}
+                                className="flex-1 h-8 text-xs bg-orange-600 hover:bg-orange-700"
+                            >
+                                {isGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <ImageIcon className="h-3.5 w-3.5 mr-1.5" />}
+                                生成参考图
+                            </Button>
+                        </div>
                     </div>
 
                     <div className="pt-2 border-t">

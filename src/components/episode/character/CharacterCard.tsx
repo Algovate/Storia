@@ -12,6 +12,7 @@ interface CharacterCardProps {
     isGenerating: boolean;
     isSelected?: boolean;
     onGenerate: () => void;
+    onDryRun?: () => void;
     // onConfirm removed
     onClick?: () => void;
     onPlayVoice?: () => void;
@@ -22,6 +23,7 @@ export function CharacterCard({
     isGenerating,
     isSelected = false,
     onGenerate,
+    onDryRun,
     // onConfirm removed
     onClick,
     onPlayVoice
@@ -84,6 +86,12 @@ export function CharacterCard({
     const handleGenerate = (e: React.MouseEvent) => {
         e.stopPropagation();
         onGenerate();
+    };
+
+    const handleDryRun = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        e.preventDefault();
+        onDryRun?.();
     };
 
     /* confirm handler removed */
@@ -158,8 +166,9 @@ export function CharacterCard({
                     size="icon"
                     className="h-7 w-7"
                     onClick={handleGenerate}
+                    onContextMenu={handleDryRun}
                     disabled={isGenerating}
-                    title="生成形象"
+                    title="生成形象 (右键预览)"
                 >
                     {isGenerating ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />

@@ -7,6 +7,7 @@ import { CharacterGrid } from "./CharacterGrid";
 import { Check, ChevronLeft, Plus, Users, Zap, X, Loader2, Upload, Image as ImageIcon } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import type { useCharacters } from "@/hooks/useCharacters";
+import { useCharacterDryRun } from "@/hooks/useCharacterDryRun";
 import type { Character } from "@/types/episode";
 import {
     Dialog,
@@ -40,10 +41,17 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
     const [isUploadingImage, setIsUploadingImage] = useState(false);
     const [isValidImage, setIsValidImage] = useState(true);
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const [isDryRunOpen, setIsDryRunOpen] = useState(false);
-    const [isDryRunLoading, setIsDryRunLoading] = useState(false);
-    const [dryRunData, setDryRunData] = useState<DryRunResult | null>(null);
-    const [dryRunCharacterId, setDryRunCharacterId] = useState<string | null>(null);
+    const {
+        isOpen: isDryRunOpen,
+        setIsOpen: setIsDryRunOpen,
+        isLoading: isDryRunLoading,
+        data: dryRunData,
+        handleDryRun,
+        handleRealRun
+    } = useCharacterDryRun({
+        characters: characters.characters,
+        onGenerate: characters.handleGenerateReference
+    });
 
     const checkHasImage = (c: Character) => {
         const f = c.defaultForm;
@@ -116,67 +124,7 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
     const isBatchGenerating = !allHaveImages && characters.isBatchGenerating;
     const actionLabel = isBatchGenerating ? "生成中..." : "全部生成";
 
-    const handleDryRun = async (characterId: string, appearanceData?: { appearance?: string; clothing?: string; colors?: string; characterName?: string; improvementNote?: string }) => {
-        if (!characters.characters.find(c => c.id === characterId)) {
-            toast.error("角色不存在");
-            return;
-        }
-
-        setIsDryRunOpen(true);
-        setIsDryRunLoading(true);
-        setDryRunCharacterId(characterId);
-        setDryRunData(null);
-
-        try {
-            const character = characters.characters.find(c => c.id === characterId);
-            if (!character) return;
-
-            const requestBody: { appearance?: string; clothing?: string; colors?: string; characterName?: string; improvementNote?: string; dryRun?: boolean } = {
-                dryRun: true,
-            };
-
-            if (appearanceData) {
-                if (appearanceData.appearance !== undefined) requestBody.appearance = appearanceData.appearance;
-                if (appearanceData.clothing !== undefined) requestBody.clothing = appearanceData.clothing;
-                if (appearanceData.colors !== undefined) requestBody.colors = appearanceData.colors;
-                if (appearanceData.characterName !== undefined) requestBody.characterName = appearanceData.characterName;
-                if (appearanceData.improvementNote !== undefined) requestBody.improvementNote = appearanceData.improvementNote;
-            } else {
-                requestBody.appearance = character.appearance;
-                requestBody.clothing = character.clothing;
-                requestBody.colors = character.colors;
-                requestBody.characterName = character.name;
-            }
-
-            const res = await fetch(`/api/episodes/${character.episodeId}/characters/${characterId}/reference`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(requestBody),
-            });
-
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || "预览失败");
-            }
-
-            const data = await res.json();
-            setDryRunData(data);
-        } catch (error) {
-            console.error("Dry run error:", error);
-            setDryRunData({ error: (error as Error).message });
-            toast.error("预览失败：" + (error as Error).message);
-        } finally {
-            setIsDryRunLoading(false);
-        }
-    };
-
-    const handleRealRun = async (dryRunDataResult: DryRunResult) => {
-        if (!dryRunCharacterId) return;
-
-        setIsDryRunOpen(false);
-        await characters.handleGenerateReference(dryRunCharacterId);
-        setDryRunCharacterId(null);
-    };
+    // duplicate handlers removed (replaced by hook)
 
     return (
         <Sidebar
@@ -385,6 +333,7 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
                     characters={characters.characters}
                     generatingId={characters.generatingRef}
                     onGenerate={(id) => characters.handleGenerateReference(id)}
+                    onDryRun={(id) => handleDryRun(id)}
                 // onConfirm removed
                 />
             )}

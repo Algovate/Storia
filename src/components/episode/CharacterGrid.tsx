@@ -9,6 +9,7 @@ interface CharacterGridProps {
     characters: Character[];
     generatingId: string | null;
     onGenerate: (characterId: string) => void;
+    onDryRun?: (characterId: string) => void;
     onSelect?: (character: Character) => void;
     // onConfirm removed
     selectedId?: string;
@@ -18,6 +19,7 @@ export function CharacterGrid({
     characters,
     generatingId,
     onGenerate,
+    onDryRun,
     // onConfirm removed
     onSelect,
     selectedId
@@ -56,6 +58,7 @@ export function CharacterGrid({
                         isGenerating={generatingId === character.id}
                         isSelected={selectedId === character.id}
                         onGenerate={() => onGenerate(character.id)}
+                        onDryRun={() => onDryRun?.(character.id)}
                         // onConfirm removed
                         onClick={() => onSelect?.(character)}
                     />

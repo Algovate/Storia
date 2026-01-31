@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Image from "next/image";
-import { Badge, Button, Card, CardContent, Input, ScrollArea, Textarea } from "@/components/ui";
-import { Save, User, Image as ImageIcon, Loader2, Star, Swords, Users, Briefcase, UserCircle2, BrainCircuit, History } from "lucide-react";
+import { Badge, Button, Card, CardContent, Input, ScrollArea, Textarea, useToast } from "@/components/ui";
+import { Save, User, Image as ImageIcon, Loader2, Star, Swords, Users, Briefcase, UserCircle2, BrainCircuit, History, Wand2, Sparkles, X } from "lucide-react";
 import type { SeriesCharacter } from "@/types/episode";
 import { cn } from "@/lib/infra/utils";
 
@@ -25,6 +25,7 @@ export function SeriesCharacterEditForm({
     onCancel,
     isSaving
 }: SeriesCharacterEditFormProps) {
+    const toast = useToast();
     const [formData, setFormData] = useState({
         name: character.name,
         description: character.description || "",
@@ -39,6 +40,49 @@ export function SeriesCharacterEditForm({
     });
 
     const [isValidImage, setIsValidImage] = useState(true);
+    const [isGenerating, setIsGenerating] = useState(false);
+    const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
+
+    const handleGenerate = async (isDryRun: boolean) => {
+        if (!character.id || !character.seriesId) return;
+
+        setIsGenerating(true);
+        setGeneratedPrompt(null);
+        try {
+            const response = await fetch(`/api/series/${character.seriesId}/characters/${character.id}/reference`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    dryRun: isDryRun,
+                    appearance: formData.appearance,
+                    clothing: formData.clothing,
+                    colors: formData.colors,
+                    characterName: formData.name,
+                }),
+            });
+
+            if (!response.ok) {
+                const err = await response.json();
+                throw new Error(err.error || "Generation failed");
+            }
+
+            const result = await response.json();
+            if (isDryRun && result.data?.prompt) {
+                setGeneratedPrompt(result.data.prompt);
+                toast.success("Dry Run 提示词已生成");
+            } else if (!isDryRun) {
+                // If real generation, we might want to tell the user it started
+                // For now, just save the form to ensure latest data is consistent
+                onSave(formData);
+                toast.success("生成任务已提交，请稍后查看结果");
+            }
+        } catch (error) {
+            console.error("Generation error:", error);
+            toast.error(error instanceof Error ? error.message : "未知错误");
+        } finally {
+            setIsGenerating(false);
+        }
+    };
 
     const handleChange = (field: string, value: string) => {
         setFormData(prev => ({ ...prev, [field]: value }));
@@ -248,6 +292,56 @@ export function SeriesCharacterEditForm({
                                             />
                                         </div>
                                     </div>
+                                </CardContent>
+                            </Card>
+
+                            {/* Generation Tools */}
+                            <Card className="border-border/70 bg-card/80 shadow-md">
+                                <CardContent className="p-4 space-y-3">
+                                    <div className="flex items-center justify-between">
+                                        <h4 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                                            <Wand2 className="h-3 w-3" />
+                                            AI 辅助生成
+                                        </h4>
+                                    </div>
+
+                                    <div className="flex gap-2">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="flex-1 h-8 text-xs"
+                                            onClick={() => handleGenerate(true)}
+                                            disabled={isGenerating || !formData.appearance}
+                                        >
+                                            {isGenerating ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : <Sparkles className="h-3 w-3 mr-1.5 text-amber-500" />}
+                                            预览提示词 (Dry Run)
+                                        </Button>
+                                        <Button
+                                            variant="default"
+                                            size="sm"
+                                            className="flex-1 h-8 text-xs bg-indigo-600 hover:bg-indigo-700"
+                                            onClick={() => handleGenerate(false)}
+                                            disabled={isGenerating || !formData.appearance}
+                                        >
+                                            {isGenerating ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : <ImageIcon className="h-3 w-3 mr-1.5" />}
+                                            生成参考图
+                                        </Button>
+                                    </div>
+
+                                    {generatedPrompt && (
+                                        <div className="relative mt-2 p-3 bg-muted/40 rounded-lg border border-border/60">
+                                            <button
+                                                onClick={() => setGeneratedPrompt(null)}
+                                                className="absolute top-2 right-2 text-muted-foreground hover:text-foreground"
+                                            >
+                                                <X className="h-3 w-3" />
+                                            </button>
+                                            <div className="text-[10px] font-bold text-muted-foreground mb-1">PROMPT PREVIEW</div>
+                                            <p className="text-[11px] font-mono text-muted-foreground leading-relaxed whitespace-pre-wrap max-h-40 overflow-y-auto">
+                                                {generatedPrompt}
+                                            </p>
+                                        </div>
+                                    )}
                                 </CardContent>
                             </Card>
 
