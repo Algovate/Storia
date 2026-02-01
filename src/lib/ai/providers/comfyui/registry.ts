@@ -2,6 +2,7 @@
 import { ComfyUIWorkflow } from "./workflows/base";
 import { QwenImageWorkflow } from "./workflows/qwen";
 import { WanVideoWorkflow } from "./workflows/wan";
+import { WanVaceRef2VWorkflow } from "./workflows/wanVace";
 
 export class WorkflowRegistry {
     private static instance: WorkflowRegistry;
@@ -26,6 +27,7 @@ export class WorkflowRegistry {
         // Video Models
         this.register("wan-video-14b", WanVideoWorkflow);
         this.register("wan2.1-i2v", WanVideoWorkflow); // Alias
+        this.register("wan-vace-14b", WanVaceRef2VWorkflow);
     }
 
     register(modelId: string, workflowClass: new () => ComfyUIWorkflow<any, any>) {

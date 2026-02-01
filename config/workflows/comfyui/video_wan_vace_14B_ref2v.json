@@ -1,0 +1,222 @@
+{
+  "68": {
+    "inputs": {
+      "fps": 16,
+      "images": [
+        "119",
+        0
+      ]
+    },
+    "class_type": "CreateVideo",
+    "_meta": {
+      "title": "Create Video"
+    }
+  },
+  "69": {
+    "inputs": {
+      "filename_prefix": "video/ComfyUI",
+      "format": "auto",
+      "codec": "auto",
+      "video": [
+        "68",
+        0
+      ]
+    },
+    "class_type": "SaveVideo",
+    "_meta": {
+      "title": "Save Video"
+    }
+  },
+  "73": {
+    "inputs": {
+      "image": "wan-vace-ref2v.jpg"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Load Image"
+    }
+  },
+  "105": {
+    "inputs": {
+      "text": "**🎬 5s 冰龙动态 Shot Timeline**\n\n**0.0–0.5s｜气氛建立**\n\n* 画面：黑暗冰原，寒雾低贴地面缓慢流动\n* 细节：空气中漂浮微小冰晶，轻微折射冷光\n* 声音（可选）：低频风声 + 冰层轻微共振\n\n**0.5–1.5s｜冰龙登场（前兆）**\n\n* 冰面出现裂纹，蓝白色寒光从缝隙中渗出\n* 寒气突然增强，雾气被气流向外推开\n* 镜头：轻微推近，制造压迫感\n\n**1.5–2.5s｜冰龙破冰而出**\n\n* 冰龙头部与肩部猛然冲破冰层\n* 冰块飞溅，形成放射状碎冰轨迹\n* 冰龙鳞片自带冷光，纹理清晰可见\n* 镜头：低机位仰拍，突出体型与威严\n\n**2.5–3.5s｜咆哮 & 蓄力**\n\n* 冰龙抬头张口咆哮，寒气从口中翻涌\n* 周围温度骤降，空中快速结霜\n* 冰晶在龙口前凝聚，形成能量核心\n* 镜头：轻微震动（camera shake）\n\n**3.5–4.5s｜冰息释放**\n\n* 冰龙猛然前探，喷出锥形冰息\n* 冰雾 + 冰刺高速推进，路径上瞬间冻结\n* 冰息边缘带有旋转气流与碎冰粒子\n\n**4.5–5.0s｜定格收尾**\n\n* 冰息停止，画面停留在被完全冰封的场景\n* 冰龙轮廓\n",
+      "clip": [
+        "115",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (Positive Prompt)"
+    }
+  },
+  "107": {
+    "inputs": {
+      "text": "过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走,",
+      "clip": [
+        "115",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (Negative Prompt)"
+    }
+  },
+  "108": {
+    "inputs": {
+      "seed": 367825919028264,
+      "steps": 4,
+      "cfg": 1,
+      "sampler_name": "uni_pc",
+      "scheduler": "simple",
+      "denoise": 1,
+      "model": [
+        "110",
+        0
+      ],
+      "positive": [
+        "109",
+        0
+      ],
+      "negative": [
+        "109",
+        1
+      ],
+      "latent_image": [
+        "109",
+        2
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler"
+    }
+  },
+  "109": {
+    "inputs": {
+      "width": 768,
+      "height": 768,
+      "length": 161,
+      "batch_size": 1,
+      "strength": 1.0000000000000002,
+      "positive": [
+        "105",
+        0
+      ],
+      "negative": [
+        "107",
+        0
+      ],
+      "vae": [
+        "114",
+        0
+      ],
+      "reference_image": [
+        "73",
+        0
+      ],
+      "video_model": [
+        "110",
+        0
+      ]
+    },
+    "class_type": "WanVaceToVideo",
+    "_meta": {
+      "title": "WanVaceToVideo"
+    }
+  },
+  "110": {
+    "inputs": {
+      "shift": 8.000000000000002,
+      "model": [
+        "115",
+        0
+      ]
+    },
+    "class_type": "ModelSamplingSD3",
+    "_meta": {
+      "title": "ModelSamplingSD3"
+    }
+  },
+  "113": {
+    "inputs": {
+      "unet_name": "wan2.1_vace_14B_fp16.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Load Diffusion Model"
+    }
+  },
+  "114": {
+    "inputs": {
+      "vae_name": "wan_2.1_vae.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE"
+    }
+  },
+  "115": {
+    "inputs": {
+      "lora_name": "Wan21_CausVid_14B_T2V_lora_rank32.safetensors",
+      "strength_model": 0.30000000000000004,
+      "strength_clip": 1,
+      "model": [
+        "113",
+        0
+      ],
+      "clip": [
+        "127",
+        0
+      ]
+    },
+    "class_type": "LoraLoader",
+    "_meta": {
+      "title": "Load LoRA"
+    }
+  },
+  "118": {
+    "inputs": {
+      "trim_amount": [
+        "109",
+        3
+      ],
+      "samples": [
+        "108",
+        0
+      ]
+    },
+    "class_type": "TrimVideoLatent",
+    "_meta": {
+      "title": "TrimVideoLatent"
+    }
+  },
+  "119": {
+    "inputs": {
+      "samples": [
+        "118",
+        0
+      ],
+      "vae": [
+        "114",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode"
+    }
+  },
+  "127": {
+    "inputs": {
+      "clip_name": "umt5_xxl_fp16.safetensors",
+      "type": "wan",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Load CLIP"
+    }
+  }
+}
