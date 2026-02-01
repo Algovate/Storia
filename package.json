@@ -97,6 +97,7 @@
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
+    "@types/ws": "^8.18.1",
     "@vitest/ui": "^4.0.16",
     "autoprefixer": "^10.4.23",
     "dotenv": "^17.2.3",

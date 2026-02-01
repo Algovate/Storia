@@ -1,0 +1,153 @@
+{
+  "60": {
+    "inputs": {
+      "filename_prefix": "Qwen-Image-2512",
+      "images": [
+        "86:8",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "Save Image"
+    }
+  },
+  "91": {
+    "inputs": {
+      "value": "Create a background/environment illustration for a location.\nLocation name: 县衙公堂\nDescription: From scene setting: 县衙公堂及林晚家\nLocation type/Setting: 县衙公堂及林晚家\n\nStyle: comic panel illustration, inked line art, clear outlines, stylized shading, light color fills, soft shading, clean outlines, Pastel tones, soft watercolor palette, Soft, diffused natural light, Watercolor texture, gentle linework, Gentle, heartwarming, slice-of-life.\nAvoid: photorealistic, live action, film grain, CGI, 3D render.\n  \nRequirements:\n- NO characters or people in the image\n- Focus on environment, architecture, and atmosphere\n- Establish the visual tone and lighting for this location\n- Professional quality background art suitable for story panels\n- This location may be reused across multiple scenes, so create a versatile and consistent visual reference\n\nNEGATIVE PROMPT / RESTRICTIONS:\n- text, watermark, signature, username, artist name, title, caption, date, timestamp, dialogue, speech bubble, thought bubble, comic text, subtitles, label, sign, handwriting, letters, alphabet, alphanumeric, blurry, low quality, distorted, bad anatomy, jpeg artifacts\n- The image must be completely text-free. Do not include any speech bubbles, labels, or captions.\n- NO signs, NO labels"
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Prompt"
+    }
+  },
+  "86:39": {
+    "inputs": {
+      "vae_name": "qwen_image_vae.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE"
+    }
+  },
+  "86:38": {
+    "inputs": {
+      "clip_name": "qwen_2.5_vl_7b_fp8_scaled.safetensors",
+      "type": "qwen_image",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "Load CLIP"
+    }
+  },
+  "86:37": {
+    "inputs": {
+      "unet_name": "qwen_image_2512_fp8_e4m3fn.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Load Diffusion Model"
+    }
+  },
+  "86:3": {
+    "inputs": {
+      "seed": 80429960862947,
+      "steps": 50,
+      "cfg": 4,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1,
+      "model": [
+        "86:66",
+        0
+      ],
+      "positive": [
+        "86:81",
+        0
+      ],
+      "negative": [
+        "86:7",
+        0
+      ],
+      "latent_image": [
+        "86:58",
+        0
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "KSampler"
+    }
+  },
+  "86:58": {
+    "inputs": {
+      "width": 1280,
+      "height": 720,
+      "batch_size": 1
+    },
+    "class_type": "EmptySD3LatentImage",
+    "_meta": {
+      "title": "EmptySD3LatentImage"
+    }
+  },
+  "86:81": {
+    "inputs": {
+      "text": [
+        "91",
+        0
+      ],
+      "clip": [
+        "86:38",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (Positive Prompt)"
+    }
+  },
+  "86:8": {
+    "inputs": {
+      "samples": [
+        "86:3",
+        0
+      ],
+      "vae": [
+        "86:39",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE Decode"
+    }
+  },
+  "86:66": {
+    "inputs": {
+      "shift": 3.1000000000000005,
+      "model": [
+        "86:37",
+        0
+      ]
+    },
+    "class_type": "ModelSamplingAuraFlow",
+    "_meta": {
+      "title": "ModelSamplingAuraFlow"
+    }
+  },
+  "86:7": {
+    "inputs": {
+      "text": "低分辨率，低画质，肢体畸形，手指畸形，画面过饱和，蜡像感，人脸无细节，过度光滑，画面具有AI感。构图混乱。文字模糊，扭曲",
+      "clip": [
+        "86:38",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (Negative Prompt)"
+    }
+  }
+}

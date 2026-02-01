@@ -29,6 +29,23 @@ image_models:
     min_pixels: 3686400  # 最小像素要求: 2560x1440=3686400 或 4096x4096=16777216
     aspect_ratio_range: [0.0625, 16]  # 宽高比范围 [1/16, 16]
 
+  # Qwen Image 2.5 1200 - ComfyUI
+  qwen-image-2512:
+    name: "Qwen Image 2.5 (1200)"
+    provider: "comfyui"
+    model_id: "qwen-image-2512"
+    description: "Qwen 2.5 Image Generation model via private ComfyUI deployment. High quality general purpose image generation."
+    supports_aspect_ratio: true
+    supports_resolution: true
+    supports_reference_images: false
+    max_reference_images: 0
+    default_aspect_ratio: "16:9"
+    default_resolution: "1280x720"
+    supported_aspect_ratios:
+      - "16:9"
+      - "1:1"
+      - "9:16"
+
   # Doubao Seedream 4.0 - 火山引擎豆包即梦模型
   doubao-seedream-4-0:
     name: "Seedream-4.0"

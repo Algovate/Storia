@@ -6,6 +6,7 @@ import { AlibabaProvider } from "./alibaba";
 import { YunwuProvider } from "./yunwu";
 import { ApimartProvider } from "./apimart";
 import { GPTProtoProvider } from "./gptproto";
+import { ComfyUIProvider } from "./comfyui";
 // import { ApimartImageProvider } from "./apimartImage"; (Removed)
 
 export const providers: Record<string, AIProvider> = {
@@ -16,6 +17,7 @@ export const providers: Record<string, AIProvider> = {
     apimart: new ApimartProvider(),
     "apimart-image": new ApimartProvider(), // Alias to the same provider
     gptproto: new GPTProtoProvider(),
+    comfyui: new ComfyUIProvider(),
 };
 
 export function getProvider(id: string): AIProvider {
