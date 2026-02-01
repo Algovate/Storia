@@ -29,6 +29,11 @@ export class QwenImageWorkflow extends ComfyUIWorkflow<ImageGenerationInput, Ima
             workflow["86:3"].inputs.seed = Math.floor(Math.random() * 1000000000000);
         }
 
+        // Patch Model Filename (Node 86:37 UNETLoader)
+        if (workflow["86:37"] && workflow["86:37"].inputs) {
+            workflow["86:37"].inputs.unet_name = "qwen_image_edit_2509_fp8_e4m3fn.safetensors";
+        }
+
         // Handle Resolution/Aspect Ratio
         if (input.size || input.resolution || input.aspectRatio) {
             let width = 1280;

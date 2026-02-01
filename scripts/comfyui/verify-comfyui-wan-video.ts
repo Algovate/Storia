@@ -5,7 +5,7 @@ import * as path from 'path';
 
 async function main() {
     console.log("Initializing ComfyUI Provider...");
-    const provider = new ComfyUIProvider("24.124.32.70:33703");
+    const provider = new ComfyUIProvider("107.222.215.224:19978");
 
     console.log("Testing Generate Video (Wan 14B)...");
     const prompt = "A cat flying in space, 4k, high quality";

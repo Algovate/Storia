@@ -8,7 +8,7 @@ export class ComfyUIProvider implements AIProvider {
     private client: ComfyUIClient;
     private registry: WorkflowRegistry;
 
-    constructor(serverAddress: string = "24.124.32.70:33703") {
+    constructor(serverAddress: string = "107.222.215.224:19978") {
         this.client = new ComfyUIClient(serverAddress);
         this.registry = WorkflowRegistry.getInstance();
     }

@@ -5,7 +5,7 @@ import * as path from 'path';
 
 async function main() {
     console.log("Initializing ComfyUI Provider...");
-    const provider = new ComfyUIProvider("24.124.32.70:33703");
+    const provider = new ComfyUIProvider("107.222.215.224:19978");
 
     console.log("Testing Generate Image...");
     const prompt = "A futuristic city with flying cars, cyberpunk style, neon lights";
@@ -29,6 +29,9 @@ async function main() {
 
     } catch (e: any) {
         console.error("Verification failed:", e.message);
+        if (e.response && e.response.data) {
+            console.error("Error details:", JSON.stringify(e.response.data, null, 2));
+        }
     }
 }
 

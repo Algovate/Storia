@@ -241,7 +241,9 @@ export const MULTI_SHOT_NARRATIVE_SUPPORTED_MODELS: string[] = [
 
 export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = {
     "wan-video-14b": [
-        "1:1"
+        "1:1",
+        "16:9",
+        "9:16"
     ],
     "wan2.6-i2v": [
         "16:9",

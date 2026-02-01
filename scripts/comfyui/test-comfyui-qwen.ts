@@ -4,7 +4,7 @@ import WebSocket from 'ws';
 import axios from 'axios';
 
 // Configuration
-const SERVER_ADDRESS = '24.124.32.70:33703';
+const SERVER_ADDRESS = '107.222.215.224:19978';
 const CLIENT_ID = 'qwen-test-' + Math.floor(Math.random() * 10000000);
 const WORKFLOW_PATH = path.join(__dirname, '../docs/image_qwen_Image_2512.json');
 const OUTPUT_DIR = path.join(__dirname, '../output');
