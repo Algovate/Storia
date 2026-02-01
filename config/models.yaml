@@ -46,6 +46,42 @@ image_models:
       - "1:1"
       - "9:16"
 
+  # NetaYume Lumina 3.5 - ComfyUI
+  netayume-lumina-3.5:
+    name: "NetaYume Lumina 3.5"
+    provider: "comfyui"
+    model_id: "netayume-lumina-3.5"
+    description: "NetaYume Lumina 3.5 Image Generation model via ComfyUI. High quality anime-style image generation."
+    supports_aspect_ratio: true
+    supports_resolution: true
+    supports_reference_images: false
+    max_reference_images: 0
+    default_aspect_ratio: "1:1"
+    default_resolution: "1024x1024"
+    features: ["aspect_ratio", "negative_prompt"]
+    supported_aspect_ratios:
+      - "16:9"
+      - "1:1"
+      - "9:16"
+
+  # Omnigen 2 - ComfyUI
+  omnigen-2:
+    name: "Omnigen 2"
+    provider: "comfyui"
+    model_id: "omnigen-2"
+    description: "Omnigen 2 Image Generation model via ComfyUI. Supports high-quality image generation."
+    supports_aspect_ratio: true
+    supports_resolution: true
+    supports_reference_images: false
+    max_reference_images: 0
+    default_aspect_ratio: "1:1"
+    default_resolution: "1024x1024"
+    features: ["aspect_ratio", "negative_prompt"]
+    supported_aspect_ratios:
+      - "16:9"
+      - "1:1"
+      - "9:16"
+
   # Doubao Seedream 4.0 - 火山引擎豆包即梦模型
   doubao-seedream-4-0:
     name: "Seedream-4.0"

@@ -1,7 +1,7 @@
 
 import { ComfyUIWorkflow } from "./workflows/base";
 import { ConfigurableComfyWorkflow } from "./workflows/configurable";
-import { qwenImageConfig, wanVideoConfig, wanVaceConfig } from "./workflow-definitions";
+import { COMFY_WORKFLOWS } from "./workflow-definitions";
 import { ImageGenerationOutput, VideoGenerationOutput } from "../types";
 
 export class WorkflowRegistry {
@@ -21,40 +21,30 @@ export class WorkflowRegistry {
     }
 
     private registerDefaultWorkflows() {
-        // --- Image Mapper ---
+        // --- Result Mappers ---
         const imageResultMapper = (result: { data: Buffer, mimeType: string }): ImageGenerationOutput => ({
             imageData: result.data.toString('base64'),
             mimeType: result.mimeType || "image/png"
         });
 
-        // --- Video Mapper ---
         const videoResultMapper = (result: { data: Buffer, mimeType: string }): VideoGenerationOutput => ({
             videoData: result.data.toString('base64'),
             mimeType: result.mimeType || "video/mp4"
         });
 
-        // --- Image Models ---
-        this.register("qwen-image-2512", () => new ConfigurableComfyWorkflow(
-            qwenImageConfig.path,
-            qwenImageConfig.mapping,
-            imageResultMapper
-        ));
+        // --- Register Workflows ---
+        COMFY_WORKFLOWS.forEach(def => {
+            const mapper = def.type === 'image' ? imageResultMapper : videoResultMapper;
+            const factory = () => new ConfigurableComfyWorkflow(
+                def.path,
+                def.mapping,
+                mapper as any // Type assertion needed as ConfigurableComfyWorkflow expects specific output type
+            );
 
-        // --- Video Models ---
-        const wanVideoFactory = () => new ConfigurableComfyWorkflow(
-            wanVideoConfig.path,
-            wanVideoConfig.mapping,
-            videoResultMapper
-        );
-
-        this.register("wan-video-14b", wanVideoFactory);
-        this.register("wan2.1-i2v", wanVideoFactory);
-
-        this.register("wan-vace-14b", () => new ConfigurableComfyWorkflow(
-            wanVaceConfig.path,
-            wanVaceConfig.mapping,
-            videoResultMapper
-        ));
+            def.modelIds.forEach(modelId => {
+                this.register(modelId, factory);
+            });
+        });
     }
 
     register(modelId: string, factory: () => ComfyUIWorkflow<any, any>) {
