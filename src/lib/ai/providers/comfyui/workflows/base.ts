@@ -1,9 +1,4 @@
-
-import { ComfyUIClient } from "../client";
-
-export interface WorkflowContext {
-    client: ComfyUIClient;
-}
+import { ExecutionResult, WorkflowContext } from "../types";
 
 export abstract class ComfyUIWorkflow<InputType, OutputType> {
     abstract workflowPath: string;
@@ -18,7 +13,7 @@ export abstract class ComfyUIWorkflow<InputType, OutputType> {
 
     /**
      * Processes the raw execution result into the expected output format.
-     * @param result Raw result from client (buffer + mimeType)
+     * @param result Raw result from client
      */
-    abstract processResult(result: { data: Buffer, mimeType: string }): Promise<OutputType>;
+    abstract processResult(result: ExecutionResult): Promise<OutputType>;
 }

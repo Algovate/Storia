@@ -1,5 +1,5 @@
-
 import axios from 'axios';
+import { ExecutionResult } from './types';
 
 // Define minimal types for ComfyUI response/history
 interface ComfyUIPromptResponse {
@@ -37,10 +37,7 @@ interface ComfyUIHistory {
     };
 }
 
-export interface ExecutionResult {
-    data: Buffer;
-    mimeType: string;
-}
+
 
 export class ComfyUIClient {
     private serverAddress: string;

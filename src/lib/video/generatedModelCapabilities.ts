@@ -8,6 +8,8 @@
 
 export const MODEL_MAX_DURATIONS: Record<string, number> = {
     "wan-video-14b": 5,
+    "wan2.1-i2v": 5,
+    "wan-vace-14b": 5,
     "wan2.6-i2v": 15,
     "wan2.6-t2v": 15,
     "seedance-1-5-pro": 12,
@@ -47,6 +49,12 @@ export const MODEL_MAX_DURATIONS: Record<string, number> = {
 
 export const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
     "wan-video-14b": [
+        5
+    ],
+    "wan2.1-i2v": [
+        5
+    ],
+    "wan-vace-14b": [
         5
     ],
     "wan2.6-i2v": [
@@ -183,6 +191,7 @@ export const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
 
 export const END_FRAME_SUPPORTED_MODELS: string[] = [
     "wan-video-14b",
+    "wan2.1-i2v",
     "seedance-1-5-pro",
     "seedance-1-0-pro",
     "apimart-hailuo",
@@ -241,6 +250,16 @@ export const MULTI_SHOT_NARRATIVE_SUPPORTED_MODELS: string[] = [
 
 export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = {
     "wan-video-14b": [
+        "1:1",
+        "16:9",
+        "9:16"
+    ],
+    "wan2.1-i2v": [
+        "1:1",
+        "16:9",
+        "9:16"
+    ],
+    "wan-vace-14b": [
         "1:1",
         "16:9",
         "9:16"

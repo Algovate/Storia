@@ -64,6 +64,20 @@ image_models:
       - "1:1"
       - "9:16"
 
+  # Qwen Image ControlNet - ComfyUI
+  qwen-image-controlnet:
+    name: "Qwen Image ControlNet"
+    provider: "comfyui"
+    model_id: "qwen-image-controlnet"
+    description: "Qwen Image Generation with ControlNet support (Canny). Requires a reference image."
+    supports_aspect_ratio: false
+    supports_resolution: false
+    supports_reference_images: true
+    max_reference_images: 1
+    features: ["negative_prompt", "control_net"]
+    default_aspect_ratio: "1:1"
+    default_resolution: "1024x1024"
+
   # Omnigen 2 - ComfyUI
   omnigen-2:
     name: "Omnigen 2"
@@ -325,6 +339,22 @@ video_models:
     provider: "comfyui"
     model_id: "wan-video-14b"
     description: "Wan 2.1 Video Generation model (14B) via ComfyUI. Supports Image-to-Video."
+    max_duration: 5
+    min_duration: 5
+    supported_durations: [5]
+    supports_start_frame: true
+    supports_end_frame: true
+    supports_audio: false
+    supports_multi_shot_narrative: false
+    supported_aspect_ratios: ["1:1", "16:9", "9:16"]
+    default_aspect_ratio: "1:1"
+
+  # Wan 2.1 I2V - ComfyUI
+  wan2.1-i2v:
+    name: "Wan 2.1 I2V"
+    provider: "comfyui"
+    model_id: "wan2.1-i2v"
+    description: "Wan 2.1 Video Generation model (Image-to-Video) via ComfyUI."
     max_duration: 5
     min_duration: 5
     supported_durations: [5]

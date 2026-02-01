@@ -1,40 +1,6 @@
+import { ComfyBaseWorkflow } from "./common";
+import { UniversalWorkflowNodeMapping, CommonGenerationInput, ResultMapper, ExecutionResult, WorkflowContext } from "../types";
 
-import { ComfyBaseWorkflow, CommonGenerationInput } from "./common";
-import { WorkflowContext } from "./base";
-
-export interface UniversalWorkflowNodeMapping {
-    // Prompt
-    promptNodeId?: string;
-    promptInputKey?: string; // Default: 'text' or 'value'
-    negativePromptNodeId?: string;
-    negativePromptInputKey?: string; // Default: 'text' or 'value'
-
-    // Seed
-    seedNodeIds?: string[];
-    seedInputKey?: string; // Default: 'seed' or 'noise_seed'
-
-    // Resolution
-    resolutionNodeId?: string;
-    widthInputKey?: string; // Default: 'width'
-    heightInputKey?: string; // Default: 'height'
-    defaultSquareSize?: number;
-
-    // Inputs (Image or Video)
-    inputImageNodeId?: string; // Maps to input.image or input.startFrame
-    inputImageInputKey?: string; // Default: 'image'
-
-    endImageNodeId?: string; // Maps to input.endFrame
-    endImageInputKey?: string; // Default: 'image'
-
-    // Static Overrides
-    staticOverrides?: {
-        [nodeId: string]: {
-            [key: string]: any
-        }
-    };
-}
-
-export type ResultMapper<O> = (result: { data: Buffer; mimeType: string }) => O;
 
 export class ConfigurableComfyWorkflow<Input extends CommonGenerationInput, Output> extends ComfyBaseWorkflow<Input, Output> {
     mapping: UniversalWorkflowNodeMapping;
@@ -59,6 +25,7 @@ export class ConfigurableComfyWorkflow<Input extends CommonGenerationInput, Outp
         this.patchSeeds(workflow);
         this.patchResolution(workflow, input);
         await this.patchInputImages(workflow, input, context);
+        this.patchControlNet(workflow, input);
         this.patchStaticOverrides(workflow);
 
         return workflow;
@@ -153,7 +120,18 @@ export class ConfigurableComfyWorkflow<Input extends CommonGenerationInput, Outp
         }
     }
 
-    async processResult(result: { data: Buffer; mimeType: string }): Promise<Output> {
+    private patchControlNet(workflow: any, input: Input) {
+        if (this.mapping.controlNetStrengthNodeId && input.controlNetStrength !== undefined) {
+            this.patchNodeInput(
+                workflow,
+                this.mapping.controlNetStrengthNodeId,
+                this.mapping.controlNetStrengthInputKey || "strength",
+                input.controlNetStrength
+            );
+        }
+    }
+
+    async processResult(result: ExecutionResult): Promise<Output> {
         return this.resultMapper(result);
     }
 }

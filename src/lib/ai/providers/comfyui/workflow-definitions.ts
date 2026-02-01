@@ -1,12 +1,4 @@
-
-import { UniversalWorkflowNodeMapping } from "./workflows/configurable";
-
-export interface WorkflowDefinition {
-    modelIds: string[]; // Supports multiple model IDs sharing the same workflow
-    type: "image" | "video";
-    path: string;
-    mapping: UniversalWorkflowNodeMapping;
-}
+import { WorkflowDefinition } from "./types";
 
 export const COMFY_WORKFLOWS: WorkflowDefinition[] = [
     {
@@ -78,6 +70,19 @@ export const COMFY_WORKFLOWS: WorkflowDefinition[] = [
             seedInputKey: "noise_seed",
             resolutionNodeId: "42:11",
             defaultSquareSize: 1024
+        }
+    },
+    {
+        modelIds: ["qwen-image-controlnet"],
+        type: "image",
+        path: 'config/workflows/comfyui/image_qwen_image_controlnet_patch.json',
+        mapping: {
+            promptNodeId: "6",
+            negativePromptNodeId: "7",
+            seedNodeIds: ["3"],
+            seedInputKey: "seed",
+            inputImageNodeId: "71",
+            controlNetStrengthNodeId: "69"
         }
     }
 ];

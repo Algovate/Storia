@@ -3,6 +3,9 @@ import { ComfyUIWorkflow } from "./workflows/base";
 import { ConfigurableComfyWorkflow } from "./workflows/configurable";
 import { COMFY_WORKFLOWS } from "./workflow-definitions";
 import { ImageGenerationOutput, VideoGenerationOutput } from "../types";
+import { imageResultMapper, videoResultMapper } from "./mappers";
+
+
 
 export class WorkflowRegistry {
     private static instance: WorkflowRegistry;
@@ -21,24 +24,12 @@ export class WorkflowRegistry {
     }
 
     private registerDefaultWorkflows() {
-        // --- Result Mappers ---
-        const imageResultMapper = (result: { data: Buffer, mimeType: string }): ImageGenerationOutput => ({
-            imageData: result.data.toString('base64'),
-            mimeType: result.mimeType || "image/png"
-        });
-
-        const videoResultMapper = (result: { data: Buffer, mimeType: string }): VideoGenerationOutput => ({
-            videoData: result.data.toString('base64'),
-            mimeType: result.mimeType || "video/mp4"
-        });
-
-        // --- Register Workflows ---
         COMFY_WORKFLOWS.forEach(def => {
             const mapper = def.type === 'image' ? imageResultMapper : videoResultMapper;
             const factory = () => new ConfigurableComfyWorkflow(
                 def.path,
                 def.mapping,
-                mapper as any // Type assertion needed as ConfigurableComfyWorkflow expects specific output type
+                mapper as any
             );
 
             def.modelIds.forEach(modelId => {

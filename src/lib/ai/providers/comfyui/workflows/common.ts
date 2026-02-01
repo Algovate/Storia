@@ -1,12 +1,7 @@
+import { ComfyUIWorkflow } from "./base";
+import { CommonGenerationInput, WorkflowContext } from "../types";
 
-import { ComfyUIWorkflow, WorkflowContext } from "./base";
 
-export interface CommonGenerationInput {
-    aspectRatio?: string;
-    size?: string;
-    resolution?: string;
-    [key: string]: any;
-}
 
 export abstract class ComfyBaseWorkflow<InputType extends CommonGenerationInput, OutputType> extends ComfyUIWorkflow<InputType, OutputType> {
 
