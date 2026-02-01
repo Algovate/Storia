@@ -224,6 +224,24 @@ export async function processEpisodeTasks(episodeId: string): Promise<TaskPollRe
                 const { handleVideoArtifactCleanupTask } = await import("@/lib/tasks/handlers/videoArtifactCleanup");
                 await processTasks(tasks, handleVideoArtifactCleanupTask);
             }
+        },
+        {
+            type: [AsyncTaskType.CHARACTER_EXPORT_EPISODE, AsyncTaskType.CHARACTER_EXPORT_SERIES],
+            staleCutoff: getStaleCutoff(10),
+            take: 1,
+            handler: async (tasks) => {
+                const { handleCharacterExportTask } = await import("@/lib/tasks/handlers/characterExport");
+                await processTasks(tasks, handleCharacterExportTask);
+            }
+        },
+        {
+            type: [AsyncTaskType.CHARACTER_IMPORT_EPISODE, AsyncTaskType.CHARACTER_IMPORT_SERIES],
+            staleCutoff: getStaleCutoff(10),
+            take: 1,
+            handler: async (tasks) => {
+                const { handleCharacterImportTask } = await import("@/lib/tasks/handlers/characterImport");
+                await processTasks(tasks, handleCharacterImportTask);
+            }
         }
     ];
 

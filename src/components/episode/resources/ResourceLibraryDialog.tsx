@@ -288,6 +288,8 @@ export function ResourceLibraryDialog({
                         isLoading={isSeriesCharactersLoading}
                         onSelect={(char) => setSelectedItem({ ...char, type: "series-character" })}
                         selectedId={selectedItem?.id}
+                        seriesId={seriesId || undefined}
+                        onRefresh={refreshSeriesCharacters}
                     />
                 );
             case "episode-characters":
@@ -303,6 +305,8 @@ export function ResourceLibraryDialog({
                             // onConfirm removed
                             onSelect={(char) => setSelectedItem({ ...char, type: "episode-character" })}
                             selectedId={selectedItem?.id}
+                            episodeId={episodeId}
+                            onRefresh={() => window.location.reload()}
                         />
                     </div>
                 );

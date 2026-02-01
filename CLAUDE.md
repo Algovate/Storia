@@ -141,11 +141,26 @@ const episode = await prisma.episode.create({
 - `try/catch` around async operations (IO, APIs, databases, ffmpeg)
 - Use central logger (`src/lib/infra/logger.ts`) for backend
 - Propagate failures via `throw` after logging for upstream handling
+- **Avoid excessive console output** - use the logging system instead of `console.log`
+- Use `logger.info()`, `logger.error()`, `logger.warn()` for structured logging
+- Reserve `console.log` only for temporary debugging (remove before commit)
 
 ### UI/Styling
 - Built on shadcn/ui primitives and Tailwind CSS
 - Always specify `type="button"` on buttons that don't submit forms
 - Keep design consistent with existing palettes (`bg-primary`, `text-muted-foreground`)
+- **All user-facing UI text must be in Chinese (中文)** - buttons, labels, messages, tooltips, etc.
+- Use English only for: code comments, variable names, function names, technical logs
+
+### Logging and Console Output
+- **Use the central logger (`src/lib/infra/logger.ts`) for all backend logging**
+- **Avoid excessive console output** - console.log/warn/error should be rare
+- Use structured logging with context objects:
+  - `logger.info('Operation completed', { context, data })`
+  - `logger.warn('Configuration missing', { field, defaultValue })`
+  - `logger.error('Operation failed', { error: error.message, context })`
+- Reserve `console.log` only for temporary debugging (must be removed before commit)
+- Never use console.log in production code or committed code
 
 ## Story-to-Video Pipeline
 

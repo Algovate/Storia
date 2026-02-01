@@ -846,6 +846,10 @@ enum AsyncTaskType {
   ASSET_SYNC_BULK // Batch sync episode assets to/from series
   IMAGE_ARTIFACT_CLEANUP // Clean up old image artifacts
   VIDEO_ARTIFACT_CLEANUP // Clean up old video artifacts
+  CHARACTER_EXPORT_EPISODE // Export episode characters to ZIP
+  CHARACTER_EXPORT_SERIES // Export series characters to ZIP
+  CHARACTER_IMPORT_EPISODE // Import characters to episode from ZIP
+  CHARACTER_IMPORT_SERIES // Import characters to series from ZIP
 }
 
 // Async task - tracks all background async jobs

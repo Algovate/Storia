@@ -16,7 +16,7 @@ const gitBranch = getGitBranch();
 const gitCommitDate = getGitCommitDate();
 
 const nextConfig: NextConfig = {
-    serverExternalPackages: ['fluent-ffmpeg', '@ffmpeg-installer/ffmpeg', 'canvas'],
+    serverExternalPackages: ['fluent-ffmpeg', '@ffmpeg-installer/ffmpeg', 'canvas', 'unzipper'],
     outputFileTracingRoot: __dirname,
     eslint: {
         ignoreDuringBuilds: true,

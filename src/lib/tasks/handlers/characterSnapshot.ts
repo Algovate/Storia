@@ -2,6 +2,7 @@ import prisma from "@/lib/infra/db";
 import { AsyncTask } from "@prisma/client";
 import { emitTaskComplete, emitTaskUpdate } from "@/lib/ws";
 import { claimAsyncTask } from "@/lib/tasks/handlers/taskClaim";
+import { logger } from "@/lib/infra/logger";
 
 interface SnapshotData {
     characterId: string;
@@ -180,12 +181,20 @@ export async function handleCharacterSnapshotBulkTask(task: AsyncTask) {
             metadata: result
         });
 
-        console.log(`[CharacterSnapshot] Completed for episode ${task.episodeId}: ${created} created, ${updated} updated, ${skipped} skipped`);
+        logger.info('[CharacterSnapshot] Completed', {
+            episodeId: task.episodeId,
+            created,
+            updated,
+            skipped,
+        });
 
         return { taskId: task.id, status: "SUCCEEDED", updated: true };
 
     } catch (error) {
-        console.error(`[CharacterSnapshot] Failed for task ${task.id}:`, error);
+        logger.error('[CharacterSnapshot] Task failed', {
+            taskId: task.id,
+            error: error instanceof Error ? error.message : String(error),
+        });
         const errorMessage = error instanceof Error ? error.message : String(error);
 
         await prisma.asyncTask.update({

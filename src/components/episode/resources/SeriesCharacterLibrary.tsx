@@ -1,15 +1,15 @@
 
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { cn } from "@/lib/infra/utils";
 import { Button } from "@/components/ui/Button";
-import { Users, Check, ArrowDownToLine, Search } from "lucide-react";
+import { Users, Check, ArrowDownToLine, Search, FileDown } from "lucide-react";
 import Image from "next/image";
 import type { SeriesCharacter } from "@/types/episode";
 import type { Character } from "@/types/episode";
 import { Input } from "@/components/ui/Input";
-import { useState } from "react";
+import { CharacterImportExport } from "@/components/character/CharacterImportExport";
 
 interface SeriesCharacterLibraryProps {
     seriesCharacters: SeriesCharacter[];
@@ -18,6 +18,8 @@ interface SeriesCharacterLibraryProps {
     isLoading?: boolean;
     onSelect?: (character: SeriesCharacter) => void;
     selectedId?: string;
+    seriesId?: string; // Add seriesId for import/export
+    onRefresh?: () => void; // Add refresh callback
 }
 
 export function SeriesCharacterLibrary({
@@ -26,10 +28,13 @@ export function SeriesCharacterLibrary({
     onUseCharacter,
     isLoading,
     onSelect,
-    selectedId
+    selectedId,
+    seriesId,
+    onRefresh
 }: SeriesCharacterLibraryProps) {
     const [searchQuery, setSearchQuery] = useState("");
     const [hoveredId, setHoveredId] = useState<string | null>(null);
+    const [showImportExport, setShowImportExport] = useState(false);
 
     // Identify used characters
     const usedCharacterNames = useMemo(() =>
@@ -63,8 +68,39 @@ export function SeriesCharacterLibrary({
 
     return (
         <div className="flex flex-col h-full space-y-4">
-            <div className="relative">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            {/* 导入/导出按钮 */}
+            {seriesId && (
+                <div className="flex justify-end px-4 pt-4">
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setShowImportExport(!showImportExport)}
+                    >
+                        <FileDown className="mr-2 h-3 w-3" />
+                        {showImportExport ? "隐藏" : "显示"}导入/导出
+                    </Button>
+                </div>
+            )}
+
+            {/* Import/Export Panel */}
+            {showImportExport && seriesId && (
+                <div className="mx-4 border rounded-lg p-4 bg-muted/30">
+                    <CharacterImportExport
+                        type="series"
+                        id={seriesId}
+                        onImportComplete={() => {
+                            setShowImportExport(false);
+                            onRefresh?.();
+                        }}
+                        onExportComplete={() => {
+                            // Keep panel open to show success
+                        }}
+                    />
+                </div>
+            )}
+
+            <div className="relative px-4">
+                <Search className="absolute left-6.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
                     placeholder="搜索系列角色..."
                     value={searchQuery}
