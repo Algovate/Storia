@@ -17,6 +17,16 @@ interface ComfyUIHistory {
                     subfolder: string;
                     type: string;
                 }>;
+                videos: Array<{
+                    filename: string;
+                    subfolder: string;
+                    type: string;
+                }>;
+                gifs: Array<{
+                    filename: string;
+                    subfolder: string;
+                    type: string;
+                }>;
             };
         };
         status: {
@@ -25,6 +35,11 @@ interface ComfyUIHistory {
             messages: any[];
         };
     };
+}
+
+export interface ExecutionResult {
+    data: Buffer;
+    mimeType: string;
 }
 
 export class ComfyUIClient {
@@ -45,10 +60,9 @@ export class ComfyUIClient {
     }
 
     /**
-     * Executes a workflow and waits for the result image.
-     * Currently assumes the workflow generates at least one image.
+     * Executes a workflow and waits for the result image/video.
      */
-    async executeWorkflow(workflow: any): Promise<Buffer> {
+    async executeWorkflow(workflow: any): Promise<ExecutionResult> {
         // Dynamic import for ws to avoid bundling issues
         const WebSocket = (await import('ws')).default;
 
@@ -56,11 +70,11 @@ export class ComfyUIClient {
             const ws = new WebSocket(this.wsUrl);
             let promptId: string | null = null;
 
-            // Timeout after 5 minutes
+            // Timeout after 10 minutes (videos take longer)
             const timeout = setTimeout(() => {
                 ws.close();
-                reject(new Error("ComfyUI Execution Timeout (5m)"));
-            }, 5 * 60 * 1000);
+                reject(new Error("ComfyUI Execution Timeout (10m)"));
+            }, 10 * 60 * 1000);
 
             ws.on('open', async () => {
                 try {
@@ -99,8 +113,8 @@ export class ComfyUIClient {
                         ws.close();
 
                         try {
-                            const imageBuffer = await this.fetchResult(promptId!);
-                            resolve(imageBuffer);
+                            const result = await this.fetchResult(promptId!);
+                            resolve(result);
                         } catch (fetchErr) {
                             reject(fetchErr);
                         }
@@ -118,9 +132,9 @@ export class ComfyUIClient {
     }
 
     /**
-     * Fetches the generated image from history for a given promptId.
+     * Fetches the generated image/video from history for a given promptId.
      */
-    async fetchResult(promptId: string): Promise<Buffer> {
+    async fetchResult(promptId: string): Promise<ExecutionResult> {
         const historyRes = await axios.get<ComfyUIHistory>(`${this.httpUrl}/history/${promptId}`);
         const history = historyRes.data[promptId];
 
@@ -128,23 +142,76 @@ export class ComfyUIClient {
             throw new Error(`No history found for prompt ${promptId}`);
         }
 
-        // Search for the first image output
+        // Search for the first image/video output
         for (const nodeId in history.outputs) {
             const output = history.outputs[nodeId];
+
+            // Check for images
             if (output.images && output.images.length > 0) {
                 const img = output.images[0];
                 const viewUrl = `${this.httpUrl}/view?filename=${img.filename}&subfolder=${img.subfolder}&type=${img.type}`;
+                const res = await axios.get(viewUrl, { responseType: 'arraybuffer' });
+                return {
+                    data: Buffer.from(res.data),
+                    mimeType: this.guessMimeType(img.filename, 'image/png')
+                };
+            }
 
-                const imgRes = await axios.get(viewUrl, { responseType: 'arraybuffer' });
-                return Buffer.from(imgRes.data);
+            // Check for videos
+            if (output.videos && output.videos.length > 0) {
+                const vid = output.videos[0];
+                const viewUrl = `${this.httpUrl}/view?filename=${vid.filename}&subfolder=${vid.subfolder}&type=${vid.type}`;
+                const res = await axios.get(viewUrl, { responseType: 'arraybuffer' });
+                return {
+                    data: Buffer.from(res.data),
+                    mimeType: this.guessMimeType(vid.filename, 'video/mp4')
+                };
+            }
+
+            // Check for GIFs
+            if (output.gifs && output.gifs.length > 0) {
+                const gif = output.gifs[0];
+                const viewUrl = `${this.httpUrl}/view?filename=${gif.filename}&subfolder=${gif.subfolder}&type=${gif.type}`;
+                const res = await axios.get(viewUrl, { responseType: 'arraybuffer' });
+                return {
+                    data: Buffer.from(res.data),
+                    mimeType: 'image/gif'
+                };
             }
         }
 
-        throw new Error("No output images found in workflow history");
+        throw new Error("No output images/videos found in workflow history");
+    }
+
+    private guessMimeType(filename: string, defaultType: string): string {
+        if (filename.endsWith('.png')) return 'image/png';
+        if (filename.endsWith('.jpg') || filename.endsWith('.jpeg')) return 'image/jpeg';
+        if (filename.endsWith('.webp')) return 'image/webp';
+        if (filename.endsWith('.mp4')) return 'video/mp4';
+        if (filename.endsWith('.webm')) return 'video/webm';
+        if (filename.endsWith('.gif')) return 'image/gif';
+        return defaultType;
+    }
+
+
+    /**
+     * Helper to process input source (URL or Base64) to buffer and upload it.
+     */
+    async uploadAsset(source: string, filename: string): Promise<any> {
+        let buffer: Buffer;
+        if (source.startsWith('http')) {
+            const res = await axios.get(source, { responseType: 'arraybuffer' });
+            buffer = Buffer.from(res.data);
+        } else {
+            // Handle data URI scheme if present
+            const base64Data = source.replace(/^data:\w+\/\w+;base64,/, "");
+            buffer = Buffer.from(base64Data, 'base64');
+        }
+        return this.uploadImage(buffer, filename);
     }
 
     /**
-     * Uploads an image to ComfyUI input directory.
+     * Uploads an image buffer to ComfyUI input directory.
      * Useful for img2img workflows.
      */
     async uploadImage(imageBuffer: Buffer, filename: string): Promise<any> {

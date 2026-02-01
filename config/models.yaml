@@ -283,6 +283,22 @@ image_edit_models:
 # 视频生成模型
 # ------------------------------------------------------------------------------
 video_models:
+  # Wan 2.1 Video 14B - ComfyUI
+  wan-video-14b:
+    name: "Wan Video 14B"
+    provider: "comfyui"
+    model_id: "wan-video-14b"
+    description: "Wan 2.1 Video Generation model (14B) via ComfyUI. Supports Image-to-Video."
+    max_duration: 5
+    min_duration: 5
+    supported_durations: [5]
+    supports_start_frame: true
+    supports_end_frame: true
+    supports_audio: false
+    supports_multi_shot_narrative: false
+    supported_aspect_ratios: ["1:1", "16:9", "9:16"]
+    default_aspect_ratio: "1:1"
+
   # Wan 2.6 I2V - 阿里云通义万相
   wan2.6-i2v:
     name: "Wan-2.6-I2V"

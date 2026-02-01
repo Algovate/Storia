@@ -91,5 +91,6 @@ export interface VideoGenerationInput {
     duration?: number; // Duration in seconds (if supported)
     resolution?: "720p" | "1080p";
     aspectRatio?: string; // "16:9", "9:16", "1:1"
+    size?: string; // Direct size specification, e.g., "1280x720"
     withAudio?: boolean; // Request audio generation if supported
 }
