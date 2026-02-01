@@ -2,7 +2,7 @@
 import { ComfyUIWorkflow } from "./workflows/base";
 import { ConfigurableComfyWorkflow } from "./workflows/configurable";
 import { qwenImageConfig, wanVideoConfig, wanVaceConfig } from "./workflow-definitions";
-import { ImageGenerationOutput, VideoGenerationOutput } from "../../types";
+import { ImageGenerationOutput, VideoGenerationOutput } from "../types";
 
 export class WorkflowRegistry {
     private static instance: WorkflowRegistry;
