@@ -120,7 +120,7 @@ export function VisualTab({
                                 <span>氛围与特效</span>
                                 {fxOn && (
                                     <Badge variant="secondary" className="h-4 px-1 text-[9px] font-normal text-emerald-600 bg-emerald-500/10 border-0">
-                                        ON
+                                        开启
                                     </Badge>
                                 )}
                             </div>

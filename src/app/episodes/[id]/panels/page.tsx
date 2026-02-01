@@ -863,6 +863,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     refreshEpisode={refetchEpisode}
                                                     toast={toast}
                                                     setSelectedPanelId={setSelectedPanelId}
+                                                    onInspectCharacter={(id) => openResourceLibrary({ characterId: id })}
+                                                    onInspectItem={(id) => openResourceLibrary({ itemId: id })}
                                                 />
                                             </div>
                                         </div>

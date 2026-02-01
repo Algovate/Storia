@@ -77,6 +77,9 @@ interface PanelDetailTabsProps {
     setSelectedPanelId?: (panelId: string | null) => void;
     // Insert panel
     onInsertPanel?: (panelId: string) => void;
+    // Navigation
+    onInspectCharacter?: (characterId: string) => void;
+    onInspectItem?: (itemId: string) => void;
 }
 
 export function PanelDetailTabs({
@@ -121,7 +124,10 @@ export function PanelDetailTabs({
     // refreshEpisode,
     // toast,
     // setSelectedPanelId,
+    // setSelectedPanelId,
     onInsertPanel,
+    onInspectCharacter,
+    onInspectItem,
 }: PanelDetailTabsProps) {
     // Hook for split dialog
     // We removed split functionality in favor of Insert
@@ -216,6 +222,8 @@ export function PanelDetailTabs({
                     onPanelChange={onPanelChange}
                     onItemsChange={updateItems}
                     storySummary={storySummary}
+                    onInspectCharacter={onInspectCharacter}
+                    onInspectItem={onInspectItem}
                 />
 
                 <div className="border-b border-border/60 bg-slate-50/80 dark:bg-muted/10">

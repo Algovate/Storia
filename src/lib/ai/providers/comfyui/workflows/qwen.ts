@@ -6,7 +6,6 @@ export class QwenImageWorkflow extends ComfyUIWorkflow<ImageGenerationInput, Ima
     workflowPath = 'config/workflows/comfyui/qwen-image-2512.json';
 
     async prepare(input: ImageGenerationInput, context: WorkflowContext): Promise<any> {
-        // Dynamic imports
         const fs = await import('fs');
         const path = await import('path');
 
@@ -18,44 +17,52 @@ export class QwenImageWorkflow extends ComfyUIWorkflow<ImageGenerationInput, Ima
         const workflowRaw = fs.readFileSync(fullPath, 'utf-8');
         const workflow = JSON.parse(workflowRaw);
 
-        // Patch Workflow
-        // Node 91: Prompt Text
+        // 1. Patch Prompt (Node 91: PrimitiveStringMultiline)
         if (workflow["91"] && workflow["91"].inputs) {
             workflow["91"].inputs.value = input.prompt;
         }
 
-        // Node 86:3: KSampler (Seed)
+        // 2. Patch Random Seed (Node 86:3: KSampler)
         if (workflow["86:3"] && workflow["86:3"].inputs) {
             workflow["86:3"].inputs.seed = Math.floor(Math.random() * 1000000000000);
         }
 
-        // Patch Model Filename (Node 86:37 UNETLoader)
+        // 3. Patch Model Filename (Node 86:37: UNETLoader)
+        // Overriding default to use the "edit" variant if specified, or ensure consistency
         if (workflow["86:37"] && workflow["86:37"].inputs) {
             workflow["86:37"].inputs.unet_name = "qwen_image_edit_2509_fp8_e4m3fn.safetensors";
         }
 
-        // Handle Resolution/Aspect Ratio
-        if (input.size || input.resolution || input.aspectRatio) {
-            let width = 1280;
-            let height = 720;
+        // 4. Handle Resolution/Aspect Ratio (Node 86:58: EmptySD3LatentImage)
+        let width = 1280;
+        let height = 720;
 
-            if (input.aspectRatio === "1:1") { width = 1024; height = 1024; }
-            else if (input.aspectRatio === "16:9") { width = 1280; height = 720; }
-            else if (input.aspectRatio === "9:16") { width = 720; height = 1280; }
-            else if (input.resolution === "1K") { width = 1024; height = 1024; }
+        if (input.aspectRatio === "1:1") {
+            width = 1024;
+            height = 1024;
+        } else if (input.aspectRatio === "16:9") {
+            width = 1280;
+            height = 720;
+        } else if (input.aspectRatio === "9:16") {
+            width = 720;
+            height = 1280;
+        } else if (input.resolution === "1K") {
+            width = 1024;
+            height = 1024;
+        }
 
-            if (input.size) {
-                const [w, h] = input.size.split('x').map(Number);
-                if (!isNaN(w) && !isNaN(h)) {
-                    width = w;
-                    height = h;
-                }
+        // Allow direct size override
+        if (input.size) {
+            const [w, h] = input.size.split('x').map(Number);
+            if (!isNaN(w) && !isNaN(h)) {
+                width = w;
+                height = h;
             }
+        }
 
-            if (workflow["86:58"] && workflow["86:58"].inputs) {
-                workflow["86:58"].inputs.width = width;
-                workflow["86:58"].inputs.height = height;
-            }
+        if (workflow["86:58"] && workflow["86:58"].inputs) {
+            workflow["86:58"].inputs.width = width;
+            workflow["86:58"].inputs.height = height;
         }
 
         return workflow;
