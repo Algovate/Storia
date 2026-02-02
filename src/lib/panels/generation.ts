@@ -600,6 +600,7 @@ export async function processSinglePanel(
     let successInfo: string | null = null;
     let needsManualReview = false;
     let latestImagePrompt: string | null = null;
+    let lastErrorMessage: string | null = null;
 
     // Generate image behavior: Safe Retry setup
     const originalStatus = panel.status;
@@ -789,6 +790,7 @@ export async function processSinglePanel(
             }
         } catch (genError) {
             const errorMessage = genError instanceof Error ? genError.message : "Unknown error";
+            lastErrorMessage = errorMessage;
             console.error(`[panels/generate] Panel ${panel.id} generation attempt ${attempts} failed:`, errorMessage);
 
             // Failed generations are not saved to artifact history
@@ -839,7 +841,7 @@ export async function processSinglePanel(
     } else if (finalStatus === "REJECTED") {
         uiErrorMessage = rejectionReason || "未通过一致性检测";
     } else {
-        uiErrorMessage = uiErrorMessage || panel.errorMessage || "生成出现未知错误";
+        uiErrorMessage = uiErrorMessage || lastErrorMessage || panel.errorMessage || "生成出现未知错误";
     }
 
     // Update panel with final result

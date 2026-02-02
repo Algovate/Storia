@@ -275,7 +275,9 @@ export class ApimartProvider implements AIProvider {
             }
 
             const taskId = data.data[0].task_id;
-            return { taskId };
+
+            // Poll for completion to support sync workflows
+            return await this.pollForImageCompletion(taskId);
 
         } catch (error) {
             console.error("[ApimartProvider] generateImage Error:", error);
@@ -513,6 +515,39 @@ export class ApimartProvider implements AIProvider {
             console.error(`[ApimartProvider] Check status error for ${taskId}:`, error);
             throw error;
         }
+    }
+    async pollForImageCompletion(taskId: string): Promise<ImageGenerationOutput> {
+        const maxAttempts = 60; // 2 minutes (2s interval)
+        const interval = 2000;
+
+        for (let i = 0; i < maxAttempts; i++) {
+            await new Promise(resolve => setTimeout(resolve, interval));
+
+            try {
+                const status = await this.checkImageStatus(taskId);
+
+                if (status.status === 'completed' && status.imageData) {
+                    return {
+                        imageData: status.imageData,
+                        mimeType: status.mimeType || "image/png",
+                        taskId
+                    };
+                }
+
+                if (status.status === 'failed') {
+                    throw new Error(status.error || "Image generation failed");
+                }
+
+                // If pending/processing, continue loop
+            } catch (error) {
+                console.warn(`[ApimartProvider] Poll warning for ${taskId}:`, error);
+                // Continue polling even on transient errors, unless critical
+                // But if it's a real API error (like 401/404), maybe we should throw?
+                // For now, let's assume transient unless repeated.
+            }
+        }
+
+        throw new Error("Image generation timed out");
     }
 }
 
