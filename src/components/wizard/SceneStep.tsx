@@ -60,7 +60,7 @@ export function SceneStep({
                     </CardHeader>
                     <CardContent>
                         <p className="text-sm text-muted-foreground mb-4">
-                            根据节拍和故事内容，AI 会将故事拆分为独立的场景，每个场景代表一个时空单位。
+                            根据节拍和故事内容，系统将自动将故事拆分为独立的场景，每个场景代表一个时空单位。
                         </p>
                         <Button onClick={onSplit} disabled={isSplitting}>
                             {isSplitting ? (
@@ -113,7 +113,7 @@ export function SceneStep({
                                                         场 {index + 1}
                                                     </span>
                                                     <Input
-                                                        value={scene.name}
+                                                        value={scene.name ?? ""}
                                                         onChange={(e) => updateScene(index, "name", e.target.value)}
                                                         className="font-medium h-7 text-sm w-40"
                                                         placeholder="场景名"
@@ -143,14 +143,14 @@ export function SceneStep({
                                                 <div className="flex items-center gap-2 text-sm">
                                                     <MapPin className="w-3.5 h-3.5 text-muted-foreground" />
                                                     <Input
-                                                        value={scene.setting}
+                                                        value={scene.setting ?? ""}
                                                         onChange={(e) => updateScene(index, "setting", e.target.value)}
                                                         className="h-7 text-xs"
                                                         placeholder="地点"
                                                     />
                                                 </div>
                                                 <Input
-                                                    value={scene.mood}
+                                                    value={scene.mood ?? ""}
                                                     onChange={(e) => updateScene(index, "mood", e.target.value)}
                                                     className="h-7 text-xs"
                                                     placeholder="氛围"

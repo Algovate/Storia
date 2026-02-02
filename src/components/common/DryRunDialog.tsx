@@ -122,7 +122,7 @@ export function DryRunDialog({
                             生成预演 (Dry Run)
                         </DialogTitle>
                         <p className="text-sm text-muted-foreground mt-1">
-                            查看并调整发送给 AI 模型的具体提示词和配置。
+                            查看并调整用于生成的具体提示词和配置。
                         </p>
                     </div>
                 </DialogHeader>
@@ -255,7 +255,7 @@ export function DryRunDialog({
                                                 </div>
                                                 {useGridReference && (
                                                     <p className="text-[10px] text-emerald-600 text-center font-medium bg-emerald-50 py-1 rounded">
-                                                        已启用：此拼图将作为起始帧发送给 AI
+                                                        已启用：此拼图将作为起始帧用于生成
                                                     </p>
                                                 )}
                                             </div>

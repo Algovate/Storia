@@ -61,7 +61,7 @@ async function upsertCharacter(
 
     const { matched: seriesCharacter, method: matchMethod } = matchToSeries(
         char.name,
-        char.seriesCharacterRef,
+        char.seriesCharacterRef ?? undefined,
         seriesCharacterMap,
         findBestMatch
     );

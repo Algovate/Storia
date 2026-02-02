@@ -55,7 +55,7 @@ export function SmartAssistant({
                     <div className="h-6 w-6 rounded-lg bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center">
                         <Sparkles className="h-3.5 w-3.5 text-white" />
                     </div>
-                    AI 创作助手
+                    创作助手
                 </h3>
                 <div className="flex items-center gap-1">
                     <Button

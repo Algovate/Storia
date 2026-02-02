@@ -6,7 +6,7 @@ import type { Character } from "@/types/episode";
 import { CharacterCard } from "./character/CharacterCard";
 import { EmptyState } from "./character/EmptyState";
 import { Button } from "@/components/ui/Button";
-import { FileDown } from "lucide-react";
+import { FileDown, Wand2 } from "lucide-react";
 import { CharacterImportExport } from "@/components/character/CharacterImportExport";
 
 interface CharacterGridProps {
@@ -19,6 +19,8 @@ interface CharacterGridProps {
     selectedId?: string;
     episodeId?: string; // Add episodeId for import/export
     onRefresh?: () => void; // Add refresh callback
+    onExtract?: () => void; // Add extract callback
+    isExtracting?: boolean; // Add extracting state
 }
 
 export function CharacterGrid({
@@ -30,7 +32,9 @@ export function CharacterGrid({
     onSelect,
     selectedId,
     episodeId,
-    onRefresh
+    onRefresh,
+    onExtract,
+    isExtracting
 }: CharacterGridProps) {
     const [showImportExport, setShowImportExport] = useState(false);
 
@@ -50,19 +54,40 @@ export function CharacterGrid({
 
     return (
         <div className="space-y-3">
-            {/* 导入/导出按钮 */}
-            {episodeId && (
-                <div className="flex justify-end">
+            {/* 工具栏 */}
+            <div className="flex justify-between items-center bg-muted/20 p-2 rounded-lg border border-border/50">
+                <div className="flex items-center gap-2">
                     <Button
                         size="sm"
-                        variant="outline"
-                        onClick={() => setShowImportExport(!showImportExport)}
+                        variant="default"
+                        onClick={onExtract}
+                        disabled={isExtracting}
+                        className="bg-purple-600 hover:bg-purple-500 text-white"
                     >
-                        <FileDown className="mr-2 h-3 w-3" />
-                        {showImportExport ? "隐藏" : "显示"}导入/导出
+                        {isExtracting ? (
+                            <div className="mr-2 h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                        ) : (
+                            <Wand2 className="mr-2 h-3.5 w-3.5" />
+                        )}
+                        {isExtracting ? "正在提取..." : "补充提取角色"}
                     </Button>
+                    <div className="text-[10px] text-muted-foreground bg-muted px-2 py-0.5 rounded border">
+                        不会删除分镜
+                    </div>
                 </div>
-            )}
+
+                {episodeId && (
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setShowImportExport(!showImportExport)}
+                        className="text-muted-foreground hover:text-foreground"
+                    >
+                        <FileDown className="mr-2 h-3.5 w-3.5" />
+                        {showImportExport ? "收起" : "导入/导出"}
+                    </Button>
+                )}
+            </div>
 
             {/* Import/Export Panel */}
             {showImportExport && episodeId && (

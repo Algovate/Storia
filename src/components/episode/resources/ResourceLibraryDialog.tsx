@@ -307,6 +307,8 @@ export function ResourceLibraryDialog({
                             selectedId={selectedItem?.id}
                             episodeId={episodeId}
                             onRefresh={() => window.location.reload()}
+                            onExtract={characters.handleExtractCharacters}
+                            isExtracting={characters.isExtracting}
                         />
                     </div>
                 );

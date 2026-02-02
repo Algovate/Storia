@@ -34,7 +34,7 @@ export async function runExtractCommand(input: string, options: ExtractOptions =
     }
 
     try {
-        let result: any = {};
+        const result: any = {};
 
         if (type === 'characters' || type === 'all') {
             const characters = await analyzeCharacters(storyText);

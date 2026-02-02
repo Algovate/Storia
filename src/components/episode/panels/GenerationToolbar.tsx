@@ -52,7 +52,7 @@ export function GenerationToolbar({
     const { audioEnabled, isLoading } = useAudioSettings();
     // Use effective audio enabled status to handle loading state
     const effectiveAudioEnabled = getEffectiveAudioEnabled(audioEnabled, isLoading);
-    
+
     if (panels.length === 0) return null;
 
     return (
@@ -135,12 +135,12 @@ export function GenerationToolbar({
                         variant="outline"
                         size="sm"
                         className="gap-1.5 h-8"
-                        title="AI智能规划镜头参数与音频"
+                        title="智能规划镜头参数与音频"
                     >
                         <span className="flex items-center">
                             {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
                         </span>
-                        AI导演
+                        智能导演
                         <ChevronDown className="h-3 w-3 text-muted-foreground/70" />
                     </Button>
                 </DropdownMenuTrigger>

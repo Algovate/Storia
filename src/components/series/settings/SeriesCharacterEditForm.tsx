@@ -301,7 +301,7 @@ export function SeriesCharacterEditForm({
                                     <div className="flex items-center justify-between">
                                         <h4 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                                             <Wand2 className="h-3 w-3" />
-                                            AI 辅助生成
+                                            智能辅助生成
                                         </h4>
                                     </div>
 

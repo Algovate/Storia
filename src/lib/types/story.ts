@@ -10,11 +10,11 @@ export interface ParsedCharacter {
     appearance: string;
     clothing: string;
     colors: string[] | string;
-    gender?: string;
-    ageRange?: string;
-    storyRole?: string;
-    personality?: string;
-    seriesCharacterRef?: string; // Reference to SeriesCharacter name for binding
+    gender?: string | null;
+    ageRange?: string | null;
+    storyRole?: string | null;
+    personality?: string | null;
+    seriesCharacterRef?: string | null; // Reference to SeriesCharacter name for binding
 }
 
 export interface ParsedItem {
@@ -22,49 +22,49 @@ export interface ParsedItem {
     description: string;
     type: string;
     appearance: string;
-    storyRole?: string;
-    seriesItemRef?: string;
+    storyRole?: string | null;
+    seriesItemRef?: string | null;
 }
 
 export interface ParsedPanel {
     action: string;
-    evidenceRefs?: EvidenceRef[];
-    shotReason?: string;
-    emotion?: string;
-    cameraType?: string;
-    cameraAngle?: string;
-    rhythmTag?: string;
-    dialogue?: string;
-    narration?: string;
-    charactersOnScreen?: string[];
-    itemsOnScreen?: string[];
-    characterConstraints?: Record<string, unknown>;
-    promptConstraints?: Record<string, unknown>;
-    estimatedDuration?: number;
+    evidenceRefs?: EvidenceRef[] | null;
+    shotReason?: string | null;
+    emotion?: string | null;
+    cameraType?: string | null;
+    cameraAngle?: string | null;
+    rhythmTag?: string | null;
+    dialogue?: string | null;
+    narration?: string | null;
+    charactersOnScreen?: string[] | null;
+    itemsOnScreen?: string[] | null;
+    characterConstraints?: Record<string, unknown> | null;
+    promptConstraints?: Record<string, unknown> | null;
+    estimatedDuration?: number | null;
     shotTimeline?: Array<{
         duration: number;
         action: string;
         cameraMovement: string;
-    }>;
+    }> | null;
     /** Start frame (首帧) description and params; output by AI at panel split */
     startFrame?: {
         description: string;
-        timeOfDay?: string;
-        focalLength?: string;
-        depthOfField?: string;
-    };
+        timeOfDay?: string | null;
+        focalLength?: string | null;
+        depthOfField?: string | null;
+    } | null;
 }
 
 export interface ParsedScene {
-    name?: string;
+    name?: string | null;
     description: string;
-    mood?: string;
-    setting?: string;
-    seriesLocationName?: string; // Optional: map to a SeriesLocation by name
-    seriesLocationRef?: string; // AI-assigned reference to SeriesLocation for binding
-    evidenceRefs?: EvidenceRef[];
-    evidenceNote?: string;
-    sceneReason?: string;
+    mood?: string | null;
+    setting?: string | null;
+    seriesLocationName?: string | null; // Optional: map to a SeriesLocation by name
+    seriesLocationRef?: string | null; // AI-assigned reference to SeriesLocation for binding
+    evidenceRefs?: EvidenceRef[] | null;
+    evidenceNote?: string | null;
+    sceneReason?: string | null;
     panels: ParsedPanel[];
 }
 

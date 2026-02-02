@@ -23,6 +23,7 @@ export function convertCharacters(characters: AnalyzedCharacter[]): ParsedCharac
         ageRange: char.ageRange,
         personality: char.personality,
         storyRole: char.storyRole,
+        seriesCharacterRef: char.seriesCharacterRef,
     }));
 }
 
@@ -36,6 +37,7 @@ export function convertScenes(scenes: AnalyzedScene[]): ParsedScene[] {
         description: scene.description || "",
         mood: scene.mood,
         setting: scene.setting,
+        seriesLocationRef: scene.seriesLocationRef,
         panels:
             scene.panels?.map((panel, pIdx) => ({
                 order: pIdx + 1,
@@ -47,6 +49,11 @@ export function convertScenes(scenes: AnalyzedScene[]): ParsedScene[] {
                 emotion: panel.emotion,
                 cameraType: panel.cameraType,
                 cameraAngle: panel.cameraAngle,
+                shotReason: panel.shotReason,
+                evidenceRefs: panel.evidenceRefs,
+                estimatedDuration: panel.estimatedDuration,
+                shotTimeline: panel.shotTimeline,
+                startFrame: panel.startFrame,
             })) || [],
     }));
 }

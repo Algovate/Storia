@@ -23,6 +23,7 @@ export function useCharacters({
     const [characters, setCharacters] = useState<Character[]>(initialCharacters);
     const [generatingRef, setGeneratingRef] = useState<string | null>(null);
     const [isBatchGenerating, setIsBatchGenerating] = useState(false);
+    const [isExtracting, setIsExtracting] = useState(false);
 
     const { waitForTask } = useAsyncTaskWaiter({ episodeId });
 
@@ -295,11 +296,39 @@ export function useCharacters({
     const confirmedCount = characters.filter(checkHasImage).length;
     const badge = characters.length > 0 ? `${confirmedCount}/${characters.length}` : undefined;
 
+    const handleExtractCharacters = useCallback(async () => {
+        setIsExtracting(true);
+        try {
+            const result = await apiPost<{ message: string; count: number; characters: Character[] }>(
+                `/api/episodes/${episodeId}/characters/extract`,
+                {}
+            );
+
+            if (!result.success) {
+                throw new Error(result.error || "提取失败");
+            }
+
+            const data = result.data || { count: 0, characters: [], message: "" };
+            if (data.count > 0) {
+                setCharacters(data.characters);
+                toast.success(data.message || `成功提取 ${data.count} 个角色`);
+                onUpdate?.();
+            } else {
+                toast.info("未发现新角色或剧本中角色信息已完整");
+            }
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "提取失败");
+        } finally {
+            setIsExtracting(false);
+        }
+    }, [episodeId, toast, onUpdate]);
+
     return {
         characters,
         setCharacters,
         generatingRef,
         isBatchGenerating,
+        isExtracting,
         allConfirmed,
         badge,
         handleGenerateReference,
@@ -311,5 +340,6 @@ export function useCharacters({
         handleRevertToConfirmed,
         handleDeleteImage,
         handleDeleteCharacter,
+        handleExtractCharacters,
     };
 }

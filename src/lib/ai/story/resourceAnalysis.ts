@@ -3,11 +3,7 @@ import { safeGenerateContent } from "../safeGenerator";
 import type { SeriesContext, AnalyzedCharacter, AnalyzedLocation, AnalyzedItem } from "./types";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 import { getTemplate, buildPrompt } from "./templateUtils";
-import {
-    CHARACTER_SCHEMA, CHARACTER_REQUIREMENTS,
-    LOCATION_SCHEMA, LOCATION_REQUIREMENTS,
-    ITEM_SCHEMA, ITEM_REQUIREMENTS
-} from "./resourceAnalysisConfig";
+import { CHARACTER_SCHEMA, CHARACTER_REQUIREMENTS, LOCATION_SCHEMA, LOCATION_REQUIREMENTS, ITEM_SCHEMA, ITEM_REQUIREMENTS } from "./promptConfigs";
 
 export interface AnalyzeResourcesOptions {
     seriesContext?: SeriesContext;

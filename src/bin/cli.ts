@@ -1,5 +1,5 @@
 import { setupSystemProxy, setupGlobalAgent } from '@/lib/cli/proxy';
-import { parseArguments } from '@/lib/cli/utils/args';
+import { parseArguments, getOptionValue, hasOption } from '@/lib/cli/utils/args';
 import { printUsage, printCommandHelp } from '@/lib/cli/utils/help';
 import { dispatchCommand } from '@/lib/cli/dispatcher';
 
@@ -39,6 +39,54 @@ async function main() {
 	}
 
 	const subcommand = positional[0];
+
+	// 2. Determine episodeId early for most commands
+	const episodeId = subcommand === "show" ||
+		subcommand === "characters" ||
+		subcommand === "scenes" ||
+		subcommand === "locations" ||
+		subcommand === "items"
+		? positional[2] : positional[1];
+
+	// Handle resource management commands (generate/confirm)
+	if (["characters", "scenes", "locations", "items"].includes(subcommand)) {
+		const resourceSubcommand = positional[1];
+		if (resourceSubcommand === "generate" || resourceSubcommand === "confirm") {
+			const { handleResourceCommand } = await import('@/lib/cli/commands/resourceHandler');
+			await handleResourceCommand(subcommand as any, resourceSubcommand, episodeId, options, optionValues);
+			return;
+		}
+	}
+
+	// Handle 'show' command
+	if (subcommand === "show") {
+		if (!episodeId) {
+			console.error(`ERROR: Missing episodeId for show command`);
+			process.exit(1);
+		}
+		const resource = positional[1] as 'characters' | 'locations' | 'items' | 'scenes';
+		const json = hasOption(options, "json");
+		const detailed = hasOption(options, "detailed");
+		const output = getOptionValue(optionValues, "output");
+
+		if (resource === 'characters') {
+			const { runCharactersCommand } = await import('@/lib/cli/commands/characters');
+			await runCharactersCommand(episodeId, { json, detailed, output });
+		} else if (resource === 'locations') {
+			const { runLocationsCommand } = await import('@/lib/cli/commands/locations');
+			await runLocationsCommand(episodeId, { json, detailed, output });
+		} else if (resource === 'items') {
+			const { runItemsCommand } = await import('@/lib/cli/commands/items');
+			await runItemsCommand(episodeId, { json, detailed, output });
+		} else if (resource === 'scenes') {
+			const { runScenesCommand } = await import('@/lib/cli/commands/scenes');
+			await runScenesCommand(episodeId, { json, detailed, output });
+		} else {
+			console.error(`ERROR: Unknown resource type "${resource}" for show command`);
+			process.exit(1);
+		}
+		return;
+	}
 
 	try {
 		await dispatchCommand(subcommand, positional, options, optionValues);

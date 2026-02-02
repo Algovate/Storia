@@ -18,7 +18,7 @@ export type MatchMethod = "explicit_ref" | "exact_name" | "fuzzy_match" | "none"
  */
 export function matchToSeries<T>(
     name: string,
-    explicitRef: string | undefined,
+    explicitRef: string | null | undefined,
     seriesMap: Map<string, T>,
     findBestMatchFn: (name: string, candidates: string[]) => string | null
 ): MatchResult<T> {

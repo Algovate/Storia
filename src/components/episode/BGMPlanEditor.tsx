@@ -154,7 +154,7 @@ export function BGMPlanEditor({
                                     size="sm"
                                     variant="outline"
                                     className="h-8 px-3 text-xs gap-1.5"
-                                    title={currentBgm.trackId ? "重新生成 BGM（将覆盖当前选择）" : "使用 AI 生成符合情绪的 BGM"}
+                                    title={currentBgm.trackId ? "重新生成 BGM（将覆盖当前选择）" : "使用智能生成符合情绪的 BGM"}
                                 >
                                     {isGeneratingBGM ? (
                                         <>

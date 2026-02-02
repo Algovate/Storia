@@ -7,7 +7,7 @@
 import archiver from 'archiver';
 import fs from 'fs';
 import path from 'path';
-// @ts-ignore - unzipper types may not be available
+// @ts-expect-error - unzipper types may not be available
 import { Extract } from 'unzipper';
 import type {
   ExportMetadata,

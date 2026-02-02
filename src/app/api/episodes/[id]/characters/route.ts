@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { transformCharacter } from "@/lib/characters/utils";
 import { handleApiError, successResponse, getRouteParams, notFoundResponse } from "@/lib/api/utils";
-import { analyzeCharacter } from "@/lib/ai/analyzeCharacter";
+import { analyzeCharacter } from "@/lib/ai/story/characterAnalysis";
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
 
 // POST /api/episodes/[id]/characters - Create a new character with AI extraction
@@ -57,7 +57,7 @@ export async function POST(
                     gender: extracted.gender || "unknown",
                     ageRange: extracted.ageRange || "unknown",
                     storyRole: extracted.storyRole || "SUPPORTING",
-                    personality: extracted.personality,
+                    personality: extracted.personality ?? null,
                 };
                 console.log(`[Character Create] Extracted character details:`, characterData);
             } catch (err) {

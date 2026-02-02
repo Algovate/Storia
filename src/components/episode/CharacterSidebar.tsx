@@ -215,7 +215,7 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
                                 disabled={isAddingCharacter}
                             />
                             <p className="text-xs text-muted-foreground mt-1">
-                                AI 将从故事中提取角色信息（外观、服装、色彩等）
+                                系统将自动从故事中提取角色信息（外观、服装、色彩等）
                             </p>
                         </div>
                         <div>

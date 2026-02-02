@@ -1,13 +1,6 @@
 import prisma from '@/lib/infra/db';
 import {
     type ShowCommandOptions,
-    printHeader,
-    printEpisodeInfo,
-    printSection,
-    printLegend,
-    printDetailedHint,
-    handleNoData,
-    outputResult
 } from '../utils/output';
 import type {
     GenerateRefsCommandOptions,
@@ -15,6 +8,7 @@ import type {
 } from '../utils/tasks';
 import { generateRefs, confirmRefs } from '../utils/refs';
 import type { TaskInfo } from '../utils/refs';
+import { runResourceShowCommand } from '../utils/resourceShow';
 
 export type ItemsCommandOptions = ShowCommandOptions;
 
@@ -22,12 +16,6 @@ export type ItemsCommandOptions = ShowCommandOptions;
  * Show items for an episode
  */
 export async function runItemsCommand(episodeId: string, options: ItemsCommandOptions = {}) {
-    const { json = false, output, detailed = false } = options;
-
-    if (!json) {
-        printHeader('SHOW ITEMS', episodeId);
-    }
-
     try {
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
@@ -63,76 +51,59 @@ export async function runItemsCommand(episodeId: string, options: ItemsCommandOp
             process.exit(1);
         }
 
-        if (episode.items.length === 0) {
-            handleNoData('items', 'Items are extracted during story parsing if mentioned in the story.');
-            await prisma.$disconnect();
-            return;
-        }
+        const editingBuffer = (episode as any).editingBuffer;
+        const extraInfo = editingBuffer ? `Target: ${episode.targetDuration}s | Buffer: ${editingBuffer}x` : `Target: ${episode.targetDuration}s`;
 
-        if (!json) {
-            const editingBuffer = (episode as { editingBuffer?: number }).editingBuffer;
-            const extra = editingBuffer ? `Target: ${episode.targetDuration}s | Buffer: ${editingBuffer}x` : `Target: ${episode.targetDuration}s`;
-            printEpisodeInfo(episode.name, episode.items.length, 'items', extra);
-        }
-
-        const itemsData = episode.items.map(item => ({
-            name: item.name,
-            description: item.description || null,
-            category: item.category || null,
-            hasImage: !!item.imageUrl,
-            isConfirmed: item.isConfirmed,
-            fromSeries: !!item.seriesItemId,
-            seriesItemName: item.seriesItem?.name || null,
-            sceneCount: item.scenes.length,
-            panelCount: item.panels.length
-        }));
-
-        const fullData = {
+        await runResourceShowCommand({
             episodeId,
             episodeName: episode.name,
-            totalItems: episode.items.length,
-            items: itemsData
-        };
+            items: episode.items,
+            itemType: 'item',
+            itemTypePlural: 'items',
+            extraInfo,
+            options,
+            noDataSuggestion: 'Items are extracted during story parsing if mentioned in the story.',
+            mapping: (item) => ({
+                name: item.name,
+                description: item.description || null,
+                category: item.category || null,
+                hasImage: !!item.imageUrl,
+                isConfirmed: item.isConfirmed,
+                fromSeries: !!item.seriesItemId,
+                seriesItemName: item.seriesItem?.name || null,
+                sceneCount: item.scenes.length,
+                panelCount: item.panels.length
+            }),
+            printItem: (item, detailed) => {
+                const hasImage = item.imageUrl ? (item.isConfirmed ? '🖼️' : '📷') : '  ';
+                const source = item.seriesItemId ? '(Series)' : '(Ep)';
+                const category = item.category ? `[${item.category}]` : '';
 
-        outputResult(fullData, {
-            json,
-            output,
-            formatter: () => {
-                printSection('ITEMS');
+                console.log(`${hasImage} \x1b[1m${item.name}\x1b[0m ${category} \x1b[2m${source}\x1b[0m | \x1b[33m${item.scenes.length} scenes, ${item.panels.length} panels\x1b[0m`);
 
-                for (const item of episode.items) {
-                    const hasImage = item.imageUrl ? (item.isConfirmed ? '🖼️' : '📷') : '  ';
-                    const source = item.seriesItemId ? '(Series)' : '(Ep)';
-                    const category = item.category ? `[${item.category}]` : '';
+                if (detailed) {
+                    if (item.description) console.log(`  Desc: ${item.description}`);
+                    console.log(`  Usage: ${item.scenes.length} scene(s), ${item.panels.length} panel(s)`);
 
-                    console.log(`${hasImage} \x1b[1m${item.name}\x1b[0m ${category} \x1b[2m${source}\x1b[0m | \x1b[33m${item.scenes.length} scenes, ${item.panels.length} panels\x1b[0m`);
-
-                    if (detailed) {
-                        if (item.description) console.log(`  Desc: ${item.description}`);
-                        console.log(`  Usage: ${item.scenes.length} scene(s), ${item.panels.length} panel(s)`);
-
-                        if (item.scenes.length > 0) {
-                            const sceneList = item.scenes
-                                .sort((a, b) => a.order - b.order)
-                                .map(s => `Scene ${s.order + 1}${s.name ? ` (${s.name})` : ''}`)
-                                .join(', ');
-                            console.log(`  Scenes: ${sceneList}`);
-                        }
-                        console.log();
-                    } else {
-                        const sceneIndices = item.scenes.sort((a, b) => a.order - b.order).map(s => `#${s.order + 1}`).join(', ');
-                        if (sceneIndices) console.log(`    Usage: ${sceneIndices}`);
-
-                        const desc = item.description?.substring(0, 60) || '';
-                        if (desc) console.log(`    \x1b[2m${desc}${desc.length >= 60 ? '...' : ''}\x1b[0m`);
+                    if (item.scenes.length > 0) {
+                        const sceneList = item.scenes
+                            .sort((a, b) => a.order - b.order)
+                            .map(s => `Scene ${s.order + 1}${s.name ? ` (${s.name})` : ''}`)
+                            .join(', ');
+                        console.log(`  Scenes: ${sceneList}`);
                     }
-                }
+                    console.log();
+                } else {
+                    const sceneIndices = item.scenes.sort((a: any, b: any) => a.order - b.order).map((s: any) => `#${s.order + 1}`).join(', ');
+                    if (sceneIndices) console.log(`    Usage: ${sceneIndices}`);
 
-                printLegend({
-                    '🖼️': 'Confirmed Img',
-                    '📷': 'Unconfirmed Img'
-                });
-                if (!detailed) printDetailedHint();
+                    const desc = item.description?.substring(0, 60) || '';
+                    if (desc) console.log(`    \x1b[2m${desc}${desc.length >= 60 ? '...' : ''}\x1b[0m`);
+                }
+            },
+            legend: {
+                '🖼️': 'Confirmed Img',
+                '📷': 'Unconfirmed Img'
             }
         });
 

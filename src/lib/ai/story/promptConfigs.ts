@@ -1,4 +1,6 @@
-import { AnalyzedCharacter, AnalyzedLocation, AnalyzedItem } from "./types";
+/**
+ * AI Prompts and Schemas for Resource Analysis
+ */
 
 export const CHARACTER_SCHEMA = `  "characters": [
     {

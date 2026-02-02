@@ -1,4 +1,17 @@
 
+import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
+
+/**
+ * Common options for AI analysis functions
+ */
+export interface BaseAnalyzeOptions {
+    seriesContext?: SeriesContext;
+    sanitizationConfig?: {
+        episode?: EpisodeSanitizationConfig | null;
+        series?: SeriesSanitizationConfig | null;
+    };
+}
+
 /**
  * Character information from series context (for multi-episode continuity)
  */
@@ -35,15 +48,15 @@ export interface AnalyzedScene {
     /** Visual description including time, place, and key events */
     description: string;
     /** Emotional atmosphere (e.g., "tense", "joyful") */
-    mood: string;
+    mood?: string | null;
     /** Physical location (e.g., "abandoned warehouse") */
-    setting: string;
+    setting?: string | null;
     /** References to original story text supporting this scene */
     evidenceRefs?: { id: string; content: string }[];
     /** Narrative purpose of this scene */
-    sceneReason?: string;
+    sceneReason?: string | null;
     /** Reference to series location if applicable */
-    seriesLocationRef?: string;
+    seriesLocationRef?: string | null;
     /** Panels within this scene (if generated) */
     panels?: AnalyzedPanel[];
 }
@@ -55,19 +68,19 @@ export interface AnalyzedPanel {
     /** Visual action description (excludes dialogue) */
     action: string;
     /** Emotional tone of the panel */
-    emotion?: string;
+    emotion?: string | null;
     /** Camera shot type (e.g., "close-up", "wide shot") */
-    cameraType?: string;
+    cameraType?: string | null;
     /** Camera angle (e.g., "low angle", "eye level") */
-    cameraAngle?: string;
+    cameraAngle?: string | null;
     /** References to original story text supporting this panel */
     evidenceRefs?: { id: string; content: string }[];
     /** Narrative purpose of this shot */
-    shotReason?: string;
+    shotReason?: string | null;
     /** Spoken dialogue in this panel */
-    dialogue?: string;
+    dialogue?: string | null;
     /** Narrative text/caption */
-    narration?: string;
+    narration?: string | null;
     /** Character names visible in this panel */
     charactersOnScreen?: string[];
     /** Item names visible in this panel */
@@ -75,12 +88,12 @@ export interface AnalyzedPanel {
     /** Image generation prompt constraints */
     promptConstraints?: {
         /** Positive prompt additions */
-        positive?: string;
+        positive?: string | null;
         /** Negative prompt additions */
-        negative?: string;
+        negative?: string | null;
     };
     /** Estimated duration in seconds (AI suggested) */
-    estimatedDuration?: number;
+    estimatedDuration?: number | null;
     /** Internal shot timeline for long-take panels (phases) */
     shotTimeline?: {
         duration: number;
@@ -90,9 +103,9 @@ export interface AnalyzedPanel {
     /** Start frame (首帧) description and params; output by AI at panel split, used for start-frame image generation */
     startFrame?: {
         description: string;
-        timeOfDay?: string;
-        focalLength?: string;
-        depthOfField?: string;
+        timeOfDay?: string | null;
+        focalLength?: string | null;
+        depthOfField?: string | null;
     };
 }
 
@@ -124,13 +137,13 @@ export interface AnalyzedCharacter {
     /** Age range (e.g., "20-30", "elderly") */
     ageRange: string;
     /** Character's profession/occupation */
-    profession?: string;
+    profession?: string | null;
     /** Character's role in the story */
-    storyRole?: string;
+    storyRole?: string | null;
     /** Personality traits */
-    personality?: string;
+    personality?: string | null;
     /** Reference to series character if applicable */
-    seriesCharacterRef?: string;
+    seriesCharacterRef?: string | null;
 }
 
 /**
@@ -144,9 +157,9 @@ export interface AnalyzedLocation {
     /** Physical setting details */
     setting: string;
     /** Atmosphere/mood of the location */
-    mood?: string;
+    mood?: string | null;
     /** Reference to series location if applicable */
-    seriesLocationRef?: string;
+    seriesLocationRef?: string | null;
 }
 
 /**
@@ -162,7 +175,7 @@ export interface AnalyzedItem {
     /** Visual appearance details */
     appearance: string;
     /** Item's role or purpose in the story */
-    storyRole?: string;
+    storyRole?: string | null;
     /** Reference to series item if applicable */
-    seriesItemRef?: string;
+    seriesItemRef?: string | null;
 }

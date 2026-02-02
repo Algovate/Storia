@@ -299,6 +299,77 @@ export class StoryService {
             })),
         };
     }
+
+    /**
+     * Supplemental character extraction from story text.
+     * This method extracts characters from the story and upserts them without affecting panels or scenes.
+     */
+    static async supplementCharacters(
+        episodeId: string,
+        onProgress?: (progress: SaveProgress) => void | Promise<void>
+    ) {
+        const episode = await prisma.episode.findUnique({
+            where: { id: episodeId },
+            include: { story: true },
+        });
+
+        if (!episode || !episode.story) {
+            throw new Error("Episode or story not found");
+        }
+
+        const seriesId = episode.seriesId;
+        const rawText = episode.story.rawText;
+
+        // 1. Analyze characters using AI
+        const { analyzeCharacters: analyzeChars } = await import("@/lib/ai/story/resourceExtraction");
+        const seriesCharacterMap = await SeriesService.getSeriesCharacterMap(seriesId);
+
+        // Prepare series context for AI analysis
+        const seriesCharacters = await prisma.seriesCharacter.findMany({
+            where: { seriesId: seriesId || "" }
+        });
+
+        const seriesContext = seriesId ? {
+            characters: seriesCharacters.map(c => ({
+                name: c.name,
+                description: c.description,
+                appearance: c.appearance || "",
+            })),
+            // Locations and items are less critical for character analysis but good for context
+            locations: [],
+            items: []
+        } : undefined;
+
+        const extractedCharacters = await analyzeChars(rawText, { seriesContext });
+
+        // 2. Fetch existing characters to avoid duplicates and handle updates
+        const existingCharacters = await prisma.character.findMany({
+            where: { episodeId },
+        });
+
+        // 3. Upsert characters in a transaction
+        const characterProgress: SaveProgress = {};
+        const savedCharacters = await prisma.$transaction(async (tx) => {
+            return await createCharacters(
+                tx,
+                episodeId,
+                extractedCharacters,
+                seriesCharacterMap,
+                existingCharacters,
+                createProgressCollector(characterProgress)
+            );
+        }, TRANSACTION_TIMEOUTS.MEDIUM);
+
+        // 4. Report progress
+        if (onProgress && Object.keys(characterProgress).length > 0) {
+            await onProgress(characterProgress);
+        }
+
+        return {
+            characters: transformCharacters(savedCharacters),
+            count: savedCharacters.length,
+        };
+    }
 }
 
 

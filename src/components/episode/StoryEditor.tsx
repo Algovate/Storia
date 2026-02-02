@@ -254,7 +254,7 @@ export function StoryEditor({
                                                 <h4 className="text-base font-semibold text-foreground">还没有场景</h4>
                                                 <p className="text-sm text-muted-foreground dark:text-muted-foreground/90 leading-relaxed mt-2">
                                                     点击工具栏的<span className="text-emerald-700 dark:text-emerald-400 font-semibold mx-0.5">「拆解场景」</span>按钮，
-                                                    AI 将自动将剧本分解为场景。
+                                                    系统将自动将剧本分解为场景。
                                                 </p>
                                             </div>
                                         </div>
