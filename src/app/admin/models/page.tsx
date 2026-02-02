@@ -8,6 +8,7 @@ import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { useModels } from "./useModels";
 import { ModelFilters } from "./components/ModelFilters";
 import { ModelList } from "./components/ModelList";
+import { MODEL_TYPES, MODEL_TYPE_LABELS } from "@/lib/constants/model-types";
 
 export default function ModelsAdminPage() {
     const { isLoading: isVerifying } = useRequireAdmin();
@@ -51,10 +52,10 @@ export default function ModelsAdminPage() {
                 <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                     <TabsList>
                         <TabsTrigger value="all">全部</TabsTrigger>
-                        <TabsTrigger value="image">图像</TabsTrigger>
-                        <TabsTrigger value="video">视频</TabsTrigger>
-                        <TabsTrigger value="tts">语音</TabsTrigger>
-                        <TabsTrigger value="text">大模型</TabsTrigger>
+                        <TabsTrigger value={MODEL_TYPES.IMAGE}>{MODEL_TYPE_LABELS[MODEL_TYPES.IMAGE]}</TabsTrigger>
+                        <TabsTrigger value={MODEL_TYPES.VIDEO}>{MODEL_TYPE_LABELS[MODEL_TYPES.VIDEO]}</TabsTrigger>
+                        <TabsTrigger value={MODEL_TYPES.TTS}>{MODEL_TYPE_LABELS[MODEL_TYPES.TTS]}</TabsTrigger>
+                        <TabsTrigger value={MODEL_TYPES.TEXT}>{MODEL_TYPE_LABELS[MODEL_TYPES.TEXT]}</TabsTrigger>
                     </TabsList>
 
                     <ModelFilters
@@ -69,17 +70,17 @@ export default function ModelsAdminPage() {
                 <TabsContent value="all" className="space-y-4">
                     <ModelList models={getFilteredModels("all")} onToggle={toggleModel} />
                 </TabsContent>
-                <TabsContent value="image" className="space-y-4">
-                    <ModelList models={getFilteredModels("image")} onToggle={toggleModel} />
+                <TabsContent value={MODEL_TYPES.IMAGE} className="space-y-4">
+                    <ModelList models={getFilteredModels(MODEL_TYPES.IMAGE)} onToggle={toggleModel} />
                 </TabsContent>
-                <TabsContent value="video" className="space-y-4">
-                    <ModelList models={getFilteredModels("video")} onToggle={toggleModel} />
+                <TabsContent value={MODEL_TYPES.VIDEO} className="space-y-4">
+                    <ModelList models={getFilteredModels(MODEL_TYPES.VIDEO)} onToggle={toggleModel} />
                 </TabsContent>
-                <TabsContent value="tts" className="space-y-4">
-                    <ModelList models={getFilteredModels("tts")} onToggle={toggleModel} />
+                <TabsContent value={MODEL_TYPES.TTS} className="space-y-4">
+                    <ModelList models={getFilteredModels(MODEL_TYPES.TTS)} onToggle={toggleModel} />
                 </TabsContent>
-                <TabsContent value="text" className="space-y-4">
-                    <ModelList models={getFilteredModels("text")} onToggle={toggleModel} />
+                <TabsContent value={MODEL_TYPES.TEXT} className="space-y-4">
+                    <ModelList models={getFilteredModels(MODEL_TYPES.TEXT)} onToggle={toggleModel} />
                 </TabsContent>
             </Tabs>
         </div>

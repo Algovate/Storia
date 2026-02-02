@@ -101,29 +101,28 @@ function buildFormStateFromEpisode(data: Episode): SettingsFormState {
  * Build API request body for updating episode settings
  * Centralizes the logic for converting SettingsFormState to API request format
  */
-function buildEpisodeUpdateBody(formState: SettingsFormState): Record<string, unknown> {
+/**
+ * Build API request body for updating episode settings
+ * Centralizes the logic for converting SettingsFormState to API request format
+ */
+function buildEpisodeUpdateBody(
+    formState: SettingsFormState,
+    seriesLocks?: Record<string, boolean> | null
+): Record<string, unknown> {
     const narratorVoiceConfig: VoiceConfig | null = formState.narratorVoiceId
         ? { voiceId: formState.narratorVoiceId, timbre: "thick", speed: "normal", emotionVariation: false }
         : null;
 
-    return {
+    const body: Record<string, unknown> = {
         aspectRatio: formState.aspectRatio,
-        videoModel: formState.videoModel,
         ttsModel: formState.ttsModel,
         representationType: formState.representationType,
         stylePreset: formState.stylePreset,
         styleDetail: formState.styleDetail,
         soraGenerationStyle: formState.soraGenerationStyle,
-        imageGenModel: formState.imageGenModel,
         globalNegativePrompt: formState.globalNegativePrompt,
         narratorVoiceConfig,
         narrationPreference: formState.narrationPreference,
-        videoGenerationConfig: {
-            enableModelAudio: formState.enableModelAudio,
-            transitionDuration: formState.transitionDuration,
-            singleClipMode: formState.singleClipMode,
-            gridIncludeBlackFrame: formState.gridIncludeBlackFrame,
-        },
         targetDuration: formState.targetDuration,
         skipConsistencyCheck: formState.skipConsistencyCheck,
         audioDirectorAutoGenerateBgm: formState.audioDirectorAutoGenerateBgm,
@@ -131,6 +130,40 @@ function buildEpisodeUpdateBody(formState: SettingsFormState): Record<string, un
         referenceStrategy: formState.referenceStrategy,
         styleReferenceImages: formState.styleReferenceImages,
     };
+
+    // Add fields only if NOT locked
+    if (!seriesLocks?.imageGenModel) {
+        body.imageGenModel = formState.imageGenModel;
+    }
+
+    if (!seriesLocks?.videoModel) {
+        body.videoModel = formState.videoModel;
+    }
+
+    // Construct videoGenerationConfig
+    const videoConfig: Record<string, unknown> = {
+        enableModelAudio: formState.enableModelAudio,
+        transitionDuration: formState.transitionDuration,
+        gridIncludeBlackFrame: formState.gridIncludeBlackFrame,
+    };
+
+    if (!seriesLocks?.lockSingleClipMode) {
+        videoConfig.singleClipMode = formState.singleClipMode;
+    }
+
+    // Also check for grid lock if it exists in the future
+    if (seriesLocks && 'lockGridIncludeBlackFrame' in seriesLocks && seriesLocks.lockGridIncludeBlackFrame) {
+        // If locked, we might want to exclude it too, but route.ts only explicitly checks lockSingleClipMode for now.
+        // We'll leave it included unless we confirm it's validated strictly.
+        // Based on check_series_locks.ts output, lockGridIncludeBlackFrame exists. 
+        // But route.ts line 138 only checks lockSingleClipMode. 
+        // Detailed check: route.ts validateProductionLocks only checks 3 things.
+        // So we only exclude singleClipMode from videoConfig.
+    }
+
+    body.videoGenerationConfig = videoConfig;
+
+    return body;
 }
 
 
@@ -293,7 +326,7 @@ export function useEpisodeSettings(episodeId: string) {
     const save = useCallback(async () => {
         setIsSaving(true);
         try {
-            const requestBody = buildEpisodeUpdateBody(formState);
+            const requestBody = buildEpisodeUpdateBody(formState, seriesLocks as Record<string, boolean> | null);
 
             const result = await apiPatch<Episode>(`/api/episodes/${episodeId}`, requestBody);
 

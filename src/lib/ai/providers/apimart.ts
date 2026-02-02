@@ -241,14 +241,13 @@ export class ApimartProvider implements AIProvider {
         }
 
         try {
-            // Safe request logging
-            const safeBody = { ...requestBody };
-            if (safeBody.image_urls && Array.isArray(safeBody.image_urls)) {
-                safeBody.image_urls = safeBody.image_urls.map(url =>
-                    url.length > 100 ? `${url.substring(0, 50)}... [truncated ${url.length} chars]` : url
-                );
-            }
-            console.log(`[ApimartProvider] Generating image:`, JSON.stringify(safeBody, null, 2));
+            // Concise logging
+            const refCount = requestBody.image_urls?.length || 0;
+            const promptPreview = requestBody.prompt.length > 50
+                ? requestBody.prompt.substring(0, 50).replace(/\n/g, ' ') + "..."
+                : requestBody.prompt.replace(/\n/g, ' ');
+
+            console.log(`[ApimartProvider] Generating image: model=${requestBody.model}, size=${requestBody.size || 'default'}, references=${refCount}, prompt="${promptPreview}"`);
 
             // Submit generation request
             const response = await fetch(this.imageConfig.api_url, {

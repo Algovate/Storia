@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
+import { ModelType } from "@/lib/constants/model-types";
 
 export interface ModelDefinition {
     id: string;
     name: string;
     provider: string;
-    type: "image" | "video" | "tts" | "text" | "image_edit";
+    type: ModelType;
     description?: string;
     badge?: string;
     enabled: boolean;

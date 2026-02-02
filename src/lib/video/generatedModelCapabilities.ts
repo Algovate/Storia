@@ -115,6 +115,11 @@ export const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
         10,
         15
     ],
+    "tencent-sora-2.0": [
+        4,
+        8,
+        12
+    ],
     "apimart-wan2.6": [
         5,
         10,
@@ -337,6 +342,10 @@ export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = {
         "16:9",
         "9:16",
         "1:1"
+    ],
+    "tencent-sora-2.0": [
+        "16:9",
+        "9:16"
     ],
     "apimart-wan2.6": [
         "16:9",

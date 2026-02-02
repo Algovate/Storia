@@ -177,26 +177,6 @@ image_models:
     description: "Apimart GPT-4o 图像生成模型，支持文生图和图生图，支持多张参考图像（最多5张），提供1:1、2:3、3:2三种尺寸比例。"
 
   # Nano Banana (Gemini 2.5 Flash) - Apimart
-  gemini-2.5-flash-image-preview:
-    name: "Gemini 2.5 Flash Image (Nano Banana)"
-    provider: "apimart-image"
-    type: "image"
-    model_id: "gemini-2.5-flash-image-preview"
-    description: "Apimart Nano Banana model, optimized for speed and efficiency. Supports 1K resolution and multiple aspect ratios."
-    capabilities:
-      text_to_image: true
-      image_to_image: true
-    parameters:
-      aspect_ratio:
-        type: "select"
-        label: "Aspect Ratio"
-        default: "1:1"
-        options: ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"]
-      max_reference_images:
-        type: "number"
-        value: 14
-
-  # Nano Banana (Gemini 2.5 Flash) - Apimart
   nano-banana:
     provider: "apimart-image"
     name: "Nano Banana (Gemini 2.5 Flash)"
@@ -226,7 +206,7 @@ image_models:
     supports_aspect_ratio: true
     supports_resolution: false
     supports_reference_images: true
-    max_reference_images: 5
+    max_reference_images: 14
     default_aspect_ratio: "1:1"
     default_resolution: "1024x1024"
     supported_aspect_ratios:
@@ -1000,7 +980,11 @@ video_models:
     supports_end_frame: false
     supports_reference_image: true
     supports_audio: false
-    default_duration: 10
+    default_duration: 12
+    supported_durations:
+      - 4
+      - 8
+      - 12
     async_generation: true
     resolutions:
       - "720p"

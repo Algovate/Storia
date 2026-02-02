@@ -5,6 +5,7 @@ import { Image as ImageIcon, Video, Mic, MessageSquare, ArrowRight } from "lucid
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useRequireAdmin } from "@/hooks/useRequireAdmin";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+import { MODEL_TYPES, MODEL_TYPE_LABELS } from "@/lib/constants/model-types";
 
 export default function PlaygroundLandingPage() {
     const { isLoading } = useRequireAdmin();
@@ -19,8 +20,8 @@ export default function PlaygroundLandingPage() {
 
     const categories = [
         {
-            id: "image",
-            title: "图像生成",
+            id: MODEL_TYPES.IMAGE,
+            title: MODEL_TYPE_LABELS[MODEL_TYPES.IMAGE] + "生成",
             description: "测试 Gemini、豆包、Flux 等文生图模型。",
             icon: ImageIcon,
             href: "/admin/playground/image",
@@ -28,8 +29,8 @@ export default function PlaygroundLandingPage() {
             bgColor: "bg-blue-500/10",
         },
         {
-            id: "video",
-            title: "视频生成",
+            id: MODEL_TYPES.VIDEO,
+            title: MODEL_TYPE_LABELS[MODEL_TYPES.VIDEO] + "生成",
             description: "测试文生视频与图生视频能力。",
             icon: Video,
             href: "/admin/playground/video",
@@ -37,8 +38,8 @@ export default function PlaygroundLandingPage() {
             bgColor: "bg-purple-500/10",
         },
         {
-            id: "tts",
-            title: "语音合成",
+            id: MODEL_TYPES.TTS,
+            title: MODEL_TYPE_LABELS[MODEL_TYPES.TTS] + "合成",
             description: "评估语音合成模型与声音克隆。",
             icon: Mic,
             href: "/admin/playground/tts",
@@ -46,8 +47,8 @@ export default function PlaygroundLandingPage() {
             bgColor: "bg-amber-500/10",
         },
         {
-            id: "text",
-            title: "文本 / 大模型",
+            id: MODEL_TYPES.TEXT,
+            title: MODEL_TYPE_LABELS[MODEL_TYPES.TEXT],
             description: "实验提示词工程与大模型响应。",
             icon: MessageSquare,
             href: "/admin/playground/text",
