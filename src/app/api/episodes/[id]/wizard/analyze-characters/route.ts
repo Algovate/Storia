@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { getEpisodeId, handleApiError, successResponse } from "@/lib/api/utils";
-import { analyzeCharacters as analyzeChars } from "@/lib/ai/story/characterAnalysis";
+import { analyzeCharacters as analyzeChars } from "@/lib/ai/story/resourceExtraction";
 import prisma from "@/lib/infra/db";
 
 export async function POST(
