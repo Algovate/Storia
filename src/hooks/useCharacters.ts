@@ -296,12 +296,12 @@ export function useCharacters({
     const confirmedCount = characters.filter(checkHasImage).length;
     const badge = characters.length > 0 ? `${confirmedCount}/${characters.length}` : undefined;
 
-    const handleExtractCharacters = useCallback(async () => {
+    const handleExtractCharacters = useCallback(async (hints?: string[]) => {
         setIsExtracting(true);
         try {
             const result = await apiPost<{ message: string; count: number; characters: Character[] }>(
                 `/api/episodes/${episodeId}/characters/extract`,
-                {}
+                { characterHints: hints }
             );
 
             if (!result.success) {

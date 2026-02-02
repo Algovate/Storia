@@ -96,9 +96,16 @@ export function findBestMatch(name: string, candidates: string[]): string | null
     let minDistance = Infinity;
 
     // Threshold: Allow 1 edit per 4 characters, roughly. 
-    // For short names (3-4 chars), allow 1 edit.
-    // For longer names, allow a bit more flexibility.
-    const maxDistance = Math.max(2, Math.floor(target.length / 3));
+    // For short names (< 3 chars), require exact match.
+    // For medium names (3-5 chars), allow 1 edit.
+    let maxDistance = 0;
+    if (target.length <= 2) {
+        maxDistance = 0;
+    } else if (target.length <= 5) {
+        maxDistance = 1;
+    } else {
+        maxDistance = Math.floor(target.length / 3);
+    }
 
     for (const candidate of candidates) {
         const normalizedCandidate = normalize(candidate);

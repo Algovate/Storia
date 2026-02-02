@@ -29,8 +29,14 @@ export async function POST(
             return successResponse({ error: "请先保存剧本正文再进行提取" }, 400);
         }
 
+        const { characterHints } = (await request.json().catch(() => ({}))) || {};
+
         // Run character extraction supplementation
-        const result = await StoryService.supplementCharacters(episodeId);
+        const result = await StoryService.supplementCharacters(
+            episodeId,
+            undefined,
+            Array.isArray(characterHints) ? characterHints : undefined
+        );
 
         return successResponse({
             message: `成功提取并同步了 ${result.count} 个角色`,

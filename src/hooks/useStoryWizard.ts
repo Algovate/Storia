@@ -13,6 +13,7 @@ export type WizardStep = 1 | 2 | 3;
 export interface WizardState {
     currentStep: WizardStep;
     storyText: string;
+    characterHints: string[];
     storySummary?: string; // Generated story summary/outline from scene splitting (not a full script)
     // Resource states
     characters: AnalyzedCharacter[];
@@ -31,6 +32,7 @@ export interface WizardState {
 const initialState: WizardState = {
     currentStep: 1,
     storyText: "",
+    characterHints: [],
     storySummary: undefined,
     characters: [],
     locations: [],
@@ -101,6 +103,10 @@ export function useStoryWizard(episodeId: string) {
         setState((prev) => ({ ...prev, storyText: text }));
     }, []);
 
+    const setCharacterHints = useCallback((hints: string[]) => {
+        setState((prev) => ({ ...prev, characterHints: hints }));
+    }, []);
+
     const setCharacters = useCallback((characters: AnalyzedCharacter[]) => {
         setState((prev) => ({ ...prev, characters }));
     }, []);
@@ -154,7 +160,11 @@ export function useStoryWizard(episodeId: string) {
         }
         setState((prev) => ({ ...prev, isAnalyzingResources: true, error: null }));
         try {
-            const result = await wizardApi.analyzeResources(episodeId, state.storyText);
+            const result = await wizardApi.analyzeResources(
+                episodeId,
+                state.storyText,
+                state.characterHints.length > 0 ? state.characterHints : undefined
+            );
             setState((prev) => ({
                 ...prev,
                 characters: result.characters,
@@ -240,6 +250,7 @@ export function useStoryWizard(episodeId: string) {
         setCharacters,
         setLocations,
         setItems,
+        setCharacterHints,
         setScenes,
         setError,
         goToStep,

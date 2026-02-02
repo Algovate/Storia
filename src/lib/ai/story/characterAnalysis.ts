@@ -32,7 +32,11 @@ export async function analyzeCharacter(
     characterName: string,
     options?: AnalyzeCharactersOptions
 ): Promise<AnalyzedCharacter> {
-    const characters = await analyzeCharacters(storyText, options);
+    const analysisOptions = {
+        ...options,
+        characterHints: options?.characterHints || [characterName]
+    };
+    const characters = await analyzeCharacters(storyText, analysisOptions);
 
     // Find the best match
     const match = characters.find(c =>

@@ -53,6 +53,8 @@ export default function StoryWizardPage({ params }: PageProps) {
                         onLocationsChange={wizard.setLocations}
                         items={wizard.items}
                         onItemsChange={wizard.setItems}
+                        characterHints={wizard.characterHints}
+                        onCharacterHintsChange={wizard.setCharacterHints}
                         isAnalyzing={wizard.isAnalyzingResources}
                         onAnalyze={wizard.analyzeResources}
                         onNext={wizard.nextStep}

@@ -21,6 +21,8 @@ interface ResourceStepProps {
     items: AnalyzedItem[];
     onItemsChange: (items: AnalyzedItem[]) => void;
     isAnalyzing: boolean;
+    characterHints: string[];
+    onCharacterHintsChange: (hints: string[]) => void;
     onAnalyze: () => void;
     onNext: () => void;
 }
@@ -35,6 +37,8 @@ export function ResourceStep({
     items,
     onItemsChange,
     isAnalyzing,
+    characterHints,
+    onCharacterHintsChange,
     onAnalyze,
     onNext,
 }: ResourceStepProps) {
@@ -114,6 +118,27 @@ export function ResourceStep({
                                 </>
                             )}
                         </Button>
+                    </div>
+
+                    <div className="mt-6 pt-6 border-t">
+                        <div className="flex items-center gap-2 mb-3">
+                            <UserCircle className="w-4 h-4 text-primary" />
+                            <h3 className="text-sm font-medium">角色提取提示 (可选)</h3>
+                        </div>
+                        <Input
+                            value={characterHints.join("，")}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                const hints = val.split(/[，,]/).map(s => s.trim()).filter(Boolean);
+                                onCharacterHintsChange(hints);
+                            }}
+                            placeholder="输入角色名，以逗号分隔（例如：张三，李四）"
+                            className="bg-muted/30 h-10"
+                            disabled={isAnalyzing}
+                        />
+                        <p className="mt-2 text-xs text-muted-foreground">
+                            提示 AI 优先或仅提取这些角色，支持部分名称匹配。
+                        </p>
                     </div>
                 </CardContent>
             </Card>

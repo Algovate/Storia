@@ -7,6 +7,7 @@ import { CHARACTER_SCHEMA, CHARACTER_REQUIREMENTS, LOCATION_SCHEMA, LOCATION_REQ
 
 export interface AnalyzeResourcesOptions {
     seriesContext?: SeriesContext;
+    characterHints?: string[];
     sanitizationConfig?: {
         episode?: EpisodeSanitizationConfig | null;
         series?: SeriesSanitizationConfig | null;
@@ -111,10 +112,18 @@ ${sections.join('\n\n')}
             }
         }
 
+        let characterHintsSection = "";
+        if (includeCharacters && options?.characterHints && options.characterHints.length > 0) {
+            characterHintsSection = `
+**【角色提取限制】**：请仅提取与以下角色提示相匹配的角色（包含名字全称或部分名称匹配）：${options.characterHints.join('、')}。请忽略其他未提及的角色。
+`;
+        }
+
         const template = await getTemplate('analyzeResources');
         return buildPrompt(template, {
             storyText: text,
             seriesContextSection: seriesContextSection,
+            characterHintsSection: characterHintsSection,
             outputSchema: outputSchema,
             analysisRequirements: analysisRequirementsText,
             outputFieldsNote: outputFieldsNote,

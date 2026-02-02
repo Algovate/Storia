@@ -306,7 +306,8 @@ export class StoryService {
      */
     static async supplementCharacters(
         episodeId: string,
-        onProgress?: (progress: SaveProgress) => void | Promise<void>
+        onProgress?: (progress: SaveProgress) => void | Promise<void>,
+        characterHints?: string[]
     ) {
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
@@ -340,7 +341,7 @@ export class StoryService {
             items: []
         } : undefined;
 
-        const extractedCharacters = await analyzeChars(rawText, { seriesContext });
+        const extractedCharacters = await analyzeChars(rawText, { seriesContext, characterHints });
 
         // 2. Fetch existing characters to avoid duplicates and handle updates
         const existingCharacters = await prisma.character.findMany({

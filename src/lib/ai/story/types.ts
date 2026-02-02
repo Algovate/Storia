@@ -6,6 +6,7 @@ import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/type
  */
 export interface BaseAnalyzeOptions {
     seriesContext?: SeriesContext;
+    characterHints?: string[];
     sanitizationConfig?: {
         episode?: EpisodeSanitizationConfig | null;
         series?: SeriesSanitizationConfig | null;

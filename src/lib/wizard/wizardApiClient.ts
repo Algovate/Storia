@@ -5,6 +5,7 @@ import type { AnalyzedCharacter, AnalyzedScene, AnalyzedLocation, AnalyzedItem }
  */
 export interface AnalyzeResourcesRequest {
     storyText: string;
+    characterHints?: string[];
 }
 
 /**
@@ -21,6 +22,7 @@ export interface AnalyzeResourcesResponse {
  */
 export interface AnalyzeCharactersRequest {
     storyText: string;
+    characterHints?: string[];
 }
 
 /**
@@ -93,13 +95,14 @@ export class WizardApiError extends Error {
  */
 export async function analyzeResources(
     episodeId: string,
-    storyText: string
+    storyText: string,
+    characterHints?: string[]
 ): Promise<AnalyzeResourcesResponse> {
     try {
         const response = await fetch(`/api/episodes/${episodeId}/wizard/analyze-resources`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ storyText } satisfies AnalyzeResourcesRequest),
+            body: JSON.stringify({ storyText, characterHints } satisfies AnalyzeResourcesRequest),
         });
 
         if (!response.ok) {
@@ -138,13 +141,14 @@ export async function analyzeResources(
  */
 export async function analyzeCharacters(
     episodeId: string,
-    storyText: string
+    storyText: string,
+    characterHints?: string[]
 ): Promise<AnalyzedCharacter[]> {
     try {
         const response = await fetch(`/api/episodes/${episodeId}/wizard/analyze-characters`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ storyText } satisfies AnalyzeCharactersRequest),
+            body: JSON.stringify({ storyText, characterHints } satisfies AnalyzeCharactersRequest),
         });
 
         if (!response.ok) {

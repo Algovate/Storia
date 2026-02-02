@@ -8,6 +8,7 @@ import { EmptyState } from "./character/EmptyState";
 import { Button } from "@/components/ui/Button";
 import { FileDown, Wand2 } from "lucide-react";
 import { CharacterImportExport } from "@/components/character/CharacterImportExport";
+import { Input } from "@/components/ui/Input";
 
 interface CharacterGridProps {
     characters: Character[];
@@ -19,7 +20,7 @@ interface CharacterGridProps {
     selectedId?: string;
     episodeId?: string; // Add episodeId for import/export
     onRefresh?: () => void; // Add refresh callback
-    onExtract?: () => void; // Add extract callback
+    onExtract?: (hints?: string[]) => void; // Add extract callback
     isExtracting?: boolean; // Add extracting state
 }
 
@@ -28,7 +29,6 @@ export function CharacterGrid({
     generatingId,
     onGenerate,
     onDryRun,
-    // onConfirm removed
     onSelect,
     selectedId,
     episodeId,
@@ -37,16 +37,10 @@ export function CharacterGrid({
     isExtracting
 }: CharacterGridProps) {
     const [showImportExport, setShowImportExport] = useState(false);
-
-    const checkHasImage = (c: Character) => {
-        const f = c.defaultForm;
-        if (!f) return false;
-        return !!(f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl || f.itemDesignImageUrl);
-    };
+    const [extractHints, setExtractHints] = useState("");
 
     const readyCount = characters.filter(checkHasImage).length;
     const allReady = characters.length > 0 && readyCount === characters.length;
-    const hasAnyImage = characters.some(checkHasImage);
 
     if (characters.length === 0) {
         return <EmptyState />;
@@ -54,13 +48,23 @@ export function CharacterGrid({
 
     return (
         <div className="space-y-3">
-            {/* 工具栏 */}
+            {/* Toolbar */}
             <div className="flex justify-between items-center bg-muted/20 p-2 rounded-lg border border-border/50">
                 <div className="flex items-center gap-2">
+                    <Input
+                        value={extractHints}
+                        onChange={(e) => setExtractHints(e.target.value)}
+                        placeholder="提取提示（如角色名，可选）"
+                        className="h-8 text-xs w-48 bg-background/50"
+                        disabled={isExtracting}
+                    />
                     <Button
                         size="sm"
                         variant="default"
-                        onClick={onExtract}
+                        onClick={() => {
+                            const hints = extractHints.split(/[，,]/).map(s => s.trim()).filter(Boolean);
+                            onExtract?.(hints.length > 0 ? hints : undefined);
+                        }}
                         disabled={isExtracting}
                         className="bg-purple-600 hover:bg-purple-500 text-white"
                     >
@@ -69,11 +73,9 @@ export function CharacterGrid({
                         ) : (
                             <Wand2 className="mr-2 h-3.5 w-3.5" />
                         )}
-                        {isExtracting ? "正在提取..." : "补充提取角色"}
+                        {isExtracting ? "正在提取..." : "补充提取"}
                     </Button>
-                    <div className="text-[10px] text-muted-foreground bg-muted px-2 py-0.5 rounded border">
-                        不会删除分镜
-                    </div>
+
                 </div>
 
                 {episodeId && (
@@ -125,7 +127,6 @@ export function CharacterGrid({
                         isSelected={selectedId === character.id}
                         onGenerate={() => onGenerate(character.id)}
                         onDryRun={() => onDryRun?.(character.id)}
-                        // onConfirm removed
                         onClick={() => onSelect?.(character)}
                     />
                 ))}
@@ -135,4 +136,10 @@ export function CharacterGrid({
 
         </div>
     );
+}
+
+function checkHasImage(c: Character) {
+    const f = c.defaultForm;
+    if (!f) return false;
+    return !!(f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl || f.itemDesignImageUrl);
 }

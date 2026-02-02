@@ -129,15 +129,7 @@ async function upsertCharacter(
         colors: data.colors,
         order: 0,
         // Lazy Clone: If we matched a Series Character and they have an image, copy it.
-        referenceImages: (seriesCharacter && (seriesCharacter.imageUrl || seriesCharacter.imageData)) ? {
-            create: {
-                imageUrl: seriesCharacter.imageUrl || "",
-                thumbnailUrl: seriesCharacter.thumbnailUrl,
-                // imageData: seriesCharacter.imageData, // Excluded from scheme? schema has imageData? yes.
-                imageType: "sheet",
-                isConfirmed: true,
-            }
-        } : undefined
+        faceSheetImageUrl: seriesCharacter?.imageUrl || null,
     };
 
     const newChar = await tx.character.create({

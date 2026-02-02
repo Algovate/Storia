@@ -9,7 +9,7 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
-        const { storyText } = await request.json();
+        const { storyText, characterHints } = await request.json();
 
         if (!storyText || typeof storyText !== "string" || storyText.length < 10) {
             return successResponse({ error: "故事内容至少需要10个字符" }, 400);
@@ -49,7 +49,10 @@ export async function POST(
             }
             : undefined;
 
-        const characters = await analyzeChars(storyText, { seriesContext });
+        const characters = await analyzeChars(storyText, {
+            seriesContext,
+            characterHints: Array.isArray(characterHints) ? characterHints : undefined
+        });
 
         return successResponse({ characters });
     } catch (error) {
