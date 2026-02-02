@@ -78,6 +78,7 @@
     "swr": "^2.3.8",
     "tailwind-merge": "^3.4.0",
     "tailwindcss-animate": "^1.0.7",
+    "tencentcloud-sdk-nodejs": "^4.1.180",
     "tsconfig-paths": "^3.15.0",
     "undici": "^7.18.2",
     "unzipper": "^0.12.3",

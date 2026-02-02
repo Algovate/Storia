@@ -57,6 +57,7 @@ function getVideoCapabilities(modelId: string): Record<string, unknown> {
         supportedAspectRatios: caps.supportedAspectRatios,
         supportsMultiShotNarrative: caps.supportsMultiShotNarrative,
         multiShotNarrativeType: caps.multiShotNarrativeType,
+        defaultDuration: caps.defaultDuration,
     };
 }
 

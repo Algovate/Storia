@@ -69,6 +69,8 @@ export interface VideoModelCapabilities extends BaseCapabilities {
     minDuration: number;
     /** Maximum video duration in seconds */
     maxDuration: number;
+    /** Default video duration in seconds */
+    defaultDuration?: number;
     /** Discrete supported durations (if model only supports specific values) */
     supportedDurations?: number[];
     /** Whether generation is asynchronous */

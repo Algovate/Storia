@@ -55,6 +55,7 @@ interface VideoModelYaml {
     max_reference_images?: number | null;
     min_duration: number;
     max_duration: number;
+    default_duration?: number;
     supported_durations: number[] | null;
     async_generation: boolean;
     resolutions: string[];
@@ -313,11 +314,11 @@ function parseVideoCapabilities(yamlConfig: VideoModelYaml): VideoModelCapabilit
     //   - max_reference_images is null (unlimited) OR undefined OR > 1
     // Note: If supports_reference_image is false, max_reference_images is ignored
     const supportsReferenceImage = yamlConfig.supports_reference_image ?? false;
-    const supportsMultipleReferenceImages = supportsReferenceImage && 
-        (yamlConfig.max_reference_images === null || 
-         yamlConfig.max_reference_images === undefined || 
-         yamlConfig.max_reference_images > 1);
-    
+    const supportsMultipleReferenceImages = supportsReferenceImage &&
+        (yamlConfig.max_reference_images === null ||
+            yamlConfig.max_reference_images === undefined ||
+            yamlConfig.max_reference_images > 1);
+
     // Only include maxReferenceImages if supports_reference_image is true
     const maxReferenceImages = supportsReferenceImage ? yamlConfig.max_reference_images : undefined;
 
@@ -332,6 +333,7 @@ function parseVideoCapabilities(yamlConfig: VideoModelYaml): VideoModelCapabilit
         maxReferenceImages,
         minDuration: yamlConfig.min_duration,
         maxDuration: yamlConfig.max_duration,
+        defaultDuration: yamlConfig.default_duration,
         supportedDurations: yamlConfig.supported_durations || undefined,
         asyncGeneration: yamlConfig.async_generation,
         resolutions: yamlConfig.resolutions,

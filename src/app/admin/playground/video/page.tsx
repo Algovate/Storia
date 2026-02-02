@@ -27,6 +27,7 @@ interface CapabilityProps {
     supportsAudio?: boolean;
     minDuration?: number;
     maxDuration?: number;
+    defaultDuration?: number;
     supportedDurations?: number[];
     supportedAspectRatios?: string[];
     resolutions?: string[];
@@ -312,7 +313,10 @@ export default function VideoPlaygroundPage() {
         if (selectedModel && selectedModel.detailedCapabilities) {
             const modelCaps = selectedModel.detailedCapabilities as CapabilityProps;
             // Set default duration
-            if (modelCaps.supportedDurations && modelCaps.supportedDurations.length > 0) {
+            // Set default duration
+            if (modelCaps.defaultDuration) {
+                setDuration(modelCaps.defaultDuration);
+            } else if (modelCaps.supportedDurations && modelCaps.supportedDurations.length > 0) {
                 setDuration(modelCaps.supportedDurations[0]);
             } else if (modelCaps.maxDuration) {
                 setDuration(Math.min(5, modelCaps.maxDuration));

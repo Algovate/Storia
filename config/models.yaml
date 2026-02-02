@@ -288,7 +288,70 @@ image_models:
       - "2K"
       - "4K"
 
+  # Tencent Hunyuan 3.0
+  tencent-hunyuan-3.0:
+    name: "Tencent Hunyuan 3.0"
+    provider: "tencent"
+    model_id: "Hunyuan-3.0"
+    description: "Tencent Hunyuan 3.0 text-to-image model. High quality image generation."
+    supports_aspect_ratio: true
+    supports_resolution: false
+    supports_reference_images: false
+    default_aspect_ratio: "16:9"
+    default_resolution: "1280x720"
+    supported_aspect_ratios:
+      - "16:9"
+      - "1:1"
+      - "9:16"
 
+  # Tencent GEM 2.5
+  tencent-gem-2.5:
+    name: "Tencent GEM 2.5"
+    provider: "tencent"
+    model_id: "GEM-2.5"
+    description: "Tencent GEM 2.5 image generation model. Efficient and fast."
+    supports_aspect_ratio: true
+    supports_resolution: false
+    supports_reference_images: false
+    default_aspect_ratio: "16:9"
+    supported_aspect_ratios:
+      - "16:9"
+      - "1:1"
+      - "4:3"
+      - "3:4"
+      - "9:16"
+
+  # Tencent GEM 3.0
+  tencent-gem-3.0:
+    name: "Tencent GEM 3.0"
+    provider: "tencent"
+    model_id: "GEM-3.0"
+    description: "Tencent GEM 3.0 image generation model. Advanced quality."
+    supports_aspect_ratio: true
+    supports_resolution: false
+    supports_reference_images: false
+    default_aspect_ratio: "16:9"
+    supported_aspect_ratios:
+      - "16:9"
+      - "1:1"
+      - "4:3"
+      - "3:4"
+      - "9:16"
+
+  # Tencent Qwen
+  tencent-qwen:
+    name: "Tencent Qwen"
+    provider: "tencent"
+    model_id: "Qwen-0925"
+    description: "Tencent Qwen image generation model."
+    supports_aspect_ratio: true
+    supports_resolution: false
+    supports_reference_images: false
+    default_aspect_ratio: "16:9"
+    supported_aspect_ratios:
+      - "16:9"
+      - "1:1"
+      - "9:16"
 # ------------------------------------------------------------------------------
 # 图像编辑模型
 # ------------------------------------------------------------------------------
@@ -798,15 +861,153 @@ video_models:
       - 10
       - 15
     async_generation: true
+
+  # Tencent GV 3.1 Fast
+  tencent-gv-3.1-fast:
+    name: "Tencent GV 3.1 Fast"
+    provider: "tencent"
+    model_id: "GV-3.1-fast"
+    description: "Tencent GV 3.1 Fast video generation model. Efficient and fast generation."
+    supports_start_frame: false
+    supports_end_frame: false
+    supports_reference_image: false
+    supports_audio: true
+    default_duration: 5
+    async_generation: true
     resolutions:
       - "720p"
-      - "1080p"
     default_resolution: "720p"
-    supports_audio: false
     supported_aspect_ratios:
       - "16:9"
       - "9:16"
       - "1:1"
+    default_aspect_ratio: "16:9"
+
+  # Tencent Hailuo 2.3 Fast
+  tencent-hailuo-2.3-fast:
+    name: "Tencent Hailuo 2.3 Fast"
+    provider: "tencent"
+    model_id: "Hailuo-2.3-fast"
+    description: "Tencent Hailuo 2.3 Fast video generation model."
+    supports_start_frame: false
+    supports_end_frame: false
+    supports_reference_image: false
+    supports_audio: false
+    default_duration: 5
+    async_generation: true
+    resolutions:
+      - "720p"
+    default_resolution: "720p"
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+      - "1:1"
+    default_aspect_ratio: "16:9"
+
+  # Tencent Kling 2.5
+  tencent-kling-2.5:
+    name: "Tencent Kling 2.5"
+    provider: "tencent"
+    model_id: "Kling-2.5"
+    description: "Tencent Kling 2.5 high quality video generation model."
+    supports_start_frame: true
+    supports_end_frame: false
+    supports_reference_image: true
+    supports_audio: false
+    default_duration: 5
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+    default_resolution: "720p"
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+      - "1:1"
+    default_aspect_ratio: "16:9"
+
+  # Tencent Jimeng 3.0 Pro
+  tencent-jimeng-3.0-pro:
+    name: "Tencent Jimeng 3.0 Pro"
+    provider: "tencent"
+    model_id: "Jimeng-3.0pro"
+    description: "Tencent Jimeng 3.0 Pro video generation model."
+    supports_start_frame: false
+    supports_end_frame: false
+    supports_reference_image: false
+    supports_audio: false
+    default_duration: 5
+    async_generation: true
+    resolutions:
+      - "720p"
+    default_resolution: "720p"
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+      - "1:1"
+    default_aspect_ratio: "16:9"
+
+  # Tencent Vidu q2-pro
+  tencent-vidu-q2-pro:
+    name: "Tencent Vidu q2-pro"
+    provider: "tencent"
+    model_id: "Vidu-q2-pro"
+    description: "Tencent Vidu q2-pro video generation model."
+    supports_start_frame: true
+    supports_end_frame: false
+    supports_reference_image: true
+    supports_audio: false
+    default_duration: 4
+    async_generation: true
+    resolutions:
+      - "1080p"
+    default_resolution: "1080p"
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+      - "1:1"
+    default_aspect_ratio: "16:9"
+
+  # Tencent Hunyuan 1.5
+  tencent-hunyuan-1.5:
+    name: "Tencent Hunyuan 1.5"
+    provider: "tencent"
+    model_id: "Hunyuan-1.5"
+    description: "Tencent Hunyuan 1.5 video generation model."
+    supports_start_frame: false
+    supports_end_frame: false
+    supports_reference_image: false
+    supports_audio: false
+    default_duration: 4
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+    default_resolution: "720p"
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+      - "1:1"
+    default_aspect_ratio: "16:9"
+
+  tencent-sora-2.0:
+    name: "Tencent Sora 2.0"
+    provider: "tencent"
+    model_id: "OS-2.0"
+    model_family: "sora2"
+    description: "Tencent Sora 2.0 high quality video generation model."
+    supports_start_frame: false
+    supports_end_frame: false
+    supports_reference_image: true
+    supports_audio: false
+    default_duration: 10
+    async_generation: true
+    resolutions:
+      - "720p"
+    default_resolution: "720p"
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
     default_aspect_ratio: "16:9"
 
   # Apimart Wan 2.6

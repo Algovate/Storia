@@ -206,6 +206,7 @@ export const END_FRAME_SUPPORTED_MODELS: string[] = [
 
 export const AUDIO_SUPPORTED_MODELS: string[] = [
     "seedance-1-5-pro",
+    "tencent-gv-3.1-fast",
     "apimart-wan2.6",
     "apimart-seedance",
     "yunwu-veo3.1-fast",
@@ -307,7 +308,32 @@ export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = {
         "9:16",
         "1:1"
     ],
-    "apimart-sora-2-vip": [
+    "tencent-gv-3.1-fast": [
+        "16:9",
+        "9:16",
+        "1:1"
+    ],
+    "tencent-hailuo-2.3-fast": [
+        "16:9",
+        "9:16",
+        "1:1"
+    ],
+    "tencent-kling-2.5": [
+        "16:9",
+        "9:16",
+        "1:1"
+    ],
+    "tencent-jimeng-3.0-pro": [
+        "16:9",
+        "9:16",
+        "1:1"
+    ],
+    "tencent-vidu-q2-pro": [
+        "16:9",
+        "9:16",
+        "1:1"
+    ],
+    "tencent-hunyuan-1.5": [
         "16:9",
         "9:16",
         "1:1"
