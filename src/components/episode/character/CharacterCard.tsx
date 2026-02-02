@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { User, Wand2, Check, Loader2, Play, Pause } from "lucide-react";
+import { User, Wand2, Check, Loader2, Play, Pause, Link } from "lucide-react";
 import { Button } from "@/components/ui";
 import type { Character } from "@/types/episode";
 import Image from "next/image";
@@ -127,6 +127,14 @@ export function CharacterCard({
             <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                     <span className="font-medium text-sm truncate">{character.name}</span>
+                    {character.seriesCharacterId && (
+                        <div
+                            className="text-muted-foreground"
+                            title={`已关联系列角色\n上次同步: ${character.lastSyncedAt ? new Date(character.lastSyncedAt).toLocaleString() : '未知'}\n同步方向: ${character.lastSyncDirection === 'to-series' ? '提升到系列' : '从系列同步'}`}
+                        >
+                            <Link className="w-3 h-3" />
+                        </div>
+                    )}
                     {character.storyRole && (
                         <span className="px-1.5 py-0.5 text-[10px] font-medium bg-primary/10 text-primary rounded">
                             {character.storyRole}

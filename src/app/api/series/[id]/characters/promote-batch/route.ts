@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, errorResponse } from "@/lib/api/utils";
-import { AsyncTaskType } from "@prisma/client";
 import { z } from "zod";
+import { promoteCharacterToSeries } from "@/lib/series/characterPromotion";
 
 const batchPromoteSchema = z.object({
     characterIds: z.array(z.string()).min(1, "At least one character ID is required"),
@@ -26,30 +26,31 @@ export async function POST(
         const body = await request.json();
         const { characterIds } = batchPromoteSchema.parse(body);
 
-        // For batch operations, always use async task
-        // Get episode ID from first character
-        const firstChar = await prisma.character.findUnique({
-            where: { id: characterIds[0] },
-            select: { episodeId: true },
-        });
+        // Perform synchronous batch promotion
+        // Note: For large batches we should move to async tasks, but for < 20 items this is fine
+        const results = [];
+        let successCount = 0;
+        let failCount = 0;
 
-        if (!firstChar) {
-            return errorResponse("First character not found", 404);
+        for (const charId of characterIds) {
+            const res = await promoteCharacterToSeries(seriesId, charId);
+            results.push({
+                characterId: charId,
+                success: res.success,
+                error: res.error,
+                seriesCharacterId: res.seriesCharacterId
+            });
+            if (res.success) successCount++;
+            else failCount++;
         }
 
-        const task = await prisma.asyncTask.create({
-            data: {
-                episodeId: firstChar.episodeId,
-                type: AsyncTaskType.ASSET_PROMOTE_BULK,
-                status: "PENDING",
-                metadata: JSON.stringify({ characterIds }),
-            }
-        });
-
         return successResponse({
-            taskId: task.id,
-            message: `批量提升任务已排队（${characterIds.length} 个角色）`
-        }, 202);
+            successCount,
+            failCount,
+            total: characterIds.length,
+            results,
+            message: `批量提升完成：成功 ${successCount} 个，失败 ${failCount} 个`
+        }, 200);
 
     } catch (error) {
         return handleApiError(error, "batch promote characters to series");

@@ -23,6 +23,7 @@ export async function POST(
             where: { id: episodeCharacterId },
             include: {
                 defaultForm: true,
+                forms: { orderBy: { order: 'asc' } },
             } as any,
         });
 
@@ -47,40 +48,95 @@ export async function POST(
             return errorResponse("Series character does not belong to this series", 400);
         }
 
-        // 3. Prepare Update Data
-        // We overwrite series character fields with episode character fields
-        // Only if they are not null/undefined/empty (optional: or strictly overwrite everything?)
-        // The plan said "OVERWRITE the fields". So we overwrite.
+        // Get default form
+        const df = episodeCharacter.defaultForm as any;
+        if (!df) {
+            return errorResponse("Episode character must have a default form", 400);
+        }
 
+        // Prepare Update Data from defaultForm
         const updateData: any = {
             name: episodeCharacter.name,
             description: episodeCharacter.description,
-            appearance: episodeCharacter.appearance,
-            clothing: episodeCharacter.clothing,
-            colors: episodeCharacter.colors,
+
+            // Copy from defaultForm (not Character)
+            appearance: df.appearance,
+            clothing: df.clothing,
+            colors: df.colors,
+
             personality: episodeCharacter.personality,
             gender: episodeCharacter.gender,
             ageRange: episodeCharacter.ageRange,
             storyRole: episodeCharacter.storyRole,
-            voiceConfig: episodeCharacter.voiceConfig ?? undefined,
         };
 
-        // 4. Handle Image
-        // If episode character has a confirmed image, we update the series character image
-        const df = episodeCharacter.defaultForm as any;
-        const imageUrl = df ? (df.faceSheetImageUrl || df.threeViewImageUrl || df.actionPoseImageUrl || df.outfitDesignImageUrl || df.itemDesignImageUrl) : null;
+        // Only update voiceConfig if not null
+        if (episodeCharacter.voiceConfig) {
+            updateData.voiceConfig = episodeCharacter.voiceConfig;
+        }
 
-        if (imageUrl) {
-            updateData.imageUrl = imageUrl;
-            // updateData.thumbnailUrl = confirmedImage.thumbnailUrl; // No longer available directly on form
-            // updateData.imageData = confirmedImage.imageData; // No longer available
+        // Handle Images
+        const images = {
+            faceSheet: df.faceSheetImageUrl,
+            threeView: df.threeViewImageUrl,
+            actionPose: df.actionPoseImageUrl,
+            outfitDesign: df.outfitDesignImageUrl,
+            itemDesign: df.itemDesignImageUrl,
+        };
+
+        const primaryImage =
+            df.faceSheetImageUrl ||
+            df.threeViewImageUrl ||
+            df.actionPoseImageUrl ||
+            df.outfitDesignImageUrl ||
+            df.itemDesignImageUrl;
+
+        const imageType =
+            df.faceSheetImageUrl ? 'faceSheet' :
+                df.threeViewImageUrl ? 'threeView' :
+                    df.actionPoseImageUrl ? 'actionPose' :
+                        df.outfitDesignImageUrl ? 'outfitDesign' :
+                            df.itemDesignImageUrl ? 'itemDesign' :
+                                null;
+
+        if (primaryImage) {
+            updateData.imageUrl = primaryImage;
+            updateData.imageType = imageType;
+            updateData.imagesJson = JSON.stringify(images);
             updateData.isConfirmed = true;
         }
 
-        // 5. Perform Update
+        // Handle Forms
+        const formsData = episodeCharacter.forms.map((f: any) => ({
+            name: f.name,
+            description: f.description,
+            appearance: f.appearance,
+            clothing: f.clothing,
+            colors: f.colors,
+            order: f.order,
+            images: {
+                faceSheet: f.faceSheetImageUrl,
+                threeView: f.threeViewImageUrl,
+                actionPose: f.actionPoseImageUrl,
+                outfitDesign: f.outfitDesignImageUrl,
+                itemDesign: f.itemDesignImageUrl,
+            }
+        }));
+        updateData.formsJson = JSON.stringify(formsData);
+
+        // Perform Update
         const updatedSeriesCharacter = await prisma.seriesCharacter.update({
             where: { id: seriesCharacter.id },
             data: updateData,
+        });
+
+        // Update episode character's sync status
+        await prisma.character.update({
+            where: { id: episodeCharacterId },
+            data: {
+                lastSyncedAt: new Date(),
+                lastSyncDirection: "to-series",
+            }
         });
 
         return successResponse({ seriesCharacter: updatedSeriesCharacter });

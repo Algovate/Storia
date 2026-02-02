@@ -592,6 +592,12 @@ model SeriesCharacter {
   thumbnailUrl String?
   imageData    Bytes?
   isConfirmed  Boolean  @default(false)
+  
+  // Image and form tracking
+  imageType    String?  // "faceSheet" | "threeView" | "actionPose" | "outfitDesign" | "itemDesign"
+  imagesJson   String?  // JSON: { faceSheet?: string, threeView?: string, actionPose?: string, outfitDesign?: string, itemDesign?: string }
+  formsJson    String?  // JSON: Array<{ name, description, appearance, clothing, colors, order, images }>
+  
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

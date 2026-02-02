@@ -7,6 +7,8 @@
 import { Prisma, Character, SeriesCharacter } from "@prisma/client";
 import { ParsedCharacter } from "@/lib/types/story";
 import { matchToSeries, findBestMatch } from "../utils/seriesMatcher";
+import { syncCharacterFormsFromSeries } from "@/lib/episode/character-sync";
+import { SerializedCharacterImages } from "@/types/character-sync";
 import type { SaveProgress } from "../storyService";
 import { logger } from "@/lib/infra/logger";
 
@@ -102,6 +104,9 @@ async function upsertCharacter(
         personality: char.personality || existing?.personality || seriesCharacter?.personality || null,
         voiceConfig: existing?.voiceConfig || seriesCharacter?.voiceConfig || null,
         seriesCharacterId: seriesCharacter?.id || existing?.seriesCharacterId || null,
+        // Track sync status if bound to series
+        lastSyncedAt: seriesCharacter ? new Date() : (existing?.lastSyncedAt || null),
+        lastSyncDirection: seriesCharacter ? "from-series" : (existing?.lastSyncDirection || null),
     };
 
     if (existing) {
@@ -120,32 +125,63 @@ async function upsertCharacter(
         return updated;
     }
 
-    // Create with default form locally defined
-    const formCreate = {
-        name: "默认形态",
-        description: "初始形态",
-        appearance: data.appearance,
-        clothing: data.clothing,
-        colors: data.colors,
-        order: 0,
-        // Lazy Clone: If we matched a Series Character and they have an image, copy it.
-        faceSheetImageUrl: seriesCharacter?.imageUrl || null,
-    };
+    // Lazy Clone: If we matched a Series Character, map its images correctly and SYNC FORMS
+    let newChar;
 
-    const newChar = await tx.character.create({
-        data: {
-            ...data,
-            forms: { create: formCreate }
-        },
-        include: { forms: true }
-    });
-
-    // Set defaultFormId
-    if (newChar.forms && newChar.forms.length > 0) {
-        await tx.character.update({
-            where: { id: newChar.id },
-            data: { defaultFormId: newChar.forms[0].id }
+    if (seriesCharacter) {
+        // Create the character WITHOUT forms first
+        newChar = await tx.character.create({
+            data: {
+                ...data,
+                // forms: { create: formCreate } // SKIP manual form creation
+            },
+            // include: { forms: true } // We will fetch later
         });
+
+        // Sync forms from series (this will create the default form and others)
+        await syncCharacterFormsFromSeries(newChar.id, seriesCharacter, undefined, tx);
+
+        // Re-fetch with forms
+        newChar = await tx.character.findUnique({
+            where: { id: newChar.id },
+            include: { forms: true }
+        }) as Character & { forms: any[] };
+
+    } else {
+        // Standard creation for non-series characters (manual definition)
+        const images: SerializedCharacterImages = {};
+
+        // Create with default form locally defined
+        const formCreate = {
+            name: "默认形态",
+            description: "初始形态",
+            appearance: data.appearance,
+            clothing: data.clothing,
+            colors: data.colors,
+            order: 0,
+            // Map images to correct fields (from partial matching or empty)
+            faceSheetImageUrl: images.faceSheet || null,
+            threeViewImageUrl: images.threeView || null,
+            actionPoseImageUrl: images.actionPose || null,
+            outfitDesignImageUrl: images.outfitDesign || null,
+            itemDesignImageUrl: images.itemDesign || null,
+        };
+
+        newChar = await tx.character.create({
+            data: {
+                ...data,
+                forms: { create: formCreate }
+            },
+            include: { forms: true }
+        });
+
+        // Set defaultFormId
+        if (newChar.forms && newChar.forms.length > 0) {
+            await tx.character.update({
+                where: { id: newChar.id },
+                data: { defaultFormId: newChar.forms[0].id }
+            });
+        }
     }
 
     // Report creation to progress callback (internal callback only, no external calls)

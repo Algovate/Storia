@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, notFoundResponse, successResponse, errorResponse } from "@/lib/api/utils";
+import { syncCharacterFormsFromSeries } from "@/lib/episode/character-sync";
 
 // POST /api/episodes/[id]/characters/[charId]/sync-from-series
 // Updates this episode character with the linked series character's data
@@ -47,55 +48,13 @@ export async function POST(
             },
         });
 
-        // Create default form if missing (needed for image sync)
-        let formId = character.defaultFormId;
-        if (!formId) {
-            // Check if any form exists to promote, or create new
-            const firstForm = await prisma.characterForm.findFirst({
-                where: { characterId: charId },
-                orderBy: { order: 'asc' }
-            });
-
-            if (firstForm) {
-                formId = firstForm.id;
-                await prisma.character.update({
-                    where: { id: charId },
-                    data: { defaultFormId: formId } as any
-                });
-            } else {
-                // Create new default form
-                const newForm = await prisma.characterForm.create({
-                    data: {
-                        characterId: charId,
-                        name: "Default",
-                        appearance: sc.appearance,
-                        clothing: sc.clothing,
-                        colors: sc.colors,
-                        order: 0
-                    }
-                });
-                formId = newForm.id;
-                await prisma.character.update({
-                    where: { id: charId },
-                    data: { defaultFormId: formId } as any
-                });
-            }
-        }
-
-        // Sync image: update or create referenceImage (prioritize "sheet")
-        // Sync image: update CharacterForm directly
-        let imageSynced = false;
-        if (sc.imageUrl && formId) {
-            const updateData: any = {
-                faceSheetImageUrl: sc.imageUrl
-            };
-
-            await prisma.characterForm.update({
-                where: { id: formId },
-                data: updateData
-            });
-            imageSynced = true;
-        }
+        // Sync forms using the shared helper
+        // This handles creating new forms, updating existing ones, and setting default form
+        await syncCharacterFormsFromSeries(
+            character.id,
+            sc,
+            character.defaultFormId || undefined
+        );
 
         // Fetch updated character
         const updated = await prisma.character.findUnique({
@@ -108,7 +67,7 @@ export async function POST(
         return successResponse({
             message: "Episode character updated from series character",
             character: updated,
-            imageSynced,
+            imageSynced: true,
         });
     } catch (error) {
         return handleApiError(error, "sync character from series");

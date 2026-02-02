@@ -11,85 +11,38 @@ const promoteCharacterSchema = z.object({
  * POST /api/series/[id]/characters/promote
  * Promote a episode character to a series character template
  */
+import { promoteCharacterToSeries } from "@/lib/series/characterPromotion";
+
+// POST /api/series/[id]/characters/promote
+// Promotes an episode character to a series character template
 export async function POST(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     const { id: seriesId } = await params;
     try {
-        const series = await prisma.series.findUnique({ where: { id: seriesId } });
-        if (!series) {
-            return notFoundResponse("Series");
-        }
-
         const body = await request.json();
-        const { characterId } = promoteCharacterSchema.parse(body);
+        const { characterId } = body;
 
-        // Fetch the episode character with default form (to get reference images)
-        const episodeCharacter = await prisma.character.findUnique({
-            where: { id: characterId },
-            include: {
-                defaultForm: true,
-                episode: { select: { seriesId: true } }
-            } as any,
-        });
-
-        if (!episodeCharacter) {
-            return notFoundResponse("Character");
+        if (!characterId) {
+            return errorResponse("Character ID is required", 400);
         }
 
-        const ec = episodeCharacter as any;
+        const result = await promoteCharacterToSeries(seriesId, characterId);
 
-        // Verify the character's episode belongs to this series
-        if (ec.episode.seriesId !== seriesId) {
-            return errorResponse("Character does not belong to an episode in this series", 400);
+        if (!result.success) {
+            return errorResponse(result.error || "Promotion failed", 400);
         }
 
-        // Check if a series character with this name already exists
-        const existing = await prisma.seriesCharacter.findFirst({
-            where: { seriesId, name: episodeCharacter.name },
+        const seriesCharacter = await prisma.seriesCharacter.findUnique({
+            where: { id: result.seriesCharacterId }
         });
-        if (existing) {
-            return errorResponse(`Series character "${episodeCharacter.name}" already exists`, 400);
-        }
-
-        // Get reference images from default form
-        const df = episodeCharacter.defaultForm as any;
-        const imageUrl = df ? (df.faceSheetImageUrl || df.threeViewImageUrl || df.actionPoseImageUrl || df.outfitDesignImageUrl || df.itemDesignImageUrl) : null;
-
-        // Create the series character from episode character
-        const seriesCharacter = await prisma.seriesCharacter.create({
-            data: {
-                seriesId,
-                name: episodeCharacter.name,
-                description: episodeCharacter.description,
-                appearance: episodeCharacter.appearance,
-                clothing: episodeCharacter.clothing,
-                colors: episodeCharacter.colors,
-                personality: episodeCharacter.personality,
-                gender: episodeCharacter.gender,
-                ageRange: episodeCharacter.ageRange,
-                storyRole: episodeCharacter.storyRole,
-                voiceConfig: episodeCharacter.voiceConfig,
-                imageUrl: imageUrl,
-                thumbnailUrl: null,
-                imageData: null,
-                isConfirmed: true,
-            },
-        });
-
-        // Link the original episode character back to the new series character
-        await prisma.character.update({
-            where: { id: characterId },
-            data: { seriesCharacterId: seriesCharacter.id },
-        });
-
-        console.log(`[Series] Promoted character "${episodeCharacter.name}" to series ${seriesId}`);
 
         return successResponse({
             seriesCharacter,
             linkedCharacterId: characterId,
         }, 201);
+
     } catch (error) {
         return handleApiError(error, "promote character to series");
     }
