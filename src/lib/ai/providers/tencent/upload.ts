@@ -1,8 +1,121 @@
 // tencentcloud-sdk-nodejs import removed to prevent client-side bundling
 // COS SDK is imported dynamically to prevent client-side bundling issues
-// import COS from "cos-nodejs-sdk-v5";
 
-// const VodClient = tencentcloud.vod.v20180717.Client;
+/**
+ * Tencent VOD API Response Types
+ */
+interface TempCertificate {
+    SecretId: string;
+    SecretKey: string;
+    Token: string;
+    StartTime?: number;
+    ExpiredTime: number;
+}
+
+interface ApplyUploadResponse {
+    StorageSignature?: string;
+    StoragePath?: string;
+    UploadAddress?: string;
+    VodSessionKey: string;
+    TempCertificate?: TempCertificate;
+    MediaStoragePath?: string;
+    StorageBucket?: string;
+    StorageRegion?: string;
+}
+
+interface PullUploadResponse {
+    FileId: string;
+}
+
+interface CommitUploadResponse {
+    FileId: string;
+}
+
+/**
+ * Upload buffer to Tencent COS using temporary credentials
+ */
+async function uploadToCOS(
+    buffer: Buffer,
+    certificate: TempCertificate,
+    bucket: string,
+    region: string,
+    path: string
+): Promise<void> {
+    console.log(`[TencentUpload] Uploading to COS. Bucket: ${bucket}, Region: ${region}`);
+
+    const COS = (await import("cos-nodejs-sdk-v5")).default;
+
+    const cos = new COS({
+        getAuthorization: function (options: any, callback: any) {
+            callback({
+                TmpSecretId: certificate.SecretId,
+                TmpSecretKey: certificate.SecretKey,
+                SecurityToken: certificate.Token,
+                StartTime: certificate.StartTime || Math.floor(Date.now() / 1000),
+                ExpiredTime: certificate.ExpiredTime,
+            });
+        }
+    });
+
+    await new Promise<void>((resolve, reject) => {
+        cos.putObject({
+            Bucket: bucket,
+            Region: region,
+            Key: path,
+            Body: buffer,
+        }, function (err: any, data: any) {
+            if (err) {
+                console.error("[TencentUpload] COS putObject error:", err);
+                reject(new Error(`COS upload failed: ${err.message}`));
+            } else {
+                console.log("[TencentUpload] COS putObject success:", data);
+                resolve();
+            }
+        });
+    });
+}
+
+/**
+ * Upload buffer to Tencent VOD storage via direct URL
+ */
+async function uploadToVODStorage(
+    buffer: Buffer,
+    uploadUrl: string,
+    signature: string
+): Promise<void> {
+    console.log(`[TencentUpload] Uploading to VOD storage: ${uploadUrl}`);
+
+    const response = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: {
+            "Authorization": signature,
+            "Content-Type": "image/jpeg"
+        },
+        body: new Uint8Array(buffer) // Convert Buffer to Uint8Array for fetch compatibility
+    });
+
+    if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`VOD storage upload failed: ${response.status} ${errText}`);
+    }
+}
+
+/**
+ * Validate ApplyUpload response and extract storage path
+ */
+function validateApplyUploadResponse(response: ApplyUploadResponse): string {
+    const targetPath = response.StoragePath || response.MediaStoragePath;
+
+    if (!targetPath) {
+        throw new Error("ApplyUpload failed to return storage path");
+    }
+
+    if (!response.UploadAddress && !response.TempCertificate) {
+        throw new Error("ApplyUpload must return UploadAddress or TempCertificate");
+    }
+
+    return targetPath;
+}
 
 /**
  * Upload an image to Tencent VOD from a URL using PullUpload API
@@ -56,88 +169,45 @@ export async function uploadBase64ImageToTencentVOD(
 
     try {
         const buffer = Buffer.from(base64Data, "base64");
-        // 1. ApplyUpload
+
+        // Step 1: Apply for upload credentials
         const applyParams = {
             SubAppId: appId ? parseInt(appId, 10) : 0,
-            MediaType: "png", // Changed to png as signature suggests
+            MediaType: "png",
             MediaName: `upload_${Date.now()}.png`,
             StorageRegion: "ap-guangzhou"
         };
-        console.log(`[TencentUpload] Calling ApplyUpload with params:`, JSON.stringify(applyParams));
-        const applyResp = await client.ApplyUpload(applyParams);
-        console.log(`[TencentUpload] ApplyUpload response:`, JSON.stringify(applyResp));
-        const { StorageSignature, StoragePath, UploadAddress, VodSessionKey, TempCertificate, MediaStoragePath, StorageBucket, StorageRegion: RespStorageRegion } = applyResp;
 
-        // Determine the key/path to use (StoragePath might be missing in some response types)
-        const targetPath = StoragePath || MediaStoragePath;
+        console.log(`[TencentUpload] Step 1: ApplyUpload`);
+        const applyResp: ApplyUploadResponse = await client.ApplyUpload(applyParams);
 
-        if (!targetPath) {
-            throw new Error("ApplyUpload failed to return storage path");
+        // Validate response and extract storage path
+        const targetPath = validateApplyUploadResponse(applyResp);
+
+        // Step 2: Upload file using appropriate method
+        console.log(`[TencentUpload] Step 2: Upload file`);
+        if (applyResp.UploadAddress && applyResp.StorageSignature) {
+            // Method A: Direct VOD storage upload
+            const uploadUrl = `https://${applyResp.UploadAddress}${targetPath}`;
+            await uploadToVODStorage(buffer, uploadUrl, applyResp.StorageSignature);
+        } else if (applyResp.TempCertificate && applyResp.StorageBucket && applyResp.StorageRegion) {
+            // Method B: COS upload with temporary credentials
+            await uploadToCOS(
+                buffer,
+                applyResp.TempCertificate,
+                applyResp.StorageBucket,
+                applyResp.StorageRegion,
+                targetPath
+            );
         }
 
-        if (UploadAddress) {
-            // 2a. Upload to Address (Standard VOD Upload)
-            const uploadUrl = `https://${UploadAddress}${targetPath}`;
-            console.log(`[TencentUpload] Uploading to: ${uploadUrl}`);
-
-            const uploadResp = await fetch(uploadUrl, {
-                method: "PUT",
-                headers: {
-                    "Authorization": StorageSignature,
-                    "Content-Type": "image/jpeg"
-                },
-                body: buffer
-            });
-
-            if (!uploadResp.ok) {
-                const errText = await uploadResp.text();
-                throw new Error(`Upload to storage failed: ${uploadResp.status} ${errText}`);
-            }
-        } else if (TempCertificate) {
-            // 2b. Upload to COS (Client Upload via Temp Credentials)
-            console.log(`[TencentUpload] UploadAddress missing, using COS with TempCertificate. Bucket: ${StorageBucket}, Region: ${RespStorageRegion}`);
-
-            // Dynamically import COS SDK
-            const COS = (await import("cos-nodejs-sdk-v5")).default;
-
-            const cos = new COS({
-                getAuthorization: function (options: any, callback: any) {
-                    callback({
-                        TmpSecretId: TempCertificate.SecretId,
-                        TmpSecretKey: TempCertificate.SecretKey,
-                        SecurityToken: TempCertificate.Token,
-                        StartTime: TempCertificate.StartTime || Math.floor(Date.now() / 1000), // StartTime is optional/implied
-                        ExpiredTime: TempCertificate.ExpiredTime,
-                    });
-                }
-            });
-
-            await new Promise<void>((resolve, reject) => {
-                cos.putObject({
-                    Bucket: StorageBucket,
-                    Region: RespStorageRegion || "ap-guangzhou", // Fallback if missing, but usually present
-                    Key: targetPath, // COS Key usually usually is the path, ensuring no double slash if needed. MediaStoragePath usually starts with /
-                    Body: buffer,
-                }, function (err: any, data: any) {
-                    if (err) {
-                        console.error("[TencentUpload] COS putObject error:", err);
-                        reject(err);
-                    } else {
-                        console.log("[TencentUpload] COS putObject success:", data);
-                        resolve();
-                    }
-                });
-            });
-        } else {
-            throw new Error("ApplyUpload failed to return UploadAddress or TempCertificate");
-        }
-
-        // 3. CommitUpload
+        // Step 3: Commit upload to get FileId
+        console.log(`[TencentUpload] Step 3: CommitUpload`);
         const commitParams = {
-            SubAppId: appId ? parseInt(appId, 10) : 0,
-            VodSessionKey: VodSessionKey
+            SubAppId: applyParams.SubAppId,
+            VodSessionKey: applyResp.VodSessionKey
         };
-        const commitResp = await client.CommitUpload(commitParams);
+        const commitResp: CommitUploadResponse = await client.CommitUpload(commitParams);
 
         if (!commitResp.FileId) {
             throw new Error("CommitUpload did not return FileId");
@@ -148,7 +218,7 @@ export async function uploadBase64ImageToTencentVOD(
 
     } catch (error: any) {
         console.error(`[TencentUpload] Failed to upload base64 image:`, error);
-        throw new Error(`Failed to upload base64 image to Tencent VOD: ${error.message}`);
+        throw new Error(`Failed to upload base64 image to Tencent VOD`);
     }
 }
 

@@ -226,12 +226,7 @@ export class TencentProvider implements AIProvider {
         try {
             const response = await this.client.DescribeTaskDetail({ TaskId: taskId });
             const taskDetail = response as TaskDetailResponse;
-
-            // DEBUG: Log the actual response structure
-            console.log(`[TencentProvider] Task ${taskId} full response:`, JSON.stringify(taskDetail, null, 2));
-
             const status = taskDetail.TaskStatus || taskDetail.Status;
-            console.log(`[TencentProvider] Detected status: ${status}, expected FINISH: ${TENCENT_CONSTANTS.TaskStatus.FINISH}`);
 
             if (status === TENCENT_CONSTANTS.TaskStatus.FINISH) {
                 // Video check
