@@ -33,3 +33,20 @@ export const MODEL_PREFIXES: Record<string, string> = {
     "Sora-": "OS",
     "OS-": "OS"
 };
+
+/**
+ * Upload-related constants
+ */
+export const UPLOAD_CONSTANTS = {
+    DEFAULT_STORAGE_REGION: "ap-guangzhou",
+    DEFAULT_MEDIA_TYPE: "jpg",
+    CACHE_TTL_MS: 24 * 60 * 60 * 1000, // 24 hours
+    MEDIA_TYPE_MAP: {
+        jpg: "jpg",
+        jpeg: "jpg",
+        png: "png",
+        gif: "gif",
+        webp: "webp",
+    } as Record<string, string>,
+};
+

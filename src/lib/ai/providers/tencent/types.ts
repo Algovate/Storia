@@ -85,3 +85,70 @@ export interface TaskDetailResponse {
     AigcImageResult?: AigcImageResult; // Deprecated/Incorrect based on test
     AigcVideoResult?: AigcVideoResult; // Deprecated/Incorrect based on test
 }
+
+/**
+ * Upload-related types
+ */
+
+/**
+ * Temporary credentials for COS upload
+ */
+export interface TempCertificate {
+    SecretId: string;
+    SecretKey: string;
+    Token: string;
+    StartTime?: number;
+    ExpiredTime: number;
+}
+
+/**
+ * Response from ApplyUpload API
+ */
+export interface ApplyUploadResponse {
+    StorageSignature?: string;
+    StoragePath?: string;
+    UploadAddress?: string;
+    VodSessionKey: string;
+    TempCertificate?: TempCertificate;
+    MediaStoragePath?: string;
+    StorageBucket?: string;
+    StorageRegion?: string;
+}
+
+/**
+ * Response from PullUpload API
+ */
+export interface PullUploadResponse {
+    FileId: string;
+}
+
+/**
+ * Response from CommitUpload API
+ */
+export interface CommitUploadResponse {
+    FileId: string;
+}
+
+/**
+ * Tencent VOD Client Interface
+ */
+export interface TencentVODClient {
+    PullUpload(params: {
+        SubAppId: number;
+        MediaUrl: string;
+        MediaType: string;
+    }): Promise<PullUploadResponse>;
+
+    ApplyUpload(params: {
+        SubAppId: number;
+        MediaType: string;
+        MediaName: string;
+        StorageRegion: string;
+    }): Promise<ApplyUploadResponse>;
+
+    CommitUpload(params: {
+        SubAppId: number;
+        VodSessionKey: string;
+    }): Promise<CommitUploadResponse>;
+}
+

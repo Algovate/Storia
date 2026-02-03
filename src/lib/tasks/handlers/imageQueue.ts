@@ -7,12 +7,13 @@ import { processCharacterRefTask } from "./image/characterRef";
 import { processItemRefTask } from "./image/itemRef";
 import { processSceneGenerationTask } from "./image/sceneRef";
 import { processLocationRefTask } from "./image/locationRef";
+import { processGridImageTask } from "./image/gridImageTask";
 
 /**
  * Handle execution of queued image generation tasks
  */
 interface ImageTaskMetadata {
-    subType?: 'END_FRAME' | 'CHARACTER_REF' | 'ITEM_REF' | 'SCENE_GENERATION' | 'LOCATION_REF';
+    subType?: 'END_FRAME' | 'CHARACTER_REF' | 'ITEM_REF' | 'SCENE_GENERATION' | 'LOCATION_REF' | 'GRID_IMAGE';
     [key: string]: unknown;
 }
 
@@ -49,6 +50,8 @@ export async function handleQueuedImageTask(task: AsyncTask) {
             result = await processItemRefTask(task, metadata);
         } else if (subType === "LOCATION_REF") {
             result = await processLocationRefTask(task, metadata);
+        } else if (subType === "GRID_IMAGE") {
+            result = await processGridImageTask(task, metadata as any);
         } else {
             // Default: Scene Generation
             result = await processSceneGenerationTask(task, metadata);

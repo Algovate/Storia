@@ -1,35 +1,15 @@
 // tencentcloud-sdk-nodejs import removed to prevent client-side bundling
 // COS SDK is imported dynamically to prevent client-side bundling issues
 
-/**
- * Tencent VOD API Response Types
- */
-interface TempCertificate {
-    SecretId: string;
-    SecretKey: string;
-    Token: string;
-    StartTime?: number;
-    ExpiredTime: number;
-}
-
-interface ApplyUploadResponse {
-    StorageSignature?: string;
-    StoragePath?: string;
-    UploadAddress?: string;
-    VodSessionKey: string;
-    TempCertificate?: TempCertificate;
-    MediaStoragePath?: string;
-    StorageBucket?: string;
-    StorageRegion?: string;
-}
-
-interface PullUploadResponse {
-    FileId: string;
-}
-
-interface CommitUploadResponse {
-    FileId: string;
-}
+import type {
+    TempCertificate,
+    ApplyUploadResponse,
+    TencentVODClient,
+} from "./types";
+import { UPLOAD_CONSTANTS } from "./constants";
+import { inferMediaType, validateApplyUploadResponse, parseSubAppId } from "./utils";
+import { imageUploadCache } from "./cache";
+import { logger } from "@/lib/infra/logger";
 
 /**
  * Upload buffer to Tencent COS using temporary credentials
@@ -41,9 +21,10 @@ async function uploadToCOS(
     region: string,
     path: string
 ): Promise<void> {
-    console.log(`[TencentUpload] Uploading to COS. Bucket: ${bucket}, Region: ${region}`);
+    logger.info('[TencentUpload] Uploading to COS', { bucket, region, path });
 
-    const COS = (await import("cos-nodejs-sdk-v5")).default;
+    const COSModule = await import("cos-nodejs-sdk-v5");
+    const COS = COSModule.default || COSModule;
 
     const cos = new COS({
         getAuthorization: function (options: any, callback: any) {
@@ -65,10 +46,10 @@ async function uploadToCOS(
             Body: buffer,
         }, function (err: any, data: any) {
             if (err) {
-                console.error("[TencentUpload] COS putObject error:", err);
+                logger.error("[TencentUpload] COS putObject failed", { error: err });
                 reject(new Error(`COS upload failed: ${err.message}`));
             } else {
-                console.log("[TencentUpload] COS putObject success:", data);
+                logger.info("[TencentUpload] COS putObject succeeded", { data });
                 resolve();
             }
         });
@@ -83,7 +64,7 @@ async function uploadToVODStorage(
     uploadUrl: string,
     signature: string
 ): Promise<void> {
-    console.log(`[TencentUpload] Uploading to VOD storage: ${uploadUrl}`);
+    logger.info(`[TencentUpload] Uploading to VOD storage`, { uploadUrl });
 
     const response = await fetch(uploadUrl, {
         method: "PUT",
@@ -101,23 +82,6 @@ async function uploadToVODStorage(
 }
 
 /**
- * Validate ApplyUpload response and extract storage path
- */
-function validateApplyUploadResponse(response: ApplyUploadResponse): string {
-    const targetPath = response.StoragePath || response.MediaStoragePath;
-
-    if (!targetPath) {
-        throw new Error("ApplyUpload failed to return storage path");
-    }
-
-    if (!response.UploadAddress && !response.TempCertificate) {
-        throw new Error("ApplyUpload must return UploadAddress or TempCertificate");
-    }
-
-    return targetPath;
-}
-
-/**
  * Upload an image to Tencent VOD from a URL using PullUpload API
  * @param imageUrl - Public URL of the image to upload
  * @param client - Configured Tencent VOD client
@@ -126,15 +90,15 @@ function validateApplyUploadResponse(response: ApplyUploadResponse): string {
  */
 export async function uploadImageToTencentVOD(
     imageUrl: string,
-    client: any,
+    client: TencentVODClient,
     appId: string
 ): Promise<string> {
-    console.log(`[TencentUpload] Starting upload for image: ${imageUrl.substring(0, 100)}`);
+    logger.info(`[TencentUpload] Starting image upload`, { imageUrl: imageUrl.substring(0, 100) });
 
     try {
         // Use PullUpload API to pull image from URL
         const params = {
-            SubAppId: appId ? parseInt(appId, 10) : 0,
+            SubAppId: parseSubAppId(appId),
             MediaUrl: imageUrl,
             MediaType: inferMediaType(imageUrl),
         };
@@ -145,11 +109,11 @@ export async function uploadImageToTencentVOD(
             throw new Error("PullUpload did not return a FileId");
         }
 
-        console.log(`[TencentUpload] Successfully uploaded image, FileId: ${response.FileId}`);
+        logger.info(`[TencentUpload] Image upload succeeded`, { fileId: response.FileId });
         return response.FileId;
     } catch (error: any) {
-        console.error(`[TencentUpload] Failed to upload image:`, error);
-        throw new Error(`Failed to upload image to Tencent VOD: ${error.message}`);
+        logger.error(`[TencentUpload] Image upload failed`, { error, imageUrl });
+        throw error;
     }
 }
 
@@ -162,30 +126,30 @@ export async function uploadImageToTencentVOD(
  */
 export async function uploadBase64ImageToTencentVOD(
     base64Data: string,
-    client: any,
+    client: TencentVODClient,
     appId: string
 ): Promise<string> {
-    console.log(`[TencentUpload] Starting base64 upload, size: ${base64Data.length}`);
+    logger.info(`[TencentUpload] Starting base64 upload`, { size: base64Data.length });
 
     try {
         const buffer = Buffer.from(base64Data, "base64");
 
         // Step 1: Apply for upload credentials
         const applyParams = {
-            SubAppId: appId ? parseInt(appId, 10) : 0,
+            SubAppId: parseSubAppId(appId),
             MediaType: "png",
             MediaName: `upload_${Date.now()}.png`,
-            StorageRegion: "ap-guangzhou"
+            StorageRegion: UPLOAD_CONSTANTS.DEFAULT_STORAGE_REGION
         };
 
-        console.log(`[TencentUpload] Step 1: ApplyUpload`);
+        logger.info(`[TencentUpload] Step 1: ApplyUpload`);
         const applyResp: ApplyUploadResponse = await client.ApplyUpload(applyParams);
 
         // Validate response and extract storage path
         const targetPath = validateApplyUploadResponse(applyResp);
 
         // Step 2: Upload file using appropriate method
-        console.log(`[TencentUpload] Step 2: Upload file`);
+        logger.info(`[TencentUpload] Step 2: Upload file`);
         if (applyResp.UploadAddress && applyResp.StorageSignature) {
             // Method A: Direct VOD storage upload
             const uploadUrl = `https://${applyResp.UploadAddress}${targetPath}`;
@@ -202,78 +166,24 @@ export async function uploadBase64ImageToTencentVOD(
         }
 
         // Step 3: Commit upload to get FileId
-        console.log(`[TencentUpload] Step 3: CommitUpload`);
+        logger.info(`[TencentUpload] Step 3: CommitUpload`);
         const commitParams = {
             SubAppId: applyParams.SubAppId,
             VodSessionKey: applyResp.VodSessionKey
         };
-        const commitResp: CommitUploadResponse = await client.CommitUpload(commitParams);
+        const commitResp = await client.CommitUpload(commitParams);
 
         if (!commitResp.FileId) {
             throw new Error("CommitUpload did not return FileId");
         }
 
-        console.log(`[TencentUpload] Successfully uploaded base64 image, FileId: ${commitResp.FileId}`);
+        logger.info(`[TencentUpload] Base64 upload succeeded`, { fileId: commitResp.FileId });
         return commitResp.FileId;
 
     } catch (error: any) {
-        console.error(`[TencentUpload] Failed to upload base64 image:`, error);
-        throw new Error(`Failed to upload base64 image to Tencent VOD`);
+        logger.error(`[TencentUpload] Base64 upload failed`, { error });
+        throw error;
     }
 }
 
-/**
- * Infer media type from URL
- */
-function inferMediaType(url: string): string {
-    const extension = url.split('.').pop()?.toLowerCase().split('?')[0];
-
-    switch (extension) {
-        case 'jpg':
-        case 'jpeg':
-            return 'jpg';
-        case 'png':
-            return 'png';
-        case 'gif':
-            return 'gif';
-        case 'webp':
-            return 'webp';
-        default:
-            return 'jpg'; // Default fallback
-    }
-}
-
-/**
- * Simple in-memory cache for uploaded images
- * Maps image URL -> FileId
- */
-class ImageUploadCache {
-    private cache = new Map<string, { fileId: string; timestamp: number }>();
-    private readonly TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
-
-    set(imageUrl: string, fileId: string): void {
-        this.cache.set(imageUrl, {
-            fileId,
-            timestamp: Date.now(),
-        });
-    }
-
-    get(imageUrl: string): string | null {
-        const entry = this.cache.get(imageUrl);
-        if (!entry) return null;
-
-        // Check if expired
-        if (Date.now() - entry.timestamp > this.TTL_MS) {
-            this.cache.delete(imageUrl);
-            return null;
-        }
-
-        return entry.fileId;
-    }
-
-    clear(): void {
-        this.cache.clear();
-    }
-}
-
-export const imageUploadCache = new ImageUploadCache();
+export { imageUploadCache };

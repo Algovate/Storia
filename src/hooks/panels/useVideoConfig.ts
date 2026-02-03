@@ -59,6 +59,7 @@ function useShotTimelineControls({
     selectedPanel,
     setPanels,
     toastRef,
+    setTaskLastUpdate,
 }: {
     episodeId: string;
     episode: Episode | null;
@@ -70,6 +71,7 @@ function useShotTimelineControls({
         info: (msg: string) => void;
         warning: (msg: string) => void;
     }>;
+    setTaskLastUpdate: React.Dispatch<React.SetStateAction<number>>;
 }) {
     const [isGeneratingShotTimelinePlan, setIsGeneratingShotTimelinePlan] = useState(false);
     const [isGeneratingShotTimelineGrid, setIsGeneratingShotTimelineGrid] = useState(false);
@@ -259,6 +261,7 @@ function useShotTimelineControls({
                             saveGrid: saveToPanel,
                             dryRun,
                             prependBlackFrame: effectivePrependBlackFrame,
+                            asyncGrid: !dryRun && saveToPanel, // Use async mode when saving (not in dry run)
                         }),
                     }
                 );
@@ -269,13 +272,31 @@ function useShotTimelineControls({
                 }
 
                 const data = await res.json();
-                const { plan, formattedTimeline, gridImageUrl, saved, savedPlan, savedGrid, dryRunResult } = data;
+                const { plan, formattedTimeline, gridImage, gridImageUrl, saved, savedPlan, savedGrid, dryRunResult } = data;
 
                 if (dryRun) {
                     if (dryRunResult) {
                         toastRef.current.success("Grid 预览获取成功");
                         return { plan: null, formattedTimeline: null, dryRunResult };
                     }
+                }
+
+                // Handle async grid generation (taskId returned)
+                if (gridImage?.taskId && !gridImage.imageData) {
+                    toastRef.current.info("网格图生成任务已提交，请等待完成");
+                    // Trigger task queue refresh
+                    if (typeof setTaskLastUpdate === 'function') {
+                        setTaskLastUpdate(Date.now());
+                    }
+                    // Early return with taskId info
+                    return {
+                        plan,
+                        formattedTimeline,
+                        gridImageUrl: null,
+                        saved: false,
+                        savedPlan: !!savedPlan,
+                        savedGrid: false
+                    };
                 }
 
                 if (plan) {
@@ -324,7 +345,7 @@ function useShotTimelineControls({
                 setIsGeneratingShotTimelineGrid(false);
             }
         },
-        [episodeId, selectedPanel, setPanels, shotTimelinePlan, toastRef]
+        [episodeId, selectedPanel, setPanels, shotTimelinePlan, toastRef, episode, setTaskLastUpdate]
     );
 
     return {
@@ -986,6 +1007,7 @@ export function useVideoConfig({
         selectedPanel,
         setPanels,
         toastRef,
+        setTaskLastUpdate,
     });
 
     const {

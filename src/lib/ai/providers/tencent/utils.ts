@@ -28,3 +28,43 @@ export function parseModelId(modelId: string): TencentModelInfo {
 
     return { modelName: modelId, modelVersion: "" };
 }
+
+/**
+ * Upload utility functions
+ */
+
+import type { ApplyUploadResponse } from "./types";
+import { UPLOAD_CONSTANTS } from "./constants";
+
+/**
+ * Infer media type from URL extension
+ */
+export function inferMediaType(url: string): string {
+    const extension = url.split('.').pop()?.toLowerCase().split('?')[0];
+    return (extension && UPLOAD_CONSTANTS.MEDIA_TYPE_MAP[extension]) || UPLOAD_CONSTANTS.DEFAULT_MEDIA_TYPE;
+}
+
+/**
+ * Validate ApplyUpload response and extract storage path
+ */
+export function validateApplyUploadResponse(response: ApplyUploadResponse): string {
+    const targetPath = response.StoragePath || response.MediaStoragePath;
+
+    if (!targetPath) {
+        throw new Error("ApplyUpload failed to return storage path");
+    }
+
+    if (!response.UploadAddress && !response.TempCertificate) {
+        throw new Error("ApplyUpload must return UploadAddress or TempCertificate");
+    }
+
+    return targetPath;
+}
+
+/**
+ * Parse SubAppId safely
+ */
+export function parseSubAppId(appId: string): number {
+    return appId ? parseInt(appId, 10) : 0;
+}
+

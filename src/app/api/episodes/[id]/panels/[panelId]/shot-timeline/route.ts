@@ -67,6 +67,7 @@ export async function POST(
         const explicitGenerateGrid = typeof body.generateGrid === "boolean" ? body.generateGrid : undefined;
         const explicitSavePlan = typeof body.savePlan === "boolean" ? body.savePlan : undefined;
         const explicitSaveGrid = typeof body.saveGrid === "boolean" ? body.saveGrid : undefined;
+        const explicitAsyncGrid = typeof body.asyncGrid === "boolean" ? body.asyncGrid : undefined;
 
         // Legacy option (backward compatibility)
         const legacySaveToPanel = body.saveToPanel === true;
@@ -76,6 +77,7 @@ export async function POST(
         const generateGrid = explicitGenerateGrid ?? true;
         const savePlan = explicitSavePlan ?? legacySaveToPanel;
         const saveGrid = explicitSaveGrid ?? legacySaveToPanel;
+        const asyncGrid = explicitAsyncGrid ?? false; // Default to sync for backward compatibility
 
         // Get previous panel for continuity
         const previousPanel = await prisma.panel.findFirst({
@@ -165,74 +167,111 @@ export async function POST(
 
         // Optionally generate grid image (only if we have a plan)
         if (generateGrid && plan) {
-            try {
-                // Collect reference images
-                const referenceImageUrls = await collectPanelReferenceImages(
-                    panel as Parameters<typeof collectPanelReferenceImages>[0],
-                    episode as any
-                );
+            // ASYNC MODE: Create task and return immediately
+            if (asyncGrid && !isDryRun) {
+                try {
+                    const gridTask = await prisma.asyncTask.create({
+                        data: {
+                            episodeId,
+                            panelId,
+                            type: "IMAGE_GENERATION",
+                            status: "PENDING",
+                            metadata: JSON.stringify({
+                                subType: 'GRID_IMAGE',
+                                panelId,
+                                layout: body.layout,
+                                prependBlackFrame: body.prependBlackFrame ?? episode.prependBlackFrame ?? true,
+                                imageGenModel: body.imageGenModel,
+                                logApiCalls: false,
+                                batchId: body.batchId,
+                                generationIndex: body.generationIndex,
+                            }),
+                        },
+                    });
 
-                // Convert URLs to reference image format with proper semantic labels and base64 data
-                // Note: Remove panel.imageUrl from referenceImages since it's passed separately as startFrameImageUrl
-                const referenceImages = await buildReferenceImages(
-                    referenceImageUrls,
-                    panel as PanelWithRelations,
-                    episode as any
-                );
-
-                // Get style context
-                const styleContext = getStyleContext(episode);
-
-                // Get character description (from main character or first character)
-                const mainCharacter = episode.characters.find(c => c.isMain) || episode.characters[0];
-                const characterDescription = mainCharacter?.appearance || "";
-
-                // Generate grid
-                const gridResult = await generateTimelineGridDirectly(
-                    plan?.phases ?? [],
-                    {
-                        startFrameImageUrl: panel.imageUrl ?? undefined, // Pass URL, provider will convert to base64
-                        startFrameDescription: panel.startFrameDescription ?? undefined,
-                        referenceImages,
-                        styleContext,
-                        characterDescription,
-                        aspectRatio: episode.aspectRatio || "16:9",
-                        dryRun: isDryRun,
-                        // Use episode default (true) when prependBlackFrame is not explicitly provided
-                        prependBlackFrame: body.prependBlackFrame ?? episode.prependBlackFrame ?? true,
-                    }
-                );
-
-                if (isDryRun) {
-                    dryRunResult = {
-                        ...gridResult,
-                        // Ensure referenceImages matches DryRunResult format
-                        // DryRunResult expects { data: string; mimeType?: string; label?: string }
-                        // gridResult.referenceImages should typically be passed through or we use the input referenceImages
-                        referenceImages: gridResult.referenceImages || referenceImages,
-                        inputs: {
-                            startImage: panel.imageUrl || undefined,
-                            aspectRatio: episode.aspectRatio || "16:9",
-                            characterDescription,
-                        }
-                    };
-                } else {
                     gridImage = {
-                        imageData: gridResult.imageData,
-                        mimeType: gridResult.mimeType,
-                        taskId: gridResult.taskId,
-                        prompt: gridResult.prompt,
+                        taskId: gridTask.id,
+                        prompt: '', // Will be generated by task
                     };
-                }
 
-                // Save grid image to file if requested
-                if (saveGrid && gridResult.imageData) {
-                    const filename = `shot_timeline_grid_${panelId}_${Date.now()}.png`;
-                    gridImageUrl = await saveImageToFile(gridResult.imageData, filename);
+                    console.log(`[ShotTimeline] Created async grid generation task: ${gridTask.id}`);
+                } catch (error) {
+                    console.error("[ShotTimeline] Failed to create async grid task:", error);
+                    // Fall through to sync mode as fallback
                 }
-            } catch (error) {
-                console.error("[ShotTimeline] Failed to generate grid:", error);
-                // Continue without grid
+            }
+
+            // SYNC MODE: Generate immediately (default, or fallback if async failed)
+            if (!asyncGrid || isDryRun) {
+                try {
+                    // Collect reference images
+                    const referenceImageUrls = await collectPanelReferenceImages(
+                        panel as Parameters<typeof collectPanelReferenceImages>[0],
+                        episode as any
+                    );
+
+                    // Convert URLs to reference image format with proper semantic labels and base64 data
+                    // Note: Remove panel.imageUrl from referenceImages since it's passed separately as startFrameImageUrl
+                    const referenceImages = await buildReferenceImages(
+                        referenceImageUrls,
+                        panel as PanelWithRelations,
+                        episode as any
+                    );
+
+                    // Get style context
+                    const styleContext = getStyleContext(episode);
+
+                    // Get character description (from main character or first character)
+                    const mainCharacter = episode.characters.find(c => c.isMain) || episode.characters[0];
+                    const characterDescription = mainCharacter?.appearance || "";
+
+                    // Generate grid
+                    const gridResult = await generateTimelineGridDirectly(
+                        plan?.phases ?? [],
+                        {
+                            startFrameImageUrl: panel.imageUrl ?? undefined, // Pass URL, provider will convert to base64
+                            startFrameDescription: panel.startFrameDescription ?? undefined,
+                            referenceImages,
+                            styleContext,
+                            characterDescription,
+                            aspectRatio: episode.aspectRatio || "16:9",
+                            dryRun: isDryRun,
+                            // Use episode default (true) when prependBlackFrame is not explicitly provided
+                            prependBlackFrame: body.prependBlackFrame ?? episode.prependBlackFrame ?? true,
+                        }
+                    );
+
+                    if (isDryRun) {
+                        dryRunResult = {
+                            ...gridResult,
+                            // Ensure referenceImages matches DryRunResult format
+                            // DryRunResult expects { data: string; mimeType?: string; label?: string }
+                            // gridResult.referenceImages should typically be passed through or we use the input referenceImages
+                            referenceImages: gridResult.referenceImages || referenceImages,
+                            inputs: {
+                                startImage: panel.imageUrl || undefined,
+                                aspectRatio: episode.aspectRatio || "16:9",
+                                characterDescription,
+                            }
+                        };
+                    } else {
+                        gridImage = {
+                            imageData: gridResult.imageData,
+                            mimeType: gridResult.mimeType,
+                            taskId: gridResult.taskId,
+                            prompt: gridResult.prompt,
+                        };
+                    }
+
+                    // Save grid image to file if requested
+                    if (saveGrid && gridResult.imageData) {
+                        const filename = `shot_timeline_grid_${panelId}_${Date.now()}.png`;
+                        gridImageUrl = await saveImageToFile(gridResult.imageData, filename);
+                    }
+                } catch (error) {
+                    console.error("[ShotTimeline] Failed to generate grid:", error);
+                    // Continue without grid
+                }
             }
         }
 
