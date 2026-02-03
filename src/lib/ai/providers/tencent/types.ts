@@ -152,3 +152,26 @@ export interface TencentVODClient {
     }): Promise<CommitUploadResponse>;
 }
 
+/**
+ * COS SDK Authorization Options
+ */
+export interface CosAuthorizationOptions {
+    Method: string;
+    Key: string;
+    Query?: Record<string, string>;
+    Headers?: Record<string, string>;
+}
+
+/**
+ * COS SDK Authorization Callback
+ */
+export interface CosAuthorizationCallback {
+    (data: {
+        TmpSecretId: string;
+        TmpSecretKey: string;
+        SecurityToken: string;
+        StartTime: number;
+        ExpiredTime: number;
+    }): void;
+}
+
