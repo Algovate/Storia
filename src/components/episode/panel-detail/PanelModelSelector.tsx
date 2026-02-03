@@ -71,7 +71,23 @@ export function PanelModelSelector({
     const isUsingCustomModel = panelModel !== null && panelModel !== undefined && panelModel !== episodeDefaultModel;
 
     const selectedModelData = activeModels.find((m) => m.id === displayModel);
+    // If we have a display model but can't find it in active lists, use the ID as label
     const selectedLabel = selectedModelData?.name || displayModel;
+    const isInvalidModel = !!displayModel && !selectedModelData;
+
+    // Debug logging
+    console.log('[PanelModelSelector] Rendering:', {
+        panelId: panel.id,
+        modelType,
+        panelModel,
+        episodeDefaultModel,
+        defaultConstant: config.defaultConstant,
+        displayModel,
+        isUsingCustomModel,
+        isInvalidModel,
+        foundInActive: !!selectedModelData,
+        activeModelsCount: activeModels.length
+    });
 
     // Get duration info for video models
     const getDurationInfo = (model: (typeof activeModels)[0]) => {
@@ -93,6 +109,7 @@ export function PanelModelSelector({
         setIsUpdating(true);
         close();
         try {
+            console.log('[PanelModelSelector] Changing model:', { value });
             // "default" means use Episode's model (set to null)
             await onModelChange(value === "default" ? null : value);
         } finally {
@@ -117,7 +134,7 @@ export function PanelModelSelector({
                 className={cn(
                     "flex items-center gap-1.5 px-2 py-1 rounded text-xs border transition-colors",
                     isUsingCustomModel
-                        ? config.customButtonClass
+                        ? (isInvalidModel ? "border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300" : config.customButtonClass)
                         : "border-border bg-background hover:bg-accent",
                     (isUpdating || isLoading) && "opacity-50 cursor-not-allowed"
                 )}
@@ -129,8 +146,11 @@ export function PanelModelSelector({
                     <span className="text-[10px] opacity-70">({selectedModelDurationInfo})</span>
                 )}
                 {isUsingCustomModel && (
-                    <span className="text-[9px] px-1 py-0.5 bg-current text-white rounded opacity-90">
-                        自定义
+                    <span className={cn(
+                        "text-[9px] px-1 py-0.5 rounded opacity-90 text-white",
+                        isInvalidModel ? "bg-amber-500" : "bg-current"
+                    )}>
+                        {isInvalidModel ? "未启用" : "自定义"}
                     </span>
                 )}
                 {isUpdating && <Loader2 className="w-3 h-3 animate-spin" />}
