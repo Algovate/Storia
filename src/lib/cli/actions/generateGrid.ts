@@ -7,6 +7,7 @@ import type { ShotTimelinePlan } from '@/types/keyframes';
 import type { StepOutput } from './types';
 import { saveImageWithInfo, formatElapsedTime, extractErrorMessage, logImageGenerationApiCall, formatSuccessMessage, logFilePath } from './utils';
 import { getSceneLocationName } from '@/lib/scene/utils';
+import { loadImageAsBase64 } from '@/lib/panels/generation';
 
 import type { ReferenceImageLabel } from '@/lib/image/keyframeGrid';
 
@@ -57,24 +58,39 @@ function determineImageLabel(
 
 /**
  * Builds reference images array from collected URLs
+ * Converts URLs to base64 data for provider compatibility
  * Exported for reuse in API routes
  */
-export function buildReferenceImages(
+export async function buildReferenceImages(
     referenceImageUrls: string[],
     panel: PanelWithRelations,
     episode: EpisodeWithRelations
-): Array<{ data: string; mimeType: string; label: ReferenceImageLabel }> {
-    return referenceImageUrls
+): Promise<Array<{ data: string; mimeType: string; label: ReferenceImageLabel }>> {
+    const uniqueUrls = referenceImageUrls
         .filter((url) => url && url !== panel.imageUrl) // Remove panel.imageUrl to avoid duplication
-        .filter((url, index, self) => self.indexOf(url) === index) // Remove duplicates
-        .map((url) => {
+        .filter((url, index, self) => self.indexOf(url) === index); // Remove duplicates
+
+    const results: Array<{ data: string; mimeType: string; label: ReferenceImageLabel }> = [];
+
+    for (const url of uniqueUrls) {
+        const imageData = await loadImageAsBase64(url);
+        if (imageData) {
             const label = determineImageLabel(url, panel, episode);
-            return {
-                data: url, // Pass URL directly - provider will convert to base64
+            results.push({
+                data: imageData,
                 mimeType: 'image/png',
-                label, // Label is guaranteed to be a valid ReferenceImageLabel
-            };
-        });
+                label,
+            });
+        } else {
+            const { logger: warnLogger } = await import('@/lib/infra/logger');
+            warnLogger.warn('[buildReferenceImages] Failed to load reference image', {
+                url,
+                context: 'buildReferenceImages'
+            });
+        }
+    }
+
+    return results;
 }
 
 /**
@@ -178,16 +194,14 @@ export async function generateGridAction(
                 if (characterUrls.size > 0) parts.push(`${characterUrls.size} character(s)`);
                 if (locationUrls.size > 0) parts.push(`${locationUrls.size} location(s)`);
                 if (itemUrls.size > 0) parts.push(`${itemUrls.size} item(s)`);
-                verbose(`  Breakdown: ${parts.join(', ')}`);
+                await verbose(`  Breakdown: ${parts.join(', ')}`);
             }
         } else {
             verbose(`No reference images collected`);
         }
 
-        // Build reference images array
-        // Note: Pass URLs directly - the provider will handle conversion
-        // (supports both local /public paths and remote HTTP/HTTPS URLs)
-        const referenceImages = buildReferenceImages(referenceImageUrls, panel, episode);
+        // Build reference images array with base64 data
+        const referenceImages = await buildReferenceImages(referenceImageUrls, panel, episode);
 
         // Prepare style context
         const styleContext = getStyleContext({ ...episode, series: episode.series });
@@ -195,7 +209,7 @@ export async function generateGridAction(
         // Prepare grid generation input
         const gridInput = {
             phases: plan.phases,
-            startFrameImageUrl: panel.imageUrl || undefined, // Pass URL directly - provider will convert to base64
+            startFrameImageUrl: panel.imageUrl || undefined, // URL will be converted to base64 by generateTimelineGridDirectly
             startFrameDescription: panel.startFrameDescription ?? undefined,
             referenceImages: referenceImages.length > 0 ? referenceImages : undefined,
             styleContext,

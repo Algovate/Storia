@@ -167,15 +167,14 @@ export async function POST(
         if (generateGrid && plan) {
             try {
                 // Collect reference images
-                const referenceImageUrls = collectPanelReferenceImages(
+                const referenceImageUrls = await collectPanelReferenceImages(
                     panel as Parameters<typeof collectPanelReferenceImages>[0],
                     episode as any
                 );
 
-                // Convert URLs to reference image format with proper semantic labels
+                // Convert URLs to reference image format with proper semantic labels and base64 data
                 // Note: Remove panel.imageUrl from referenceImages since it's passed separately as startFrameImageUrl
-                // Note: URLs will be converted to base64 by the provider (volcengine.ts)
-                const referenceImages = buildReferenceImages(
+                const referenceImages = await buildReferenceImages(
                     referenceImageUrls,
                     panel as PanelWithRelations,
                     episode as any

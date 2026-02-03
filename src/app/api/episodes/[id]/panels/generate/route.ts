@@ -396,7 +396,17 @@ export async function POST(
 
             return successResponse({
                 dryRun: true,
-                ...result
+                ...result,
+                mediaType: 'image' as const,
+                metadata: {
+                    episodeTitle: episode.name,
+                    panelOrder: panel.order + 1,
+                    panelAction: panel.action || undefined,
+                    sceneNumber: panel.scene?.order !== undefined ? panel.scene.order + 1 : undefined,
+                    sceneName: panel.scene?.name || panel.scene?.episodeLocation?.name || undefined,
+                    totalPanels: episode.panels.length,
+                    generationType: '图像生成',
+                }
             });
         }
         // --- DRY RUN LOGIC END ---

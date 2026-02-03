@@ -3,6 +3,7 @@
 // We define the select object to reuse it for both runtime query and compile-time type inference
 
 export const episodeStyleSelect = {
+    name: true,  // Include episode name for metadata display
     representationType: true,
     stylePreset: true,
     styleDetail: true,

@@ -205,6 +205,15 @@ export async function POST(
                 model: context.model,
                 referenceImages: context.referenceImages,
                 inputs: context.inputs,
+
+                // Metadata for dry run display
+                mediaType: 'image' as const,
+                metadata: {
+                    episodeTitle: episode.name,
+                    characterName: characterName,
+                    generationType: '角色参考图生成',
+                    imageType: '面部特写 (Face Sheet)',
+                }
             });
         }
         // --- DRY RUN LOGIC END ---

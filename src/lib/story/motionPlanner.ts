@@ -426,6 +426,7 @@ export async function generateShotSpecFromPanel(
     const modelCaps = getVideoModelCapabilities(modelName);
     // Get start image
     const startImage = panel.imageUrl;
+    console.log(`[MotionPlanner] Start image for panel ${panel.id}: ${startImage?.substring(0, 100) || 'null'}`);
     // if (!startImage) {
     //    throw new Error('Panel has no image for ShotSpec generation');
     // }

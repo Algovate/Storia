@@ -77,6 +77,15 @@ export async function POST(
             const { prepareVideoGenerationContext } = await import("@/lib/video/contextBuilder");
             const dryRunResults = [];
 
+            // Get episode metadata for dry run display
+            const episodeData = await prisma.episode.findUnique({
+                where: { id: episodeId },
+                select: {
+                    name: true,
+                    panels: { select: { id: true } }
+                }
+            });
+
             for (const panel of panels) {
                 const panelModel = getModelForPanel(panel);
                 try {
@@ -85,6 +94,12 @@ export async function POST(
                         panelId: panel.id,
                         ...context,
                         model: panelModel, // Override context.model if present
+                        // Enrich with episode-level metadata
+                        metadata: {
+                            ...context.metadata,
+                            episodeTitle: episodeData?.name,
+                            totalPanels: episodeData?.panels.length,
+                        }
                     });
                 } catch (e: any) {
                     console.error("Dry run failed for panel", panel.id, e);

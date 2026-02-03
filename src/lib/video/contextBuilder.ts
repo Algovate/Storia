@@ -512,6 +512,16 @@ export async function prepareVideoGenerationContext(
         model: selectedModel,
         inputs,
         systemPrompt,
-        referenceImages: relatedReferenceImages
+        referenceImages: relatedReferenceImages,
+
+        // Metadata for dry run display
+        mediaType: 'video' as const,
+        metadata: {
+            panelOrder: panel.order + 1,
+            panelAction: panel.action || undefined,
+            sceneNumber: panel.scene?.order !== undefined ? panel.scene.order + 1 : undefined,
+            sceneName: panel.scene?.name || panel.scene?.episodeLocation?.name || undefined,
+            generationType: '视频生成',
+        }
     };
 }

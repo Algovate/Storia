@@ -233,6 +233,7 @@ export const MULTI_SHOT_NARRATIVE_SUPPORTED_MODELS: string[] = [
     "yunwu-sora-2-storyboard",
     "apimart-sora-2",
     "apimart-sora-2-vip",
+    "tencent-sora-2.0",
     "apimart-wan2.6",
     "apimart-veo3",
     "apimart-hailuo",

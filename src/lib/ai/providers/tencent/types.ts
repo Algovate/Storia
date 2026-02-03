@@ -24,6 +24,9 @@ export interface CreateAigcVideoTaskParams {
     ModelVersion: string;
     Prompt?: string;
     EnhancePrompt?: "Enabled" | "Disabled";
+    FileInfos?: Array<{
+        FileId?: string;
+    }>;
     OutputConfig?: {
         StorageMode?: "Temporary" | "Cos";
         AspectRatio?: string;

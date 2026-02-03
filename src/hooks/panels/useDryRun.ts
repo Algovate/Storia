@@ -74,6 +74,11 @@ export function useDryRun({ episodeId }: UseDryRunProps) {
 
             const data = await res.json();
 
+            // DEBUG: Log the dry run response
+            console.log('[DryRun] API Response:', data);
+            console.log('[DryRun] Metadata:', data.metadata);
+            console.log('[DryRun] MediaType:', data.mediaType);
+
             // Normalize result for Dialog
             if (type === 'video' && data.results && data.results[0]) {
                 setDryRunData(data.results[0]);

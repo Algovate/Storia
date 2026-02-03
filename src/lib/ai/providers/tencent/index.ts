@@ -4,6 +4,7 @@ import { AIProvider, GenerateContentParams, UnifiedResponse, ImageGenerationInpu
 import { TENCENT_CONSTANTS } from "./constants";
 import { parseModelId } from "./utils";
 import { CreateAigcImageTaskParams, CreateAigcVideoTaskParams, TaskDetailResponse } from "./types";
+import { uploadImageToTencentVOD, imageUploadCache } from "./upload";
 
 const VodClient = tencentcloud.vod.v20180717.Client;
 
@@ -87,8 +88,35 @@ export class TencentProvider implements AIProvider {
             TasksPriority: TENCENT_CONSTANTS.Defaults.PRIORITY,
         };
 
+        // Add reference image if provided (for image-to-video)
         if (input.startFrame) {
-            console.warn("[TencentProvider] Image-to-Video input provided but full upload flow not implemented. Proceeding with Text-to-Video only.");
+            console.log(`[TencentProvider] Reference image provided: ${input.startFrame.substring(0, 100)}`);
+
+            // Convert relative path to absolute URL if needed
+            let imageUrl = input.startFrame;
+            if (imageUrl.startsWith('/')) {
+                // Relative path - convert to absolute URL
+                const baseUrl = process.env.PUBLIC_BASE_URL || 'http://localhost:3000';
+                imageUrl = `${baseUrl}${imageUrl}`;
+                console.log(`[TencentProvider] Converted relative path to absolute URL: ${imageUrl.substring(0, 100)}`);
+            }
+
+            // Check cache first
+            let fileId = imageUploadCache.get(imageUrl);
+
+            if (fileId) {
+                console.log(`[TencentProvider] Using cached FileId: ${fileId}`);
+            } else {
+                // Upload image to Tencent VOD
+                console.log(`[TencentProvider] Uploading image to Tencent VOD...`);
+                fileId = await uploadImageToTencentVOD(imageUrl, this.client, this.appId);
+                imageUploadCache.set(imageUrl, fileId);
+            }
+
+            params.FileInfos = [{ FileId: fileId }];
+            console.log(`[TencentProvider] Added reference image via FileInfos with FileId: ${fileId}`);
+        } else {
+            console.log(`[TencentProvider] No startFrame provided, proceeding with text-to-video`);
         }
 
         try {

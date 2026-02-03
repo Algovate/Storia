@@ -188,5 +188,13 @@ async function handleDryRun(
         prompt: context.prompt,
         referenceImages: context.referenceImages,
         inputs: context.inputs,
+
+        // Metadata for dry run display
+        mediaType: 'image' as const,
+        metadata: {
+            episodeTitle: episodeWithSeries.name,
+            locationName: locationName || undefined,
+            generationType: '地点参考图生成',
+        }
     });
 }

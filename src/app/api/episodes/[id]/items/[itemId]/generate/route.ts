@@ -116,6 +116,15 @@ export async function POST(
                 prompt: context.prompt,
                 referenceImages: context.referenceImages,
                 inputs: context.inputs,
+
+                // Metadata for dry run display
+                mediaType: 'image' as const,
+                metadata: {
+                    episodeTitle: episodeWithSeries.name,
+                    itemName: itemName,
+                    generationType: '物品参考图生成',
+                    category: category || undefined,
+                }
             });
         }
         // --- DRY RUN LOGIC END ---

@@ -10,6 +10,7 @@ import { VideoShotSpec } from '@/types/shotSpec';
 import { getProvider } from '@/lib/ai/providers';
 import { TencentProvider } from '@/lib/ai/providers/tencent';
 import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
+import { getVideoModelInfo } from '@/lib/modelCapabilities/loader';
 
 export class TencentAdapter implements VideoAdapter {
     name = 'tencent';
@@ -21,13 +22,18 @@ export class TencentAdapter implements VideoAdapter {
                 return { success: false, error: 'Tencent provider not available' };
             }
 
-            // Convert ShotSpec to VideoGenerationInput
+            // Resolve model_id from config (e.g., 'tencent-sora-2.0' -> 'OS-2.0')
+            const modelKey = spec.parameters.model || 'tencent-sora-2.0';
+            const modelInfo = getVideoModelInfo(modelKey);
+            const modelId = modelInfo.modelId;
+
+            //Convert ShotSpec to VideoGenerationInput
             const result = await provider.generateVideo({
                 prompt: spec.inputs.positivePrompt,
                 duration: spec.parameters.duration,
                 aspectRatio: spec.inputs.aspectRatio,
-                // Add other mappings as needed
-                modelOverride: spec.parameters.model || 'tencent-sora-2.0',
+                startFrame: spec.inputs.startImage || undefined, // Pass reference image (grid)
+                modelOverride: modelId, // Use resolved model_id instead of config key
             });
 
             return {

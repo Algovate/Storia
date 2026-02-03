@@ -28,6 +28,23 @@ export interface DryRunResult {
     inputs?: Record<string, unknown>;
     systemPrompt?: string;
     error?: string;
+
+    // Metadata fields for better context display
+    mediaType?: 'image' | 'video' | 'grid';
+    metadata?: {
+        episodeTitle?: string;
+        sceneNumber?: number;
+        sceneName?: string;
+        panelOrder?: number;
+        panelAction?: string;
+        totalPanels?: number;
+        generationType?: string;  // e.g., "单帧生成", "视频生成", "Grid 生成"
+        characterName?: string;  // For character reference generation
+        imageType?: string;  // e.g., "面部特写 (Face Sheet)", "三视图 (Three-View)"
+        itemName?: string;  // For item reference generation
+        locationName?: string;  // For location reference generation
+        category?: string;  // For item category
+    };
 }
 
 interface DryRunDialogProps {
@@ -126,6 +143,83 @@ export function DryRunDialog({
                         </p>
                     </div>
                 </DialogHeader>
+
+                {/* Metadata Card */}
+                {data?.metadata && (
+                    <div className="mb-4 p-3 bg-muted/30 rounded-lg border space-y-2 shrink-0">
+                        <div className="flex items-center gap-4 flex-wrap text-xs">
+                            {data.mediaType && (
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-muted-foreground">类型:</span>
+                                    <code className="px-2 py-0.5 bg-background rounded font-medium">
+                                        {data.mediaType === 'image' ? '图像' :
+                                            data.mediaType === 'video' ? '视频' :
+                                                'Grid 生成'}
+                                    </code>
+                                </div>
+                            )}
+                            {data.metadata.episodeTitle && (
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-muted-foreground">剧集:</span>
+                                    <span className="font-medium">{data.metadata.episodeTitle}</span>
+                                </div>
+                            )}
+                            {data.metadata.characterName && (
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-muted-foreground">角色:</span>
+                                    <span className="font-medium">{data.metadata.characterName}</span>
+                                </div>
+                            )}
+                            {data.metadata.itemName && (
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-muted-foreground">物品:</span>
+                                    <span className="font-medium">{data.metadata.itemName}</span>
+                                    {data.metadata.category && (
+                                        <code className="px-1.5 py-0.5 bg-muted rounded text-xs">{data.metadata.category}</code>
+                                    )}
+                                </div>
+                            )}
+                            {data.metadata.locationName && (
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-muted-foreground">地点:</span>
+                                    <span className="font-medium">{data.metadata.locationName}</span>
+                                </div>
+                            )}
+                            {data.metadata.sceneNumber !== undefined && (
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-muted-foreground">场景:</span>
+                                    <code className="px-2 py-0.5 bg-background rounded font-medium">
+                                        #{data.metadata.sceneNumber}
+                                        {data.metadata.sceneName && ` - ${data.metadata.sceneName}`}
+                                    </code>
+                                </div>
+                            )}
+                            {data.metadata.panelOrder !== undefined && (
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-muted-foreground">分镜:</span>
+                                    <code className="px-2 py-0.5 bg-background rounded font-medium">
+                                        #{data.metadata.panelOrder}
+                                        {data.metadata.totalPanels && ` / ${data.metadata.totalPanels}`}
+                                    </code>
+                                </div>
+                            )}
+                            {data.metadata.imageType && (
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-muted-foreground">图像类型:</span>
+                                    <code className="px-2 py-0.5 bg-background rounded font-medium">
+                                        {data.metadata.imageType}
+                                    </code>
+                                </div>
+                            )}
+                        </div>
+                        {data.metadata.panelAction && (
+                            <div className="text-xs">
+                                <span className="text-muted-foreground">动作:</span>
+                                <span className="ml-2 text-foreground/80 italic">"{data.metadata.panelAction}"</span>
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {isLoading ? (
                     <div className="flex-1 min-h-0 flex items-center justify-center">

@@ -979,7 +979,9 @@ video_models:
     supports_start_frame: false
     supports_end_frame: false
     supports_reference_image: true
+    max_reference_images: 1
     supports_audio: false
+    supports_multi_shot_narrative: true
     default_duration: 12
     supported_durations:
       - 4

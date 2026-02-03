@@ -11,6 +11,7 @@ import { composeStylePrompt } from "@/lib/style/composer";
 import { sanitizeGenerationText } from "@/lib/ai/generationSanitizer";
 import { adaptResolutionForModel } from "./modelResolutionAdapter";
 import { logger } from "@/lib/infra/logger";
+import { loadImageAsBase64 } from "@/lib/panels/generation";
 
 export type GridLayout = '4grid' | '6grid' | '9grid';
 export type GridLayoutOption = GridLayout | 'auto';
@@ -298,8 +299,8 @@ export async function generateTimelineGridDirectly(
         startFrameDescription
     );
 
-    // Prepare reference images (required for visual consistency)
-    const allReferenceImages = prepareReferenceImages(startFrameImageUrl, referenceImages);
+    // Prepare reference images (required for visual consistency) - converts URLs to base64
+    const allReferenceImages = await prepareReferenceImages(startFrameImageUrl, referenceImages);
 
     // DRY RUN: Return early
     if (dryRun) {
@@ -340,24 +341,37 @@ export async function generateTimelineGridDirectly(
 /**
  * Prepare reference images for grid generation
  * Priority: start frame > character > scene > item
+ * Converts image URLs to base64 data for provider compatibility
  * 
  * @param startFrameImageUrl - Start frame image URL
  * @param referenceImages - Additional reference images (characters, scenes, items)
- * @returns Array of reference images sorted by priority
+ * @returns Array of reference images sorted by priority with base64 data
  */
-function prepareReferenceImages(
+async function prepareReferenceImages(
     startFrameImageUrl?: string,
     referenceImages?: Array<{ data: string; mimeType: string; label: ReferenceImageLabel }>
-): Array<{ data: string; mimeType: string; label: ReferenceImageLabel }> {
+): Promise<Array<{ data: string; mimeType: string; label: ReferenceImageLabel }>> {
     const allReferenceImages: Array<{ data: string; mimeType: string; label: ReferenceImageLabel }> = [];
 
-    // 1. Start Frame (required, as primary visual reference)
+    // 1. Start Frame (required, as primary visual reference) - Convert URL to base64
     if (startFrameImageUrl) {
-        allReferenceImages.push({
-            data: startFrameImageUrl,
-            mimeType: 'image/png',
-            label: 'start_frame' as ReferenceImageLabel
-        });
+        const startFrameData = await loadImageAsBase64(startFrameImageUrl);
+        if (startFrameData) {
+            allReferenceImages.push({
+                data: startFrameData,
+                mimeType: 'image/png',
+                label: 'start_frame' as ReferenceImageLabel
+            });
+        } else {
+            logger.warn(
+                '[generateTimelineGridDirectly] Failed to load start frame image',
+                {
+                    context: 'prepareReferenceImages',
+                    url: startFrameImageUrl,
+                    hasReferenceImages: !!referenceImages && referenceImages.length > 0
+                }
+            );
+        }
     } else {
         logger.warn(
             '[generateTimelineGridDirectly] Missing startFrameImageUrl, visual consistency may be affected',
@@ -368,7 +382,7 @@ function prepareReferenceImages(
         );
     }
 
-    // 2. Other reference images (characters, scene, items, required)
+    // 2. Other reference images (characters, scene, items) - Convert URLs to base64
     if (referenceImages && referenceImages.length > 0) {
         // Sort by priority: character > scene > item
         const sortedRefs = [...referenceImages].sort((a, b) => {
@@ -378,7 +392,32 @@ function prepareReferenceImages(
             const bPriority = REFERENCE_IMAGE_PRIORITY[bType] ?? DEFAULT_REFERENCE_PRIORITY;
             return aPriority - bPriority;
         });
-        allReferenceImages.push(...sortedRefs);
+
+        // Convert URLs to base64
+        for (const ref of sortedRefs) {
+            // Check if data is already base64 or needs conversion
+            const isBase64 = ref.data.startsWith('data:') || ref.data.match(/^[A-Za-z0-9+/]+={0,2}$/);
+            if (isBase64) {
+                allReferenceImages.push(ref);
+            } else {
+                const imageData = await loadImageAsBase64(ref.data);
+                if (imageData) {
+                    allReferenceImages.push({
+                        ...ref,
+                        data: imageData
+                    });
+                } else {
+                    logger.warn(
+                        '[generateTimelineGridDirectly] Failed to load reference image',
+                        {
+                            context: 'prepareReferenceImages',
+                            url: ref.data,
+                            label: ref.label
+                        }
+                    );
+                }
+            }
+        }
     } else {
         logger.warn(
             '[generateTimelineGridDirectly] Missing referenceImages, character/scene/item consistency may be affected',
