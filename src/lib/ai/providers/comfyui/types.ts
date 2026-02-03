@@ -15,6 +15,10 @@ export interface UniversalWorkflowNodeMapping {
     heightInputKey?: string; // Default: 'height'
     defaultSquareSize?: number;
 
+    // Frame Count / Duration
+    frameCountNodeId?: string;
+    frameCountInputKey?: string; // Default: 'length' or 'frame_count'
+
     // Inputs (Image or Video)
     inputImageNodeId?: string; // Maps to input.image or input.startFrame
     inputImageInputKey?: string; // Default: 'image'

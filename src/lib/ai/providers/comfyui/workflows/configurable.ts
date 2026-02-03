@@ -24,6 +24,7 @@ export class ConfigurableComfyWorkflow<Input extends CommonGenerationInput, Outp
         this.patchPrompt(workflow, input);
         this.patchSeeds(workflow);
         this.patchResolution(workflow, input);
+        this.patchFrameCount(workflow, input);
         await this.patchInputImages(workflow, input, context);
         this.patchControlNet(workflow, input);
         this.patchStaticOverrides(workflow);
@@ -76,6 +77,30 @@ export class ConfigurableComfyWorkflow<Input extends CommonGenerationInput, Outp
         }
     }
 
+    private patchFrameCount(workflow: any, input: Input) {
+        if (this.mapping.frameCountNodeId && input.duration) {
+            // Assume 16 FPS if not specified, or derive from input if available
+            // But usually input.duration is in seconds.
+            // Let's assume standard ComfyUI workflow uses FPS=16 for Wan.
+            // If input.frames is provided, use it directly.
+
+            let frames = 81; // Default
+            if (input.frames) {
+                frames = input.frames;
+            } else if (input.duration) {
+                // Map duration to frames. Default wan is 16fps.
+                frames = Math.round(input.duration * 16) + 1;
+            }
+
+            this.patchNodeInput(
+                workflow,
+                this.mapping.frameCountNodeId,
+                this.mapping.frameCountInputKey || "length",
+                frames
+            );
+        }
+    }
+
     private async patchInputImages(workflow: any, input: Input, context: WorkflowContext) {
         // Handle Input Image (Image or Start Frame)
         if (this.mapping.inputImageNodeId) {
@@ -100,11 +125,24 @@ export class ConfigurableComfyWorkflow<Input extends CommonGenerationInput, Outp
                 const endFilename = await this.uploadImage(context, input.endFrame, "upload_end");
                 this.patchNodeInput(workflow, this.mapping.endImageNodeId, this.mapping.endImageInputKey || "image", endFilename);
             } else {
-                // Fallback: If start frame exists, use it for end frame (Wan logic)
-                const startImageSrc = input.image || input.startFrame;
-                if (startImageSrc) {
-                    const fallbackFilename = await this.uploadImage(context, startImageSrc, "upload_fallback_end");
-                    this.patchNodeInput(workflow, this.mapping.endImageNodeId, this.mapping.endImageInputKey || "image", fallbackFilename);
+                // If no end frame provided, disconnect the end image node from the workflow
+                // This prevents the workflow from failing due to a missing default file on the loading node
+                this.disconnectNode(workflow, this.mapping.endImageNodeId);
+            }
+        }
+    }
+
+    private disconnectNode(workflow: any, targetNodeId: string) {
+        for (const nodeId in workflow) {
+            const inputs = workflow[nodeId].inputs;
+            if (inputs) {
+                for (const inputKey in inputs) {
+                    const value = inputs[inputKey];
+                    // Check if value is a connection array [targetNodeId, slot_index]
+                    if (Array.isArray(value) && value.length === 2 && String(value[0]) === String(targetNodeId)) {
+                        delete inputs[inputKey];
+                        // console.log(`[ConfigurableComfyWorkflow] Disconnected ${targetNodeId} from ${nodeId}.${inputKey}`);
+                    }
                 }
             }
         }

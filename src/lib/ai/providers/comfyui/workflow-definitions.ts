@@ -20,15 +20,31 @@ export const COMFY_WORKFLOWS: WorkflowDefinition[] = [
         }
     },
     {
-        modelIds: ["wan-video-14b", "wan2.1-i2v"],
+        modelIds: ["wan-video-14b"],
         type: "video",
         path: 'config/workflows/comfyui/video_wan2_2_14B_fun_inpaint.json',
         mapping: {
             promptNodeId: "99",
             seedNodeIds: ["95", "96"],
             resolutionNodeId: "111",
+            frameCountNodeId: "111", // WanFunInpaintToVideo has 'length'
+            frameCountInputKey: "length",
             inputImageNodeId: "110",
             endImageNodeId: "112"
+        }
+    },
+    {
+        modelIds: ["wan2.1-i2v"],
+        type: "video",
+        path: 'config/workflows/comfyui/video_wan2_2_14B_i2v.json',
+        mapping: {
+            promptNodeId: "93",
+            negativePromptNodeId: "89",
+            seedNodeIds: ["85", "86"],
+            resolutionNodeId: "98",
+            frameCountNodeId: "98",
+            frameCountInputKey: "length",
+            inputImageNodeId: "97"
         }
     },
     {

@@ -196,7 +196,6 @@ export const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
 
 export const END_FRAME_SUPPORTED_MODELS: string[] = [
     "wan-video-14b",
-    "wan2.1-i2v",
     "seedance-1-5-pro",
     "seedance-1-0-pro",
     "apimart-hailuo",
