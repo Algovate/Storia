@@ -11,6 +11,24 @@ import { inferMediaType, validateApplyUploadResponse, parseSubAppId } from "./ut
 import { imageUploadCache } from "./cache";
 import { logger } from "@/lib/infra/logger";
 
+// Local interface for COS SDK options
+interface CosAuthorizationOptions {
+    Method: string;
+    Key: string;
+    Query?: Record<string, string>;
+    Headers?: Record<string, string>;
+}
+
+interface CosAuthorizationCallback {
+    (data: {
+        TmpSecretId: string;
+        TmpSecretKey: string;
+        SecurityToken: string;
+        StartTime: number;
+        ExpiredTime: number;
+    }): void;
+}
+
 /**
  * Upload buffer to Tencent COS using temporary credentials
  */
@@ -27,7 +45,7 @@ async function uploadToCOS(
     const COS = COSModule.default || COSModule;
 
     const cos = new COS({
-        getAuthorization: function (options: any, callback: any) {
+        getAuthorization: function (options: CosAuthorizationOptions, callback: CosAuthorizationCallback) {
             callback({
                 TmpSecretId: certificate.SecretId,
                 TmpSecretKey: certificate.SecretKey,
@@ -44,10 +62,11 @@ async function uploadToCOS(
             Region: region,
             Key: path,
             Body: buffer,
-        }, function (err: any, data: any) {
+        }, function (err: unknown, data: unknown) {
             if (err) {
+                const errorObj = err as Error;
                 logger.error("[TencentUpload] COS putObject failed", { error: err });
-                reject(new Error(`COS upload failed: ${err.message}`));
+                reject(new Error(`COS upload failed: ${errorObj.message || String(err)}`));
             } else {
                 logger.info("[TencentUpload] COS putObject succeeded", { data });
                 resolve();
@@ -62,7 +81,8 @@ async function uploadToCOS(
 async function uploadToVODStorage(
     buffer: Buffer,
     uploadUrl: string,
-    signature: string
+    signature: string,
+    contentType: string = "image/png"
 ): Promise<void> {
     logger.info(`[TencentUpload] Uploading to VOD storage`, { uploadUrl });
 
@@ -70,7 +90,7 @@ async function uploadToVODStorage(
         method: "PUT",
         headers: {
             "Authorization": signature,
-            "Content-Type": "image/jpeg"
+            "Content-Type": contentType
         },
         body: new Uint8Array(buffer) // Convert Buffer to Uint8Array for fetch compatibility
     });
@@ -124,6 +144,43 @@ export async function uploadImageToTencentVOD(
  * @param appId - Tencent VOD application ID
  * @returns FileId of the uploaded image
  */
+/**
+ * Handle the actual file upload step based on the ApplyUpload response
+ */
+async function handleStorageUpload(
+    buffer: Buffer,
+    applyResp: ApplyUploadResponse,
+    targetPath: string
+): Promise<void> {
+    // Method A: Direct VOD storage upload (preferred if available)
+    if (applyResp.UploadAddress && applyResp.StorageSignature) {
+        const uploadUrl = `https://${applyResp.UploadAddress}${targetPath}`;
+        await uploadToVODStorage(buffer, uploadUrl, applyResp.StorageSignature);
+        return;
+    }
+
+    // Method B: COS upload with temporary credentials
+    if (applyResp.TempCertificate && applyResp.StorageBucket && applyResp.StorageRegion) {
+        await uploadToCOS(
+            buffer,
+            applyResp.TempCertificate,
+            applyResp.StorageBucket,
+            applyResp.StorageRegion,
+            targetPath
+        );
+        return;
+    }
+
+    throw new Error("No valid upload method found in ApplyUpload response");
+}
+
+/**
+ * Upload a base64 image to Tencent VOD using ApplyUpload -> Upload -> CommitUpload
+ * @param base64Data - Base64 string of the image (stripped of data prefix)
+ * @param client - Configured Tencent VOD client
+ * @param appId - Tencent VOD application ID
+ * @returns FileId of the uploaded image
+ */
 export async function uploadBase64ImageToTencentVOD(
     base64Data: string,
     client: TencentVODClient,
@@ -150,20 +207,7 @@ export async function uploadBase64ImageToTencentVOD(
 
         // Step 2: Upload file using appropriate method
         logger.info(`[TencentUpload] Step 2: Upload file`);
-        if (applyResp.UploadAddress && applyResp.StorageSignature) {
-            // Method A: Direct VOD storage upload
-            const uploadUrl = `https://${applyResp.UploadAddress}${targetPath}`;
-            await uploadToVODStorage(buffer, uploadUrl, applyResp.StorageSignature);
-        } else if (applyResp.TempCertificate && applyResp.StorageBucket && applyResp.StorageRegion) {
-            // Method B: COS upload with temporary credentials
-            await uploadToCOS(
-                buffer,
-                applyResp.TempCertificate,
-                applyResp.StorageBucket,
-                applyResp.StorageRegion,
-                targetPath
-            );
-        }
+        await handleStorageUpload(buffer, applyResp, targetPath);
 
         // Step 3: Commit upload to get FileId
         logger.info(`[TencentUpload] Step 3: CommitUpload`);

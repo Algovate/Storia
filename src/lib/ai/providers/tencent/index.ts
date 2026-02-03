@@ -228,6 +228,15 @@ export class TencentProvider implements AIProvider {
             const taskDetail = response as TaskDetailResponse;
             const status = taskDetail.TaskStatus || taskDetail.Status;
 
+            // Debug logging to understand stuck tasks
+            console.log(`[TencentProvider] Task ${taskId} status: ${status}`, {
+                taskStatus: taskDetail.TaskStatus,
+                status: taskDetail.Status,
+                hasVideoTask: !!taskDetail.AigcVideoTask,
+                videoTaskStatus: taskDetail.AigcVideoTask?.Status,
+                videoTaskErrCode: taskDetail.AigcVideoTask?.ErrCode,
+            });
+
             if (status === TENCENT_CONSTANTS.TaskStatus.FINISH) {
                 // Video check
                 let videoUrl: string | undefined;
@@ -262,11 +271,22 @@ export class TencentProvider implements AIProvider {
                 console.error("[TencentProvider] Task finished but no result URL found. Full TaskDetail:", JSON.stringify(taskDetail, null, 2));
                 return { status: 'failed', error: 'Result URL not found in completed task' };
             } else if (status === TENCENT_CONSTANTS.TaskStatus.FAIL || status === TENCENT_CONSTANTS.TaskStatus.ABORTED) {
-                return { status: 'failed', error: `Task failed with status: ${status}` };
+                const errorMsg = taskDetail?.AigcVideoTask?.Message || taskDetail.Message || `Task ${status}`;
+                const errorCode = taskDetail?.AigcVideoTask?.ErrCode || taskDetail.ErrCode;
+                console.error(`[TencentProvider] Task ${taskId} failed:`, { status, errorMsg, errorCode });
+                return { status: 'failed', error: errorMsg };
+            } else if (status === TENCENT_CONSTANTS.TaskStatus.PROCESSING) {
+                // Estimate progress based on task age (optional)
+                // For now, just return processing with no specific progress
+                console.log(`[TencentProvider] Task ${taskId} still processing`);
+                return { status: 'processing', progress: undefined };
             }
 
-            return { status: 'processing' };
+            // PENDING or unknown status
+            console.log(`[TencentProvider] Task ${taskId} in pending/unknown state:`, status);
+            return { status: status === TENCENT_CONSTANTS.TaskStatus.PROCESSING ? 'processing' : 'pending' };
         } catch (error: any) {
+            console.error(`[TencentProvider] Failed to check status for task ${taskId}:`, error);
             return { status: 'failed', error: error.message || 'Status check failed' };
         }
     }
