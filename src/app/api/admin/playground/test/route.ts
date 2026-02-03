@@ -40,7 +40,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     try {
         const body = (await request.json()) as Record<string, unknown>;
         const params = testSchema.parse(body);
-        console.log("[Playground] Test Request Params:", JSON.stringify(params, null, 2));
+        // Params validated successfully
 
         const { modelId, modelType } = params;
 

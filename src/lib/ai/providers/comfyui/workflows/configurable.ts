@@ -114,8 +114,6 @@ export class ConfigurableComfyWorkflow<Input extends CommonGenerationInput, Outp
                     this.mapping.inputImageInputKey || "image",
                     filename
                 );
-            } else {
-                console.warn(`[ConfigurableComfyWorkflow] inputImageNodeId defined but no image/startFrame provided.`);
             }
         }
 

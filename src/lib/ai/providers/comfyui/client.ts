@@ -104,8 +104,22 @@ export class ComfyUIClient {
 
                     const message = JSON.parse(messageStr);
 
+                    // Only log errors and completion for cleaner output
+                    if (message.type === 'execution_error') {
+                        console.error(`[ComfyUI] Execution error`, message.data);
+                    }
+
+                    // Handle execution errors
+                    if (message.type === 'execution_error' && message.data.prompt_id === promptId) {
+                        console.error(`[ComfyUI] Execution error for ${promptId}:`, JSON.stringify(message.data, null, 2));
+                        clearTimeout(timeout);
+                        ws.close();
+                        reject(new Error(`ComfyUI execution failed: ${JSON.stringify(message.data.exception_message || message.data)}`));
+                        return;
+                    }
+
                     if (message.type === 'execution_success' && message.data.prompt_id === promptId) {
-                        console.log(`[ComfyUI] Execution success for ${promptId}`);
+                        console.log(`[ComfyUI] ✓ Completed`);
                         clearTimeout(timeout);
                         ws.close();
 
@@ -113,11 +127,13 @@ export class ComfyUIClient {
                             const result = await this.fetchResult(promptId!);
                             resolve(result);
                         } catch (fetchErr) {
+                            console.error(`[ComfyUI] Failed to fetch result for ${promptId}:`, fetchErr);
                             reject(fetchErr);
                         }
                     }
                 } catch (e) {
-                    // Ignore parse errors for non-JSON messages
+                    // Log parse errors for debugging
+                    console.warn('[ComfyUI] Failed to parse WebSocket message:', e);
                 }
             });
 
