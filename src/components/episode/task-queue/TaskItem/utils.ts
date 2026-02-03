@@ -1,18 +1,8 @@
-"use client";
-
-import { Badge } from "@/components/ui";
-import { Clock, Video, Download, ExternalLink, Image as ImageIcon, Music, Mic, Layers, X } from "lucide-react";
-import { cn, formatRelativeTime, formatDuration } from "@/lib/infra/utils";
+import { Download, ExternalLink, Image as ImageIcon, Video, Mic, Music } from "lucide-react";
 import { normalizeMediaUrl } from "@/lib/utils/pathUtils";
 import type { AsyncTask, StoryTaskResult } from "@/types/task";
-import { statusConfig, typeConfig } from "@/config/task";
 
-function truncateText(text: string, maxLength: number): string {
-    if (text.length <= maxLength) return text;
-    return `${text.slice(0, Math.max(0, maxLength - 1))}…`;
-}
-
-interface TaskMetadata {
+export interface TaskMetadata {
     format?: string;
     result?: StoryTaskResult | { message?: string; sceneCount?: number; panelCount?: number };
     prompt?: string;
@@ -39,31 +29,25 @@ interface TaskMetadata {
     isNarration?: boolean;
     error?: string;
     scope?: string;
+    aiVideoUrl?: string;
     [key: string]: unknown;
 }
 
-// Get result action based on task type
-function getResultAction(task: AsyncTask): { label: string; icon: typeof Download | typeof ImageIcon; action: 'download' | 'open' | 'none'; isError?: boolean; url?: string } | null {
-    // Parse metadata first to check for fallback URLs
-    let metadata: TaskMetadata = {};
-    try {
-        if (typeof task.metadata === 'string') {
-            metadata = JSON.parse(task.metadata);
-        } else if (typeof task.metadata === 'object' && task.metadata !== null) {
-            metadata = task.metadata as TaskMetadata;
-        }
-    } catch {
-        metadata = {};
-    }
+export function truncateText(text: string, maxLength: number): string {
+    if (text.length <= maxLength) return text;
+    return `${text.slice(0, Math.max(0, maxLength - 1))}…`;
+}
 
+// Get result action based on task type
+export function getResultAction(task: AsyncTask, metadata: TaskMetadata): { label: string; icon: typeof Download | typeof ImageIcon; action: 'download' | 'open' | 'none'; isError?: boolean; url?: string } | null {
     // Get the result URL - prefer resultUrl, fallback to metadata.aiVideoUrl for VIDEO_GENERATION
     let resultUrl = task.resultUrl;
     if (!resultUrl && task.type === "VIDEO_GENERATION" && metadata?.aiVideoUrl) {
-        resultUrl = metadata.aiVideoUrl as string;
+        resultUrl = metadata.aiVideoUrl;
     }
 
     if (!resultUrl) return null;
-    
+
     // Normalize URL to ensure it's a public URL or remote URL, not an absolute path
     resultUrl = normalizeMediaUrl(resultUrl) || resultUrl;
 
@@ -100,7 +84,7 @@ function getResultAction(task: AsyncTask): { label: string; icon: typeof Downloa
     }
 }
 
-function getResultSummary(task: AsyncTask, metadata: TaskMetadata): string | null {
+export function getResultSummary(task: AsyncTask, metadata: TaskMetadata): string | null {
     if (task.status === "CANCELLED") return "已取消";
     if (task.status === "FAILED" && !task.error) return "失败";
 
@@ -117,11 +101,11 @@ function getResultSummary(task: AsyncTask, metadata: TaskMetadata): string | nul
         }
         case "STORY_PARSING": {
             const result = metadata?.result;
-            const message = typeof result === "object" && result !== null ? result.message : null;
+            const message = typeof result === "object" && result !== null ? (result as any).message : null;
             if (message) return String(message);
 
-            const sceneCount = (typeof result === "object" && result !== null ? result.sceneCount : undefined) ?? metadata?.sceneCount;
-            const panelCount = (typeof result === "object" && result !== null ? result.panelCount : undefined) ?? metadata?.panelCount;
+            const sceneCount = (typeof result === "object" && result !== null ? (result as any).sceneCount : undefined) ?? metadata?.sceneCount;
+            const panelCount = (typeof result === "object" && result !== null ? (result as any).panelCount : undefined) ?? metadata?.panelCount;
 
             if (typeof sceneCount === "number" || typeof panelCount === "number") {
                 const sceneText = typeof sceneCount === "number" ? `${sceneCount} 场景` : "未知场景";
@@ -205,7 +189,7 @@ function getResultSummary(task: AsyncTask, metadata: TaskMetadata): string | nul
     }
 }
 
-function getTaskTarget(task: AsyncTask, metadata: TaskMetadata): string | null {
+export function getTaskTarget(task: AsyncTask, metadata: TaskMetadata): string | null {
     const action = metadata?.action ?? task.panel?.action;
     const prompt = metadata?.prompt;
     const description = metadata?.description;
@@ -303,172 +287,3 @@ function getTaskTarget(task: AsyncTask, metadata: TaskMetadata): string | null {
             return null;
     }
 }
-
-export const TaskItem = ({ task, onClick, onCancel }: { task: AsyncTask; onClick?: () => void; onCancel?: (taskId: string) => void }) => {
-    // Safety check for invalid status
-    const status = statusConfig[task.status as keyof typeof statusConfig] || statusConfig.PENDING;
-    const typeInfo = typeConfig[task.type] || { label: task.type, icon: Video };
-    const TypeIcon = typeInfo.icon;
-    const resultAction = getResultAction(task);
-    const isCancellable = (task.status === 'PENDING' || task.status === 'RUNNING') && !!onCancel;
-
-    // Parse metadata safely
-    let metadata: TaskMetadata = {};
-    try {
-        if (typeof task.metadata === 'string') {
-            metadata = JSON.parse(task.metadata);
-        } else if (typeof task.metadata === 'object' && task.metadata !== null) {
-            metadata = task.metadata as TaskMetadata;
-        }
-    } catch (e) {
-        // ignore parsing error
-    }
-
-    const isTerminal = task.status === "SUCCEEDED" || task.status === "FAILED" || task.status === "CANCELLED";
-    const resultSummary = isTerminal ? getResultSummary(task, metadata) : null;
-    const taskTarget = getTaskTarget(task, metadata);
-    const statusVariant = task.status === "SUCCEEDED"
-        ? "success"
-        : task.status === "FAILED"
-            ? "error"
-            : task.status === "CANCELLED"
-                ? "outline"
-                : "warning";
-
-    return (
-        <div
-            onClick={onClick}
-            className={cn(
-                "group border-b last:border-0 transition-colors",
-                onClick ? "cursor-pointer hover:bg-muted/60" : "hover:bg-muted/40"
-            )}
-        >
-            <div className="flex items-start gap-3 px-4 py-3">
-                <div className={cn("p-1.5 rounded-full shrink-0 mt-0.5", status.bg)}>
-                    <status.icon className={cn("h-3.5 w-3.5", status.color, status.spinning && "animate-spin")} />
-                </div>
-
-                <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-sm text-foreground flex items-center gap-1.5">
-                            <TypeIcon className="h-3.5 w-3.5 text-muted-foreground/70" />
-                            {typeInfo.label}
-                        </span>
-                        {task.panel && (
-                            <span className="text-xs text-muted-foreground">
-                                分镜 #{task.panel.order + 1}
-                            </span>
-                        )}
-                        <Badge variant={statusVariant} className="h-5 px-2 text-[10px]">
-                            {status.label}
-                        </Badge>
-                        {task.model && (
-                            <Badge variant="outline" className="h-5 px-2 text-[10px] font-normal border-muted text-muted-foreground/80">
-                                {task.model.replace('volcengine-', '').replace('local-', '')}
-                            </Badge>
-                        )}
-                        {metadata.batchId && (
-                            <Badge variant="outline" className="h-5 px-2 text-[10px] font-normal border-muted text-muted-foreground/80 flex items-center gap-1">
-                                <Layers className="h-3 w-3" />
-                                批量
-                            </Badge>
-                        )}
-                        {metadata.subType && (
-                            <Badge variant="outline" className="h-5 px-2 text-[10px] font-normal border-muted text-muted-foreground/80">
-                                {metadata.subType}
-                            </Badge>
-                        )}
-                    </div>
-
-                    {taskTarget && (
-                        <div className="mt-1 text-xs text-muted-foreground">
-                            目标: <span className="text-foreground/90">{taskTarget}</span>
-                        </div>
-                    )}
-
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                        {task.error && (
-                            <span className="text-red-500 font-medium" title={task.error}>
-                                失败原因: {task.error}
-                            </span>
-                        )}
-                        {!task.error && task.status === "FAILED" && (
-                            <span className="text-red-500 font-medium">
-                                失败原因: 未提供
-                            </span>
-                        )}
-                        {!task.error && resultSummary && task.status !== "FAILED" && (
-                            <span className="text-muted-foreground/80" title={resultSummary}>
-                                结果: {resultSummary}
-                            </span>
-                        )}
-                        {resultAction && (
-                            <a
-                                href={resultAction.url || task.resultUrl!}
-                                download={resultAction.action === 'download' ? true : undefined}
-                                target={resultAction.action === 'open' ? '_blank' : undefined}
-                                rel={resultAction.action === 'open' ? 'noopener noreferrer' : undefined}
-                                className={cn(
-                                    "inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] hover:bg-muted/60",
-                                    resultAction.isError ? "text-amber-600 dark:text-amber-500 border-amber-200/60" : "text-primary border-border/60"
-                                )}
-                                onClick={(e) => e.stopPropagation()}
-                            >
-                                <resultAction.icon className="h-3 w-3" />
-                                {resultAction.isError && !task.error ? "查看已生成内容" : resultAction.label}
-                            </a>
-                        )}
-                    </div>
-
-                    {task.status === "RUNNING" && (
-                        <div className="mt-2">
-                            {typeof task.progress === "number" ? (
-                                <>
-                                    <div className="h-1.5 w-full rounded-full bg-muted/60 overflow-hidden">
-                                        <div
-                                            className="h-full bg-blue-500 transition-all"
-                                            style={{ width: `${Math.min(100, Math.max(0, task.progress))}%` }}
-                                        />
-                                    </div>
-                                    <div className="mt-1 text-[10px] text-muted-foreground">
-                                        进度 {task.progress}%
-                                    </div>
-                                </>
-                            ) : (
-                                <div className="text-[10px] text-muted-foreground">
-                                    进度 处理中
-                                </div>
-                            )}
-                        </div>
-                    )}
-                    {task.status === "PENDING" && (
-                        <div className="mt-2 text-[10px] text-muted-foreground">
-                            进度 排队中
-                        </div>
-                    )}
-                </div>
-
-                <div className="flex flex-col items-end gap-2 shrink-0 text-[10px] text-muted-foreground">
-                    {isCancellable && (
-                        <button
-                            className="p-1 rounded-full text-muted-foreground/60 hover:text-red-500 hover:bg-red-500/10 transition-all opacity-0 group-hover:opacity-100"
-                            onClick={(e) => { e.stopPropagation(); onCancel!(task.id); }}
-                            title="取消任务"
-                        >
-                            <X className="h-4 w-4" />
-                        </button>
-                    )}
-                    <span className={cn(isCancellable && "hidden group-hover:block sm:block")}>
-                        {formatRelativeTime(task.createdAt)}
-                    </span>
-                    {task.status === "SUCCEEDED" && (
-                        <Badge variant="secondary" className="h-5 px-2 text-[10px] bg-green-500/5 text-green-600 hover:bg-green-500/10 gap-1">
-                            <Clock className="w-3 h-3" />
-                            {formatDuration(task.createdAt, task.updatedAt)}
-                        </Badge>
-                    )}
-                </div>
-            </div>
-        </div>
-    );
-};

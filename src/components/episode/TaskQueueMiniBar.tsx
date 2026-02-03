@@ -4,7 +4,7 @@ import { Badge, Button, Dialog, DialogContent, DialogHeader, DialogTitle } from 
 import { useTaskQueue } from "@/hooks/useTaskQueue";
 import type { AsyncTask, TaskStats } from "@/types/task";
 import { cn } from "@/lib/infra/utils";
-import { TaskQueuePanel } from "./TaskQueuePanel";
+import { TaskQueuePanel } from "./task-queue/TaskQueuePanel";
 
 interface TaskQueueMiniBarProps {
     episodeId: string;

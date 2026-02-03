@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import type { AsyncTask, TaskStats } from "@/types/task";
+export type { AsyncTask, TaskStats };
+export type TaskQueueStats = TaskStats;
 import { useSocket } from "./useSocket";
 import type { TaskUpdatePayload } from "@/types/socket";
 import { apiGet, apiPost } from "@/lib/utils/apiClient";
