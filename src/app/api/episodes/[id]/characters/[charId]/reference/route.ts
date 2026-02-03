@@ -40,6 +40,7 @@ export async function POST(
 ) {
     try {
         const { id: episodeId, charId } = await getRouteParams(params);
+
         const body = await request.json().catch(() => ({})); // Allow empty body for backward compatibility
         const requestData = generateReferenceSchema.parse(body);
 
@@ -51,8 +52,25 @@ export async function POST(
         });
 
         if (!character) {
-            return notFoundResponse("Character");
+            // Check if character exists with different episodeId
+            const anyChar = await prisma.character.findUnique({
+                where: { id: charId },
+                select: { id: true, episodeId: true, name: true }
+            });
+
+            if (anyChar) {
+                return new Response(
+                    JSON.stringify({ error: "角色属于不同的剧集，请刷新页面重新加载数据" }),
+                    { status: 404, headers: { "Content-Type": "application/json" } }
+                );
+            } else {
+                return new Response(
+                    JSON.stringify({ error: "角色不存在，可能已被删除。请刷新页面重新加载数据" }),
+                    { status: 404, headers: { "Content-Type": "application/json" } }
+                );
+            }
         }
+
 
         // Fetch episode with series to get imageGenModel setting and series style reference images
         const episode = await prisma.episode.findUnique({
