@@ -446,9 +446,9 @@ export async function handleQueuedVideoTask(task: {
         // Direct access as it is part of the Panel type now
         const shotTimelineGridImageUrl = panel.shotTimelineGridImageUrl || null;
 
-        if (shotTimelineGridImageUrl) {
+        if (shotTimelineGridImageUrl && false) { // Disabled per user request (Reference Grid should not be forced as start frame)
             // Priority 1: Use shot timeline grid as reference image
-            panelInput.imageUrl = shotTimelineGridImageUrl;
+            panelInput.imageUrl = shotTimelineGridImageUrl as string;
             panelInput.characterReferenceUrl = undefined;
             console.log(`[VideoQueue] Using Shot Timeline Grid as reference image (from panel.shotTimelineGridImageUrl).`);
         } else {

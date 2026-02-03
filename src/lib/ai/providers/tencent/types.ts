@@ -25,7 +25,10 @@ export interface CreateAigcVideoTaskParams {
     Prompt?: string;
     EnhancePrompt?: "Enabled" | "Disabled";
     FileInfos?: Array<{
+        Type?: "File" | "Url";
+        Category?: "Image" | "Video";
         FileId?: string;
+        Url?: string;
     }>;
     OutputConfig?: {
         StorageMode?: "Temporary" | "Cos";
