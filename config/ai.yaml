@@ -16,7 +16,7 @@ defaults:
   high_fidelity_image: nano-banana
   image_edit: doubao-seededit-3-0-i2i
   tts: doubao-tts
-  video: tencent-sora-2.0
+  video: seedance-1-5-pro
 
 # ------------------------------------------------------------------------------
 # 功能专用模型（覆盖默认值）
