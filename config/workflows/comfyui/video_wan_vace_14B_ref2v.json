@@ -114,10 +114,6 @@
       "reference_image": [
         "73",
         0
-      ],
-      "video_model": [
-        "110",
-        0
       ]
     },
     "class_type": "WanVaceToVideo",
