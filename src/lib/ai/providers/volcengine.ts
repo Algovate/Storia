@@ -229,7 +229,7 @@ export class VolcengineProvider implements AIProvider {
                         // For HTTP URLs, error details are logged in the catch block above
                         // Only log a fallback warning for HTTP URLs that didn't log errors above
                         if (!img.data.startsWith("/") && !base64) {
-                            console.warn(`[VolcengineProvider] Failed to convert image URL to base64. Skipping image: ${img.data.substring(0, 100)}${img.data.length > 100 ? '...' : ''}`);
+                            console.warn(`[VolcengineProvider] Failed to convert image URL to base64. Skipping image (${img.data.length} chars)`);
                         }
                         return null;
                     }

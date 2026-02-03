@@ -80,16 +80,10 @@ export class TencentProvider implements AIProvider {
             TasksPriority: TENCENT_CONSTANTS.Defaults.PRIORITY,
         };
 
-        // DEBUG: Log input sizes
-        console.log(`[TencentProvider] Input stats: prompt=${input.prompt?.length}, startFrame=${input.startFrame?.length}, charRef=${input.characterReference?.length}`);
-
         // Add reference image if provided (for image-to-video)
-        // Check for startFrame OR characterReference (as the UI might send it as characterReference for some models)
-        // Check for startFrame OR characterReference (as the UI might send it as characterReference for some models)
         const referenceImage = input.startFrame || input.characterReference;
         if (referenceImage) {
-            console.log(`[TencentProvider] Reference image provided, length: ${referenceImage.length}`);
-            console.log(`[TencentProvider] Reference image prefix (first 100): ${referenceImage.substring(0, 100)}`);
+            console.log(`[TencentProvider] Reference image provided (${referenceImage.length} chars)`);
 
             let fileId: string | undefined;
             let imageUrl: string | undefined;
@@ -102,7 +96,7 @@ export class TencentProvider implements AIProvider {
             const isNotUrl = !referenceImage.startsWith("http") && !referenceImage.startsWith("/");
 
             if (isDataScheme || (isLongString && isNotUrl)) {
-                console.log(`[TencentProvider] Detected base64 image (scheme=${isDataScheme}, fuzzy=${isLongString && isNotUrl}), uploading to Tencent VOD...`);
+                console.log(`[TencentProvider] Detected base64 image, uploading to Tencent VOD...`);
 
                 // Extract base64 data
                 let base64Data = referenceImage;
