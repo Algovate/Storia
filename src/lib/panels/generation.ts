@@ -14,7 +14,11 @@ import { type ConsistencyProfile } from "@/lib/style/consistencyProfiles";
 import { getAIConfig } from "@/lib/config/server";
 import { type StyleContext, shouldAnalyzeAction } from "@/lib/style/composer";
 import type { Character, Panel, Scene, EpisodeItem, SeriesItem, CharacterForm } from "@prisma/client";
-import { updateEpisodeStatusFromPanels } from "@/lib/panels/utils";
+import {
+    loadImageAsBase64,
+    loadImageAsBase64ForPerception,
+    updateEpisodeStatusFromPanels
+} from "@/lib/panels/serverUtils";
 import { getSceneLocationSetting, getSceneMood } from "@/lib/scene/utils";
 
 // Types
@@ -137,18 +141,8 @@ function parseStringArray(raw: string | null | undefined): string[] {
 // Use environment variable configuration for max retries
 const MAX_RETRIES = getAIConfig().retry.panel_generation_max_retries;
 
-// Helper to load image as base64 from URL
-export async function loadImageAsBase64(imageUrl: string): Promise<string | undefined> {
-    return loadPublicImageAsBase64(imageUrl);
-}
-
-// Used by perception analysis to reduce payload size when configured.
-export async function loadImageAsBase64ForPerception(
-    imageUrl: string,
-    options?: ImageTransformOptions
-): Promise<Base64ImageResult | undefined> {
-    return loadPublicImageAsBase64WithTransform(imageUrl, options);
-}
+// Image loaders moved to ./utils.ts to prevent circular dependencies
+// and client-side bundling issues.
 
 // Helper function to derive FX configuration from action semantic
 export function deriveFXFromSemantic(actionSemantic: { fx_profile: string; intensity: string }): FXConfig[] {

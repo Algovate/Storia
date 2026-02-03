@@ -11,7 +11,7 @@ import { composeStylePrompt } from "@/lib/style/composer";
 import { sanitizeGenerationText } from "@/lib/ai/generationSanitizer";
 import { adaptResolutionForModel } from "./modelResolutionAdapter";
 import { logger } from "@/lib/infra/logger";
-import { loadImageAsBase64 } from "@/lib/panels/generation";
+import { loadImageAsBase64 } from "@/lib/panels/serverUtils";
 
 export type GridLayout = '4grid' | '6grid' | '9grid';
 export type GridLayoutOption = GridLayout | 'auto';

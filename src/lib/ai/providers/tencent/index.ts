@@ -1,12 +1,14 @@
 
-import * as tencentcloud from "tencentcloud-sdk-nodejs";
+// import * as tencentcloud from "tencentcloud-sdk-nodejs"; // Removed to prevent client-side bundling
+
 import { AIProvider, GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput, VideoGenerationInput, VideoGenerationOutput } from "../types";
 import { TENCENT_CONSTANTS } from "./constants";
 import { parseModelId } from "./utils";
 import { CreateAigcImageTaskParams, CreateAigcVideoTaskParams, TaskDetailResponse } from "./types";
+import { uploadBase64ImageToTencentVOD } from "./upload";
 
 
-const VodClient = tencentcloud.vod.v20180717.Client;
+// const VodClient = tencentcloud.vod.v20180717.Client;
 
 export class TencentProvider implements AIProvider {
     id = "tencent";
@@ -19,19 +21,8 @@ export class TencentProvider implements AIProvider {
         this.appId = process.env.TENCENT_APP_ID || "";
 
         if (secretId && secretKey) {
-            const clientConfig = {
-                credential: {
-                    secretId: secretId,
-                    secretKey: secretKey,
-                },
-                region: "",
-                profile: {
-                    httpProfile: {
-                        endpoint: "vod.ap-guangzhou.tencentcloudapi.com",
-                    },
-                },
-            };
-            this.client = new VodClient(clientConfig);
+            // Client initialization moved to async ensureClient() to allow dynamic import
+            // and prevent client-side bundling of the SDK.
         }
     }
 
@@ -40,7 +31,7 @@ export class TencentProvider implements AIProvider {
     }
 
     async generateImage(input: ImageGenerationInput): Promise<ImageGenerationOutput> {
-        this.ensureClient();
+        await this.ensureClient();
 
         const { modelName, modelVersion } = parseModelId(input.modelOverride || TENCENT_CONSTANTS.Defaults.IMAGE_MODEL);
 
@@ -69,7 +60,7 @@ export class TencentProvider implements AIProvider {
     }
 
     async generateVideo(input: VideoGenerationInput): Promise<VideoGenerationOutput> {
-        this.ensureClient();
+        await this.ensureClient();
 
         const { modelName, modelVersion } = parseModelId(input.modelOverride || TENCENT_CONSTANTS.Defaults.VIDEO_MODEL);
 
@@ -84,33 +75,100 @@ export class TencentProvider implements AIProvider {
                 AspectRatio: input.aspectRatio || TENCENT_CONSTANTS.Defaults.ASPECT_RATIO,
                 AudioGeneration: input.withAudio ? TENCENT_CONSTANTS.Common.ENABLED : TENCENT_CONSTANTS.Common.DISABLED,
                 PersonGeneration: TENCENT_CONSTANTS.Common.PERSON_GEN_ALLOW,
+                Duration: input.duration ? Number(input.duration.toFixed(1)) : undefined, // Force float with decimal
             },
             TasksPriority: TENCENT_CONSTANTS.Defaults.PRIORITY,
         };
 
-        // Add reference image if provided (for image-to-video)
-        if (input.startFrame) {
-            console.log(`[TencentProvider] Reference image provided: ${input.startFrame}`);
+        // DEBUG: Log input sizes
+        console.log(`[TencentProvider] Input stats: prompt=${input.prompt?.length}, startFrame=${input.startFrame?.length}, charRef=${input.characterReference?.length}`);
 
-            // Convert relative path to absolute URL if needed
-            let imageUrl = input.startFrame;
-            if (imageUrl.startsWith('/')) {
-                // Relative path - convert to absolute URL
-                const baseUrl = process.env.PUBLIC_BASE_URL || 'http://localhost:3000';
-                imageUrl = `${baseUrl}${imageUrl}`;
-                console.log(`[TencentProvider] Converted relative path to absolute URL: ${imageUrl}`);
+        // Add reference image if provided (for image-to-video)
+        // Check for startFrame OR characterReference (as the UI might send it as characterReference for some models)
+        // Check for startFrame OR characterReference (as the UI might send it as characterReference for some models)
+        const referenceImage = input.startFrame || input.characterReference;
+        if (referenceImage) {
+            console.log(`[TencentProvider] Reference image provided, length: ${referenceImage.length}`);
+            console.log(`[TencentProvider] Reference image prefix (first 100): ${referenceImage.substring(0, 100)}`);
+
+            let fileId: string | undefined;
+            let imageUrl: string | undefined;
+
+            // Robust Base64 Detection
+            // 1. Starts with data scheme
+            // 2. Or is very long and doesn't look like a URL (fuzzy check)
+            const isDataScheme = referenceImage.startsWith("data:image");
+            const isLongString = referenceImage.length > 512; // URLs typically aren't this long, base64 images usually are
+            const isNotUrl = !referenceImage.startsWith("http") && !referenceImage.startsWith("/");
+
+            if (isDataScheme || (isLongString && isNotUrl)) {
+                console.log(`[TencentProvider] Detected base64 image (scheme=${isDataScheme}, fuzzy=${isLongString && isNotUrl}), uploading to Tencent VOD...`);
+
+                // Extract base64 data
+                let base64Data = referenceImage;
+                if (isDataScheme) {
+                    base64Data = referenceImage.split(",")[1];
+                }
+
+                try {
+                    fileId = await uploadBase64ImageToTencentVOD(base64Data, this.client, this.appId);
+                    console.log(`[TencentProvider] Upload successful, FileId: ${fileId}`);
+                } catch (error) {
+                    console.error("[TencentProvider] Failed to upload base64 image:", error);
+                    throw error;
+                }
+            } else {
+                // It's a URL
+                imageUrl = referenceImage;
+                if (imageUrl.startsWith('/')) {
+                    // Relative path - convert to absolute URL
+                    const baseUrl = process.env.PUBLIC_BASE_URL || 'http://localhost:3000';
+                    imageUrl = `${baseUrl}${imageUrl}`;
+                    console.log(`[TencentProvider] Converted relative path to absolute URL: ${imageUrl}`);
+                }
             }
 
+            if (fileId) {
+                params.FileInfos = [{
+                    Type: "File",
+                    Category: "Image",
+                    FileId: fileId,
+                }];
+                console.log(`[TencentProvider] Added reference image via FileInfos with FileId: ${fileId}`);
+            } else if (imageUrl) {
+                params.FileInfos = [{
+                    Type: "Url",
+                    Category: "Image",
+                    Url: imageUrl
+                }];
+                console.log(`[TencentProvider] Added reference image via FileInfos with Url: ${imageUrl}`);
+            }
 
-            // Use public URL directly as requested
-            params.FileInfos = [{
-                Type: "Url",
-                Category: "Image",
-                Url: imageUrl
-            }];
-            console.log(`[TencentProvider] Added reference image via FileInfos with Url: ${imageUrl}`);
         } else {
             console.log(`[TencentProvider] No startFrame provided, proceeding with text-to-video`);
+        }
+
+        try {
+            // Log curl command to temp file for debugging
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+            const debugFilePath = '/tmp/tencent_video_request.curl';
+
+            // Construct curl command
+            const endpoint = "https://vod.ap-guangzhou.tencentcloudapi.com";
+            // Note: This is an approximation of the curl command since the SDK handles the actual signing.
+            // We'll log the payload and relevant headers we know about.
+            const curlCommand = `curl -X POST ${endpoint} \\
+  -H "Content-Type: application/json" \\
+  -d '${JSON.stringify(params, null, 2)}'`;
+
+
+
+            // Dynamic import to avoid client-side bundling issues
+            const fs = await import("fs");
+            fs.writeFileSync(debugFilePath, curlCommand);
+            console.log(`[TencentProvider] Wrote debug curl command to ${debugFilePath}`);
+        } catch (err) {
+            console.error("[TencentProvider] Failed to write debug curl command:", err);
         }
 
         try {
@@ -133,12 +191,37 @@ export class TencentProvider implements AIProvider {
         }
     }
 
-    private ensureClient() {
-        if (!this.client) throw new Error("Tencent credentials not configured");
+    private async ensureClient() {
+        if (this.client) return;
+
+        const secretId = process.env.TENCENT_SECRET_ID;
+        const secretKey = process.env.TENCENT_SECRET_KEY;
+
+        if (!secretId || !secretKey) {
+            throw new Error("Tencent credentials not configured");
+        }
+
+        // Dynamic import to isolate Node.js SDK from client bundle
+        const tencentcloud = await import("tencentcloud-sdk-nodejs");
+        const VodClient = tencentcloud.vod.v20180717.Client;
+
+        const clientConfig = {
+            credential: {
+                secretId: secretId,
+                secretKey: secretKey,
+            },
+            region: "ap-guangzhou",
+            profile: {
+                httpProfile: {
+                    endpoint: "vod.ap-guangzhou.tencentcloudapi.com",
+                },
+            },
+        };
+        this.client = new VodClient(clientConfig);
     }
 
     public async getTaskStatus(taskId: string): Promise<{ status: 'pending' | 'processing' | 'completed' | 'failed'; assetUrl?: string; progress?: number; error?: string; }> {
-        this.ensureClient();
+        await this.ensureClient();
 
         try {
             const response = await this.client.DescribeTaskDetail({ TaskId: taskId });
@@ -152,6 +235,12 @@ export class TencentProvider implements AIProvider {
                     videoUrl = taskDetail.AigcVideoTask.Output.FileInfos[0].FileUrl;
                 } else if (taskDetail.AigcVideoResult && taskDetail.AigcVideoResult.ResultUrl) {
                     videoUrl = taskDetail.AigcVideoResult.ResultUrl;
+                }
+
+                // Check for inner task failure
+                if (!videoUrl && taskDetail.AigcVideoTask && taskDetail.AigcVideoTask.Status === 'FAIL') {
+                    console.error("[TencentProvider] Inner AigcVideoTask failed:", taskDetail.AigcVideoTask);
+                    return { status: 'failed', error: taskDetail.AigcVideoTask.Message || `Inner task failed with code ${taskDetail.AigcVideoTask.ErrCode}` };
                 }
 
                 if (videoUrl) {
@@ -170,6 +259,7 @@ export class TencentProvider implements AIProvider {
                     return { status: 'completed', assetUrl: imageUrl, progress: 100 };
                 }
 
+                console.error("[TencentProvider] Task finished but no result URL found. Full TaskDetail:", JSON.stringify(taskDetail, null, 2));
                 return { status: 'failed', error: 'Result URL not found in completed task' };
             } else if (status === TENCENT_CONSTANTS.TaskStatus.FAIL || status === TENCENT_CONSTANTS.TaskStatus.ABORTED) {
                 return { status: 'failed', error: `Task failed with status: ${status}` };

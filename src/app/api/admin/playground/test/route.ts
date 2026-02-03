@@ -40,6 +40,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     try {
         const body = (await request.json()) as Record<string, unknown>;
         const params = testSchema.parse(body);
+        console.log("[Playground] Test Request Params:", JSON.stringify(params, null, 2));
 
         const { modelId, modelType } = params;
 
@@ -273,7 +274,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
                     const result = await unifiedAI.models.generateVideo({
                         prompt: params.prompt || "",
-                        startFrame: processImage(params.startFrame),
+                        startFrame: processImage(params.startFrame || params.imageUrl),
                         endFrame: processImage(params.endFrame),
                         characterReference: processImage(params.characterReference),
                         duration: params.duration,

@@ -295,7 +295,7 @@ export async function prepareVideoGenerationContext(
 
     // 获取下一个分镜的首帧（如果启用自动链接）
     let nextPanelImageUrl: string | null = null;
-    const { resolveAutoLinkEndFrame } = await import("@/lib/panels/utils");
+    const { resolveAutoLinkEndFrame } = await import("@/lib/panels/serverUtils");
     // Cast panel to include autoLinkEndFrame since it is in the database schema but might not be in the inferred prisma type from the local context
     nextPanelImageUrl = await resolveAutoLinkEndFrame(panel);
 

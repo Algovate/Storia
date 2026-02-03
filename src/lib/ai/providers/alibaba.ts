@@ -71,33 +71,11 @@ export class AlibabaProvider implements AIProvider {
     }
 
     /**
-     * Load configuration from providers.yaml (sync fallback)
+     * Load configuration from providers.yaml (fallback defaults only)
+     * Actual config loading happens via loadConfigAsync() in methods
      */
     private loadConfig(): void {
-        try {
-            // Use require only in Node.js context
-            if (typeof window === "undefined") {
-                // eslint-disable-next-line @typescript-eslint/no-require-imports
-                const { getProvidersConfig } = require("@/lib/config/server");
-                const providersConfig = getProvidersConfig();
-
-                this.textConfig = providersConfig.alibaba?.text || {
-                    api_url: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-                    models: {},
-                    default_model: "qwen-plus",
-                    default_temperature: 0.7,
-                    default_max_tokens: 4096,
-                };
-
-                this.ttsConfig = providersConfig.alibaba?.tts || null;
-                this.imageConfig = providersConfig.alibaba?.image || null;
-                return;
-            }
-        } catch (error) {
-            // Fall through to defaults
-        }
-
-        // Fallback to defaults
+        // Set defaults - actual config will be loaded dynamically in methods
         this.textConfig = {
             api_url: "https://dashscope.aliyuncs.com/compatible-mode/v1",
             models: {},
@@ -117,6 +95,9 @@ export class AlibabaProvider implements AIProvider {
         if (!this.apiKey) {
             throw new Error("Alibaba API Key is required. Set ALIBABA_API_KEY environment variable.");
         }
+
+        // Load config dynamically to prevent client bundling
+        await this.loadConfigAsync();
 
         try {
             const messages = this.convertToQwenMessages(params.contents);
@@ -289,6 +270,9 @@ export class AlibabaProvider implements AIProvider {
         if (!this.apiKey) {
             throw new Error("Alibaba API Key is required. Set ALIBABA_API_KEY environment variable.");
         }
+
+        // Load config dynamically to prevent client bundling
+        await this.loadConfigAsync();
 
         const model = input.modelOverride || "wan2.1-t2i-turbo";
 

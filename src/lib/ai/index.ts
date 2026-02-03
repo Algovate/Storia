@@ -18,12 +18,15 @@ export {
 export { analyzeItems } from "./story/itemAnalysis";
 
 // Re-export image generation functions
-export {
-    generateReferenceImage,
-    generateSceneImage,
-    generatePanelImage,
-    type CharacterReferenceInput,
-    type HighFidelityOptions,
+// export {
+//     generateReferenceImage,
+//     generateSceneImage,
+//     generatePanelImage,
+// } from "./imageGenerator"; // Moved to server.ts to prevent client leakage
+
+export type {
+    CharacterReferenceInput,
+    HighFidelityOptions,
 } from "./imageGenerator";
 
 export {
@@ -32,5 +35,5 @@ export {
 } from "./visionAnalysis";
 
 // Re-export configuration and utilities
-export { unifiedAI as genAI } from "./unifiedClient";
+// export { unifiedAI as genAI } from "./unifiedClient"; // Moved to server.ts to prevent client leakage
 export type { ImageGenerationResult } from "./config";

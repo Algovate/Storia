@@ -4,7 +4,7 @@
 
 import type { Character, Episode, Panel } from "@/types/episode";
 import type { PanelAnalysisInput, CharacterForAnalysis, VideoDirectorConfig } from "./types";
-import { loadImageAsBase64, loadImageAsBase64ForPerception } from "@/lib/panels/generation";
+import { loadImageAsBase64, loadImageAsBase64ForPerception } from "@/lib/panels/serverUtils";
 import { buildDefaultVideoConfig } from "@/lib/ai/videoConfigBuilder";
 import { getAnalysisConfig } from "@/lib/config/server";
 import { parsePanelKeyframes } from "@/lib/panels/keyframes";

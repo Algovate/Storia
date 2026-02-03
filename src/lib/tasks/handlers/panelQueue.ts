@@ -7,10 +7,10 @@ import { AsyncTask, PanelStatus, Episode } from "@prisma/client";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 import {
     processSinglePanel,
-    loadImageAsBase64,
     generateEpisodeThumbnail,
     type PanelWithScene
 } from "@/lib/panels/generation";
+import { loadImageAsBase64 } from "@/lib/panels/serverUtils";
 import { type CharacterReferenceInput, type HighFidelityOptions } from "@/lib/ai/imageGenerator";
 import { getConsistencyProfile } from "@/lib/style/consistencyProfiles";
 import { getStyleContext } from "@/lib/style/composer";

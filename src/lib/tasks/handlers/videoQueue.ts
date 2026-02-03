@@ -506,7 +506,7 @@ export async function handleQueuedVideoTask(task: {
 
         // 获取下一个分镜的首帧（如果启用自动链接）
         let nextPanelImageUrl: string | null = null;
-        const { resolveAutoLinkEndFrame } = await import("@/lib/panels/utils");
+        const { resolveAutoLinkEndFrame } = await import("@/lib/panels/serverUtils");
         nextPanelImageUrl = await resolveAutoLinkEndFrame(panel);
 
 

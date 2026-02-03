@@ -1,7 +1,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
-import { getNextPanel } from "@/lib/panels/utils";
+import { getNextPanel } from "@/lib/panels/serverUtils";
 
 export async function GET(
     request: NextRequest,

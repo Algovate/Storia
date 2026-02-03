@@ -5,10 +5,12 @@ import type { Panel } from "@prisma/client";
 import { AsyncTaskType } from "@prisma/client";
 import { getEpisodeId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/api/utils";
 import {
-    loadImageAsBase64,
     type CharacterWithRef,
     type PanelWithScene,
 } from "@/lib/panels/generation";
+import {
+    loadImageAsBase64,
+} from "@/lib/panels/serverUtils";
 import { emitBatchProgress } from "@/lib/ws";
 import { getStyleContext } from "@/lib/style/composer";
 import { RepresentationType } from "@/lib/style/profiles";

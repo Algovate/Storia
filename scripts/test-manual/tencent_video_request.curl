@@ -1,0 +1,16 @@
+curl -X POST https://vod.ap-guangzhou.tencentcloudapi.com \
+  -H "Content-Type: application/json" \
+  -d '{
+  "SubAppId": 1401203096,
+  "ModelName": "OS",
+  "ModelVersion": "2.0",
+  "Prompt": "STYLE: NARRATIVE_CINEMA\nThe provided images are for visual and stylistic reference only.\nThey are NOT part of the video content.\nDO NOT show the storyboard, reference frames, grids, panels, split screens, or any reference imagery.\nThe reference images serve only as latent constraints for composition, camera movement, pacing, and mood.\nThe first reference image does not represent the opening frame of the video.\nThe opening frame is defined explicitly by the Opening Rule.\nAt time 0, the video opens directly with a cinematic wide shot of the actual scene.\nThis opening overrides any visual implication from the reference images.\nSome reference images may be blank or abstract placeholders.\nThey carry no narrative or visual meaning and must not appear in the video.\nNo reference images or storyboard elements appear at any point.\nThe video is a continuous, immersive cinematic sequence.\nSetting: 华雄营帐前（外景）: 华雄营帐前（外景）. Props: 华雄的长枪 (华雄使用的兵器。)\nCharacter: 华雄 (目光如炬，身形魁梧，英姿勃发。)\nEmotion: 傲慢\nShot Type: medium\nMovement: static\nLens: 35mm\nDepth of Field: Medium\nLIGHTING & LOOK:\nLighting: Cinematic, natural lighting\nColor Grade: Cinematic film look\nTexture: Subtle film grain, cinematic texture\n(低角度固定镜头，广角，强调纵深)\n低角度仰视华雄，地面泥泞湿冷。传令兵慌张冲入画面，单膝跪地，神情极度恐惧。对白：报！联军又派挑战者前来！\n(特写，固定镜头，高对比度光影)\n华雄面部近景，头盔阴影笼罩半边脸。华雄嘴角缓缓上扬，露出一抹极具轻蔑与傲慢的冷笑。场景变化\nQUALITY & CONSTRAINTS:",
+  "EnhancePrompt": "Enabled",
+  "OutputConfig": {
+    "StorageMode": "Temporary",
+    "AspectRatio": "16:9",
+    "AudioGeneration": "Disabled",
+    "PersonGeneration": "AllowAdult"
+  },
+  "TasksPriority": 0
+}'

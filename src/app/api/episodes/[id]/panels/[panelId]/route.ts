@@ -8,7 +8,7 @@ import {
     notFoundResponse,
     noContentResponse,
 } from "@/lib/api/utils";
-import { resequencePanelOrders } from "@/lib/panels/utils";
+import { resequencePanelOrders } from "@/lib/panels/serverUtils";
 import { panelQuery } from "@/lib/infra/queryBuilders";
 
 
@@ -140,7 +140,7 @@ export async function GET(
         // Get generations from new ArtifactHistory system
         const { ImageArtifactService } = await import("@/lib/episode/services/imageArtifactService");
         const { VideoArtifactService } = await import("@/lib/episode/services/videoArtifactService");
-        
+
         const [imageHistory, videoHistory] = await Promise.all([
             ImageArtifactService.getImageArtifactHistory({
                 resourceType: "panel",

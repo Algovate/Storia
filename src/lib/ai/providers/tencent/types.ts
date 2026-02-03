@@ -35,6 +35,7 @@ export interface CreateAigcVideoTaskParams {
         AspectRatio?: string;
         AudioGeneration?: "Enabled" | "Disabled";
         PersonGeneration?: "AllowAdult" | "Strict";
+        Duration?: number; // Time in seconds (4, 8, or 12)
     };
     TasksPriority?: number;
 }

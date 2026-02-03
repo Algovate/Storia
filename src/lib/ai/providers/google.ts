@@ -2,7 +2,7 @@
 import type { GenerateContentResponse } from "@google/genai";
 import type { AIProvider, GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput } from "./types";
 import { genAI, extractImageFromResponse, buildContentArray } from "@/lib/ai/config";
-import { getEffectiveModel } from "@/lib/config/server";
+// import { getEffectiveModel } from "@/lib/config/server"; // Removed to prevent client-side bundling
 import { getImageModelCapabilities } from "@/lib/modelCapabilities";
 import { inferAspectRatioFromResolution } from "@/lib/ai/resolutionResolver";
 
@@ -16,13 +16,13 @@ function isLikelyBase64(str: string): boolean {
     if (str.length < 100) {
         return false; // Too short to be a base64 image
     }
-    
+
     // Check if it contains only base64 characters (allowing for whitespace/newlines)
     const base64Pattern = /^[A-Za-z0-9+/=\s\n\r]*$/;
     if (!base64Pattern.test(str)) {
         return false;
     }
-    
+
     // If it's very long (> 1000 chars) and matches base64 pattern, it's likely base64
     // URLs are typically much shorter
     return str.length > 1000;
@@ -46,7 +46,7 @@ export class GoogleProvider implements AIProvider {
         // Use 'any' to bypass type conflicts between SDK versions
         const responseWithMethod = response as any;
         const textProperty = responseWithMethod.text;
-        
+
         if (textProperty) {
             if (typeof textProperty === 'function') {
                 try {
@@ -59,12 +59,12 @@ export class GoogleProvider implements AIProvider {
                 return textProperty;
             }
         }
-        
+
         // Fallback to nested structure (older SDK versions or when method/property unavailable)
         if (response?.candidates?.[0]?.content?.parts?.[0]?.text) {
             return response.candidates[0].content.parts[0].text;
         }
-        
+
         return "";
     }
 
@@ -74,7 +74,7 @@ export class GoogleProvider implements AIProvider {
     private handleApiError(error: unknown, model: string, context: string): never {
         const err = error as ApiError;
         const errorMessage = err.message || String(error);
-        
+
         // Provide more helpful error messages for common network issues
         if (errorMessage.includes("fetch failed") || errorMessage.includes("ECONNREFUSED") || errorMessage.includes("ENOTFOUND")) {
             const enhancedError = new Error(
@@ -91,7 +91,7 @@ export class GoogleProvider implements AIProvider {
             });
             throw enhancedError;
         }
-        
+
         // Handle API-specific errors
         if (err.status === 401 || err.status === 403) {
             const enhancedError = new Error(
@@ -100,19 +100,19 @@ export class GoogleProvider implements AIProvider {
             enhancedError.cause = err;
             throw enhancedError;
         }
-        
+
         if (err.status === 404 || errorMessage.includes("not found")) {
             throw new Error(`Model unavailable (${model}). Please switch to a validated model.`);
         }
-        
+
         if (err.status === 429 || errorMessage.includes("quota")) {
             throw new Error("Request limit exceeded or quota exhausted. Please try again later.");
         }
-        
+
         if (err.status === 503 || errorMessage.includes("overloaded")) {
             throw new Error("Gemini service is busy. Please try again later.");
         }
-        
+
         // Log and re-throw other errors with context
         console.error(`[GoogleProvider] API Error (${context}):`, {
             message: errorMessage,
@@ -208,7 +208,7 @@ export class GoogleProvider implements AIProvider {
                             const { loadPublicImageAsBase64 } = await import("@/lib/image/operations");
                             // loadPublicImageAsBase64 will log detailed error information including absolute path
                             base64 = await loadPublicImageAsBase64(base64Data);
-                            
+
                             // If loading failed and we have label information, log the source entity
                             if (!base64 && img.label) {
                                 console.warn(`[GoogleProvider] Image missing from entity: ${img.label}`);
@@ -256,7 +256,7 @@ export class GoogleProvider implements AIProvider {
         const contents = [{ parts }];
 
         // Select model and get its capabilities
-        const modelToUse = this.selectModel(input);
+        const modelToUse = await this.selectModel(input);
         const capabilities = getImageModelCapabilities(modelToUse);
 
         // Build imageConfig dynamically based on model capabilities
@@ -271,7 +271,7 @@ export class GoogleProvider implements AIProvider {
         if (!finalAspectRatio && capabilities.defaultAspectRatio) {
             finalAspectRatio = capabilities.defaultAspectRatio;
         }
-        
+
         if (capabilities.supportsAspectRatio && finalAspectRatio) {
             imageConfig.aspectRatio = finalAspectRatio;
         }
@@ -321,10 +321,13 @@ export class GoogleProvider implements AIProvider {
         };
     }
 
-    private selectModel(input: ImageGenerationInput): string {
+    private async selectModel(input: ImageGenerationInput): Promise<string> {
         if (input.modelOverride) {
             return input.modelOverride;
         }
+
+        // Dynamic import to avoid client-side bundling
+        const { getEffectiveModel } = await import("@/lib/config/server");
 
         if (input.resolution && input.resolution !== "1K") {
             return getEffectiveModel("high_fidelity_image_generation", "high_fidelity_image");

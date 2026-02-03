@@ -3,7 +3,7 @@ import type { AsyncTask } from "@prisma/client";
 import { generateEndFrameImage } from "@/lib/ai/imageGenerator";
 import { saveImageToFile } from "@/lib/image/operations";
 import { redactMetadataPrompt } from "@/lib/ai/generationSanitizer";
-import { loadImageAsBase64 } from "@/lib/panels/generation";
+import { loadImageAsBase64 } from "@/lib/panels/serverUtils";
 import { createKeyframeId, normalizePanelKeyframes, parsePanelKeyframes, serializePanelKeyframes } from "@/lib/panels/keyframes";
 import { handleResourceNotFound, loadEpisodeWithSeries, getEpisodeStyleContext } from "./utils";
 

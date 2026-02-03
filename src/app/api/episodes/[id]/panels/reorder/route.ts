@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { getEpisodeId, handleApiError, successResponse, badRequestResponse } from "@/lib/api/utils";
-import { resequencePanelOrders } from "@/lib/panels/utils";
+import { resequencePanelOrders } from "@/lib/panels/serverUtils";
 import { z } from "zod";
 
 const reorderPanelsSchema = z.object({

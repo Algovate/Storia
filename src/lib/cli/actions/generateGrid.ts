@@ -7,7 +7,7 @@ import type { ShotTimelinePlan } from '@/types/keyframes';
 import type { StepOutput } from './types';
 import { saveImageWithInfo, formatElapsedTime, extractErrorMessage, logImageGenerationApiCall, formatSuccessMessage, logFilePath } from './utils';
 import { getSceneLocationName } from '@/lib/scene/utils';
-import { loadImageAsBase64 } from '@/lib/panels/generation';
+import { loadImageAsBase64 } from '@/lib/panels/serverUtils';
 
 import type { ReferenceImageLabel } from '@/lib/image/keyframeGrid';
 
