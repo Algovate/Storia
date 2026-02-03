@@ -146,8 +146,13 @@ export class VolcengineAdapter implements VideoAdapter {
             };
 
             // Only add generate_audio if model supports it
-            if (modelCaps.supportsAudio && volcParams?.style_preset === 'with_audio') {
-                requestBody.generate_audio = true;
+            // Default to false (silent) unless explicitly requested via 'with_audio'
+            if (modelCaps.supportsAudio) {
+                if (volcParams?.style_preset === 'with_audio') {
+                    requestBody.generate_audio = true;
+                } else {
+                    requestBody.generate_audio = false;
+                }
             }
 
             // Log video request in verbose mode (before sending)
@@ -161,7 +166,7 @@ export class VolcengineAdapter implements VideoAdapter {
                             if (item.type === 'image_url' && item.image_url) {
                                 const url = item.image_url.url;
                                 const role = item.role || 'unknown';
-                                
+
                                 // Try to extract size from data URI
                                 let size: number | undefined;
                                 let mimeType: string | undefined;
@@ -173,7 +178,7 @@ export class VolcengineAdapter implements VideoAdapter {
                                         size = Math.round((base64Data.length * 3) / 4);
                                     }
                                 }
-                                
+
                                 imageInfos.push({
                                     field: role === 'first_frame' ? 'startImage' : role === 'last_frame' ? 'endImage' : 'image',
                                     source: url.length > 100 ? `${url.substring(0, 100)}...` : url,
@@ -182,7 +187,7 @@ export class VolcengineAdapter implements VideoAdapter {
                                 });
                             }
                         });
-                        
+
                         const requestInfo: VideoRequestInfo = {
                             adapter: 'VolcengineAdapter',
                             model: modelName,

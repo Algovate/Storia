@@ -39,7 +39,7 @@ export class ApimartSeedanceAdapter extends BaseApimartAdapter {
             duration: duration,
             resolution: resolution,
             aspect_ratio: aspectRatio,
-            audio: true, // 1.5 Pro supports audio
+            audio: false, // Default to silent for 1.5 Pro
         };
 
         const imageWithRoles: { url: string; role: string }[] = [];
