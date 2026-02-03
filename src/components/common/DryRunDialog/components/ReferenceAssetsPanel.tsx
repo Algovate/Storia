@@ -7,15 +7,11 @@ import { LABELS } from '../constants';
 
 interface ReferenceAssetsPanelProps {
     gridImageUrl: string | null;
-    useGridReference: boolean;
-    onToggleGrid: (value: boolean) => void;
     classifiedImages: ClassifiedImage[];
 }
 
 export function ReferenceAssetsPanel({
     gridImageUrl,
-    useGridReference,
-    onToggleGrid,
     classifiedImages
 }: ReferenceAssetsPanelProps) {
     return (
@@ -32,8 +28,6 @@ export function ReferenceAssetsPanel({
                     {/* Grid Image Section */}
                     <GridImageSection
                         gridImageUrl={gridImageUrl}
-                        useGridReference={useGridReference}
-                        onToggleGrid={onToggleGrid}
                     />
 
                     {/* Reference Images */}

@@ -42,11 +42,7 @@ export function DryRunDialog({
 
         const finalInputs = { ...data.inputs } as Record<string, unknown>;
 
-        // If Grid is enabled, override start image
-        if (state.useGridReference && state.gridImageUrl) {
-            finalInputs.imageUrl = state.gridImageUrl;
-            finalInputs.startImage = state.gridImageUrl;
-        }
+
 
         onRun({
             ...data,
@@ -104,11 +100,8 @@ export function DryRunDialog({
                                 onCopyPrompt={handleCopyPrompt}
                             />
 
-                            {/* RIGHT: Reference Assets */}
                             <ReferenceAssetsPanel
                                 gridImageUrl={state.gridImageUrl}
-                                useGridReference={state.useGridReference}
-                                onToggleGrid={state.setUseGridReference}
                                 classifiedImages={classifiedImages}
                             />
                         </div>

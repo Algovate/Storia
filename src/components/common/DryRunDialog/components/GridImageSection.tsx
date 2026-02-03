@@ -9,14 +9,10 @@ import { cn } from "@/lib/infra/utils";
 
 interface GridImageSectionProps {
     gridImageUrl: string | null;
-    useGridReference: boolean;
-    onToggleGrid?: (enabled: boolean) => void;
 }
 
 export function GridImageSection({
-    gridImageUrl,
-    useGridReference,
-    onToggleGrid
+    gridImageUrl
 }: GridImageSectionProps) {
     if (!gridImageUrl) return null;
 
@@ -29,19 +25,6 @@ export function GridImageSection({
                         多镜头叙事 Grid (参考拼图)
                     </h4>
                 </div>
-                {onToggleGrid && (
-                    <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                            type="checkbox"
-                            checked={useGridReference}
-                            onChange={(e) => onToggleGrid(e.target.checked)}
-                            className="rounded border-gray-300"
-                        />
-                        <span className="text-xs text-muted-foreground">
-                            用作起始帧
-                        </span>
-                    </label>
-                )}
             </div>
 
             <div className="border rounded-lg overflow-hidden bg-background shadow-sm">
@@ -54,13 +37,6 @@ export function GridImageSection({
                         unoptimized
                     />
                 </div>
-                {useGridReference && (
-                    <div className="px-3 py-2 bg-primary/10 border-t border-primary/20">
-                        <p className="text-xs text-primary font-medium">
-                            ✓ 已启用：此拼图将作为起始帧用于生成
-                        </p>
-                    </div>
-                )}
             </div>
         </div>
     );
