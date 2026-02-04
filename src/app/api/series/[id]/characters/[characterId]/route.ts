@@ -23,6 +23,14 @@ export async function GET(
     try {
         const character = await prisma.seriesCharacter.findFirst({
             where: { id: characterId, seriesId: id },
+            include: {
+                forms: {
+                    orderBy: [
+                        { order: 'asc' },
+                        { createdAt: 'asc' }
+                    ]
+                }
+            }
         });
         if (!character) {
             return notFoundResponse("Series character");

@@ -1,8 +1,9 @@
 
 import React from "react";
 import type { EpisodeItem, SeriesItem } from "@/types/episode";
-import { Package, Tag, ArrowRight, Image as ImageIcon } from "lucide-react";
+import { Package, Image as ImageIcon } from "lucide-react";
 import { ResourceDetailLayout } from "@/components/episode/resources/ResourceDetailLayout";
+import { BaseItemInfo } from "@/components/shared/resource/item";
 
 interface ItemDetailViewProps {
     item: EpisodeItem | SeriesItem;
@@ -23,33 +24,23 @@ export function ItemDetailView({ item, onImageClick, onEdit }: ItemDetailViewPro
             isLinked={isLinked}
             onImageClick={() => onImageClick?.(mainImage || "", item.name)}
             onEdit={onEdit}
-            imageIcon={Package}
-            emptyImageText="暂无物品图片"
+            imageIcon={ImageIcon}
+            emptyImageText="暂无道具参考图"
         >
-            {/* 2.2 Category & Link (Compact Grid) */}
-            <div className="grid grid-cols-2 gap-2">
-                {item.category && (
-                    <div className="flex flex-col gap-1 p-2 rounded-md bg-muted/10 border border-border/30">
-                        <div className="flex items-center gap-1.5 text-muted-foreground">
-                            <Tag className="w-3 h-3" />
-                            <span className="text-[10px] font-bold uppercase tracking-wider">物品分类</span>
-                        </div>
-                        <span className="text-xs font-medium text-foreground/90">{item.category}</span>
-                    </div>
-                )}
+            {/* Category Badge */}
+            {item.category && (
+                <div className="flex items-center gap-1.5 p-2 rounded-md bg-muted/10 border border-border/30 w-fit">
+                    <Package className="w-3 h-3 text-muted-foreground" />
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">类别</span>
+                    <span className="text-xs font-medium text-foreground/90">{item.category}</span>
+                </div>
+            )}
 
-                {isLinked && (
-                    <div className="flex flex-col gap-1 p-2 rounded-md bg-muted/10 border border-border/30">
-                        <div className="flex items-center gap-1.5 text-muted-foreground">
-                            <ArrowRight className="w-3 h-3" />
-                            <span className="text-[10px] font-bold uppercase tracking-wider">关联状态</span>
-                        </div>
-                        <span className="text-[10px] font-medium text-foreground/90 flex items-center gap-1">
-                            已关联系列库
-                        </span>
-                    </div>
-                )}
-            </div>
+            {/* Use shared item info component */}
+            <BaseItemInfo
+                item={item}
+                mode="full"
+            />
         </ResourceDetailLayout>
     );
 }

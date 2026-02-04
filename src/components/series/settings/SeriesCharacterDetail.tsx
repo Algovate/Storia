@@ -4,6 +4,7 @@ import Image from "next/image";
 import { cn } from "@/lib/infra/utils";
 import type { SeriesCharacter, AssetUsage } from "@/types/episode";
 import { InfoTile, SeriesAssetHeader, SeriesAssetUsageCard } from "@/components/series/SharedComponents";
+import { BaseCharacterInfo } from "@/components/shared/resource/character";
 
 interface SeriesCharacterDetailData extends SeriesCharacter {
     usages: AssetUsage[];
@@ -117,24 +118,19 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
                             </CardContent>
                         </Card>
 
+                        {/* Use shared BaseCharacterInfo component */}
                         <Card className="bg-card/70 border-border/70 shadow-sm">
                             <CardContent className="p-4 space-y-3.5">
                                 <div className="flex items-center justify-between">
                                     <div className="text-sm font-medium text-muted-foreground">视觉 & 性格</div>
                                     <span className="text-[11px] text-muted-foreground">写满以保证一致性</span>
                                 </div>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                    <InfoTile title="外貌特征 (Appearance)" content={character.appearance} />
-                                    <InfoTile title="服饰穿着 (Clothing)" content={character.clothing} />
-                                </div>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                    <InfoTile title="性格特征 (Personality)" content={character.personality} />
-                                    <InfoTile title="色彩 / 标志元素" content={character.colors} />
-                                </div>
+                                <BaseCharacterInfo
+                                    character={character}
+                                    mode="full"
+                                />
                             </CardContent>
                         </Card>
-
-
                     </div>
 
                     <div className="col-span-12 lg:col-span-5 space-y-4 lg:sticky lg:top-5 self-start">
@@ -183,8 +179,8 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
                                         <div className="font-medium">{character.ageRange || "未填写"}</div>
                                     </div>
                                     <div className="p-2.5 rounded-lg bg-muted/60 border border-border/60">
-                                        <div className="text-[11px] text-muted-foreground">年龄段</div>
-                                        <div className="font-medium">{character.ageRange || "未填写"}</div>
+                                        <div className="text-[11px] text-muted-foreground">性别</div>
+                                        <div className="font-medium">{character.gender || "未填写"}</div>
                                     </div>
                                     <div className="p-2.5 rounded-lg bg-muted/60 border border-border/60">
                                         <div className="text-[11px] text-muted-foreground">色彩/道具</div>

@@ -156,6 +156,31 @@ export interface SeriesCharacter {
     imageUrl?: string | null;
     thumbnailUrl?: string | null;
     isConfirmed?: boolean;
+    // Multi-form support
+    forms?: SeriesCharacterForm[];
+    defaultFormId?: string | null;
+    defaultForm?: SeriesCharacterForm | null;
+}
+
+// Series Character Form - Multiple visual appearances per series character
+export interface SeriesCharacterForm {
+    id: string;
+    characterId: string;
+    name: string;
+    description?: string | null;
+    appearance: string;
+    clothing: string;
+    colors: string;
+    order: number;
+    isDefault: boolean;
+    // Reference Images
+    threeViewImageUrl: string | null;
+    faceSheetImageUrl: string | null;
+    itemDesignImageUrl: string | null;
+    actionPoseImageUrl: string | null;
+    outfitDesignImageUrl: string | null;
+    createdAt: Date;
+    updatedAt: Date;
 }
 
 export interface SeriesLocation {

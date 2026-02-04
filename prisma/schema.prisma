@@ -573,9 +573,9 @@ model EpisodeItem {
 
 // Series-level character template (角色母模)
 model SeriesCharacter {
-  id           String   @id @default(cuid())
+  id           String  @id @default(cuid())
   seriesId     String
-  series       Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  series       Series  @relation(fields: [seriesId], references: [id], onDelete: Cascade)
   name         String
   description  String?
   appearance   String
@@ -591,19 +591,62 @@ model SeriesCharacter {
   imageUrl     String?
   thumbnailUrl String?
   imageData    Bytes?
-  isConfirmed  Boolean  @default(false)
-  
-  // Image and form tracking
-  imageType    String?  // "faceSheet" | "threeView" | "actionPose" | "outfitDesign" | "itemDesign"
-  imagesJson   String?  // JSON: { faceSheet?: string, threeView?: string, actionPose?: string, outfitDesign?: string, itemDesign?: string }
-  formsJson    String?  // JSON: Array<{ name, description, appearance, clothing, colors, order, images }>
-  
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  isConfirmed  Boolean @default(false)
+
+  // Image and form tracking (Legacy - will be deprecated in favor of SeriesCharacterForm)
+  imageType  String? // "faceSheet" | "threeView" | "actionPose" | "outfitDesign" | "itemDesign"
+  imagesJson String? // JSON: { faceSheet?: string, threeView?: string, actionPose?: string, outfitDesign?: string, itemDesign?: string }
+  formsJson  String? // JSON: Array<{ name, description, appearance, clothing, colors, order, images }>
+
+  // Multi-form support (New)
+  forms         SeriesCharacterForm[]
+  defaultFormId String?               @unique
+  defaultForm   SeriesCharacterForm?  @relation("DefaultSeriesForm", fields: [defaultFormId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   characters Character[]
 
   @@index([seriesId])
+  @@index([defaultFormId])
+}
+
+// Series Character Form - Supports multiple visual appearances per series character
+model SeriesCharacterForm {
+  id          String          @id @default(cuid())
+  characterId String
+  character   SeriesCharacter @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  // Inverse relation for default form
+  characterDefault SeriesCharacter? @relation("DefaultSeriesForm")
+
+  // Form identification
+  name        String // e.g., "默认形态", "战斗形态", "变身后"
+  description String? // Optional description of this form
+
+  // Visual attributes (override character defaults)
+  appearance String // Physical appearance for this form
+  clothing   String // Outfit for this form
+  colors     String // Color palette for this form (JSON)
+
+  // Reference Images - Direct Storage (One per type)
+  threeViewImageUrl    String? // 三视图: Full body multi-angle
+  faceSheetImageUrl    String? // 面部特写: Face close-up
+  itemDesignImageUrl   String? // 随身物品: Props/weapons
+  actionPoseImageUrl   String? // 动作参考: Action poses
+  outfitDesignImageUrl String? // 服饰细节: Clothing details
+
+  // Form metadata
+  order     Int     @default(0) // Display order
+  isDefault Boolean @default(false) // Is this the default form
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([characterId, name]) // One form name per character
+  @@index([characterId])
+  @@map("series_character_forms")
 }
 
 // Character with locked visual attributes
@@ -638,7 +681,7 @@ model Character {
   forms CharacterForm[]
 
   // New Default Form Logic (Phase 2)
-  defaultFormId String? @unique
+  defaultFormId String?        @unique
   defaultForm   CharacterForm? @relation("DefaultForm", fields: [defaultFormId], references: [id])
 
   @@index([episodeId])
@@ -647,37 +690,37 @@ model Character {
 
 // Character form/variant - supports multiple visual appearances per character
 model CharacterForm {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   characterId String
   character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
-  
+
   // Inverse relation for default form
   characterDefault Character? @relation("DefaultForm")
 
   // Form identification
-  name        String   // e.g., "变形前", "变形后", "default", "战斗形态"
-  description String?  // Optional description of this form
-  
+  name        String // e.g., "变形前", "变形后", "default", "战斗形态"
+  description String? // Optional description of this form
+
   // Visual attributes (override character defaults)
-  appearance  String   // Physical appearance for this form
-  clothing    String   // Outfit for this form
-  colors      String   // Color palette for this form (JSON)
-  
+  appearance String // Physical appearance for this form
+  clothing   String // Outfit for this form
+  colors     String // Color palette for this form (JSON)
+
   // Reference Images - Direct Storage (One per type)
-  threeViewImageUrl    String?  // 三视图: Full body multi-angle
-  faceSheetImageUrl    String?  // 面部特写: Face close-up
-  itemDesignImageUrl   String?  // 随身物品: Props/weapons
-  actionPoseImageUrl   String?  // 动作参考: Action poses
-  outfitDesignImageUrl String?  // 服饰细节: Clothing details
-  
+  threeViewImageUrl    String? // 三视图: Full body multi-angle
+  faceSheetImageUrl    String? // 面部特写: Face close-up
+  itemDesignImageUrl   String? // 随身物品: Props/weapons
+  actionPoseImageUrl   String? // 动作参考: Action poses
+  outfitDesignImageUrl String? // 服饰细节: Clothing details
+
   // Form metadata
-  order       Int      @default(0)     // Display order
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
-  @@index([characterId])
+  order Int @default(0) // Display order
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@unique([characterId, name]) // One form name per character
+  @@index([characterId])
 }
 
 // Individual comic panel
@@ -714,9 +757,9 @@ model Panel {
   sfxConfig            String? // JSON: { text, style, position }
 
   // Cinematic Parameters (panel-specific, shot-level control)
-  timeOfDay    String? // golden_hour, blue_hour, noon, night, overcast
-  focalLength  String? // 16mm, 24mm, 35mm, 50mm, 85mm, macro
-  depthOfField String? // shallow, medium, deep, bokeh
+  timeOfDay             String? // golden_hour, blue_hour, noon, night, overcast
+  focalLength           String? // 16mm, 24mm, 35mm, 50mm, 85mm, macro
+  depthOfField          String? // shallow, medium, deep, bokeh
   startFrameDescription String? // 首帧静态画面描述，用于首帧图生成；拆分时由 AI 输出
 
   // Audio/Video Generation

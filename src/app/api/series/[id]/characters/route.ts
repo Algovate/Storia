@@ -18,14 +18,30 @@ function toJsonString(value: unknown) {
 
 // GET /api/series/[id]/characters - list characters under a series
 export async function GET(
-    _request: NextRequest,
+    request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     const { id } = await params;
     try {
+        // Check if forms should be included
+        const searchParams = request.nextUrl.searchParams;
+        const include = searchParams.get('include');
+        const includeForms = include?.includes('forms');
+
         const series = await prisma.series.findUnique({
             where: { id },
-            include: { characters: true },
+            include: {
+                characters: includeForms ? {
+                    include: {
+                        forms: {
+                            orderBy: [
+                                { order: 'asc' },
+                                { createdAt: 'asc' }
+                            ]
+                        }
+                    }
+                } : true
+            },
         });
         if (!series) {
             return notFoundResponse("Series");

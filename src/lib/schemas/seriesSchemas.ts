@@ -61,7 +61,11 @@ export const createSeriesCharacterSchema = z.object({
     thumbnailUrl: z.string().url().optional().nullable(),
 });
 
-export const updateSeriesCharacterSchema = createSeriesCharacterSchema.partial();
+export const updateSeriesCharacterSchema = createSeriesCharacterSchema.partial().extend({
+    // Allow forms array to be passed (will be ignored by the API, managed separately)
+    forms: z.array(z.any()).optional(),
+    defaultFormId: z.string().optional().nullable(),
+});
 
 export type CreateSeriesCharacterInput = z.infer<typeof createSeriesCharacterSchema>;
 export type UpdateSeriesCharacterInput = z.infer<typeof updateSeriesCharacterSchema>;

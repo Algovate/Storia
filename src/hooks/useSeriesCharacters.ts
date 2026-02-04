@@ -15,7 +15,7 @@ export function useSeriesCharacters({ seriesId }: UseSeriesCharactersOptions) {
 
         setIsLoading(true);
         try {
-            const result = await apiGet<SeriesCharacter[]>(`/api/series/${seriesId}/characters`);
+            const result = await apiGet<SeriesCharacter[]>(`/api/series/${seriesId}/characters?include=forms`);
             if (result.success && result.data) {
                 setSeriesCharacters(result.data);
             }

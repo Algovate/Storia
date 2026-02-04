@@ -8,6 +8,7 @@ import { CharacterFormManager } from "../character/CharacterFormManager";
 import { CharacterReferenceManager } from "../character/components/CharacterReferenceManager";
 import { cn } from "@/lib/infra/utils";
 import { useResourceForm } from "@/hooks/resources/useResourceForm";
+import { BaseCharacterFormFields } from "@/components/shared/resource/character";
 
 interface CharacterEditFormProps {
     character: Character;
@@ -153,101 +154,12 @@ export function CharacterEditForm({ character, onUpdate, episodeId }: CharacterE
                         </div>
                     )}
 
-                    {/* 2. Basic Info */}
-                    <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">剧中身份</Label>
-                            <Input
-                                value={formData.storyRole || ""}
-                                onChange={(e) => handleChange("storyRole", e.target.value)}
-                                placeholder="如：主角、反派"
-                                className="bg-muted/10 h-8 text-sm"
-                            />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">性别</Label>
-                            <CompactSelect
-                                label="性别"
-                                value={formData.gender || ""}
-                                onChange={(val) => handleChange("gender", val)}
-                                options={[
-                                    { value: "male", label: "男" },
-                                    { value: "female", label: "女" },
-                                    { value: "other", label: "其他" }
-                                ]}
-                            />
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3">
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">年龄段</Label>
-                            <CompactSelect
-                                label="年龄段"
-                                value={formData.ageRange || ""}
-                                onChange={(val) => handleChange("ageRange", val)}
-                                options={[
-                                    { value: "child", label: "儿童" },
-                                    { value: "teen", label: "青少年" },
-                                    { value: "adult", label: "成年" },
-                                    { value: "elder", label: "中老年" }
-                                ]}
-                            />
-                        </div>
-                    </div>
-
-                    {/* 3. Visuals & Personality (Compact) */}
-                    <div className="space-y-3 pt-2">
-                        <div className="space-y-1.5">
-                            <Label className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">外貌描写</Label>
-                            <Textarea
-                                value={formData.appearance || ""}
-                                onChange={(e) => handleChange("appearance", e.target.value)}
-                                placeholder="五官、发型、体型等特征"
-                                className="min-h-[60px] text-sm py-2 bg-muted/5 resize-none"
-                            />
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="space-y-1.5">
-                                <Label className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">服装</Label>
-                                <Textarea
-                                    value={formData.clothing || ""}
-                                    onChange={(e) => handleChange("clothing", e.target.value)}
-                                    placeholder="常穿的衣服"
-                                    className="min-h-[60px] text-sm py-2 bg-muted/5 resize-none"
-                                />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">性格特征</Label>
-                                <Textarea
-                                    value={formData.personality || ""}
-                                    onChange={(e) => handleChange("personality", e.target.value)}
-                                    placeholder="性格关键词"
-                                    className="min-h-[60px] text-sm py-2 bg-muted/5 resize-none"
-                                />
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="space-y-1.5">
-                                <Label className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">代表色</Label>
-                                <Input
-                                    value={formData.colors || ""}
-                                    onChange={(e) => handleChange("colors", e.target.value)}
-                                    placeholder="如：红色、黑白"
-                                    className="h-8 text-sm bg-muted/10"
-                                />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label className="text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">简要描述</Label>
-                                <Input
-                                    value={formData.description || ""}
-                                    onChange={(e) => handleChange("description", e.target.value)}
-                                    placeholder="角色一句话介绍"
-                                    className="h-8 text-sm bg-muted/10"
-                                />
-                            </div>
-                        </div>
-                    </div>
+                    {/* 2. Shared Form Fields */}
+                    <BaseCharacterFormFields
+                        formData={formData}
+                        onChange={handleChange}
+                        mode="episode"
+                    />
                 </TabsContent>
 
                 {episodeId && (

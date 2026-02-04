@@ -4,6 +4,8 @@ import { Badge, Button, Card, CardContent, Input, ScrollArea, Textarea, useToast
 import { Save, User, Image as ImageIcon, Loader2, Star, Swords, Users, Briefcase, UserCircle2, BrainCircuit, History, Wand2, Sparkles, X } from "lucide-react";
 import type { SeriesCharacter } from "@/types/episode";
 import { cn } from "@/lib/infra/utils";
+import { BaseCharacterFormFields } from "@/components/shared/resource/character";
+import { SeriesCharacterFormManager } from "@/components/series/character/SeriesCharacterFormManager";
 
 interface SeriesCharacterEditFormProps {
     character: SeriesCharacter;
@@ -134,119 +136,37 @@ export function SeriesCharacterEditForm({
             <ScrollArea className="flex-1">
                 <div className="px-6 py-6 lg:px-8 max-w-6xl mx-auto">
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-                        {/* Left: Metadata & Descriptions */}
+                        {/* Left: Form Fields */}
                         <div className="md:col-span-7 space-y-5">
                             <Card className="bg-card/70 border-border/70 shadow-sm overflow-hidden">
                                 <CardContent className="p-0">
                                     <div className="px-4 py-2 bg-muted/30 border-b flex items-center justify-between">
                                         <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">基础档案</span>
                                     </div>
-                                    <div className="p-4 space-y-4">
-                                        <div className="space-y-1.5">
-                                            <label className="text-xs font-medium">角色姓名</label>
-                                            <Input
-                                                value={formData.name}
-                                                onChange={(e) => handleChange("name", e.target.value)}
-                                                placeholder="角色姓名"
-                                                className="h-9 bg-muted/10 border-input/50"
-                                            />
-                                        </div>
-                                        <div className="grid grid-cols-2 gap-3">
-                                            <div className="space-y-1.5">
-                                                <label className="text-xs font-medium">性别</label>
-                                                <Input
-                                                    value={formData.gender}
-                                                    onChange={(e) => handleChange("gender", e.target.value)}
-                                                    className="h-9 bg-muted/10 border-input/50"
-                                                />
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <label className="text-xs font-medium">年龄段</label>
-                                                <Input
-                                                    value={formData.ageRange}
-                                                    onChange={(e) => handleChange("ageRange", e.target.value)}
-                                                    className="h-9 bg-muted/10 border-input/50"
-                                                />
-                                            </div>
-                                        </div>
-                                        <div className="space-y-1.5">
-                                            <label className="text-xs font-medium">剧情定位</label>
-                                            <div className="grid grid-cols-4 gap-2">
-                                                {ROLE_OPTIONS.map((opt) => {
-                                                    const isSelected = formData.storyRole === opt.value;
-                                                    return (
-                                                        <button
-                                                            key={opt.value}
-                                                            type="button"
-                                                            onClick={() => handleChange("storyRole", opt.value)}
-                                                            className={cn(
-                                                                "flex flex-col items-center justify-center p-2 rounded-lg border text-center transition-all",
-                                                                isSelected
-                                                                    ? cn("shadow-sm ring-1 ring-primary/20", opt.bg, opt.border, opt.color)
-                                                                    : "border-border/60 text-muted-foreground hover:bg-muted/30"
-                                                            )}
-                                                        >
-                                                            <opt.icon className="h-4 w-4 mb-1" />
-                                                            <span className="text-[10px] font-medium">{opt.label}</span>
-                                                        </button>
-                                                    );
-                                                })}
-                                            </div>
-                                        </div>
+                                    <div className="p-4">
+                                        <BaseCharacterFormFields
+                                            formData={formData}
+                                            onChange={handleChange}
+                                            mode="series"
+                                        />
                                     </div>
                                 </CardContent>
                             </Card>
 
+                            {/* Character Forms Management */}
                             <Card className="bg-card/70 border-border/70 shadow-sm overflow-hidden">
                                 <CardContent className="p-0">
                                     <div className="px-4 py-2 bg-muted/30 border-b flex items-center justify-between">
-                                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">设定细节</span>
+                                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">多形态管理</span>
+                                        <Badge variant="secondary" className="text-[9px] h-4 px-1.5">NEW</Badge>
                                     </div>
-                                    <div className="p-4 space-y-4">
-                                        <div className="space-y-1.5">
-                                            <label className="text-xs font-medium">视觉外貌</label>
-                                            <Textarea
-                                                value={formData.appearance}
-                                                onChange={(e) => handleChange("appearance", e.target.value)}
-                                                className="min-h-[80px] text-sm bg-muted/10"
-                                            />
-                                        </div>
-                                        <div className="grid grid-cols-2 gap-3">
-                                            <div className="space-y-1.5">
-                                                <label className="text-xs font-medium">服饰穿着</label>
-                                                <Textarea
-                                                    value={formData.clothing}
-                                                    onChange={(e) => handleChange("clothing", e.target.value)}
-                                                    className="min-h-[80px] text-sm bg-muted/10"
-                                                />
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <label className="text-xs font-medium">性格特征</label>
-                                                <Textarea
-                                                    value={formData.personality}
-                                                    onChange={(e) => handleChange("personality", e.target.value)}
-                                                    className="min-h-[80px] text-sm bg-muted/10"
-                                                />
-                                            </div>
-                                        </div>
-                                        <div className="grid grid-cols-2 gap-3">
-                                            <div className="space-y-1.5">
-                                                <label className="text-xs font-medium">色彩/标志</label>
-                                                <Input
-                                                    value={formData.colors}
-                                                    onChange={(e) => handleChange("colors", e.target.value)}
-                                                    className="h-9 bg-muted/10"
-                                                />
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <label className="text-xs font-medium">简介</label>
-                                                <Input
-                                                    value={formData.description}
-                                                    onChange={(e) => handleChange("description", e.target.value)}
-                                                    className="h-9 bg-muted/10"
-                                                />
-                                            </div>
-                                        </div>
+                                    <div className="p-4">
+                                        <SeriesCharacterFormManager
+                                            characterId={character.id}
+                                            seriesId={character.seriesId}
+                                            forms={character.forms || []}
+                                            onFormsChange={() => window.location.reload()}
+                                        />
                                     </div>
                                 </CardContent>
                             </Card>

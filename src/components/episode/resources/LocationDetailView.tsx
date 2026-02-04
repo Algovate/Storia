@@ -3,6 +3,7 @@ import React from "react";
 import type { EpisodeLocation, SeriesLocation } from "@/types/episode";
 import { MapPin, SunSnow, Image as ImageIcon } from "lucide-react";
 import { ResourceDetailLayout } from "@/components/episode/resources/ResourceDetailLayout";
+import { BaseLocationInfo } from "@/components/shared/resource/location";
 
 interface LocationDetailViewProps {
     location: EpisodeLocation | SeriesLocation;
@@ -26,9 +27,8 @@ export function LocationDetailView({ location, onImageClick, onEdit }: LocationD
             imageIcon={ImageIcon}
             emptyImageText="暂无场景参考图"
         >
-            {/* 2.2 Basic Specs (Compact Grid) */}
+            {/* Basic Specs */}
             <div className="grid grid-cols-2 gap-2">
-                {/* Setting / Mood */}
                 {location.setting && (
                     <div className="flex flex-col gap-1 p-2 rounded-md bg-muted/10 border border-border/30">
                         <div className="flex items-center gap-1.5 text-muted-foreground">
@@ -49,6 +49,12 @@ export function LocationDetailView({ location, onImageClick, onEdit }: LocationD
                     </div>
                 )}
             </div>
+
+            {/* Use shared location info component */}
+            <BaseLocationInfo
+                location={location}
+                mode="full"
+            />
         </ResourceDetailLayout>
     );
 }
