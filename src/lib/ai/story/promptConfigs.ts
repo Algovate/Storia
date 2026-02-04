@@ -14,7 +14,8 @@ export const CHARACTER_SCHEMA = `  "characters": [
       "profession": "职业（可选，从描述中推断）",
       "storyRole": "剧情定位（可选，从描述和剧情推断）",
       "personality": "性格特征（可选，从描述中提取）",
-      "seriesCharacterRef": "系列角色名（可选，如匹配系列角色则填写）"
+      "seriesCharacterRef": "系列角色名（可选，如匹配系列角色则填写）",
+      "seriesCharacterForm": "系列角色形态（可选，如该角色有多种形态且匹配特定形态，则填写形态名称）"
     }
   ]`;
 
@@ -24,7 +25,8 @@ export const CHARACTER_REQUIREMENTS = `**角色分析：**
 3. 尝试从角色描述中提取职业（profession）和剧情定位（storyRole）。
 4. 提取角色的性格特征（personality）。
 5. 视觉描述（appearance, clothing, colors）尽可能详细，以便后续生成一致的角色形象。
-6. 如果某字段无法确定，请返回 null。`;
+6. **【多形态角色处理】**：如果系列角色资产中某角色有多种形态（如"狐形"、"书生形态"），请根据故事描述判断该角色在本剧集中以何种形态出现，并在 seriesCharacterForm 字段中填写对应的形态名称。如果角色在故事中以不同形态出现，可以分别提取为不同条目，每条使用相应的形态名。
+7. 如果某字段无法确定，请返回 null。`;
 
 export const LOCATION_SCHEMA = `  "locations": [
     {

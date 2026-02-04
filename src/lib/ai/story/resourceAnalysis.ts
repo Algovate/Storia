@@ -79,9 +79,18 @@ ${outputSchemaSections.join(',\n')}
             const sections: string[] = [];
 
             if (includeCharacters && seriesContext.characters.length > 0) {
-                const charList = seriesContext.characters.map(c =>
-                    `- **${c.name}**: ${c.description || c.appearance}`
-                ).join('\n');
+                const charList = seriesContext.characters.map(c => {
+                    let charInfo = `- **${c.name}**: ${c.description || c.appearance}`;
+
+                    if (c.forms && c.forms.length > 0) {
+                        const formsList = c.forms.map(f =>
+                            `  - ${f.isDefault ? '【默认】' : ''}**${f.name}**: ${f.appearance}`
+                        ).join('\n');
+                        charInfo += `\n${formsList}`;
+                    }
+
+                    return charInfo;
+                }).join('\n');
                 sections.push(`**角色资产**:\n${charList}`);
             }
 

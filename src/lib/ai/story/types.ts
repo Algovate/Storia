@@ -20,6 +20,14 @@ export interface SeriesContextCharacter {
     name: string;
     description: string | null;
     appearance: string;
+    forms?: Array<{
+        name: string;
+        description: string | null;
+        appearance: string;
+        clothing: string;
+        colors: string;
+        isDefault: boolean;
+    }>;
 }
 
 /**
@@ -145,6 +153,8 @@ export interface AnalyzedCharacter {
     personality?: string | null;
     /** Reference to series character if applicable */
     seriesCharacterRef?: string | null;
+    /** Reference to specific form of series character if applicable */
+    seriesCharacterForm?: string | null;
 }
 
 /**

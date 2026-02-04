@@ -21,7 +21,13 @@ export async function POST(
             include: {
                 series: {
                     include: {
-                        characters: true,
+                        characters: {
+                            include: {
+                                forms: {
+                                    orderBy: { order: 'asc' }
+                                }
+                            }
+                        },
                         locations: true,
                         items: true,
                     },
@@ -35,6 +41,14 @@ export async function POST(
                     name: c.name,
                     description: c.description,
                     appearance: c.appearance || "",
+                    forms: c.forms?.map(f => ({
+                        name: f.name,
+                        description: f.description,
+                        appearance: f.appearance,
+                        clothing: f.clothing,
+                        colors: f.colors,
+                        isDefault: f.isDefault
+                    }))
                 })),
                 locations: episode.series.locations.map((l) => ({
                     name: l.name,
