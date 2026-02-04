@@ -34,6 +34,16 @@ export function SeriesCharacterFormManager({
         onFormsChange
     });
 
+    // Deduplicate forms by ID to prevent key warnings
+    const uniqueForms = React.useMemo(() => {
+        const seen = new Set<string>();
+        return forms.filter(form => {
+            if (seen.has(form.id)) return false;
+            seen.add(form.id);
+            return true;
+        });
+    }, [forms]);
+
     return (
         <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -50,7 +60,7 @@ export function SeriesCharacterFormManager({
             </div>
 
             <div className="space-y-3">
-                {forms.map((form) => (
+                {uniqueForms.map((form) => (
                     <FormCard
                         key={form.id}
                         form={form as unknown as CharacterForm}

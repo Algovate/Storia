@@ -309,9 +309,13 @@ export class GoogleProvider implements AIProvider {
             const finishReason = candidate?.finishReason;
 
             if (finishReason === 'SAFETY') {
-                throw new Error("Image generation failed: Content blocked by safety filters.");
+                throw new Error("图片生成失败：内容被安全过滤器拦截。请尝试调整角色描述，使用更中性的词汇。");
+            } else if (finishReason === 'STOP') {
+                throw new Error("图片生成中断：AI模型遇到问题并提前终止。这通常是临时问题，请稍后重试。如果持续失败，可以尝试简化角色描述或调整关键词。");
+            } else if (finishReason === 'MAX_TOKENS') {
+                throw new Error("图片生成失败：提示词过长。请简化角色的外貌和服装描述后重试。");
             } else {
-                throw new Error(`Image generation failed: No image data returned (Reason: ${finishReason || 'Unknown'})`);
+                throw new Error(`图片生成失败：未返回图片数据${finishReason ? `（原因：${finishReason}）` : ''}。请检查提示词内容或稍后重试。`);
             }
         }
 

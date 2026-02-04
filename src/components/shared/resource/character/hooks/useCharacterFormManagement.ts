@@ -94,7 +94,8 @@ export function useCharacterFormManagement<T extends FormLike>({
                 throw new Error(data.message || "Failed to create form");
             }
 
-            const newForm = await response.json();
+            const data = await response.json();
+            const newForm = data.form || data; // Extract form from response
             const updatedForms = [...forms, newForm];
             setForms(updatedForms);
 
@@ -125,7 +126,8 @@ export function useCharacterFormManagement<T extends FormLike>({
 
             if (!response.ok) throw new Error("Failed to update form");
 
-            const updatedForm = await response.json();
+            const data = await response.json();
+            const updatedForm = data.form || data; // Extract form from response
 
             // If setting as default, update local activeDefaultId
             if (updates.isDefault) {

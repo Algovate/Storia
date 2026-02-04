@@ -57,12 +57,22 @@ export function EditModeContent({
                     </div>
                     <div className="space-y-2">
                         <Label className="text-xs">代表色</Label>
-                        <Input
-                            value={formData.colors}
-                            onChange={(e) => onFormDataChange({ colors: e.target.value })}
-                            placeholder="此形态的颜色"
-                            className="text-xs"
-                        />
+                        <div className="space-y-2">
+                            {/* Color Preview */}
+                            <div className="p-2 rounded-md bg-muted/20 border border-border/30">
+                                <ColorDisplay colors={formData.colors} />
+                            </div>
+                            {/* JSON Editor */}
+                            <Textarea
+                                value={formData.colors}
+                                onChange={(e) => onFormDataChange({ colors: e.target.value })}
+                                placeholder='{"primary":"#6A4C93","secondary":"#C0C0C0"}'
+                                className="text-xs font-mono min-h-[60px]"
+                            />
+                            <p className="text-[10px] text-muted-foreground">
+                                JSON 格式，支持 primary, secondary, accent 等字段
+                            </p>
+                        </div>
                     </div>
                 </>
             ) : (

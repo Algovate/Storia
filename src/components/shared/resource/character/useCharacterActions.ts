@@ -102,8 +102,14 @@ export function useCharacterActions<T extends CharacterData, F extends Character
                 }
             }
         } catch (error) {
-            console.error("Generation error:", error);
-            toast.error(error instanceof Error ? error.message : "未知错误");
+            const errorMessage = error instanceof Error ? error.message : "未知错误";
+            console.error("[Character Reference Generation] Failed:", {
+                error,
+                baseUrl,
+                isDryRun,
+                characterName: currentFormData.name
+            });
+            toast.error(errorMessage);
         } finally {
             setIsGenerating(false);
         }

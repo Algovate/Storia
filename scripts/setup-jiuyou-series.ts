@@ -10,6 +10,19 @@ import prisma from "../src/lib/infra/db";
 async function main() {
     console.log("🦊 Setting up 酒友 (Wine Friend) series...\n");
 
+    // Step 0: Cleanup existing series
+    console.log("Step 0: Cleaning up existing series...");
+    const existingSeries = await prisma.series.findFirst({
+        where: { name: "酒友" }
+    });
+
+    if (existingSeries) {
+        await prisma.series.delete({
+            where: { id: existingSeries.id }
+        });
+        console.log(`  🗑️ Deleted existing series: ${existingSeries.name} (ID: ${existingSeries.id})\n`);
+    }
+
     // Step 1: Create Series
     console.log("Step 1: Creating series...");
     const series = await prisma.series.create({
@@ -83,18 +96,12 @@ async function main() {
             seriesId: series.id,
             name: "狐狸书生",
             description: "狐仙，可在狐形和书生形态间转换，聪慧幽默，知恩图报",
-            appearance: "【人形】英俊的年轻书生，精致的五官，聪慧的眼神，优雅的气质。【狐形】赤红色的狐狸，体型略大于猫，毛茸茸",
-            clothing: "【人形】华丽的紫色书生袍，银色点缀，飘逸的长袖。【狐形】无",
+            appearance: "英俊的年轻书生，精致的五官，聪慧的眼神，优雅的气质",
+            clothing: "华丽的紫色书生袍，银色点缀，飘逸的长袖",
             colors: JSON.stringify({
-                human: {
-                    primary: "#6A4C93",
-                    secondary: "#C0C0C0",
-                    accent: "#D4AF37"
-                },
-                fox: {
-                    primary: "#8B2635",
-                    secondary: "#D4AF37"
-                }
+                primary: "#6A4C93",
+                secondary: "#C0C0C0",
+                accent: "#D4AF37"
             }),
             personality: "机智、幽默、忠诚、感恩、有预知能力",
             gender: "male",
@@ -102,24 +109,28 @@ async function main() {
             profession: "狐仙",
             storyRole: "deuteragonist",
             background: "修炼多年的狐仙，同样嗜酒，因偷饮车生的酒醉倒被发现，感念车生不杀之恩和真诚相待，决心报答",
-            formsJson: JSON.stringify([
-                {
-                    name: "狐形",
-                    description: "真实的狐狸形态",
-                    appearance: "赤红色的狐狸，体型略大于猫，毛茸茸，睡觉时像狗一样蜷缩",
-                    clothing: "",
-                    colors: { primary: "#8B2635", secondary: "#D4AF37" },
-                    order: 0
-                },
-                {
-                    name: "书生形态",
-                    description: "人类书生的外貌",
-                    appearance: "英俊的年轻书生，约二十余岁，精致的五官，聪慧的眼神，优雅的气质",
-                    clothing: "华丽的紫色书生袍，银色点缀，飘逸的长袖",
-                    colors: { primary: "#6A4C93", secondary: "#C0C0C0", accent: "#D4AF37" },
-                    order: 1
-                }
-            ])
+            forms: {
+                create: [
+                    {
+                        name: "狐形",
+                        description: "真实的狐狸形态",
+                        appearance: "赤红色的狐狸，体型略大于猫，毛茸茸，睡觉时像狗一样蜷缩",
+                        clothing: "",
+                        colors: JSON.stringify({ primary: "#8B2635", secondary: "#D4AF37" }),
+                        order: 0,
+                        isDefault: false
+                    },
+                    {
+                        name: "书生形态",
+                        description: "人类书生的外貌",
+                        appearance: "英俊的年轻书生，约二十余岁，精致的五官，聪慧的眼神，优雅的气质",
+                        clothing: "华丽的紫色书生袍，银色点缀，飘逸的长袖",
+                        colors: JSON.stringify({ primary: "#6A4C93", secondary: "#C0C0C0", accent: "#D4AF37" }),
+                        order: 1,
+                        isDefault: true
+                    }
+                ]
+            }
         }
     });
     console.log(`  ✅ Created character: ${foxScholar.name}\n`);
