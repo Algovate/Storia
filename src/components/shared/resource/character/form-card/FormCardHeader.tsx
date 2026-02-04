@@ -1,14 +1,15 @@
-import { Check, X, Star, Edit, Trash2 } from "lucide-react";
+import { Check, X, Star, Edit, Trash2, Eye, EyeOff } from "lucide-react";
 import { Button, Input, Textarea } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
-import type { CharacterForm } from "@/types/episode";
+import type { BaseCharacterForm } from "@/types/episode";
 
 interface FormCardHeaderProps {
-    form: CharacterForm;
+    form: BaseCharacterForm;
     isDefault: boolean;
     isEditing: boolean;
     isSaving: boolean;
     canDelete: boolean;
+    readOnly?: boolean;
     formData: {
         name: string;
         description: string;
@@ -27,6 +28,7 @@ export function FormCardHeader({
     isEditing,
     isSaving,
     canDelete,
+    readOnly,
     formData,
     onFormDataChange,
     onEdit,
@@ -38,7 +40,7 @@ export function FormCardHeader({
     return (
         <div className="flex items-start justify-between">
             <div className="flex-1">
-                {isEditing ? (
+                {isEditing && !readOnly ? (
                     <div className="space-y-2">
                         <Input
                             value={formData.name}
@@ -72,29 +74,41 @@ export function FormCardHeader({
 
             <div className="flex items-center gap-1 ml-2">
                 {isEditing ? (
-                    <>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={onSave}
-                            disabled={isSaving}
-                        >
-                            <Check className="h-4 w-4" />
-                        </Button>
+                    readOnly ? (
                         <Button
                             type="button"
                             size="sm"
                             variant="ghost"
                             onClick={onCancel}
-                            disabled={isSaving}
+                            title="收起详情"
                         >
-                            <X className="h-4 w-4" />
+                            <EyeOff className="h-4 w-4" />
                         </Button>
-                    </>
+                    ) : (
+                        <>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={onSave}
+                                disabled={isSaving}
+                            >
+                                <Check className="h-4 w-4" />
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={onCancel}
+                                disabled={isSaving}
+                            >
+                                <X className="h-4 w-4" />
+                            </Button>
+                        </>
+                    )
                 ) : (
                     <>
-                        {!isDefault && (
+                        {!isDefault && !readOnly && (
                             <Button
                                 type="button"
                                 size="sm"
@@ -111,19 +125,22 @@ export function FormCardHeader({
                             size="sm"
                             variant="ghost"
                             onClick={onEdit}
+                            title={readOnly ? "查看详情" : "编辑"}
                         >
-                            <Edit className="h-4 w-4" />
+                            {readOnly ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
                         </Button>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={onDelete}
-                            disabled={!canDelete}
-                            title={canDelete ? "删除形态" : "至少保留一个形态"}
-                        >
-                            <Trash2 className={cn("h-4 w-4", !canDelete && "opacity-50")} />
-                        </Button>
+                        {!readOnly && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={onDelete}
+                                disabled={!canDelete}
+                                title={canDelete ? "删除形态" : "至少保留一个形态"}
+                            >
+                                <Trash2 className={cn("h-4 w-4", !canDelete && "opacity-50")} />
+                            </Button>
+                        )}
                     </>
                 )}
             </div>

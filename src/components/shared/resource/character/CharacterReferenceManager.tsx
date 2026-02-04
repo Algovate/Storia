@@ -2,11 +2,12 @@
 
 import { useState, useRef } from "react";
 import Image from "next/image";
-import { X, Loader2, Image as ImageIcon, Plus } from "lucide-react";
+import { X, Loader2, Image as ImageIcon, Plus, Eye } from "lucide-react";
 import { Button, Input } from "@/components/ui";
+import { cn } from "@/lib/infra/utils";
 
 // Types for the new schema
-interface ReferenceImages {
+export interface ReferenceImages {
     three_view: string | null;
     sheet: string | null;
     item_design: string | null;
@@ -14,13 +15,21 @@ interface ReferenceImages {
     outfit_design: string | null;
 }
 
-interface CharacterReferenceManagerProps {
-    episodeId: string;
-    characterId: string;
-    formId: string;
-    // New: Direct field values instead of array
+export interface CharacterReferenceManagerProps {
+    /**
+     * Base URL for the API endpoint (without /reference-images)
+     * e.g. /api/episodes/[id]/characters/[charId]/forms/[formId]
+     * OR /api/series/[id]/characters/[charId]/forms/[formId]
+     * Required unless readOnly is true
+     */
+    baseApiUrl?: string;
+
+    /** If true, disables upload/delete actions */
+    readOnly?: boolean;
+
+    // Direct field values
     images: ReferenceImages;
-    onImagesChange: (newImages: ReferenceImages) => void;
+    onImagesChange?: (newImages: ReferenceImages) => void;
 }
 
 const CATEGORIES = [
@@ -34,9 +43,8 @@ const CATEGORIES = [
 type ImageType = typeof CATEGORIES[number]["id"];
 
 export function CharacterReferenceManager({
-    episodeId,
-    characterId,
-    formId,
+    baseApiUrl,
+    readOnly = false,
     images,
     onImagesChange
 }: CharacterReferenceManagerProps) {
@@ -90,13 +98,18 @@ export function CharacterReferenceManager({
     };
 
     const handleUpload = async (file: File, type: ImageType) => {
+        if (readOnly || !baseApiUrl || !onImagesChange) return;
         setUploadingType(type);
         const formData = new FormData();
         formData.append("file", file);
         formData.append("imageType", type);
+        // Note: metadata is currently not used by backend, but present in UI
+        if (draftMetadata) {
+            formData.append("metadata", draftMetadata);
+        }
 
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/characters/${characterId}/forms/${formId}/reference-images`, {
+            const res = await fetch(`${baseApiUrl}/reference-images`, {
                 method: "POST",
                 body: formData,
             });
@@ -121,12 +134,13 @@ export function CharacterReferenceManager({
     };
 
     const handleDelete = async (type: ImageType) => {
+        if (readOnly || !baseApiUrl || !onImagesChange) return;
         if (!confirm("确定要删除这张参考图吗？")) return;
 
         setDeletingType(type);
         try {
             const res = await fetch(
-                `/api/episodes/${episodeId}/characters/${characterId}/forms/${formId}/reference-images?imageId=${type}`,
+                `${baseApiUrl}/reference-images?imageId=${type}`,
                 { method: "DELETE" }
             );
 
@@ -215,32 +229,48 @@ export function CharacterReferenceManager({
                                         />
                                         {/* Hover Actions */}
                                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-2">
-                                            <Button
-                                                variant="secondary"
-                                                size="sm"
-                                                className="h-7 text-xs w-full"
-                                                onClick={() => handleUploadClick(category.id)}
-                                                disabled={isUploading || isDeleting}
-                                            >
-                                                <ImageIcon className="h-3 w-3 mr-1" /> 替换
-                                            </Button>
-                                            <Button
-                                                variant="destructive"
-                                                size="sm"
-                                                className="h-7 text-xs w-full"
-                                                onClick={() => handleDelete(category.id)}
-                                                disabled={isUploading || isDeleting}
-                                            >
-                                                {isDeleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3 mr-1" />}
-                                                删除
-                                            </Button>
+                                            {readOnly ? (
+                                                <Button
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    className="h-7 text-xs w-full"
+                                                    onClick={() => window.open(imageUrl, '_blank')}
+                                                >
+                                                    <Eye className="h-3 w-3 mr-1" /> 查看
+                                                </Button>
+                                            ) : (
+                                                <>
+                                                    <Button
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        className="h-7 text-xs w-full"
+                                                        onClick={() => handleUploadClick(category.id)}
+                                                        disabled={isUploading || isDeleting}
+                                                    >
+                                                        <ImageIcon className="h-3 w-3 mr-1" /> 替换
+                                                    </Button>
+                                                    <Button
+                                                        variant="destructive"
+                                                        size="sm"
+                                                        className="h-7 text-xs w-full"
+                                                        onClick={() => handleDelete(category.id)}
+                                                        disabled={isUploading || isDeleting}
+                                                    >
+                                                        {isDeleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3 mr-1" />}
+                                                        删除
+                                                    </Button>
+                                                </>
+                                            )}
                                         </div>
                                     </>
                                 ) : (
                                     /* Empty State */
                                     <div
-                                        className="absolute inset-0 flex flex-col items-center justify-center cursor-pointer hover:bg-muted/30 transition-colors"
-                                        onClick={() => !isUploading && handleUploadClick(category.id)}
+                                        className={cn(
+                                            "absolute inset-0 flex flex-col items-center justify-center transition-colors",
+                                            !readOnly ? "cursor-pointer hover:bg-muted/30" : "cursor-default"
+                                        )}
+                                        onClick={() => !readOnly && !isUploading && handleUploadClick(category.id)}
                                     >
                                         {isUploading ? (
                                             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />

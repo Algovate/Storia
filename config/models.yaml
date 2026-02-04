@@ -1650,7 +1650,7 @@ aliases:
 
   # TTS model aliases
   volcengine: doubao-tts
-  gemini: gemini-2-5-flash-tts
+  gemini: gemini-2-5-flash-image
   gemini-tts: gemini-2-5-flash-tts
   qwen3-tts-flash: qwen3-tts-flash
 

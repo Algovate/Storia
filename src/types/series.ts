@@ -16,6 +16,7 @@ export interface SeriesFormState {
     ttsModel: string;
     toneGuideline: string;
     imageGenModel: string;
+    referenceImageGenModel: string;  // Dedicated model for reference images (characters/locations/items)
     imageEditModel: string;
     videoModel: string;
     imageResolution: string;

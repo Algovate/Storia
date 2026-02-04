@@ -1,71 +1,87 @@
 import { Image as ImageIcon, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { Button, Input, Textarea, Label, ScrollArea } from "@/components/ui";
-import { CharacterReferenceManager } from "../../components/CharacterReferenceManager";
-import type { CharacterForm } from "@/types/episode";
-import type { FormReferenceImages } from "../hooks/useCharacterForms";
+import { CharacterReferenceManager } from "@/components/shared/resource/character/CharacterReferenceManager";
+import type { BaseCharacterForm, FormReferenceImages } from "@/types/episode";
 
-interface FormCardContentProps {
-    form: CharacterForm;
+interface EditModeContentProps {
+    form: BaseCharacterForm;
     formData: {
         appearance: string;
         clothing: string;
         colors: string;
     };
     onFormDataChange: (updates: Partial<{ appearance: string; clothing: string; colors: string }>) => void;
-    isEditing: boolean;
     isGenerating: boolean;
     generatedPrompt: string | null;
     onClearPrompt: () => void;
     onGenerate: (isDryRun: boolean) => void;
-    episodeId: string;
-    characterId: string;
+    baseApiUrl: string;
     onImageUpdate: (images: FormReferenceImages) => void;
+    readOnly?: boolean;
 }
 
-export function FormCardContent({
+export function EditModeContent({
     form,
     formData,
     onFormDataChange,
-    isEditing,
     isGenerating,
     generatedPrompt,
     onClearPrompt,
     onGenerate,
-    episodeId,
-    characterId,
-    onImageUpdate
-}: FormCardContentProps) {
-    if (isEditing) {
-        return (
-            <div className="space-y-3 pt-2 border-t">
-                <div className="space-y-2">
-                    <Label className="text-xs">外貌描写</Label>
-                    <Textarea
-                        value={formData.appearance}
-                        onChange={(e) => onFormDataChange({ appearance: e.target.value })}
-                        placeholder="此形态的外貌特征"
-                        className="text-xs min-h-[80px]"
-                    />
+    baseApiUrl,
+    onImageUpdate,
+    readOnly
+}: EditModeContentProps) {
+    return (
+        <div className="space-y-3 pt-2 border-t">
+            {!readOnly ? (
+                <>
+                    <div className="space-y-2">
+                        <Label className="text-xs">外貌描写</Label>
+                        <Textarea
+                            value={formData.appearance}
+                            onChange={(e) => onFormDataChange({ appearance: e.target.value })}
+                            placeholder="此形态的外貌特征"
+                            className="text-xs min-h-[80px]"
+                        />
+                    </div>
+                    <div className="space-y-2">
+                        <Label className="text-xs">服装</Label>
+                        <Textarea
+                            value={formData.clothing}
+                            onChange={(e) => onFormDataChange({ clothing: e.target.value })}
+                            placeholder="此形态的服装"
+                            className="text-xs min-h-[60px]"
+                        />
+                    </div>
+                    <div className="space-y-2">
+                        <Label className="text-xs">代表色</Label>
+                        <Input
+                            value={formData.colors}
+                            onChange={(e) => onFormDataChange({ colors: e.target.value })}
+                            placeholder="此形态的颜色"
+                            className="text-xs"
+                        />
+                    </div>
+                </>
+            ) : (
+                <div className="grid grid-cols-2 gap-4 text-xs">
+                    <div className="col-span-2 space-y-1">
+                        <span className="font-medium text-muted-foreground">外貌：</span>
+                        <p className="leading-relaxed bg-muted/20 p-2 rounded">{formData.appearance || "未填写"}</p>
+                    </div>
+                    <div className="space-y-1">
+                        <span className="font-medium text-muted-foreground">服装：</span>
+                        <p className="leading-relaxed bg-muted/20 p-2 rounded">{formData.clothing || "未填写"}</p>
+                    </div>
+                    <div className="space-y-1">
+                        <span className="font-medium text-muted-foreground">颜色：</span>
+                        <p className="leading-relaxed bg-muted/20 p-2 rounded">{formData.colors || "未填写"}</p>
+                    </div>
                 </div>
-                <div className="space-y-2">
-                    <Label className="text-xs">服装</Label>
-                    <Textarea
-                        value={formData.clothing}
-                        onChange={(e) => onFormDataChange({ clothing: e.target.value })}
-                        placeholder="此形态的服装"
-                        className="text-xs min-h-[60px]"
-                    />
-                </div>
-                <div className="space-y-2">
-                    <Label className="text-xs">代表色</Label>
-                    <Input
-                        value={formData.colors}
-                        onChange={(e) => onFormDataChange({ colors: e.target.value })}
-                        placeholder="此形态的颜色"
-                        className="text-xs"
-                    />
-                </div>
+            )}
 
+            {!readOnly && (
                 <div className="pt-2 border-t space-y-3">
                     <div className="flex items-center justify-between">
                         <Label className="text-xs flex items-center gap-1.5">
@@ -122,48 +138,23 @@ export function FormCardContent({
                         </Button>
                     </div>
                 </div>
+            )}
 
-                <div className="pt-2 border-t">
-                    <Label className="text-xs mb-2 block">参考图 (分类管理)</Label>
-                    <CharacterReferenceManager
-                        episodeId={episodeId}
-                        characterId={characterId}
-                        formId={form.id}
-                        images={{
-                            three_view: form.threeViewImageUrl,
-                            sheet: form.faceSheetImageUrl,
-                            item_design: form.itemDesignImageUrl,
-                            action_pose: form.actionPoseImageUrl,
-                            outfit_design: form.outfitDesignImageUrl
-                        }}
-                        onImagesChange={(newImages) => onImageUpdate(newImages)}
-                    />
-                </div>
+            <div className="pt-2 border-t">
+                <Label className="text-xs mb-2 block">参考图 (分类管理)</Label>
+                <CharacterReferenceManager
+                    baseApiUrl={baseApiUrl}
+                    images={{
+                        three_view: form.threeViewImageUrl,
+                        sheet: form.faceSheetImageUrl,
+                        item_design: form.itemDesignImageUrl,
+                        action_pose: form.actionPoseImageUrl,
+                        outfit_design: form.outfitDesignImageUrl
+                    }}
+                    onImagesChange={(newImages) => onImageUpdate(newImages)}
+                    readOnly={readOnly}
+                />
             </div>
-        );
-    }
-
-    return (
-        <div className="text-xs text-muted-foreground space-y-1 pt-2 border-t">
-            <div><span className="font-medium">外貌：</span>{form.appearance}</div>
-            <div><span className="font-medium">服装：</span>{form.clothing}</div>
-            <div><span className="font-medium">颜色：</span>{form.colors}</div>
-            {(() => {
-                const count = [
-                    form.faceSheetImageUrl,
-                    form.threeViewImageUrl,
-                    form.itemDesignImageUrl,
-                    form.actionPoseImageUrl,
-                    form.outfitDesignImageUrl
-                ].filter(Boolean).length;
-
-                return count > 0 && (
-                    <div className="flex items-center gap-1 mt-2">
-                        <ImageIcon className="h-3 w-3" />
-                        <span>{count} 张参考图</span>
-                    </div>
-                );
-            })()}
         </div>
     );
 }

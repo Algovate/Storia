@@ -204,6 +204,59 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
         }
     }, [seriesId, briefs, fetchBriefs]);
 
+    const expandBriefToStory = useCallback(async (
+        briefId: string,
+        options?: {
+            targetWordCount?: number;
+            includeContext?: boolean;
+        }
+    ): Promise<{
+        success: boolean;
+        rawText?: string;
+        wordCount?: number;
+        estimatedDuration?: number;
+        error?: string;
+    }> => {
+        try {
+            const result = await apiPost<{
+                rawText: string;
+                wordCount: number;
+                estimatedDuration: number;
+                usedContext: {
+                    previousEpisode?: string;
+                    characters: string[];
+                    locations: string[];
+                    items: string[];
+                };
+            }>(
+                `/api/series/${seriesId}/briefs/${briefId}/expand-story`,
+                options || {}
+            );
+
+            if (result.success && result.data) {
+                return {
+                    success: true,
+                    rawText: result.data.rawText,
+                    wordCount: result.data.wordCount,
+                    estimatedDuration: result.data.estimatedDuration,
+                };
+            } else {
+                toastRef.current.error(result.error || "AI 展开剧本失败");
+                return {
+                    success: false,
+                    error: result.error || "AI 展开剧本失败",
+                };
+            }
+        } catch (error) {
+            console.error("Failed to expand brief to story:", error);
+            toastRef.current.error("AI 展开剧本失败");
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : "AI 展开剧本失败",
+            };
+        }
+    }, [seriesId]);
+
     return {
         briefs,
         isLoading,
@@ -212,6 +265,7 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
         deleteBrief,
         batchCreateEpisodes,
         createEpisodeFromBrief,
+        expandBriefToStory,
         reorderBriefs,
         refreshBriefs: fetchBriefs,
     };

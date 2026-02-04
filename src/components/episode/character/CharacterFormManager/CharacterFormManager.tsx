@@ -1,10 +1,10 @@
 "use client";
 
+import { Card, CardContent, Button, Badge, ScrollArea } from "@/components/ui";
 import { Plus } from "lucide-react";
-import { Button } from "@/components/ui";
-import { useCharacterForms } from "./hooks/useCharacterForms";
-import { FormCard } from "./components/FormCard";
+import { FormCard } from "@/components/shared/resource/character/form-card/FormCard";
 import type { Character, CharacterForm } from "@/types/episode";
+import { useCharacterFormManagement } from "@/components/shared/resource/character/hooks/useCharacterFormManagement";
 
 interface CharacterFormManagerProps {
     character: Character;
@@ -29,9 +29,9 @@ export function CharacterFormManager({
         handleDeleteForm,
         handleSetDefault,
         handleImageUpdate
-    } = useCharacterForms({
+    } = useCharacterFormManagement<CharacterForm>({
         character,
-        episodeId,
+        baseApiUrl: `/api/episodes/${episodeId}/characters/${character.id}`,
         onFormsChange
     });
 
@@ -77,6 +77,8 @@ export function CharacterFormManager({
                             onSave={(updates) => handleUpdateForm(form.id, updates)}
                             onDelete={() => handleDeleteForm(form.id)}
                             onSetDefault={() => handleSetDefault(form.id)}
+                            generateApiUrl={`/api/episodes/${episodeId}/characters/${character.id}/reference`}
+                            formsApiBaseUrl={`/api/episodes/${episodeId}/characters/${character.id}/forms`}
                             onImageUpdate={(images) => handleImageUpdate(form.id, images)}
                         />
                     ))}

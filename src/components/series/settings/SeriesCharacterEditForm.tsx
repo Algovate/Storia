@@ -6,6 +6,8 @@ import type { SeriesCharacter } from "@/types/episode";
 import { cn } from "@/lib/infra/utils";
 import { BaseCharacterFormFields } from "@/components/shared/resource/character";
 import { SeriesCharacterFormManager } from "@/components/series/character/SeriesCharacterFormManager";
+import { CharacterReferenceManager } from "@/components/shared/resource/character/CharacterReferenceManager";
+import type { SeriesCharacterForm } from "@/types/episode";
 
 interface SeriesCharacterEditFormProps {
     character: SeriesCharacter;
@@ -41,6 +43,8 @@ export function SeriesCharacterEditForm({
         imageUrl: character.imageUrl || "",
     });
 
+    const [forms, setForms] = useState<SeriesCharacterForm[]>(character.forms || []);
+
     const [isValidImage, setIsValidImage] = useState(true);
     const [isGenerating, setIsGenerating] = useState(false);
     const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
@@ -69,14 +73,49 @@ export function SeriesCharacterEditForm({
             }
 
             const result = await response.json();
-            if (isDryRun && result.data?.prompt) {
-                setGeneratedPrompt(result.data.prompt);
+            const prompt = result.prompt || result.data?.prompt;
+
+            if (isDryRun && prompt) {
+                setGeneratedPrompt(prompt);
                 toast.success("Dry Run 提示词已生成");
             } else if (!isDryRun) {
-                // If real generation, we might want to tell the user it started
-                // For now, just save the form to ensure latest data is consistent
-                onSave(formData);
-                toast.success("生成任务已提交，请稍后查看结果");
+                // Update local state with generated image
+                // API uses successResponse which returns data directly, but handle potential .data wrapper too
+                const newImageUrl = result.imageUrl || result.data?.imageUrl;
+
+                if (newImageUrl) {
+                    const newData = { ...formData, imageUrl: newImageUrl };
+                    setFormData(newData);
+
+                    // Update forms state if using default form
+                    if (forms.length > 0) {
+                        const newForms = [...forms];
+                        // Assume first form or find default
+                        const defaultFormIndex = newForms.findIndex(f => f.isDefault);
+                        const targetIndex = defaultFormIndex >= 0 ? defaultFormIndex : 0;
+
+                        newForms[targetIndex] = {
+                            ...newForms[targetIndex],
+                            threeViewImageUrl: newImageUrl
+                        };
+                        setForms(newForms);
+                    }
+                    // Save with the new image URL
+                    onSave({
+                        ...newData,
+                        imageUrl: newImageUrl
+                    });
+                    toast.success("参考图已生成并保存");
+                } else {
+                    // Fallback if no image returned (shouldn't happen with 200 OK)
+                    // Sanitize empty string to null for Zod validation
+                    const cleanData = {
+                        ...formData,
+                        imageUrl: formData.imageUrl || null
+                    };
+                    onSave(cleanData);
+                    toast.success("生成任务已提交，请稍后查看结果");
+                }
             }
         } catch (error) {
             console.error("Generation error:", error);
@@ -91,7 +130,12 @@ export function SeriesCharacterEditForm({
     };
 
     const handleSave = () => {
-        onSave(formData);
+        // Sanitize empty string to null for Zod validation
+        const cleanData = {
+            ...formData,
+            imageUrl: formData.imageUrl || null
+        };
+        onSave(cleanData);
     };
 
     return (
@@ -162,10 +206,8 @@ export function SeriesCharacterEditForm({
                                     </div>
                                     <div className="p-4">
                                         <SeriesCharacterFormManager
-                                            characterId={character.id}
-                                            seriesId={character.seriesId}
-                                            forms={character.forms || []}
-                                            onFormsChange={() => window.location.reload()}
+                                            character={character}
+                                            onFormsChange={(newForms) => setForms(newForms)}
                                         />
                                     </div>
                                 </CardContent>
@@ -182,35 +224,79 @@ export function SeriesCharacterEditForm({
                                             形象参考图
                                         </span>
                                     </div>
-                                    <div className="p-4 space-y-4">
-                                        <div className="aspect-[3/4] w-full rounded-xl border border-border/60 bg-muted/20 overflow-hidden relative group">
-                                            {formData.imageUrl ? (
-                                                <Image
-                                                    src={formData.imageUrl}
-                                                    alt="Preview"
-                                                    fill
-                                                    sizes="(max-width: 1024px) 100vw, 40vw"
-                                                    className="object-cover"
-                                                    onLoad={() => setIsValidImage(true)}
-                                                    onError={() => setIsValidImage(false)}
-                                                    unoptimized
-                                                />
-                                            ) : (
-                                                <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground/40 gap-2">
-                                                    <ImageIcon className="h-10 w-10 opacity-30" />
-                                                    <span className="text-[11px]">暂无参考图预览</span>
-                                                </div>
-                                            )}
-                                        </div>
-                                        <div className="space-y-1.5">
-                                            <label className="text-xs font-medium">图片 URL</label>
-                                            <Input
-                                                value={formData.imageUrl}
-                                                onChange={(e) => handleChange("imageUrl", e.target.value)}
-                                                placeholder="输入图片 URL..."
-                                                className="bg-muted/10 font-mono text-[11px]"
+                                    <div className="p-4">
+                                        {(!forms || forms.length === 0) ? (
+                                            <div className="p-3 border border-dashed rounded-lg bg-muted/30 text-center space-y-2">
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    上传参考图需要启用高级视觉设定
+                                                </p>
+                                                <Button
+                                                    size="sm"
+                                                    variant="secondary"
+                                                    className="h-7 text-[11px] px-3"
+                                                    onClick={async () => {
+                                                        try {
+                                                            const res = await fetch(`/api/series/${character.seriesId}/characters/${character.id}/forms`, {
+                                                                method: "POST",
+                                                                headers: { "Content-Type": "application/json" },
+                                                                body: JSON.stringify({
+                                                                    name: "默认形态",
+                                                                    isDefault: true,
+                                                                    appearance: formData.appearance || "",
+                                                                    clothing: formData.clothing || "",
+                                                                    colors: formData.colors || ""
+                                                                })
+                                                            });
+                                                            if (res.ok) {
+                                                                const newForm = await res.json();
+                                                                setForms([newForm]);
+                                                                // Also reload to sync parent state if needed, or rely on local state
+                                                                // window.location.reload(); 
+                                                            }
+                                                        } catch (e) {
+                                                            console.error("Failed to create default form", e);
+                                                        }
+                                                    }}
+                                                >
+                                                    启用并上传
+                                                </Button>
+                                            </div>
+                                        ) : forms.length === 1 ? (
+                                            <CharacterReferenceManager
+                                                baseApiUrl={`/api/series/${character.seriesId}/characters/${character.id}/forms/${forms[0].id}`}
+                                                images={{
+                                                    three_view: forms[0].threeViewImageUrl || null,
+                                                    sheet: forms[0].faceSheetImageUrl || null,
+                                                    item_design: forms[0].itemDesignImageUrl || null,
+                                                    action_pose: forms[0].actionPoseImageUrl || null,
+                                                    outfit_design: forms[0].outfitDesignImageUrl || null,
+                                                }}
+                                                onImagesChange={(newImages) => {
+                                                    const updatedForm = {
+                                                        ...forms[0],
+                                                        threeViewImageUrl: newImages.three_view,
+                                                        faceSheetImageUrl: newImages.sheet,
+                                                        itemDesignImageUrl: newImages.item_design,
+                                                        actionPoseImageUrl: newImages.action_pose,
+                                                        outfitDesignImageUrl: newImages.outfit_design,
+                                                    };
+                                                    const newForms = [...forms];
+                                                    newForms[0] = updatedForm;
+                                                    setForms(newForms);
+
+                                                    // Sync to main image URL
+                                                    if (newImages.three_view) {
+                                                        handleChange("imageUrl", newImages.three_view);
+                                                    }
+                                                }}
                                             />
-                                        </div>
+                                        ) : (
+                                            <div className="p-3 border rounded-lg bg-muted/20 text-center">
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    该角色拥有多个形态，请前往「多形态管理」卡片管理
+                                                </p>
+                                            </div>
+                                        )}
                                     </div>
                                 </CardContent>
                             </Card>

@@ -5,7 +5,7 @@ import { Character, CharacterForm } from "@/types/episode";
 import { Input, Textarea, Label, Tabs, TabsList, TabsTrigger, TabsContent, CompactSelect, Button } from "@/components/ui";
 import { Loader2 } from "lucide-react";
 import { CharacterFormManager } from "../character/CharacterFormManager";
-import { CharacterReferenceManager } from "../character/components/CharacterReferenceManager";
+import { CharacterReferenceManager } from "@/components/shared/resource/character/CharacterReferenceManager";
 import { cn } from "@/lib/infra/utils";
 import { useResourceForm } from "@/hooks/resources/useResourceForm";
 import { BaseCharacterFormFields } from "@/components/shared/resource/character";
@@ -120,9 +120,7 @@ export function CharacterEditForm({ character, onUpdate, episodeId }: CharacterE
                                 </div>
                             ) : forms.length === 1 ? (
                                 <CharacterReferenceManager
-                                    episodeId={episodeId}
-                                    characterId={character.id}
-                                    formId={forms[0].id}
+                                    baseApiUrl={`/api/episodes/${episodeId}/characters/${character.id}/forms/${forms[0].id}`}
                                     images={{
                                         three_view: forms[0].threeViewImageUrl || null,
                                         sheet: forms[0].faceSheetImageUrl || null,

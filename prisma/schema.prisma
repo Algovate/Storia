@@ -201,6 +201,7 @@ model Series {
   aspectRatio          String              @default("16:9") // Default aspect ratio for episodes
   videoResolution      String? // Default video resolution (e.g., "1280x720")
   imageGenModel        String? // Preferred image generation model (e.g. "gemini" | "doubao")
+  referenceImageGenModel String? // Dedicated model for reference images (characters/locations/items). If not set, uses imageGenModel
   imageEditModel       String? // Preferred image edit model for guided improvements (i2i)
   highFidelityMode     Boolean             @default(false) // Enable high-fidelity multi-character consistency
   videoModel           String? // Preferred video generation model

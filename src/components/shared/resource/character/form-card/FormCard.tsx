@@ -1,22 +1,27 @@
 import { useState, useEffect } from "react";
 import { useToast } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
-import type { CharacterForm } from "@/types/episode";
-import type { FormReferenceImages } from "../hooks/useCharacterForms";
+import type { BaseCharacterForm, FormReferenceImages } from "@/types/episode";
+
+
+
 import { FormCardHeader } from "./FormCardHeader";
 import { FormCardContent } from "./FormCardContent";
 
 export interface FormCardProps {
-    form: CharacterForm;
+    form: BaseCharacterForm;
     isDefault: boolean;
-    characterId: string;
-    episodeId: string;
+    characterId?: string;
+    episodeId?: string;
+    generateApiUrl: string;
+    formsApiBaseUrl: string;
     isEditing: boolean;
     isSaving: boolean;
     canDelete: boolean;
+    readOnly?: boolean;
     onEdit: () => void;
     onCancel: () => void;
-    onSave: (updates: Partial<CharacterForm>) => void;
+    onSave: (updates: Partial<BaseCharacterForm>) => void;
     onDelete: () => void;
     onSetDefault: () => void;
     onImageUpdate: (images: FormReferenceImages) => void;
@@ -27,9 +32,12 @@ export function FormCard({
     isDefault,
     characterId,
     episodeId,
+    generateApiUrl,
+    formsApiBaseUrl,
     isEditing,
     isSaving,
     canDelete,
+    readOnly,
     onEdit,
     onCancel,
     onSave,
@@ -63,7 +71,7 @@ export function FormCard({
         setIsGenerating(true);
         setGeneratedPrompt(null);
         try {
-            const response = await fetch(`/api/episodes/${episodeId}/characters/${characterId}/reference`, {
+            const response = await fetch(generateApiUrl, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -86,7 +94,13 @@ export function FormCard({
                 setGeneratedPrompt(result.data.prompt);
                 toast.success("Dry Run 提示词已生成");
             } else if (!isDryRun) {
-                toast.success("生成任务已提交，请稍后查看结果");
+                // Check if synchronous result returned images (Standard for Series, optional for Episode)
+                if (result.data?.images || result.data?.imageUrl) {
+                    toast.success("生成完成");
+                    onImageUpdate?.(result.data?.images || {});
+                } else {
+                    toast.success("生成任务已提交，请稍后查看结果");
+                }
             }
         } catch (error) {
             console.error("Generation error:", error);
@@ -111,6 +125,7 @@ export function FormCard({
                 isEditing={isEditing}
                 isSaving={isSaving}
                 canDelete={canDelete}
+                readOnly={readOnly}
                 formData={formData}
                 onFormDataChange={(updates) => setFormData(prev => ({ ...prev, ...updates }))}
                 onEdit={onEdit}
@@ -129,9 +144,9 @@ export function FormCard({
                 generatedPrompt={generatedPrompt}
                 onClearPrompt={() => setGeneratedPrompt(null)}
                 onGenerate={handleGenerate}
-                episodeId={episodeId}
-                characterId={characterId}
+                baseApiUrl={`${formsApiBaseUrl}/${form.id}`}
                 onImageUpdate={onImageUpdate}
+                readOnly={readOnly}
             />
         </div>
     );

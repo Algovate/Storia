@@ -29,7 +29,8 @@ export async function GET(
                         { order: 'asc' },
                         { createdAt: 'asc' }
                     ]
-                }
+                },
+                defaultForm: true
             }
         });
         if (!character) {

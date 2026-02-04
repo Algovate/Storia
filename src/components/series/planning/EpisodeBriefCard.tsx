@@ -1,6 +1,6 @@
 "use client";
 
-import { Edit, Trash2, Play, Link2, Sparkles, GripVertical } from "lucide-react";
+import { Edit, Trash2, Play, Link2, Sparkles, GripVertical, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui";
 import type { EpisodeBrief } from "@/types/planning";
 
@@ -9,6 +9,7 @@ interface EpisodeBriefCardProps {
     onEdit: (brief: EpisodeBrief) => void;
     onDelete: (id: string) => void;
     onCreateEpisode?: () => void;
+    onExpandToStory?: () => void;
 }
 
 const STATUS_STYLES: Record<string, { bg: string; badge: string; label: string }> = {
@@ -34,6 +35,7 @@ export function EpisodeBriefCard({
     onEdit,
     onDelete,
     onCreateEpisode,
+    onExpandToStory,
 }: EpisodeBriefCardProps) {
     const statusStyle = STATUS_STYLES[brief.status] || STATUS_STYLES.draft;
     const hasEpisode = !!brief.episodeId;
@@ -112,21 +114,37 @@ export function EpisodeBriefCard({
                         <Link2 className="h-3 w-3" />
                         查看剧集
                     </a>
-                ) : onCreateEpisode ? (
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7 text-xs"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onCreateEpisode();
-                        }}
-                    >
-                        <Play className="h-3 w-3 mr-1" />
-                        创建剧集
-                    </Button>
                 ) : (
-                    <div />
+                    <div className="flex gap-1.5">
+                        {onExpandToStory && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 text-xs"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onExpandToStory();
+                                }}
+                            >
+                                <Wand2 className="h-3 w-3 mr-1" />
+                                AI 展开剧本
+                            </Button>
+                        )}
+                        {onCreateEpisode && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 text-xs"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onCreateEpisode();
+                                }}
+                            >
+                                <Play className="h-3 w-3 mr-1" />
+                                创建剧集
+                            </Button>
+                        )}
+                    </div>
                 )}
 
                 {/* Right: Edit/Delete Actions */}

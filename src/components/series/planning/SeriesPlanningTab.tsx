@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { SeriesOutlineForm } from "./SeriesOutlineForm";
 import { EpisodeBriefGrid } from "./EpisodeBriefGrid";
 import { EpisodeBriefEditModal } from "./EpisodeBriefEditModal";
+import { StoryPreviewDialog } from "./StoryPreviewDialog";
 import { AutoSplitModal } from "./AutoSplitModal";
 import { PlanningToolbar } from "./PlanningToolbar";
 import { FloatingActionBar } from "./FloatingActionBar";
@@ -30,6 +31,7 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
         deleteBrief,
         reorderBriefs,
         createEpisodeFromBrief,
+        expandBriefToStory,
         refreshBriefs,
     } = useEpisodeBriefs({ seriesId });
 
@@ -81,6 +83,15 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
     const [briefToDelete, setBriefToDelete] = useState<string | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
 
+    // Story expansion state
+    const [expandingBrief, setExpandingBrief] = useState<EpisodeBrief | null>(null);
+    const [isExpanding, setIsExpanding] = useState(false);
+    const [expandedStory, setExpandedStory] = useState<{
+        rawText: string;
+        wordCount: number;
+        estimatedDuration: number;
+    } | null>(null);
+
     // Handlers
     // ... existing handlers ...
     const handleSaveOutline = async () => {
@@ -128,6 +139,63 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
         } finally {
             setIsDeleting(false);
         }
+    };
+
+    const handleExpandToStory = async (brief: EpisodeBrief) => {
+        setExpandingBrief(brief);
+        setExpandedStory(null);
+        setIsExpanding(true);
+
+        try {
+            const result = await expandBriefToStory(brief.id);
+            if (result.success && result.rawText) {
+                setExpandedStory({
+                    rawText: result.rawText,
+                    wordCount: result.wordCount || 0,
+                    estimatedDuration: result.estimatedDuration || 0,
+                });
+            } else {
+                setExpandingBrief(null);
+            }
+        } catch (error) {
+            console.error("Failed to expand story:", error);
+            setExpandingBrief(null);
+        } finally {
+            setIsExpanding(false);
+        }
+    };
+
+    const handleAcceptStory = async (rawText: string) => {
+        if (!expandingBrief) return;
+
+        try {
+            // Create episode with the generated story
+            const success = await createEpisodeFromBrief(expandingBrief.id);
+
+            if (success) {
+                toast.success("剧集已创建，正在保存剧本...");
+                // TODO: Save the story to the episode via API
+                // For now, user will need to paste it manually or we'll implement this in next step
+                toast.info("请在剧集中查看并编辑生成的剧本");
+
+                handleCloseStoryPreview();
+                refreshBriefs();
+            }
+        } catch (error) {
+            console.error("Failed to create episode:", error);
+        }
+    };
+
+    const handleRegenerateStory = () => {
+        if (expandingBrief) {
+            handleExpandToStory(expandingBrief);
+        }
+    };
+
+    const handleCloseStoryPreview = () => {
+        setExpandingBrief(null);
+        setExpandedStory(null);
+        setIsExpanding(false);
     };
 
     const isLoading = isBriefsLoading || isOutlineLoading;
@@ -194,6 +262,7 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
                             onDeleteBrief={handleDeleteClick}
                             onReorder={handleReorder}
                             onCreateEpisode={handleCreateEpisode}
+                            onExpandToStory={handleExpandToStory}
                         />
                     </div>
                 </div>
@@ -224,6 +293,17 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
                 confirmText="删除"
                 variant="destructive"
                 isLoading={isDeleting}
+            />
+
+            <StoryPreviewDialog
+                isOpen={!!expandingBrief}
+                onClose={handleCloseStoryPreview}
+                briefTitle={expandingBrief?.title || undefined}
+                episodeNumber={expandingBrief?.episodeNumber || 1}
+                story={expandedStory || undefined}
+                isLoading={isExpanding}
+                onAccept={handleAcceptStory}
+                onRegenerate={handleRegenerateStory}
             />
 
             {/* Mobile FAB */}

@@ -57,8 +57,8 @@ export const createSeriesCharacterSchema = z.object({
     ageRange: z.string().optional().nullable(),
     storyRole: z.string().optional().nullable(),
     voiceConfig: jsonish,
-    imageUrl: z.string().url().optional().nullable(),
-    thumbnailUrl: z.string().url().optional().nullable(),
+    imageUrl: z.string().optional().nullable(),
+    thumbnailUrl: z.string().optional().nullable(),
 });
 
 export const updateSeriesCharacterSchema = createSeriesCharacterSchema.partial().extend({
@@ -75,8 +75,8 @@ export const createSeriesLocationSchema = z.object({
     description: z.string().max(500).optional().nullable(),
     setting: z.string().max(500).optional().nullable(),
     mood: z.string().max(200).optional().nullable(),
-    imageUrl: z.string().url().optional().nullable(),
-    thumbnailUrl: z.string().url().optional().nullable(),
+    imageUrl: z.string().optional().nullable(),
+    thumbnailUrl: z.string().optional().nullable(),
 });
 
 export const updateSeriesLocationSchema = createSeriesLocationSchema.partial();
@@ -88,8 +88,8 @@ export const createSeriesItemSchema = z.object({
     name: z.string().min(1).max(100),
     description: z.string().max(500).optional().nullable(),
     category: z.string().max(50).optional().nullable(),
-    imageUrl: z.string().url().optional().nullable(),
-    thumbnailUrl: z.string().url().optional().nullable(),
+    imageUrl: z.string().optional().nullable(),
+    thumbnailUrl: z.string().optional().nullable(),
 });
 
 export const updateSeriesItemSchema = createSeriesItemSchema.partial();

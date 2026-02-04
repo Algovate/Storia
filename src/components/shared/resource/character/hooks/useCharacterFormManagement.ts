@@ -1,26 +1,48 @@
 import { useState, useEffect } from "react";
-import type { Character, CharacterForm } from "@/types/episode";
+import type { FormReferenceImages } from "@/types/episode";
 
-export type FormReferenceImages = {
-    three_view: string | null;
-    sheet: string | null;
-    item_design: string | null;
-    action_pose: string | null;
-    outfit_design: string | null;
-};
-
-interface UseCharacterFormsProps {
-    character: Character;
-    episodeId: string;
-    onFormsChange?: (forms: CharacterForm[]) => void;
+// Generic interface for Character (Episode or Series)
+interface CharacterLike {
+    id: string;
+    forms?: Array<any> | null; // Use any or a generic type that covers both form types
+    defaultFormId?: string | null;
+    appearance?: string | null;
+    clothing?: string | null;
+    colors?: string | null;
+    [key: string]: any;
 }
 
-export function useCharacterForms({
+// Ensure the form type covers fields we update
+interface FormLike {
+    id: string;
+    name: string;
+    description?: string | null;
+    appearance: string;
+    clothing: string;
+    colors: string;
+    // isDefault: boolean; // Removed to support CharacterForm (which lacks this prop in type)
+    order: number;
+    threeViewImageUrl?: string | null;
+    faceSheetImageUrl?: string | null;
+    itemDesignImageUrl?: string | null;
+    actionPoseImageUrl?: string | null;
+    outfitDesignImageUrl?: string | null;
+    updatedAt?: Date | string;
+    [key: string]: any;
+}
+
+interface UseCharacterFormManagementProps<T extends FormLike> {
+    character: CharacterLike;
+    baseApiUrl: string; // e.g. /api/episodes/123/characters/456 OR /api/series/123/characters/456
+    onFormsChange?: (forms: T[]) => void;
+}
+
+export function useCharacterFormManagement<T extends FormLike>({
     character,
-    episodeId,
+    baseApiUrl,
     onFormsChange
-}: UseCharacterFormsProps) {
-    const [forms, setForms] = useState<CharacterForm[]>(character.forms || []);
+}: UseCharacterFormManagementProps<T>) {
+    const [forms, setForms] = useState<T[]>(character.forms as T[] || []);
     const [activeDefaultId, setActiveDefaultId] = useState<string | null>(
         character.defaultFormId || (forms.length > 0 ? forms[0].id : null)
     );
@@ -30,7 +52,7 @@ export function useCharacterForms({
 
     useEffect(() => {
         if (character.forms) {
-            setForms(character.forms);
+            setForms(character.forms as T[]);
         }
         if (character.defaultFormId) {
             setActiveDefaultId(character.defaultFormId);
@@ -51,7 +73,7 @@ export function useCharacterForms({
 
         try {
             const response = await fetch(
-                `/api/episodes/${episodeId}/characters/${character.id}/forms`,
+                `${baseApiUrl}/forms`,
                 {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -89,11 +111,11 @@ export function useCharacterForms({
         }
     };
 
-    const handleUpdateForm = async (formId: string, updates: Partial<CharacterForm> & { isDefault?: boolean }) => {
+    const handleUpdateForm = async (formId: string, updates: Partial<T> & { isDefault?: boolean }) => {
         setIsSaving(true);
         try {
             const response = await fetch(
-                `/api/episodes/${episodeId}/characters/${character.id}/forms/${formId}`,
+                `${baseApiUrl}/forms/${formId}`,
                 {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
@@ -128,7 +150,7 @@ export function useCharacterForms({
 
         try {
             const response = await fetch(
-                `/api/episodes/${episodeId}/characters/${character.id}/forms/${formId}`,
+                `${baseApiUrl}/forms/${formId}`,
                 {
                     method: "DELETE",
                 }
@@ -146,13 +168,7 @@ export function useCharacterForms({
 
             if (wasDefault && updatedForms.length > 0) {
                 const newDefaultId = updatedForms[0].id;
-                await handleUpdateForm(newDefaultId, { isDefault: true }); // Sync to server & local
-                // Note: handleUpdateForm above will update activeDefaultId
-                // But since we await it, we can assume it's done. 
-                // However, handleUpdateForm uses state 'forms' which might be stale inside async if not careful.
-                // Actually handleUpdateForm updates state.
-
-                // For safety in this local scope logic:
+                await handleUpdateForm(newDefaultId, { isDefault: true } as any); // Sync to server & local
                 setActiveDefaultId(newDefaultId);
             } else if (wasDefault && updatedForms.length === 0) {
                 setActiveDefaultId(null);
@@ -167,7 +183,7 @@ export function useCharacterForms({
     };
 
     const handleSetDefault = async (formId: string) => {
-        await handleUpdateForm(formId, { isDefault: true });
+        await handleUpdateForm(formId, { isDefault: true } as any);
     };
 
     const handleImageUpdate = (formId: string, newImages: FormReferenceImages) => {

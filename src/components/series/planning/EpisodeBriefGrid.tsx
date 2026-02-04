@@ -13,6 +13,7 @@ interface EpisodeBriefGridProps {
     onDeleteBrief: (id: string) => void;
     onReorder: (briefIds: string[]) => void;
     onCreateEpisode: (brief: EpisodeBrief) => void;
+    onExpandToStory?: (brief: EpisodeBrief) => void;
 }
 
 export function EpisodeBriefGrid({
@@ -23,6 +24,7 @@ export function EpisodeBriefGrid({
     onDeleteBrief,
     onReorder,
     onCreateEpisode,
+    onExpandToStory,
 }: EpisodeBriefGridProps) {
     // Count briefs without episodes
     const unboundBriefs = briefs.filter((b) => !b.episodeId);
@@ -75,6 +77,7 @@ export function EpisodeBriefGrid({
                         onEdit={onEditBrief}
                         onDelete={onDeleteBrief}
                         onCreateEpisode={!brief.episodeId ? () => onCreateEpisode(brief) : undefined}
+                        onExpandToStory={!brief.episodeId && onExpandToStory ? () => onExpandToStory(brief) : undefined}
                     />
                 ))}
             </div>

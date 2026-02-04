@@ -119,6 +119,7 @@ export interface Series {
     qaChecks?: unknown;
     imageResolution?: string | null;
     imageGenModel?: string | null;
+    referenceImageGenModel?: string | null; // Dedicated model for reference images (characters/locations/items)
     imageEditModel?: string | null;
     highFidelityMode?: boolean | null;
     videoModel?: string | null;
@@ -162,8 +163,8 @@ export interface SeriesCharacter {
     defaultForm?: SeriesCharacterForm | null;
 }
 
-// Series Character Form - Multiple visual appearances per series character
-export interface SeriesCharacterForm {
+// Base interface for character forms
+export interface BaseCharacterForm {
     id: string;
     characterId: string;
     name: string;
@@ -172,7 +173,6 @@ export interface SeriesCharacterForm {
     clothing: string;
     colors: string;
     order: number;
-    isDefault: boolean;
     // Reference Images
     threeViewImageUrl: string | null;
     faceSheetImageUrl: string | null;
@@ -181,6 +181,20 @@ export interface SeriesCharacterForm {
     outfitDesignImageUrl: string | null;
     createdAt: Date;
     updatedAt: Date;
+}
+
+// Character form reference images collection
+export type FormReferenceImages = {
+    three_view: string | null;
+    sheet: string | null;
+    item_design: string | null;
+    action_pose: string | null;
+    outfit_design: string | null;
+};
+
+// Series Character Form - Multiple visual appearances per series character
+export interface SeriesCharacterForm extends BaseCharacterForm {
+    isDefault: boolean;
 }
 
 export interface SeriesLocation {
@@ -321,27 +335,8 @@ export type InspectableItem =
 
 
 // Character form/variant - supports multiple visual appearances per character
-export interface CharacterForm {
-    id: string;
-    characterId: string;
-    name: string; // e.g., "变形前", "变形后", "default", "战斗形态"
-    description: string | null;
-    appearance: string; // Physical appearance for this form
-    clothing: string; // Outfit for this form
-    colors: string; // Color palette for this form (JSON)
-    order: number; // Display order
-
-    // Reference Images - Direct Storage (One per type)
-    threeViewImageUrl: string | null; // 三视图: Full body multi-angle
-    faceSheetImageUrl: string | null; // 面部特写: Face close-up
-    itemDesignImageUrl: string | null; // 随身物品: Props/weapons
-    actionPoseImageUrl: string | null; // 动作参考: Action poses
-    outfitDesignImageUrl: string | null; // 服饰细节: Clothing details
-
+export interface CharacterForm extends BaseCharacterForm {
     // Legacy relation removed
-
-    createdAt: Date;
-    updatedAt: Date;
 }
 
 export interface GenerationHistory {

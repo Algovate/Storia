@@ -1,14 +1,17 @@
-import { Badge, Card, CardContent } from "@/components/ui";
-import { Users, Star, Swords, UserCircle2 } from "lucide-react";
+import { Badge, Card, CardContent, Button, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui";
+import { ArrowLeft, Edit, Image as ImageIcon, User, Users, Sparkles, Mic, MapPin, Swords, Star, UserCircle2 } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/lib/infra/utils";
-import type { SeriesCharacter, AssetUsage } from "@/types/episode";
-import { InfoTile, SeriesAssetHeader, SeriesAssetUsageCard } from "@/components/series/SharedComponents";
+import type { SeriesCharacter, AssetUsage, SeriesCharacterForm } from "@/types/episode";
+import { SeriesAssetUsageCard } from "@/components/series/SharedComponents";
 import { BaseCharacterInfo } from "@/components/shared/resource/character";
+import { FormCard } from "@/components/shared/resource/character/form-card/FormCard";
+import { useState } from "react";
 
 interface SeriesCharacterDetailData extends SeriesCharacter {
     usages: AssetUsage[];
     usageCount: number;
+    forms: SeriesCharacterForm[];
 }
 
 interface SeriesCharacterDetailProps {
@@ -19,6 +22,8 @@ interface SeriesCharacterDetailProps {
 
 export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesCharacterDetailProps) {
     const usages = character.usages || [];
+    const forms = character.forms || [];
+    const [viewingFormId, setViewingFormId] = useState<string | null>(null);
 
     const roleMeta =
         character.storyRole === "protagonist"
@@ -30,172 +35,174 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
                     : character.storyRole === "other"
                         ? { label: "其他", desc: "Other", color: "text-slate-500", bg: "bg-slate-500/10", border: "border-slate-200", icon: UserCircle2 }
                         : { label: character.storyRole || "其他", desc: "Other", color: "text-slate-500", bg: "bg-slate-500/10", border: "border-slate-200", icon: UserCircle2 };
-    const RoleIcon = roleMeta.icon;
 
     return (
-        <div className="flex flex-col h-full overflow-hidden bg-background">
-            <SeriesAssetHeader
-                name={character.name}
-                imageUrl={character.imageUrl}
-                icon={<Users className="h-5 w-5 text-blue-500" />}
-                description={character.description}
-                usageCount={usages.length}
-                onEdit={onEdit}
-                onBack={onBack}
-                showDescription={false}
-                useGradient={false}
-                tags={
-                    <div className="flex flex-wrap gap-2">
+        <div className="flex h-full overflow-hidden bg-background">
+            {/* Left Sidebar - Fixed Layout */}
+            <div className="w-[300px] flex-shrink-0 border-r border-border/50 bg-muted/10 flex flex-col h-full overflow-y-auto">
+                <div className="p-4 space-y-4">
+                    <div className="flex items-center gap-2">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 -ml-2 text-muted-foreground" onClick={onBack}>
+                            <ArrowLeft className="h-4 w-4" />
+                        </Button>
+                        <span className="text-sm font-medium text-muted-foreground">返回角色列表</span>
+                    </div>
+
+                    {/* Hero Image */}
+                    <div className="aspect-[3/4] relative rounded-xl overflow-hidden shadow-sm ring-1 ring-black/5 dark:ring-white/10 group bg-card">
+                        {character.imageUrl ? (
+                            <Image
+                                src={character.imageUrl}
+                                alt={character.name}
+                                fill
+                                sizes="300px"
+                                className="object-cover transition-transform duration-500 group-hover:scale-105"
+                                unoptimized
+                            />
+                        ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground bg-muted/50">
+                                <User className="h-12 w-12 mb-2 opacity-20" />
+                                <span className="text-xs opacity-50">暂无封面</span>
+                            </div>
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </div>
+
+                    {/* Quick Stats Grid */}
+                    <div className="grid grid-cols-2 gap-2">
+                        <div className={cn("col-span-2 flex items-center gap-3 p-2.5 rounded-lg border", roleMeta.bg, roleMeta.border)}>
+                            <div className={cn("h-8 w-8 rounded-full flex items-center justify-center bg-white/50 backdrop-blur-sm", roleMeta.color)}>
+                                <roleMeta.icon className="h-4 w-4" />
+                            </div>
+                            <div>
+                                <div className={cn("text-xs font-bold", roleMeta.color)}>{roleMeta.label}</div>
+                                <div className="text-[10px] opacity-70 leading-none mt-0.5">{roleMeta.desc}</div>
+                            </div>
+                        </div>
+
+                        <div className="p-2 rounded-lg bg-card/50 border border-border/50">
+                            <div className="text-[10px] text-muted-foreground">性别</div>
+                            <div className="text-sm font-medium">{character.gender || "-"}</div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-card/50 border border-border/50">
+                            <div className="text-[10px] text-muted-foreground">年龄</div>
+                            <div className="text-sm font-medium">{character.ageRange || "-"}</div>
+                        </div>
+                    </div>
+
+                    {/* Description */}
+                    {character.description && (
+                        <div className="p-3 rounded-lg bg-card/50 border border-border/50 text-xs leading-relaxed text-muted-foreground">
+                            {character.description}
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Right Main Content */}
+            <div className="flex-1 flex flex-col min-w-0 bg-background/50">
+                {/* Compact Header */}
+                <div className="h-14 flex-shrink-0 border-b border-border/50 flex items-center justify-between px-6 bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+                    <div className="flex items-center gap-3">
+                        <h1 className="text-xl font-bold tracking-tight">{character.name}</h1>
+                        {/* Tags */}
                         {character.storyRole && (
-                            <span className={cn(
-                                "px-2 py-1 rounded-full text-[11px] font-semibold",
-                                character.storyRole === "protagonist" ? "bg-amber-50 text-amber-700 border border-amber-200" :
-                                    character.storyRole === "antagonist" ? "bg-red-50 text-red-700 border border-red-200" :
-                                        "bg-blue-50 text-blue-700 border border-blue-200"
-                            )}>
+                            <Badge variant="outline" className={cn("px-2 py-0 h-5 text-[10px]", roleMeta.color, roleMeta.bg, roleMeta.border)}>
                                 {character.storyRole}
-                            </span>
-                        )}
-
-                        {character.gender && (
-                            <span className="px-3 py-1.5 rounded-full bg-slate-50 text-slate-700 text-xs border border-slate-200">
-                                {character.gender}
-                            </span>
-                        )}
-                        {character.ageRange && (
-                            <span className="px-3 py-1.5 rounded-full bg-slate-50 text-slate-700 text-xs border border-slate-200">
-                                {character.ageRange}
-                            </span>
+                            </Badge>
                         )}
                     </div>
-                }
-            />
+                    <Button onClick={onEdit} size="sm" className="h-8 shadow-sm">
+                        <Edit className="h-3.5 w-3.5 mr-1.5" />
+                        编辑角色
+                    </Button>
+                </div>
 
-            <div className="flex-1 overflow-y-auto p-4 lg:p-6">
-                <div className="grid grid-cols-12 gap-5 max-w-6xl mx-auto">
-                    <div className="col-span-12 lg:col-span-7 space-y-5">
-                        <Card className="bg-card/70 border-border/70 shadow-sm">
-                            <CardContent className="p-4 space-y-3">
-                                <div className="space-y-2">
-                                    <div className="text-sm font-medium flex items-center gap-1.5">
-                                        角色姓名 <span className="text-destructive">*</span>
-                                    </div>
-                                    <div className="h-10 rounded-lg border border-input/50 bg-muted/20 px-3.5 flex items-center text-base">
-                                        {character.name}
-                                    </div>
-                                </div>
-                                <div className="space-y-2">
-                                    <div className="flex items-center justify-between">
-                                        <div className="text-sm font-medium">一句话简介</div>
-                                        <span className="text-[11px] text-muted-foreground">用于列表与搜索</span>
-                                    </div>
-                                    <div className="min-h-[56px] rounded-lg border border-input/50 bg-muted/20 px-3.5 py-2.5 text-sm text-foreground/90 whitespace-pre-line">
-                                        {character.description || "暂未补充描述。添加一句话，帮助团队理解系列基线。"}
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
+                {/* Tabs Layout */}
+                <div className="flex-1 overflow-hidden flex flex-col">
+                    <Tabs defaultValue="visuals" className="flex-1 flex flex-col">
+                        <div className="flex-shrink-0 px-6 pt-1 border-b border-border/50 bg-muted/5">
+                            <TabsList className="bg-transparent h-10 p-0 space-x-6 w-full justify-start text-muted-foreground">
+                                <TabsTrigger
+                                    value="visuals"
+                                    className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-2 h-full border-b-2 border-transparent transition-none"
+                                >
+                                    <ImageIcon className="h-3.5 w-3.5 mr-1.5" />
+                                    视觉设定
+                                </TabsTrigger>
+                                <TabsTrigger
+                                    value="attributes"
+                                    className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-2 h-full border-b-2 border-transparent transition-none"
+                                >
+                                    <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+                                    性格与特征
+                                </TabsTrigger>
+                                <TabsTrigger
+                                    value="usage"
+                                    className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-2 h-full border-b-2 border-transparent transition-none"
+                                >
+                                    <Mic className="h-3.5 w-3.5 mr-1.5" />
+                                    登场记录 ({usages.length})
+                                </TabsTrigger>
+                            </TabsList>
+                        </div>
 
-                        <Card className="bg-card/70 border-border/70 shadow-sm">
-                            <CardContent className="p-4 space-y-3.5">
-                                <div className="flex items-center justify-between">
-                                    <div className="text-sm font-medium">剧情定位 (Story Role)</div>
-                                    <Badge variant="secondary" className="h-6 px-2 text-[11px]">桌面视图</Badge>
-                                </div>
-                                <div className="rounded-xl border border-border/60 bg-muted/30 p-4 flex items-start gap-3">
-                                    <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center border", roleMeta.bg, roleMeta.border, roleMeta.color)}>
-                                        <RoleIcon className="h-5 w-5" />
-                                    </div>
-                                    <div className="leading-tight">
-                                        <div className="text-sm font-semibold text-foreground">{roleMeta.label}</div>
-                                        <div className="text-[11px] text-muted-foreground mt-0.5">{roleMeta.desc}</div>
-                                    </div>
-                                </div>
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-                                    <InfoTile title="性别" content={character.gender} />
-                                    <InfoTile title="年龄段" content={character.ageRange} />
-                                </div>
-                            </CardContent>
-                        </Card>
+                        <div className="flex-1 overflow-y-auto p-6 bg-muted/10">
 
-                        {/* Use shared BaseCharacterInfo component */}
-                        <Card className="bg-card/70 border-border/70 shadow-sm">
-                            <CardContent className="p-4 space-y-3.5">
-                                <div className="flex items-center justify-between">
-                                    <div className="text-sm font-medium text-muted-foreground">视觉 & 性格</div>
-                                    <span className="text-[11px] text-muted-foreground">写满以保证一致性</span>
-                                </div>
-                                <BaseCharacterInfo
-                                    character={character}
-                                    mode="full"
-                                />
-                            </CardContent>
-                        </Card>
-                    </div>
-
-                    <div className="col-span-12 lg:col-span-5 space-y-4 lg:sticky lg:top-5 self-start">
-                        <Card className="overflow-hidden border-border/70 shadow-md">
-                            <CardContent className="p-4 space-y-3">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-sm font-medium text-muted-foreground">形象参考图</span>
-                                </div>
-                                <div className="relative aspect-[3/4] w-full bg-muted">
-                                    {character.imageUrl ? (
-                                        <Image
-                                            src={character.imageUrl}
-                                            alt={character.name}
-                                            fill
-                                            sizes="(max-width: 1024px) 100vw, 40vw"
-                                            className="object-cover"
-                                            unoptimized
-                                        />
-                                    ) : (
-                                        <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground bg-muted/50">
-                                            <Users className="h-16 w-16 mb-2 opacity-20" />
-                                            <span className="text-sm opacity-50">暂无参考图</span>
+                            <TabsContent value="visuals" className="mt-0 h-full">
+                                {forms.length > 0 ? (
+                                    <div className="space-y-6 max-w-5xl">
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <h3 className="text-lg font-semibold tracking-tight">视觉设定集</h3>
+                                                <p className="text-sm text-muted-foreground">角色不同状态下的多形态设定</p>
+                                            </div>
+                                            <Badge variant="secondary">{forms.length} 个形态</Badge>
                                         </div>
-                                    )}
-                                    <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/70 to-transparent">
-                                        <div className="text-xs text-white/70">系列基准参考图</div>
-                                        <div className="text-sm font-semibold text-white">{character.name}</div>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
 
-                        <Card className="border-border/70 bg-card/60 shadow-sm">
-                            <CardContent className="p-4 space-y-3">
-                                <div className="text-xs font-semibold text-muted-foreground uppercase flex items-center gap-2">
-                                    快速检查
-                                    <span className="h-px flex-1 bg-border" />
-                                </div>
-                                <div className="grid grid-cols-2 gap-3 text-sm">
-                                    <div className="p-2.5 rounded-lg bg-muted/60 border border-border/60">
-                                        <div className="text-[11px] text-muted-foreground">定位</div>
-                                        <div className="font-medium">{character.storyRole || "未选择"}</div>
+                                        <div className="space-y-3">
+                                            {forms.map((form) => (
+                                                <FormCard
+                                                    key={form.id}
+                                                    form={form}
+                                                    isDefault={!!form.isDefault}
+                                                    generateApiUrl="" // Read-only, not needed
+                                                    formsApiBaseUrl="" // Read-only, not needed
+                                                    isEditing={viewingFormId === form.id}
+                                                    isSaving={false}
+                                                    canDelete={false}
+                                                    readOnly={true}
+                                                    onEdit={() => setViewingFormId(prev => prev === form.id ? null : form.id)}
+                                                    onCancel={() => setViewingFormId(null)}
+                                                    onSave={() => { }}
+                                                    onDelete={() => { }}
+                                                    onSetDefault={() => { }}
+                                                    onImageUpdate={() => { }}
+                                                />
+                                            ))}
+                                        </div>
                                     </div>
-                                    <div className="p-2.5 rounded-lg bg-muted/60 border border-border/60">
-                                        <div className="text-[11px] text-muted-foreground">年龄段</div>
-                                        <div className="font-medium">{character.ageRange || "未填写"}</div>
+                                ) : (
+                                    <div className="h-full flex flex-col items-center justify-center text-muted-foreground">
+                                        <div className="bg-muted/50 p-6 rounded-full mb-4">
+                                            <ImageIcon className="h-8 w-8 opacity-50" />
+                                        </div>
+                                        <h3 className="text-lg font-medium text-foreground">暂无视觉设定</h3>
+                                        <p className="max-w-xs text-center mt-2 opacity-70">点击右上角“编辑角色”并启用高级视觉设定以添加参考图。</p>
+                                        <Button onClick={onEdit} variant="outline" className="mt-6">去编辑</Button>
                                     </div>
-                                    <div className="p-2.5 rounded-lg bg-muted/60 border border-border/60">
-                                        <div className="text-[11px] text-muted-foreground">性别</div>
-                                        <div className="font-medium">{character.gender || "未填写"}</div>
-                                    </div>
-                                    <div className="p-2.5 rounded-lg bg-muted/60 border border-border/60">
-                                        <div className="text-[11px] text-muted-foreground">色彩/道具</div>
-                                        <div className="font-medium truncate">{character.colors || "未填写"}</div>
-                                    </div>
-                                </div>
-                                <ul className="text-xs text-muted-foreground space-y-1.5">
-                                    <li>• 外貌/服饰使用短句，方便批量查看</li>
-                                    <li>• 性格写 3-5 个关键词，保持输出一致</li>
-                                </ul>
-                            </CardContent>
-                        </Card>
+                                )}
+                            </TabsContent>
 
-                        <SeriesAssetUsageCard usages={usages} />
-                    </div>
+                            <TabsContent value="attributes" className="mt-0 space-y-6 max-w-4xl">
+                                <BaseCharacterInfo character={character} mode="full" />
+                            </TabsContent>
+
+                            <TabsContent value="usage" className="mt-0 max-w-4xl">
+                                <SeriesAssetUsageCard usages={usages} />
+                            </TabsContent>
+                        </div>
+                    </Tabs>
                 </div>
             </div>
         </div>

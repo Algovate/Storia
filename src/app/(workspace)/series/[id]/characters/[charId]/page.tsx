@@ -29,12 +29,16 @@ export default function SeriesCharacterPage({ params }: PageProps) {
         async function fetchDetail() {
             try {
                 const res = await fetch(`/api/series/${seriesId}/characters/${charId}`);
-                if (!res.ok) throw new Error("Failed to fetch character");
+                if (!res.ok) {
+                    const text = await res.text();
+                    console.error(`Fetch failed: ${res.status} ${res.statusText}`, text);
+                    throw new Error(`Failed to fetch character: ${res.status}`);
+                }
                 const data = await res.json();
                 setCharacter(data);
             } catch (error) {
                 console.error("Failed to load character:", error);
-                toast.error("无法获取角色详情");
+                toast.error(`无法获取角色详情: ${error instanceof Error ? error.message : "未知错误"}`);
                 router.push(`/series/${seriesId}`);
             } finally {
                 setIsLoading(false);
