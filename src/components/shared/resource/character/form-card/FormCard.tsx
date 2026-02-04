@@ -85,14 +85,14 @@ export function FormCard({
 
             if (!response.ok) {
                 const data = await response.json();
-                throw new Error(data.message || data.error || "Generation failed");
+                throw new Error(data.message || data.error || "生成失败");
             }
 
             const result = await response.json();
 
             if (isDryRun && result.data?.prompt) {
                 setGeneratedPrompt(result.data.prompt);
-                toast.success("Dry Run 提示词已生成");
+                toast.success("提示词生成成功");
             } else if (!isDryRun) {
                 // Check if synchronous result returned images (Standard for Series, optional for Episode)
                 if (result.data?.images || result.data?.imageUrl) {

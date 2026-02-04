@@ -77,7 +77,7 @@ export function SeriesCharacterEditForm({
 
             if (isDryRun && prompt) {
                 setGeneratedPrompt(prompt);
-                toast.success("Dry Run 提示词已生成");
+                toast.success("提示词已生成");
             } else if (!isDryRun) {
                 // Update local state with generated image
                 // API uses successResponse which returns data directly, but handle potential .data wrapper too
@@ -320,7 +320,7 @@ export function SeriesCharacterEditForm({
                                             disabled={isGenerating || !formData.appearance}
                                         >
                                             {isGenerating ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : <Sparkles className="h-3 w-3 mr-1.5 text-amber-500" />}
-                                            预览提示词 (Dry Run)
+                                            预览提示词
                                         </Button>
                                         <Button
                                             variant="default"
@@ -342,7 +342,7 @@ export function SeriesCharacterEditForm({
                                             >
                                                 <X className="h-3 w-3" />
                                             </button>
-                                            <div className="text-[10px] font-bold text-muted-foreground mb-1">PROMPT PREVIEW</div>
+                                            <div className="text-[10px] font-bold text-muted-foreground mb-1">提示词预览</div>
                                             <p className="text-[11px] font-mono text-muted-foreground leading-relaxed whitespace-pre-wrap max-h-40 overflow-y-auto">
                                                 {generatedPrompt}
                                             </p>

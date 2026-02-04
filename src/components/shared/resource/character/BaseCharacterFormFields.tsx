@@ -2,6 +2,7 @@ import React from "react";
 import { Input, Textarea, Label, CompactSelect } from "@/components/ui";
 import { Star, Swords, Users, UserCircle2 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
+import { ColorDisplay } from "./ColorDisplay";
 
 export interface CharacterFormData {
     name: string;
@@ -23,10 +24,10 @@ interface BaseCharacterFormFieldsProps {
 }
 
 const ROLE_OPTIONS = [
-    { value: "protagonist", label: "主角", icon: Star, desc: "Protagonist", color: "text-amber-500", bg: "bg-amber-500/10", border: "border-amber-200" },
-    { value: "antagonist", label: "反派", icon: Swords, desc: "Antagonist", color: "text-red-500", bg: "bg-red-500/10", border: "border-red-200" },
-    { value: "supporting", label: "配角", icon: Users, desc: "Supporting", color: "text-blue-500", bg: "bg-blue-500/10", border: "border-blue-200" },
-    { value: "other", label: "其他", icon: UserCircle2, desc: "Other", color: "text-slate-500", bg: "bg-slate-500/10", border: "border-slate-200" },
+    { value: "protagonist", label: "主角", icon: Star, desc: "主角", color: "text-amber-500", bg: "bg-amber-500/10", border: "border-amber-200" },
+    { value: "antagonist", label: "反派", icon: Swords, desc: "反派", color: "text-red-500", bg: "bg-red-500/10", border: "border-red-200" },
+    { value: "supporting", label: "配角", icon: Users, desc: "配角", color: "text-blue-500", bg: "bg-blue-500/10", border: "border-blue-200" },
+    { value: "other", label: "其他", icon: UserCircle2, desc: "其他", color: "text-slate-500", bg: "bg-slate-500/10", border: "border-slate-200" },
 ];
 
 /**
@@ -68,49 +69,33 @@ export function BaseCharacterFormFields({
                         "font-semibold uppercase tracking-wider",
                         isSeries ? "text-xs font-medium" : "text-[10px] text-muted-foreground"
                     )}>性别</Label>
-                    {isSeries ? (
-                        <Input
-                            value={formData.gender || ""}
-                            onChange={(e) => onChange("gender", e.target.value)}
-                            className="h-9 bg-muted/10 border-input/50"
-                        />
-                    ) : (
-                        <CompactSelect
-                            label="性别"
-                            value={formData.gender || ""}
-                            onChange={(val) => onChange("gender", val)}
-                            options={[
-                                { value: "male", label: "男" },
-                                { value: "female", label: "女" },
-                                { value: "other", label: "其他" }
-                            ]}
-                        />
-                    )}
+                    <CompactSelect
+                        label={isSeries ? "性别" : "性别"}
+                        value={formData.gender || ""}
+                        onChange={(val) => onChange("gender", val)}
+                        options={[
+                            { value: "male", label: "男" },
+                            { value: "female", label: "女" },
+                            { value: "other", label: "其他" }
+                        ]}
+                    />
                 </div>
                 <div className="space-y-1.5">
                     <Label className={cn(
                         "font-semibold uppercase tracking-wider",
                         isSeries ? "text-xs font-medium" : "text-[10px] text-muted-foreground"
                     )}>年龄段</Label>
-                    {isSeries ? (
-                        <Input
-                            value={formData.ageRange || ""}
-                            onChange={(e) => onChange("ageRange", e.target.value)}
-                            className="h-9 bg-muted/10 border-input/50"
-                        />
-                    ) : (
-                        <CompactSelect
-                            label="年龄段"
-                            value={formData.ageRange || ""}
-                            onChange={(val) => onChange("ageRange", val)}
-                            options={[
-                                { value: "child", label: "儿童" },
-                                { value: "teen", label: "青少年" },
-                                { value: "adult", label: "成年" },
-                                { value: "elder", label: "中老年" }
-                            ]}
-                        />
-                    )}
+                    <CompactSelect
+                        label={isSeries ? "年龄段" : "年龄段"}
+                        value={formData.ageRange || ""}
+                        onChange={(val) => onChange("ageRange", val)}
+                        options={[
+                            { value: "child", label: "儿童" },
+                            { value: "teen", label: "青少年" },
+                            { value: "adult", label: "成年" },
+                            { value: "elder", label: "中老年" }
+                        ]}
+                    />
                 </div>
             </div>
 
@@ -219,6 +204,9 @@ export function BaseCharacterFormFields({
                             isSeries ? "h-9" : "h-8"
                         )}
                     />
+                    <div className="pt-1">
+                        <ColorDisplay colors={formData.colors} />
+                    </div>
                 </div>
                 <div className="space-y-1.5">
                     <Label className={cn(

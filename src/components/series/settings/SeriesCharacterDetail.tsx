@@ -30,7 +30,7 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
             ? { label: "主角", desc: "Protagonist", color: "text-amber-500", bg: "bg-amber-500/10", border: "border-amber-200", icon: Star }
             : character.storyRole === "antagonist"
                 ? { label: "反派", desc: "Antagonist", color: "text-red-500", bg: "bg-red-500/10", border: "border-red-200", icon: Swords }
-                : character.storyRole === "supporting"
+                : character.storyRole === "supporting" || character.storyRole === "deuteragonist"
                     ? { label: "配角", desc: "Supporting", color: "text-blue-500", bg: "bg-blue-500/10", border: "border-blue-200", icon: Users }
                     : character.storyRole === "other"
                         ? { label: "其他", desc: "Other", color: "text-slate-500", bg: "bg-slate-500/10", border: "border-slate-200", icon: UserCircle2 }
@@ -82,11 +82,22 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
 
                         <div className="p-2 rounded-lg bg-card/50 border border-border/50">
                             <div className="text-[10px] text-muted-foreground">性别</div>
-                            <div className="text-sm font-medium">{character.gender || "-"}</div>
+                            <div className="text-sm font-medium">
+                                {character.gender === 'male' ? '男' :
+                                    character.gender === 'female' ? '女' :
+                                        character.gender === 'other' ? '其他' :
+                                            character.gender || "-"}
+                            </div>
                         </div>
                         <div className="p-2 rounded-lg bg-card/50 border border-border/50">
                             <div className="text-[10px] text-muted-foreground">年龄</div>
-                            <div className="text-sm font-medium">{character.ageRange || "-"}</div>
+                            <div className="text-sm font-medium">
+                                {character.ageRange === 'child' ? '儿童' :
+                                    character.ageRange === 'teen' ? '青少年' :
+                                        character.ageRange === 'adult' ? '成年' :
+                                            character.ageRange === 'elder' ? '中老年' :
+                                                character.ageRange || "-"}
+                            </div>
                         </div>
                     </div>
 

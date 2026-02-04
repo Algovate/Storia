@@ -53,6 +53,17 @@ export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, i
         setNewCharName("");
     };
 
+    const getRoleLabel = (role: string) => {
+        if (!role) return undefined;
+        const lower = role.toLowerCase();
+        if (lower === "protagonist") return "主角";
+        if (lower === "antagonist") return "反派";
+        if (lower === "supporting") return "配角";
+        if (lower === "deuteragonist") return "配角"; // Customize if needed
+        if (lower === "other") return "其他";
+        return role;
+    };
+
     return (
         <SeriesResourceLibraryLayout
             title="系列角色库"
@@ -116,15 +127,26 @@ export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, i
                     title={char.name}
                     href={`/series/${seriesId}/characters/${char.id}`}
                     imageSrc={char.thumbnailUrl || char.imageUrl}
-                    badge={char.storyRole || undefined}
+                    badge={getRoleLabel(char.storyRole || "")}
                     fallbackIcon={Users}
                     fallbackText="暂无立绘"
                     onDelete={() => onDeleteCharacter(char.id)}
                     subtitle={
                         <div className="flex flex-wrap gap-1.5 items-center">
-                            {char.gender && <span>{char.gender === 'male' ? '男' : char.gender === 'female' ? '女' : char.gender}</span>}
+                            {char.gender && <span>{
+                                char.gender === 'male' ? '男' :
+                                    char.gender === 'female' ? '女' :
+                                        char.gender === 'other' ? '其他' :
+                                            char.gender
+                            }</span>}
                             {char.gender && char.ageRange && <span className="w-0.5 h-0.5 rounded-full bg-muted-foreground/50" />}
-                            {char.ageRange && <span>{char.ageRange}</span>}
+                            {char.ageRange && <span>{
+                                char.ageRange === 'child' ? '儿童' :
+                                    char.ageRange === 'teen' ? '青少年' :
+                                        char.ageRange === 'adult' ? '成年' :
+                                            char.ageRange === 'elder' ? '中老年' :
+                                                char.ageRange
+                            }</span>}
                             {!char.gender && !char.ageRange && <span>未设定属性</span>}
                         </div>
                     }

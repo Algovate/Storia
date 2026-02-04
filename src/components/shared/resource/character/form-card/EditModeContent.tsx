@@ -1,6 +1,7 @@
 import { Image as ImageIcon, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { Button, Input, Textarea, Label, ScrollArea } from "@/components/ui";
 import { CharacterReferenceManager } from "@/components/shared/resource/character/CharacterReferenceManager";
+import { ColorDisplay } from "../ColorDisplay";
 import type { BaseCharacterForm, FormReferenceImages } from "@/types/episode";
 
 interface EditModeContentProps {
@@ -76,7 +77,9 @@ export function EditModeContent({
                     </div>
                     <div className="space-y-1">
                         <span className="font-medium text-muted-foreground">颜色：</span>
-                        <p className="leading-relaxed bg-muted/20 p-2 rounded">{formData.colors || "未填写"}</p>
+                        <div className="bg-muted/20 p-2 rounded">
+                            <ColorDisplay colors={formData.colors} />
+                        </div>
                     </div>
                 </div>
             )}
@@ -93,7 +96,7 @@ export function EditModeContent({
                     {generatedPrompt && (
                         <div className="space-y-1.5 animate-in fade-in duration-300">
                             <div className="flex items-center justify-between">
-                                <Label className="text-[10px] text-muted-foreground">生成的提示词 (Preview)</Label>
+                                <Label className="text-[10px] text-muted-foreground">生成的提示词 (预览)</Label>
                                 <Button
                                     variant="ghost"
                                     size="sm"
@@ -123,7 +126,7 @@ export function EditModeContent({
                             className="flex-1 h-8 text-xs"
                         >
                             {isGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Wand2 className="h-3.5 w-3.5 mr-1.5" />}
-                            预览提示词 (Dry Run)
+                            预览提示词
                         </Button>
                         <Button
                             type="button"

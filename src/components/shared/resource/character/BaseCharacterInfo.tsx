@@ -1,6 +1,7 @@
 import React from "react";
 import { User, Palette, Shirt, Sparkles } from "lucide-react";
 import type { Character, SeriesCharacter, CharacterForm } from "@/types/episode";
+import { ColorDisplay } from "./ColorDisplay";
 
 interface BaseCharacterInfoProps {
     character: Character | SeriesCharacter;
@@ -152,7 +153,7 @@ export function BaseCharacterInfo({
                                 <Palette className="w-3 h-3" />
                                 <span className="text-[10px] font-bold uppercase tracking-wider">代表色</span>
                             </div>
-                            <p className="text-xs text-foreground/80 leading-relaxed">{colors}</p>
+                            <ColorDisplay colors={colors} />
                         </div>
                     )}
                 </div>
