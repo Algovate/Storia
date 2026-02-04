@@ -12,7 +12,7 @@
   "yunwu-sora-2-storyboard": false,
   "sora-2": false,
   "local-ffmpeg": false,
-  "wan2.6-i2v": false,
+  "wan2.6-i2v": true,
   "seedance-1-0-pro": false,
   "seedance-pro-fast": false,
   "wan2.6-t2i": false,
@@ -23,7 +23,7 @@
   "apimart-veo3": false,
   "nano-banana": true,
   "apimart-seedance": false,
-  "apimart-wan2.6": true,
+  "apimart-wan2.6": false,
   "apimart-doubao": false,
   "gemini-2.5-flash-image-preview": false,
   "apimart-gpt-5-mini": true,
@@ -63,5 +63,6 @@
   "tencent-jimeng-3.0-pro": false,
   "tencent-kling-2.5": false,
   "tencent-vidu-q2-pro": false,
-  "tencent-hunyuan-1.5": false
+  "tencent-hunyuan-1.5": false,
+  "qwen3-tts-flash": false
 }
