@@ -378,10 +378,10 @@ image_edit_models:
 video_models:
   # Wan 2.1 Video 14B - ComfyUI
   wan-video-14b:
-    name: "Wan Video 14B"
+    name: "Wan 2.2 FLF2V"
     provider: "comfyui"
     model_id: "wan-video-14b"
-    description: "Wan 2.1 Video Generation model (14B) via ComfyUI. Supports Image-to-Video."
+    description: "Wan 2.2 FLF2V Video Generation model (14B) via ComfyUI. Supports Image-to-Video."
     max_duration: 5
     min_duration: 5
     supported_durations: [5]
