@@ -1,11 +1,12 @@
 import { Badge, Card, CardContent, Button, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui";
-import { ArrowLeft, Edit, Image as ImageIcon, User, Users, Sparkles, Mic, MapPin, Swords, Star, UserCircle2 } from "lucide-react";
+import { ArrowLeft, Edit, Image as ImageIcon, User, Sparkles, Mic } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/lib/infra/utils";
 import type { SeriesCharacter, AssetUsage, SeriesCharacterForm } from "@/types/episode";
 import { SeriesAssetUsageCard } from "@/components/series/SharedComponents";
 import { BaseCharacterInfo } from "@/components/shared/resource/character";
 import { FormCard } from "@/components/shared/resource/character/form-card/FormCard";
+import { getRoleMeta, getGenderLabel, getAgeRangeLabel } from "@/components/shared/resource/character/constants";
 import { useState } from "react";
 
 interface SeriesCharacterDetailData extends SeriesCharacter {
@@ -25,16 +26,7 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
     const forms = character.forms || [];
     const [viewingFormId, setViewingFormId] = useState<string | null>(null);
 
-    const roleMeta =
-        character.storyRole === "protagonist"
-            ? { label: "主角", desc: "Protagonist", color: "text-amber-500", bg: "bg-amber-500/10", border: "border-amber-200", icon: Star }
-            : character.storyRole === "antagonist"
-                ? { label: "反派", desc: "Antagonist", color: "text-red-500", bg: "bg-red-500/10", border: "border-red-200", icon: Swords }
-                : character.storyRole === "supporting" || character.storyRole === "deuteragonist"
-                    ? { label: "配角", desc: "Supporting", color: "text-blue-500", bg: "bg-blue-500/10", border: "border-blue-200", icon: Users }
-                    : character.storyRole === "other"
-                        ? { label: "其他", desc: "Other", color: "text-slate-500", bg: "bg-slate-500/10", border: "border-slate-200", icon: UserCircle2 }
-                        : { label: character.storyRole || "其他", desc: "Other", color: "text-slate-500", bg: "bg-slate-500/10", border: "border-slate-200", icon: UserCircle2 };
+    const roleMeta = getRoleMeta(character.storyRole);
 
     return (
         <div className="flex h-full overflow-hidden bg-background">
@@ -119,7 +111,7 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
                         {/* Tags */}
                         {character.storyRole && (
                             <Badge variant="outline" className={cn("px-2 py-0 h-5 text-[10px]", roleMeta.color, roleMeta.bg, roleMeta.border)}>
-                                {character.storyRole}
+                                {roleMeta.label}
                             </Badge>
                         )}
                     </div>

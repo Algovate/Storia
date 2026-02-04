@@ -24,7 +24,7 @@ type SortOption = "name" | "recent" | "category";
 type FilterCategory = "all" | "weapon" | "prop" | "decoration" | "tool" | "creature" | "other";
 
 import { SeriesResourceLibraryLayout } from "./SeriesResourceLibraryLayout";
-import { SeriesResourceCard } from "./SeriesResourceCard";
+import { ResourceGridCard } from "@/components/shared/resource/ResourceGridCard";
 
 export function SeriesItemLibrary({ items, seriesId, onAddItem, isAdding, onDeleteItem }: SeriesItemLibraryProps) {
     const [searchQuery, setSearchQuery] = useState("");
@@ -115,7 +115,7 @@ export function SeriesItemLibrary({ items, seriesId, onAddItem, isAdding, onDele
             }
         >
             {filteredItems.map((item) => (
-                <SeriesResourceCard
+                <ResourceGridCard
                     key={item.id}
                     title={item.name}
                     href={`/series/${seriesId}/items/${item.id}`}
@@ -123,7 +123,20 @@ export function SeriesItemLibrary({ items, seriesId, onAddItem, isAdding, onDele
                     badge={item.category || undefined}
                     fallbackIcon={Package}
                     fallbackText="暂无预览"
-                    onDelete={() => onDeleteItem(item.id)}
+                    actions={
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onDeleteItem(item.id);
+                            }}
+                        >
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                    }
                     subtitle={
                         item.description ? (
                             <p className="line-clamp-2">

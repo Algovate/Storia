@@ -2,6 +2,7 @@ import React from "react";
 import { User, Palette, Shirt, Sparkles } from "lucide-react";
 import type { Character, SeriesCharacter, CharacterForm } from "@/types/episode";
 import { ColorDisplay } from "./ColorDisplay";
+import { getAgeRangeLabel, getGenderLabel } from "./constants";
 
 interface BaseCharacterInfoProps {
     character: Character | SeriesCharacter;
@@ -31,25 +32,13 @@ export function BaseCharacterInfo({
                     {character.gender && (
                         <div className="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-muted/20 border border-border/40">
                             <span className="text-[10px] text-muted-foreground font-medium">性别</span>
-                            <span className="text-xs font-semibold">
-                                {character.gender === "male" ? "男" : character.gender === "female" ? "女" : "其他"}
-                            </span>
+                            <span className="text-xs font-semibold">{getGenderLabel(character.gender)}</span>
                         </div>
                     )}
                     {character.ageRange && (
                         <div className="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-muted/20 border border-border/40">
                             <span className="text-[10px] text-muted-foreground font-medium">年龄段</span>
-                            <span className="text-xs font-semibold">
-                                {(() => {
-                                    switch (character.ageRange) {
-                                        case 'child': return '儿童';
-                                        case 'teen': return '青少年';
-                                        case 'adult': return '成年';
-                                        case 'elder': return '中老年';
-                                        default: return character.ageRange;
-                                    }
-                                })()}
-                            </span>
+                            <span className="text-xs font-semibold">{getAgeRangeLabel(character.ageRange)}</span>
                         </div>
                     )}
                 </div>
@@ -80,25 +69,13 @@ export function BaseCharacterInfo({
                 {character.gender && (
                     <div className="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-muted/20 border border-border/40">
                         <span className="text-[10px] text-muted-foreground font-medium">性别</span>
-                        <span className="text-xs font-semibold">
-                            {character.gender === "male" ? "男" : character.gender === "female" ? "女" : "其他"}
-                        </span>
+                        <span className="text-xs font-semibold">{getGenderLabel(character.gender)}</span>
                     </div>
                 )}
                 {character.ageRange && (
                     <div className="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-muted/20 border border-border/40">
                         <span className="text-[10px] text-muted-foreground font-medium">年龄段</span>
-                        <span className="text-xs font-semibold">
-                            {(() => {
-                                switch (character.ageRange) {
-                                    case 'child': return '儿童';
-                                    case 'teen': return '青少年';
-                                    case 'adult': return '成年';
-                                    case 'elder': return '中老年';
-                                    default: return character.ageRange;
-                                }
-                            })()}
-                        </span>
+                        <span className="text-xs font-semibold">{getAgeRangeLabel(character.ageRange)}</span>
                     </div>
                 )}
             </div>

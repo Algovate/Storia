@@ -24,7 +24,8 @@ type SortOption = "name" | "recent" | "role";
 type FilterRole = "all" | "protagonist" | "antagonist" | "supporting" | "other";
 
 import { SeriesResourceLibraryLayout } from "./SeriesResourceLibraryLayout";
-import { SeriesResourceCard } from "./SeriesResourceCard";
+import { ResourceGridCard } from "@/components/shared/resource/ResourceGridCard";
+import { getRoleLabel, getGenderLabel, getAgeRangeLabel } from "@/components/shared/resource/character/constants";
 
 export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, isAdding, onDeleteCharacter }: SeriesCharacterLibraryProps) {
     const [searchQuery, setSearchQuery] = useState("");
@@ -53,16 +54,7 @@ export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, i
         setNewCharName("");
     };
 
-    const getRoleLabel = (role: string) => {
-        if (!role) return undefined;
-        const lower = role.toLowerCase();
-        if (lower === "protagonist") return "主角";
-        if (lower === "antagonist") return "反派";
-        if (lower === "supporting") return "配角";
-        if (lower === "deuteragonist") return "配角"; // Customize if needed
-        if (lower === "other") return "其他";
-        return role;
-    };
+
 
     return (
         <SeriesResourceLibraryLayout
@@ -122,7 +114,7 @@ export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, i
             }
         >
             {filteredCharacters.map((char) => (
-                <SeriesResourceCard
+                <ResourceGridCard
                     key={char.id}
                     title={char.name}
                     href={`/series/${seriesId}/characters/${char.id}`}
@@ -130,23 +122,25 @@ export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, i
                     badge={getRoleLabel(char.storyRole || "")}
                     fallbackIcon={Users}
                     fallbackText="暂无立绘"
-                    onDelete={() => onDeleteCharacter(char.id)}
+                    actions={
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onDeleteCharacter(char.id);
+                            }}
+                        >
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                    }
                     subtitle={
                         <div className="flex flex-wrap gap-1.5 items-center">
-                            {char.gender && <span>{
-                                char.gender === 'male' ? '男' :
-                                    char.gender === 'female' ? '女' :
-                                        char.gender === 'other' ? '其他' :
-                                            char.gender
-                            }</span>}
+                            {char.gender && <span>{getGenderLabel(char.gender)}</span>}
                             {char.gender && char.ageRange && <span className="w-0.5 h-0.5 rounded-full bg-muted-foreground/50" />}
-                            {char.ageRange && <span>{
-                                char.ageRange === 'child' ? '儿童' :
-                                    char.ageRange === 'teen' ? '青少年' :
-                                        char.ageRange === 'adult' ? '成年' :
-                                            char.ageRange === 'elder' ? '中老年' :
-                                                char.ageRange
-                            }</span>}
+                            {char.ageRange && <span>{getAgeRangeLabel(char.ageRange)}</span>}
                             {!char.gender && !char.ageRange && <span>未设定属性</span>}
                         </div>
                     }

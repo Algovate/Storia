@@ -24,7 +24,7 @@ type SortOption = "name" | "recent" | "setting";
 type FilterSetting = "all" | "indoor" | "outdoor" | "urban" | "nature" | "space" | "other" | "scifi" | "fantasy";
 
 import { SeriesResourceLibraryLayout } from "./SeriesResourceLibraryLayout";
-import { SeriesResourceCard } from "./SeriesResourceCard";
+import { ResourceGridCard } from "@/components/shared/resource/ResourceGridCard";
 
 export function SeriesLocationLibrary({ locations, seriesId, onAddLocation, isAdding, onDeleteLocation }: SeriesLocationLibraryProps) {
     const [searchQuery, setSearchQuery] = useState("");
@@ -115,7 +115,7 @@ export function SeriesLocationLibrary({ locations, seriesId, onAddLocation, isAd
             }
         >
             {filteredLocations.map((loc) => (
-                <SeriesResourceCard
+                <ResourceGridCard
                     key={loc.id}
                     title={loc.name}
                     href={`/series/${seriesId}/locations/${loc.id}`}
@@ -123,7 +123,20 @@ export function SeriesLocationLibrary({ locations, seriesId, onAddLocation, isAd
                     badge={loc.setting || undefined}
                     fallbackIcon={MapPin}
                     fallbackText="暂无预览"
-                    onDelete={() => onDeleteLocation(loc.id)}
+                    actions={
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onDeleteLocation(loc.id);
+                            }}
+                        >
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                    }
                     subtitle={
                         <div className="flex flex-wrap gap-1.5 items-center">
                             {loc.mood && (

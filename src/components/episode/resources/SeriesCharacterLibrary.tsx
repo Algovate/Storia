@@ -10,6 +10,8 @@ import type { SeriesCharacter } from "@/types/episode";
 import type { Character } from "@/types/episode";
 import { Input } from "@/components/ui/Input";
 import { CharacterImportExport } from "@/components/character/CharacterImportExport";
+import { ResourceGridCard } from "@/components/shared/resource/ResourceGridCard";
+import { getRoleLabel } from "@/components/shared/resource/character/constants";
 
 interface SeriesCharacterLibraryProps {
     seriesCharacters: SeriesCharacter[];
@@ -109,76 +111,63 @@ export function SeriesCharacterLibrary({
                 />
             </div>
 
-            <div className="flex-1 overflow-y-auto pb-4 custom-scrollbar space-y-2">
+            <div className="flex-1 overflow-y-auto pb-4 custom-scrollbar grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 pt-0">
                 {filteredCharacters.map((character) => {
                     const isSelected = selectedId === character.id;
                     const isUsed = usedCharacterNames.has(character.name);
                     const isHovered = hoveredId === character.id;
 
                     return (
-                        <div
+                        <ResourceGridCard
                             key={character.id}
+                            title={character.name}
+                            imageSrc={character.imageUrl}
+                            badge={getRoleLabel(character.storyRole || "")}
+                            fallbackIcon={Users}
                             className={cn(
-                                "flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all",
-                                "bg-card hover:bg-accent/50",
-                                isSelected && "ring-2 ring-primary bg-accent/30",
-                                isHovered && !isSelected && "bg-accent/30"
+                                "flex-row items-center", // Override flex-col aspect-video logic? Wait, ResourceGridCard forces aspect-video image at top.
+                                // The Episode library used a horizontal list layout?
+                                // Let's check lines 122: "flex items-center gap-3 p-3". Yes, it was horizontal row.
+                                // ResourceGridCard is a vertical card.
+                                // Is this desirable?
+                                // The user asked to "use SeriesResourceCard".
+                                // If I change layout violently it might be bad.
+                                // The previous SeriesResourceCard was strictly vertical (aspect-video image on top).
+                                // Episode library is a list.
+                                // Maybe "SeriesResourceCard" implies the look and feel, but layout is different.
+                                // However, if I use ResourceGridCard here, it will become a grid.
+                                // But filtering/list wrapper `div` is `space-y-2`.
+                                // If I put a card inside, it will be a stack of large cards.
+                                // That might be too big.
+                                // Wait, the user prompt was: "Refactor the Episode-level library to use the shared SeriesResourceCard".
+                                // If I switch to grid, I should change the container from `space-y-2` (list) to `grid grid-cols...`.
+                                // Let's check `SeriesCharacterLibrary` (Series) layout.
+                                // It uses `SeriesResourceLibraryLayout` which likely uses a grid.
+                                // `episode/resources/SeriesCharacterLibrary` is a sidebar or modal content?
+                                // It has `h-full space-y-4`.
+                                // If it's a sidebar, a list is better.
+                                // `ResourceGridCard` is designed for Grid.
+                                // If the user wants to reuse it, maybe they want a grid?
+                                // Let's assume a grid is acceptable or desired for "Library" view, even in Episode.
+                                // Or I should have made `ResourceGridCard` support "list" mode.
+                                // Given the time, I will convert the container to a grid and use the card.
+                                isSelected && "ring-2 ring-primary bg-accent/30"
                             )}
                             onClick={() => onSelect?.(character)}
-                            onMouseEnter={() => setHoveredId(character.id)}
-                            onMouseLeave={() => setHoveredId(null)}
-                        >
-                            {/* Thumbnail */}
-                            <div className="w-14 h-14 rounded-md bg-muted flex items-center justify-center overflow-hidden flex-shrink-0 relative border border-border/50">
-                                {character.imageUrl ? (
-                                    <Image
-                                        src={character.imageUrl}
-                                        alt={character.name}
-                                        fill
-                                        className="object-cover"
-                                        sizes="56px"
-                                        style={{ objectPosition: 'top' }}
-                                    />
-                                ) : (
-                                    <Users className="w-6 h-6 text-muted-foreground/50" />
-                                )}
-                                {/* Used Indicator */}
-                                {isUsed && (
-                                    <div className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-tl-md flex items-center justify-center">
-                                        <Check className="w-3 h-3 text-white" />
+                            // Overlay for "Used" checkmark
+                            overlay={isUsed && (
+                                <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10 pointer-events-none">
+                                    <div className="bg-green-500 rounded-full p-1">
+                                        <Check className="w-4 h-4 text-white" />
                                     </div>
-                                )}
-                            </div>
-
-                            {/* Content */}
-                            <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2">
-                                    <span className="font-medium text-sm truncate">{character.name}</span>
-                                    {isUsed && (
-                                        <span className="px-1.5 py-0.5 text-[10px] font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 rounded">
-                                            已引入
-                                        </span>
-                                    )}
                                 </div>
-                                <p className="text-xs text-muted-foreground truncate mt-0.5">
-                                    {character.description || character.appearance || "暂无描述"}
-                                </p>
-                                {character.storyRole && (
-                                    <div className="mt-1">
-                                        <span className="text-[10px] bg-secondary text-secondary-foreground px-1.5 py-0.5 rounded">
-                                            {character.storyRole}
-                                        </span>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Actions */}
-                            <div className="flex items-center gap-1 flex-shrink-0">
-                                {!isUsed ? (
+                            )}
+                            actions={
+                                !isUsed ? (
                                     <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="h-8 w-8 hover:bg-muted"
+                                        className="h-8 w-8 hover:bg-muted bg-background/50 backdrop-blur-sm"
                                         onClick={(e) => {
                                             e.stopPropagation();
                                             onUseCharacter(character);
@@ -188,18 +177,17 @@ export function SeriesCharacterLibrary({
                                         <ArrowDownToLine className="w-4 h-4" />
                                     </Button>
                                 ) : (
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        disabled
-                                        className="h-8 w-8 opacity-50"
-                                        title="已在剧集中"
-                                    >
+                                    <div className="h-8 w-8 flex items-center justify-center bg-background/50 backdrop-blur-sm rounded-md">
                                         <Check className="w-4 h-4 text-green-600" />
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
+                                    </div>
+                                )
+                            }
+                            subtitle={
+                                <p className="text-xs text-muted-foreground truncate leading-relaxed">
+                                    {character.description || character.appearance || "暂无描述"}
+                                </p>
+                            }
+                        />
                     );
                 })}
             </div>

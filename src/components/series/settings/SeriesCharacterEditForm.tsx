@@ -1,13 +1,14 @@
 import { useState } from "react";
 import Image from "next/image";
 import { Badge, Button, Card, CardContent, Input, ScrollArea, Textarea, useToast } from "@/components/ui";
-import { Save, User, Image as ImageIcon, Loader2, Star, Swords, Users, Briefcase, UserCircle2, BrainCircuit, History, Wand2, Sparkles, X } from "lucide-react";
+import { Save, User, Image as ImageIcon, Loader2, BrainCircuit, Wand2, Sparkles, X } from "lucide-react";
 import type { SeriesCharacter } from "@/types/episode";
 import { cn } from "@/lib/infra/utils";
 import { BaseCharacterFormFields } from "@/components/shared/resource/character";
 import { SeriesCharacterFormManager } from "@/components/series/character/SeriesCharacterFormManager";
 import { CharacterReferenceManager } from "@/components/shared/resource/character/CharacterReferenceManager";
 import type { SeriesCharacterForm } from "@/types/episode";
+import { useCharacterActions } from "@/components/shared/resource/character/useCharacterActions";
 
 interface SeriesCharacterEditFormProps {
     character: SeriesCharacter;
@@ -16,12 +17,7 @@ interface SeriesCharacterEditFormProps {
     isSaving: boolean;
 }
 
-const ROLE_OPTIONS = [
-    { value: "protagonist", label: "主角", icon: Star, desc: "Protagonist", color: "text-amber-500", bg: "bg-amber-500/10", border: "border-amber-200" },
-    { value: "antagonist", label: "反派", icon: Swords, desc: "Antagonist", color: "text-red-500", bg: "bg-red-500/10", border: "border-red-200" },
-    { value: "supporting", label: "配角", icon: Users, desc: "Supporting", color: "text-blue-500", bg: "bg-blue-500/10", border: "border-blue-200" },
-    { value: "other", label: "其他", icon: UserCircle2, desc: "Other", color: "text-slate-500", bg: "bg-slate-500/10", border: "border-slate-200" },
-];
+
 
 export function SeriesCharacterEditForm({
     character,
@@ -29,7 +25,7 @@ export function SeriesCharacterEditForm({
     onCancel,
     isSaving
 }: SeriesCharacterEditFormProps) {
-    const toast = useToast();
+
     const [formData, setFormData] = useState({
         name: character.name,
         description: character.description || "",
@@ -44,85 +40,23 @@ export function SeriesCharacterEditForm({
     });
 
     const [forms, setForms] = useState<SeriesCharacterForm[]>(character.forms || []);
-
     const [isValidImage, setIsValidImage] = useState(true);
-    const [isGenerating, setIsGenerating] = useState(false);
-    const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
 
-    const handleGenerate = async (isDryRun: boolean) => {
-        if (!character.id || !character.seriesId) return;
+    const {
+        isGenerating,
+        generatedPrompt,
+        setGeneratedPrompt,
+        generateCharacterReference,
+        createDefaultForm
+    } = useCharacterActions({
+        baseUrl: `/api/series/${character.seriesId}/characters/${character.id}`,
+        setFormData,
+        setForms,
+        onSave
+    });
 
-        setIsGenerating(true);
-        setGeneratedPrompt(null);
-        try {
-            const response = await fetch(`/api/series/${character.seriesId}/characters/${character.id}/reference`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    dryRun: isDryRun,
-                    appearance: formData.appearance,
-                    clothing: formData.clothing,
-                    colors: formData.colors,
-                    characterName: formData.name,
-                }),
-            });
-
-            if (!response.ok) {
-                const err = await response.json();
-                throw new Error(err.error || "Generation failed");
-            }
-
-            const result = await response.json();
-            const prompt = result.prompt || result.data?.prompt;
-
-            if (isDryRun && prompt) {
-                setGeneratedPrompt(prompt);
-                toast.success("提示词已生成");
-            } else if (!isDryRun) {
-                // Update local state with generated image
-                // API uses successResponse which returns data directly, but handle potential .data wrapper too
-                const newImageUrl = result.imageUrl || result.data?.imageUrl;
-
-                if (newImageUrl) {
-                    const newData = { ...formData, imageUrl: newImageUrl };
-                    setFormData(newData);
-
-                    // Update forms state if using default form
-                    if (forms.length > 0) {
-                        const newForms = [...forms];
-                        // Assume first form or find default
-                        const defaultFormIndex = newForms.findIndex(f => f.isDefault);
-                        const targetIndex = defaultFormIndex >= 0 ? defaultFormIndex : 0;
-
-                        newForms[targetIndex] = {
-                            ...newForms[targetIndex],
-                            threeViewImageUrl: newImageUrl
-                        };
-                        setForms(newForms);
-                    }
-                    // Save with the new image URL
-                    onSave({
-                        ...newData,
-                        imageUrl: newImageUrl
-                    });
-                    toast.success("参考图已生成并保存");
-                } else {
-                    // Fallback if no image returned (shouldn't happen with 200 OK)
-                    // Sanitize empty string to null for Zod validation
-                    const cleanData = {
-                        ...formData,
-                        imageUrl: formData.imageUrl || null
-                    };
-                    onSave(cleanData);
-                    toast.success("生成任务已提交，请稍后查看结果");
-                }
-            }
-        } catch (error) {
-            console.error("Generation error:", error);
-            toast.error(error instanceof Error ? error.message : "未知错误");
-        } finally {
-            setIsGenerating(false);
-        }
+    const handleGenerate = (isDryRun: boolean) => {
+        generateCharacterReference(isDryRun, formData, forms);
     };
 
     const handleChange = (field: string, value: string) => {
@@ -234,29 +168,7 @@ export function SeriesCharacterEditForm({
                                                     size="sm"
                                                     variant="secondary"
                                                     className="h-7 text-[11px] px-3"
-                                                    onClick={async () => {
-                                                        try {
-                                                            const res = await fetch(`/api/series/${character.seriesId}/characters/${character.id}/forms`, {
-                                                                method: "POST",
-                                                                headers: { "Content-Type": "application/json" },
-                                                                body: JSON.stringify({
-                                                                    name: "默认形态",
-                                                                    isDefault: true,
-                                                                    appearance: formData.appearance || "",
-                                                                    clothing: formData.clothing || "",
-                                                                    colors: formData.colors || ""
-                                                                })
-                                                            });
-                                                            if (res.ok) {
-                                                                const newForm = await res.json();
-                                                                setForms([newForm]);
-                                                                // Also reload to sync parent state if needed, or rely on local state
-                                                                // window.location.reload(); 
-                                                            }
-                                                        } catch (e) {
-                                                            console.error("Failed to create default form", e);
-                                                        }
-                                                    }}
+                                                    onClick={() => createDefaultForm(formData)}
                                                 >
                                                     启用并上传
                                                 </Button>

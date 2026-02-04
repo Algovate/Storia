@@ -4,6 +4,7 @@ import type { Character, SeriesCharacter } from "@/types/episode";
 import { Badge } from "@/components/ui/Badge";
 import { ResourceDetailLayout } from "./ResourceDetailLayout";
 import { BaseCharacterInfo, BaseCharacterImageGallery } from "@/components/shared/resource/character";
+import { getRoleLabel } from "@/components/shared/resource/character/constants";
 
 interface ReferenceImageDisplay {
     id: string;
@@ -52,7 +53,7 @@ export function CharacterDetailView({ character, onImageClick, onEdit }: Charact
             showImageSection={false}
             extraHeaderBadge={character.storyRole ? (
                 <Badge variant="secondary" className="text-[10px] px-1.5 h-4.5 font-normal bg-primary/10 text-primary border-none whitespace-nowrap">
-                    {character.storyRole}
+                    {getRoleLabel(character.storyRole)}
                 </Badge>
             ) : null}
         >

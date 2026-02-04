@@ -9,6 +9,7 @@ import { CharacterReferenceManager } from "@/components/shared/resource/characte
 import { cn } from "@/lib/infra/utils";
 import { useResourceForm } from "@/hooks/resources/useResourceForm";
 import { BaseCharacterFormFields } from "@/components/shared/resource/character";
+import { useCharacterActions } from "@/components/shared/resource/character/useCharacterActions";
 
 interface CharacterEditFormProps {
     character: Character;
@@ -37,6 +38,13 @@ export function CharacterEditForm({ character, onUpdate, episodeId }: CharacterE
     const handleFormsChange = (newForms: CharacterForm[]) => {
         handleChange("forms", newForms);
     };
+
+    const { createDefaultForm } = useCharacterActions({
+        baseUrl: `/api/episodes/${episodeId}/characters/${character.id}`,
+        setFormData: (data) => { /* Not used for simple default form creation here */ },
+        setForms: handleFormsChange,
+        onSave: () => { /* Not used */ }
+    });
 
     return (
         <div className="flex flex-col h-full bg-background relative">
@@ -93,27 +101,7 @@ export function CharacterEditForm({ character, onUpdate, episodeId }: CharacterE
                                         size="sm"
                                         variant="secondary"
                                         className="h-7 text-[11px] px-3"
-                                        onClick={async () => {
-                                            try {
-                                                const res = await fetch(`/api/episodes/${episodeId}/characters/${character.id}/forms`, {
-                                                    method: "POST",
-                                                    headers: { "Content-Type": "application/json" },
-                                                    body: JSON.stringify({
-                                                        name: "默认形态",
-                                                        isDefault: true,
-                                                        appearance: formData.appearance || "",
-                                                        clothing: formData.clothing || "",
-                                                        colors: formData.colors || ""
-                                                    })
-                                                });
-                                                if (res.ok) {
-                                                    const newForm = await res.json();
-                                                    handleFormsChange([newForm]);
-                                                }
-                                            } catch (e) {
-                                                console.error("Failed to create default form", e);
-                                            }
-                                        }}
+                                        onClick={() => createDefaultForm(formData)}
                                     >
                                         启用并上传
                                     </Button>

@@ -3,6 +3,7 @@ import { Input, Textarea, Label, CompactSelect } from "@/components/ui";
 import { Star, Swords, Users, UserCircle2 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import { ColorDisplay } from "./ColorDisplay";
+import { ROLE_OPTIONS, GENDER_OPTIONS, AGE_RANGE_OPTIONS } from "./constants";
 
 export interface CharacterFormData {
     name: string;
@@ -22,13 +23,6 @@ interface BaseCharacterFormFieldsProps {
     mode?: 'episode' | 'series';
     className?: string;
 }
-
-const ROLE_OPTIONS = [
-    { value: "protagonist", label: "主角", icon: Star, desc: "主角", color: "text-amber-500", bg: "bg-amber-500/10", border: "border-amber-200" },
-    { value: "antagonist", label: "反派", icon: Swords, desc: "反派", color: "text-red-500", bg: "bg-red-500/10", border: "border-red-200" },
-    { value: "supporting", label: "配角", icon: Users, desc: "配角", color: "text-blue-500", bg: "bg-blue-500/10", border: "border-blue-200" },
-    { value: "other", label: "其他", icon: UserCircle2, desc: "其他", color: "text-slate-500", bg: "bg-slate-500/10", border: "border-slate-200" },
-];
 
 /**
  * Shared character form fields used by both Episode and Series edit forms
@@ -73,11 +67,7 @@ export function BaseCharacterFormFields({
                         label={isSeries ? "性别" : "性别"}
                         value={formData.gender || ""}
                         onChange={(val) => onChange("gender", val)}
-                        options={[
-                            { value: "male", label: "男" },
-                            { value: "female", label: "女" },
-                            { value: "other", label: "其他" }
-                        ]}
+                        options={GENDER_OPTIONS}
                     />
                 </div>
                 <div className="space-y-1.5">
@@ -89,12 +79,7 @@ export function BaseCharacterFormFields({
                         label={isSeries ? "年龄段" : "年龄段"}
                         value={formData.ageRange || ""}
                         onChange={(val) => onChange("ageRange", val)}
-                        options={[
-                            { value: "child", label: "儿童" },
-                            { value: "teen", label: "青少年" },
-                            { value: "adult", label: "成年" },
-                            { value: "elder", label: "中老年" }
-                        ]}
+                        options={AGE_RANGE_OPTIONS}
                     />
                 </div>
             </div>
