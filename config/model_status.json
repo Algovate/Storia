@@ -26,8 +26,8 @@
   "apimart-wan2.6": false,
   "apimart-doubao": false,
   "gemini-2.5-flash-image-preview": false,
-  "apimart-gpt-5-mini": true,
-  "apimart-gemini-2.5-flash": true,
+  "apimart-gpt-5-mini": false,
+  "apimart-gemini-2.5-flash": false,
   "apimart-doubao-seed-1.6": false,
   "runway-gen4-turbo": false,
   "runway-gen3a-turbo": false,
@@ -64,5 +64,7 @@
   "tencent-kling-2.5": false,
   "tencent-vidu-q2-pro": false,
   "tencent-hunyuan-1.5": false,
-  "qwen3-tts-flash": false
+  "qwen3-tts-flash": false,
+  "apimart-gemini-2.5-pro": false,
+  "apimart-gemini-2.5-thinking": false
 }

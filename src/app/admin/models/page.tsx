@@ -9,6 +9,7 @@ import { useModels } from "./useModels";
 import { ModelFilters } from "./components/ModelFilters";
 import { ModelList } from "./components/ModelList";
 import { MODEL_TYPES, MODEL_TYPE_LABELS } from "@/lib/constants/model-types";
+import { ModelAssignment } from "./components/ModelAssignment";
 
 export default function ModelsAdminPage() {
     const { isLoading: isVerifying } = useRequireAdmin();
@@ -56,6 +57,8 @@ export default function ModelsAdminPage() {
                         <TabsTrigger value={MODEL_TYPES.VIDEO}>{MODEL_TYPE_LABELS[MODEL_TYPES.VIDEO]}</TabsTrigger>
                         <TabsTrigger value={MODEL_TYPES.TTS}>{MODEL_TYPE_LABELS[MODEL_TYPES.TTS]}</TabsTrigger>
                         <TabsTrigger value={MODEL_TYPES.TEXT}>{MODEL_TYPE_LABELS[MODEL_TYPES.TEXT]}</TabsTrigger>
+                        <div className="mx-2 w-[1px] h-4 bg-border/50" />
+                        <TabsTrigger value="assignment">功能绑定</TabsTrigger>
                     </TabsList>
 
                     <ModelFilters
@@ -81,6 +84,19 @@ export default function ModelsAdminPage() {
                 </TabsContent>
                 <TabsContent value={MODEL_TYPES.TEXT} className="space-y-4">
                     <ModelList models={getFilteredModels(MODEL_TYPES.TEXT)} onToggle={toggleModel} />
+                </TabsContent>
+
+                <TabsContent value="assignment" className="space-y-4">
+                    <div className="bg-muted/50 p-4 rounded-lg flex items-start gap-3 mb-4 text-sm text-muted-foreground">
+                        <div className="p-2 bg-primary/10 rounded-full text-primary mt-0.5">
+                            <RefreshCw className="h-4 w-4" />
+                        </div>
+                        <div>
+                            <p className="font-medium text-foreground">功能与模型绑定</p>
+                            <p>在此页面配置系统各项 AI 功能具体使用的模型。您可以为每个功能指定特定的模型，或使用默认设置。</p>
+                        </div>
+                    </div>
+                    <ModelAssignment />
                 </TabsContent>
             </Tabs>
         </div>
