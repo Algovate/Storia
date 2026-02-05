@@ -65,10 +65,15 @@ export interface StoryExpansionContext {
 }
 
 export interface StoryExpansionResult {
-    rawText: string;
+    rawText: string; // The script content ONLY
     wordCount: number;
     estimatedDuration: number; // in seconds
     generatedAt: Date;
+    analysis?: {
+        hook: string;
+        cliffhanger: string;
+        highPoints: string[];
+    };
 }
 
 // ============================================================================
@@ -95,22 +100,49 @@ export async function expandBriefToStory(
         },
     });
 
-    const rawText = response.text || "";
+    const fullText = response.text || "";
 
-    if (!rawText.trim()) {
+    if (!fullText.trim()) {
         throw new Error("Failed to expand story: Empty response from AI");
+    }
+
+    // Parse separation of script and analysis
+    let rawText = fullText;
+    let analysis = undefined;
+
+    const analysisStartMarker = "===== NARRATIVE_ANALYSIS_JSON_START =====";
+    const analysisEndMarker = "===== NARRATIVE_ANALYSIS_JSON_END =====";
+
+    const startIndex = fullText.indexOf(analysisStartMarker);
+    const endIndex = fullText.lastIndexOf(analysisEndMarker);
+
+    if (startIndex !== -1 && endIndex !== -1) {
+        // Extract script
+        rawText = fullText.substring(0, startIndex).trim();
+
+        // Extract breakdown
+        try {
+            const jsonStr = fullText.substring(startIndex + analysisStartMarker.length, endIndex).trim();
+            // Handle potential markdown code blocks in JSON area if AI added them
+            const cleanJsonStr = jsonStr.replace(/```json/g, "").replace(/```/g, "").trim();
+            analysis = JSON.parse(cleanJsonStr);
+        } catch (e) {
+            console.warn("Failed to parse narrative analysis JSON:", e);
+        }
     }
 
     // Calculate metrics
     const wordCount = rawText.replace(/\s+/g, '').length; // Chinese characters
-    // Estimate ~100 characters per minute for Chinese content
-    const estimatedDuration = Math.round((wordCount / 100) * 60);
+    // Estimate ~220 characters per minute for standard speech/video pace
+    // This is more realistic for short videos (dialogue + action)
+    const estimatedDuration = Math.round((wordCount / 220) * 60);
 
     return {
         rawText: rawText.trim(),
         wordCount,
         estimatedDuration,
         generatedAt: new Date(),
+        analysis,
     };
 }
 
@@ -126,7 +158,7 @@ function buildExpansionPrompt(context: StoryExpansionContext): string {
         locations,
         items = [],
         previousEpisodeSummary,
-        targetWordCount = 1000,
+        targetWordCount = 800,
     } = context;
 
     // Build character reference
@@ -146,7 +178,7 @@ function buildExpansionPrompt(context: StoryExpansionContext): string {
         ? buildPreviousContextSection(previousEpisodeSummary)
         : "";
 
-    const prompt = `你是一位专业编剧，擅长将剧集梗概扩展为完整的故事剧本。
+    const prompt = `你是一位专业影视编剧，擅长创作画面感强、节奏紧凑的短剧剧本。你的任务是将简短的梗概扩展为一份制作级别的**拍摄剧本**。
 
 # 系列设定
 
@@ -157,7 +189,7 @@ ${series.toneGuideline ? `**基调指导**: ${series.toneGuideline}` : ''}
 
 ${terminologySection}
 
-# 资源库
+# 资源库 (创作时请务必使用)
 
 ${characterSection}
 
@@ -169,37 +201,46 @@ ${previousContextSection}
 
 # 任务说明
 
-请将以下剧集梗概扩展为一个完整的故事剧本（目标字数: ${targetWordCount}字左右）：
+请将以下第 ${brief.episodeNumber} 集的梗概扩展为完整剧本（目标字数: ${targetWordCount}字以上）：
 
-## 第 ${brief.episodeNumber} 集${brief.title ? `：${brief.title}` : ''}
+## ${brief.title || `第 ${brief.episodeNumber} 集`}
 
 **核心剧情**:
 ${brief.synopsis}
 
-${brief.goal ? `**叙事目标**: ${brief.goal}` : ''}
-
+${brief.goal ? `**本集目标**: ${brief.goal}` : ''}
 ${brief.hook ? `**开场钩子**: ${brief.hook}` : ''}
-
 ${brief.cliffhanger ? `**结尾悬念**: ${brief.cliffhanger}` : ''}
 
-# 创作要求
+# 创作要求 (至关重要)
 
-1. **结构完整**: 确保故事有清晰的开头、发展、高潮、结局
-2. **利用资源库**: 优先使用上述角色库、场景库中的元素，保持系列一致性
-3. **丰富细节**: 添加生动的对话、具体的动作描述、环境细节
-4. **视觉化描述**: 让场景和动作具有画面感，便于后续分镜生成
-5. **保持风格**: 遵循系列的视觉风格和基调指导${series.terminology ? '\n6. **术语规范**: 使用指定的术语，避免使用禁用词汇' : ''}
-${brief.episodeNumber > 1 ? '\n7. **自然衔接**: 与前集内容自然衔接，但本集应有独立的故事完整性' : '\n7. **清晰开场**: 作为系列首集，需清晰建立世界观和主要角色'}
+1.  **极度细化**: 不要写流水账！将每一个情节都拆解为具体的**场景(Scene)**。
+2.  **画面先行**: 详细描写环境、光影、人物微表情、肢体动作。不仅要写"他做了一顿饭"，而是写"他熟练地将青菜倒入油锅，火苗窜起半米高..."。
+3.  **丰富对白**: 哪怕是独角戏，也要通过自言自语或心理旁白表现。多人场景必须有来有回的对话，展现人物性格。
+4.  **视听结合**: 在描述中融合声音（环境音、音效）和镜头运动暗示。
+5.  **资源一致性**: 严格使用资源库中定义的角色外貌、性格和场景特征。
 
 # 输出格式
 
-直接输出故事剧本，使用自然的叙事文本。包含：
-- 场景描述（时间、地点、氛围）
-- 角色动作和表情
-- 对话（使用标准格式："角色名：对话内容"）
-- 适当的段落分隔
+请直接输出剧本正文，不要包含任何前言后语。推荐格式：
 
-**不要**输出其他解释、标题或格式标记，直接开始讲故事。`;
+角色B："对白内容..."
+（动作描写...）
+
+在剧本结束后，请务必添加以下格式的结构化分析数据（不要包含在剧本正文中，而是放在最后）：
+
+===== NARRATIVE_ANALYSIS_JSON_START =====
+{
+  "hook": "这里填写剧本中的具体开场钩子（一句话）",
+  "cliffhanger": "这里填写剧本末尾的具体卡点/悬念（一句话）",
+  "highPoints": [
+    "爽点1：例如主角反击时刻",
+    "爽点2：例如真相揭露时刻"
+  ]
+}
+===== NARRATIVE_ANALYSIS_JSON_END =====
+
+**现在，请开始你的创作：**`;
 
     return prompt;
 }

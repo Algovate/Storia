@@ -146,7 +146,7 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
         }
     }, [seriesId, fetchBriefs]);
 
-    const createEpisodeFromBrief = useCallback(async (briefId: string): Promise<boolean> => {
+    const createEpisodeFromBrief = useCallback(async (briefId: string): Promise<string | null> => {
         try {
             const result = await apiPost<BatchCreateResult>(
                 `/api/series/${seriesId}/episodes/batch-create`,
@@ -158,21 +158,21 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
 
                 if (result.data.createdEpisodes.length > 0) {
                     toastRef.current.success("剧集已创建");
-                    return true;
+                    return result.data.createdEpisodes[0].episodeId;
                 } else if (result.data.failed.length > 0) {
                     toastRef.current.error(result.data.failed[0].error || "创建剧集失败");
-                    return false;
+                    return null;
                 }
             } else {
                 toastRef.current.error(result.error || "创建剧集失败");
-                return false;
+                return null;
             }
         } catch (error) {
             console.error("Failed to create episode:", error);
             toastRef.current.error("创建剧集失败");
-            return false;
+            return null;
         }
-        return false;
+        return null;
     }, [seriesId, fetchBriefs]);
 
     const reorderBriefs = useCallback(async (briefIds: string[]): Promise<boolean> => {
@@ -204,6 +204,33 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
         }
     }, [seriesId, briefs, fetchBriefs]);
 
+    const updateEpisodeStory = useCallback(async (
+        episodeId: string,
+        rawText: string,
+        analysis?: any
+    ): Promise<boolean> => {
+        try {
+            const result = await apiPatch(
+                `/api/series/${seriesId}/episodes/${episodeId}/story`,
+                {
+                    rawText,
+                    storySummary: analysis ? JSON.stringify(analysis) : undefined
+                }
+            );
+
+            if (result.success) {
+                return true;
+            } else {
+                toastRef.current.error(result.error || "保存剧本失败");
+                return false;
+            }
+        } catch (error) {
+            console.error("Failed to update story:", error);
+            toastRef.current.error("保存剧本失败");
+            return false;
+        }
+    }, [seriesId]);
+
     const expandBriefToStory = useCallback(async (
         briefId: string,
         options?: {
@@ -216,6 +243,11 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
         wordCount?: number;
         estimatedDuration?: number;
         error?: string;
+        analysis?: {
+            hook: string;
+            cliffhanger: string;
+            highPoints: string[];
+        };
     }> => {
         try {
             const result = await apiPost<{
@@ -228,17 +260,29 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
                     locations: string[];
                     items: string[];
                 };
+                analysis?: {
+                    hook: string;
+                    cliffhanger: string;
+                    highPoints: string[];
+                };
             }>(
                 `/api/series/${seriesId}/briefs/${briefId}/expand-story`,
                 options || {}
             );
 
             if (result.success && result.data) {
+                // Handle nested data structure from API response
+                // API returns { success: true, data: { rawText: ... } }
+                // apiClient types T as the whole response body
+                const responseBody = result.data as any;
+                const actualData = responseBody.data || responseBody;
+
                 return {
                     success: true,
-                    rawText: result.data.rawText,
-                    wordCount: result.data.wordCount,
-                    estimatedDuration: result.data.estimatedDuration,
+                    rawText: actualData.rawText,
+                    wordCount: actualData.wordCount,
+                    estimatedDuration: actualData.estimatedDuration,
+                    analysis: actualData.analysis,
                 };
             } else {
                 toastRef.current.error(result.error || "AI 展开剧本失败");
@@ -266,6 +310,7 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
         batchCreateEpisodes,
         createEpisodeFromBrief,
         expandBriefToStory,
+        updateEpisodeStory,
         reorderBriefs,
         refreshBriefs: fetchBriefs,
     };

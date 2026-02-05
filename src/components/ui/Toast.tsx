@@ -2,10 +2,10 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { CheckCircle2, XCircle, AlertCircle, Info, X } from "lucide-react";
+import { CheckCircle2, XCircle, AlertCircle, Info, X, Loader2 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 
-export type ToastType = "success" | "error" | "info" | "warning";
+export type ToastType = "success" | "error" | "info" | "warning" | "loading";
 
 export interface Toast {
     id: string;
@@ -15,12 +15,14 @@ export interface Toast {
 
 interface ToastContextType {
     toasts: Toast[];
-    showToast: (message: string, type?: ToastType) => void;
-    removeToast: (id: string) => void;
-    success: (message: string) => void;
-    error: (message: string) => void;
-    info: (message: string) => void;
-    warning: (message: string) => void;
+    showToast: (message: string, type?: ToastType) => string;
+    removeToast: (id: string, delay?: number) => void;
+    dismiss: (id?: string) => void;
+    success: (message: string) => string;
+    error: (message: string) => string;
+    info: (message: string) => string;
+    warning: (message: string) => string;
+    loading: (message: string) => string;
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
@@ -35,6 +37,7 @@ const toastIcons = {
     error: XCircle,
     info: Info,
     warning: AlertCircle,
+    loading: Loader2,
 };
 
 const toastStyles = {
@@ -42,25 +45,27 @@ const toastStyles = {
     error: "text-red-600 dark:text-red-400 bg-red-50/50 dark:bg-red-950/30 border-red-200/50 dark:border-red-800/50",
     info: "text-blue-600 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/30 border-blue-200/50 dark:border-blue-800/50",
     warning: "text-amber-600 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/30 border-amber-200/50 dark:border-amber-800/50",
+    loading: "text-zinc-600 dark:text-zinc-400 bg-zinc-50/50 dark:bg-zinc-950/30 border-zinc-200/50 dark:border-zinc-800/50",
 };
 
 function ToastComponent({ toast, onClose }: ToastProps) {
     const [isVisible, setIsVisible] = useState(true); // Default to true to ensure visibility
-    const hasAnimated = useRef(false);
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
 
     useEffect(() => {
-        // Auto close timer
-        const timer = setTimeout(() => {
-            setIsVisible(false);
-            setTimeout(() => onCloseRef.current(toast.id), 300);
-        }, 4000);
+        // Auto close timer for non-loading toasts
+        if (toast.type !== 'loading') {
+            const timer = setTimeout(() => {
+                setIsVisible(false);
+                setTimeout(() => onCloseRef.current(toast.id), 300);
+            }, 4000);
 
-        return () => {
-            clearTimeout(timer);
-        };
-    }, [toast.id]);
+            return () => {
+                clearTimeout(timer);
+            };
+        }
+    }, [toast.id, toast.type]);
 
     const Icon = toastIcons[toast.type];
 
@@ -77,7 +82,7 @@ function ToastComponent({ toast, onClose }: ToastProps) {
             )}
             role="alert"
         >
-            <Icon className="h-5 w-5 shrink-0 mt-0.5" />
+            <Icon className={cn("h-5 w-5 shrink-0 mt-0.5", toast.type === 'loading' && "animate-spin")} />
             <div className="flex-1 text-sm font-medium text-zinc-900 dark:text-zinc-100 leading-tight">
                 {toast.message}
             </div>
@@ -125,29 +130,41 @@ let toastIdCounter = 0;
 export function ToastProvider({ children }: { children: React.ReactNode }) {
     const [toasts, setToasts] = useState<Toast[]>([]);
 
-    const showToast = useCallback((message: string, type: ToastType = "info") => {
-        const id = `toast-${++toastIdCounter}`;
-        setToasts((prev) => [...prev, { id, message, type }]);
-    }, []);
-
     const removeToast = useCallback((id: string) => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
     }, []);
+
+    const showToast = useCallback((message: string, type: ToastType = "info") => {
+        const id = `toast-${++toastIdCounter}`;
+        setToasts((prev) => [...prev, { id, message, type }]);
+        return id;
+    }, []);
+
+    const dismiss = useCallback((id?: string) => {
+        if (id) {
+            removeToast(id);
+        } else {
+            setToasts([]);
+        }
+    }, [removeToast]);
 
     const success = useCallback((message: string) => showToast(message, "success"), [showToast]);
     const error = useCallback((message: string) => showToast(message, "error"), [showToast]);
     const info = useCallback((message: string) => showToast(message, "info"), [showToast]);
     const warning = useCallback((message: string) => showToast(message, "warning"), [showToast]);
+    const loading = useCallback((message: string) => showToast(message, "loading"), [showToast]);
 
     const contextValue = useMemo(() => ({
         toasts,
         showToast,
         removeToast,
+        dismiss,
         success,
         error,
         info,
         warning,
-    }), [toasts, showToast, removeToast, success, error, info, warning]);
+        loading,
+    }), [toasts, showToast, removeToast, dismiss, success, error, info, warning, loading]);
 
     return (
         <ToastContext.Provider value={contextValue}>

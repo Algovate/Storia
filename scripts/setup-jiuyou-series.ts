@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import prisma from "../src/lib/infra/db";
 
 /**
@@ -197,15 +199,17 @@ async function main() {
     // Step 5: Create Series Outline with Episode Briefs
     console.log("Step 5: Creating series outline and episode briefs...");
 
+    // Read the original story content
+    const storyPath = path.join(process.cwd(), "scripts/fixtures/酒友/酒友.txt");
+    const storyContent = fs.readFileSync(storyPath, "utf-8");
+
     const outline = await prisma.seriesOutline.create({
         data: {
             seriesId: series.id,
             logline: "酒鬼与狐仙因酒结缘，成为挚友，狐仙助其致富，人狐情深，生死相依。",
             genre: "喜剧 / 友情 / 发家致富",
             targetLength: 3,
-            rawOutline: `第一集：醉狐相遇，结为酒友
-第二集：指点财路，发家致富
-第三集：通家之好，生死之交`,
+            rawOutline: storyContent,
             parsedArcs: JSON.stringify([
                 {
                     name: "相识篇",

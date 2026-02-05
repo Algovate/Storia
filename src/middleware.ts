@@ -27,21 +27,29 @@ export default auth((req) => {
 
     // 检查是否是公开路径
     const isPublicPath = publicPaths.some((path) => pathname.startsWith(path));
-    
+
     // 检查用户是否已认证
     const isAuthenticated = !!req.auth?.user;
-    
+
     // 如果已登录用户访问 landing 页面，重定向到 dashboard
     if (isAuthenticated && pathname === "/landing") {
         return NextResponse.redirect(new URL("/", req.url));
     }
-    
+
     if (isPublicPath) {
         return setPathnameHeader(NextResponse.next());
     }
 
     // 默认所有路径都需要认证（除非是公开路径）
     if (!isAuthenticated) {
+        // 如果是 API 路径，返回 401 而不是重定向
+        if (pathname.startsWith("/api")) {
+            return NextResponse.json(
+                { error: "Authentication required" },
+                { status: 401 }
+            );
+        }
+
         // 如果访问根路径，重定向到 landing 页面
         if (pathname === "/") {
             return NextResponse.redirect(new URL("/landing", req.url));

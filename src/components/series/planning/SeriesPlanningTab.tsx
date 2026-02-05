@@ -33,6 +33,7 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
         createEpisodeFromBrief,
         expandBriefToStory,
         refreshBriefs,
+        updateEpisodeStory,
     } = useEpisodeBriefs({ seriesId });
 
     const {
@@ -148,6 +149,7 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
 
         try {
             const result = await expandBriefToStory(brief.id);
+
             if (result.success && result.rawText) {
                 setExpandedStory({
                     rawText: result.rawText,
@@ -165,24 +167,27 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
         }
     };
 
-    const handleAcceptStory = async (rawText: string) => {
+    const handleAcceptStory = async (rawText: string, analysis?: any) => {
         if (!expandingBrief) return;
 
         try {
             // Create episode with the generated story
-            const success = await createEpisodeFromBrief(expandingBrief.id);
+            const episodeId = await createEpisodeFromBrief(expandingBrief.id);
 
-            if (success) {
-                toast.success("剧集已创建，正在保存剧本...");
-                // TODO: Save the story to the episode via API
-                // For now, user will need to paste it manually or we'll implement this in next step
-                toast.info("请在剧集中查看并编辑生成的剧本");
+            if (episodeId && typeof episodeId === 'string') {
+                // Save the story to the episode via API
+                const loadingToastId = toast.loading("正在保存剧本内容...");
+                await updateEpisodeStory(episodeId, rawText, analysis);
+
+                toast.dismiss(loadingToastId);
+                toast.success("剧集已创建，剧本已保存");
 
                 handleCloseStoryPreview();
                 refreshBriefs();
             }
         } catch (error) {
             console.error("Failed to create episode:", error);
+            toast.error("创建失败");
         }
     };
 

@@ -6,6 +6,7 @@ import { z } from "zod";
 
 const updateStorySchema = z.object({
     rawText: z.string(),
+    storySummary: z.string().optional(),
 });
 
 export async function PATCH(
@@ -15,7 +16,7 @@ export async function PATCH(
     try {
         const episodeId = await getEpisodeId(params);
         const body = await request.json();
-        const { rawText } = updateStorySchema.parse(body);
+        const { rawText, storySummary } = updateStorySchema.parse(body);
 
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
@@ -28,13 +29,17 @@ export async function PATCH(
         if (episode.story) {
             story = await prisma.story.update({
                 where: { id: episode.story.id },
-                data: { rawText },
+                data: {
+                    rawText,
+                    ...(storySummary && { storySummary })
+                },
             });
         } else {
             story = await prisma.story.create({
                 data: {
                     episodeId,
                     rawText,
+                    storySummary,
                 },
             });
         }

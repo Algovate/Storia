@@ -25,9 +25,14 @@ interface StoryPreviewDialogProps {
         rawText: string;
         wordCount: number;
         estimatedDuration: number;
+        analysis?: {
+            hook: string;
+            cliffhanger: string;
+            highPoints: string[];
+        };
     };
     isLoading?: boolean;
-    onAccept?: (rawText: string) => void;
+    onAccept?: (rawText: string, analysis?: any) => void;
     onRegenerate?: () => void;
 }
 
@@ -43,7 +48,6 @@ export function StoryPreviewDialog({
 }: StoryPreviewDialogProps) {
     const toast = useToast();
     const [copied, setCopied] = useState(false);
-    const [isExpanded, setIsExpanded] = useState(false);
 
     const handleCopy = async () => {
         if (!story?.rawText) return;
@@ -60,7 +64,7 @@ export function StoryPreviewDialog({
 
     const handleAccept = () => {
         if (story?.rawText && onAccept) {
-            onAccept(story.rawText);
+            onAccept(story.rawText, story.analysis);
         }
     };
 
@@ -71,133 +75,172 @@ export function StoryPreviewDialog({
     };
 
     return (
-        <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col">
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
-                        <FileText className="h-5 w-5 text-primary" />
-                        AI 生成的剧本
-                        {briefTitle && (
-                            <span className="text-sm font-normal text-muted-foreground">
-                                - {briefTitle}
+        <Dialog
+            open={isOpen}
+            onOpenChange={onClose}
+            className="max-w-7xl h-[90vh]"
+        >
+            <DialogContent className="w-full h-full flex flex-col p-0 gap-0 overflow-hidden bg-background/95 backdrop-blur-xl">
+                {/* Header */}
+                <div className="px-6 py-4 border-b flex items-center justify-between bg-muted/20">
+                    <div className="flex flex-col gap-1">
+                        <DialogTitle className="flex items-center gap-2 text-xl font-semibold">
+                            AI 生成剧本
+                            <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium">
+                                第 {episodeNumber} 集
                             </span>
-                        )}
-                    </DialogTitle>
-                    <DialogDescription>
-                        第 {episodeNumber} 集剧本草稿
-                        {story && (
-                            <span className="ml-2 text-xs">
-                                · {story.wordCount} 字 · 约 {formatDuration(story.estimatedDuration)}
-                            </span>
-                        )}
-                    </DialogDescription>
-                </DialogHeader>
+                        </DialogTitle>
+                        <DialogDescription className="flex items-center gap-2">
+                            {briefTitle || "未命名剧集"}
+                        </DialogDescription>
+                    </div>
 
-                {/* Story Content */}
-                <div className="flex-1 overflow-hidden flex flex-col">
-                    {isLoading ? (
-                        <div className="flex flex-col items-center justify-center py-16 space-y-4">
-                            <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                            <div className="text-center">
-                                <p className="text-sm font-medium">AI 正在创作中...</p>
-                                <p className="text-xs text-muted-foreground mt-1">
-                                    正在基于系列设定和角色库生成完整剧本
-                                </p>
+                    {story && !isLoading && (
+                        <div className="flex items-center gap-6 text-sm text-muted-foreground bg-background/50 px-4 py-2 rounded-full border">
+                            <div className="flex items-center gap-2">
+                                <FileText className="h-4 w-4" />
+                                <span className="font-medium text-foreground">{story.wordCount}</span> 字
                             </div>
-                        </div>
-                    ) : story ? (
-                        <>
-                            {/* Stats Bar */}
-                            <div className="flex items-center gap-4 px-4 py-3 bg-muted/30 rounded-lg mb-4">
-                                <div className="flex items-center gap-1.5 text-xs">
-                                    <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-                                    <span className="font-medium">{story.wordCount}</span>
-                                    <span className="text-muted-foreground">字</span>
-                                </div>
-                                <div className="h-3 w-px bg-border" />
-                                <div className="flex items-center gap-1.5 text-xs">
-                                    <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                                    <span className="font-medium">{formatDuration(story.estimatedDuration)}</span>
-                                </div>
-                                <div className="flex-1" />
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-7 text-xs"
-                                    onClick={handleCopy}
-                                >
-                                    {copied ? (
-                                        <>
-                                            <Check className="h-3 w-3 mr-1" />
-                                            已复制
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Copy className="h-3 w-3 mr-1" />
-                                            复制
-                                        </>
-                                    )}
-                                </Button>
+                            <div className="w-px h-4 bg-border" />
+                            <div className="flex items-center gap-2">
+                                <Clock className="h-4 w-4" />
+                                约 <span className="font-medium text-foreground">{formatDuration(story.estimatedDuration)}</span>
                             </div>
-
-                            {/* Story Text */}
-                            <div className="flex-1 overflow-y-auto">
-                                <div className="prose prose-sm dark:prose-invert max-w-none px-4">
-                                    <div
-                                        className={`whitespace-pre-wrap ${!isExpanded && story.rawText.length > 1000 ? 'line-clamp-[20]' : ''}`}
-                                    >
-                                        {story.rawText}
-                                    </div>
-                                    {!isExpanded && story.rawText.length > 1000 && (
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="mt-2 w-full"
-                                            onClick={() => setIsExpanded(true)}
-                                        >
-                                            <ChevronDown className="h-4 w-4 mr-1" />
-                                            展开全文
-                                        </Button>
-                                    )}
-                                    {isExpanded && (
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="mt-2 w-full sticky bottom-0 bg-background/95 backdrop-blur"
-                                            onClick={() => setIsExpanded(false)}
-                                        >
-                                            <ChevronUp className="h-4 w-4 mr-1" />
-                                            收起
-                                        </Button>
-                                    )}
-                                </div>
-                            </div>
-                        </>
-                    ) : (
-                        <div className="flex items-center justify-center py-16 text-muted-foreground">
-                            暂无内容
                         </div>
                     )}
                 </div>
 
-                {/* Footer Actions */}
-                <DialogFooter className="flex-row justify-between sm:justify-between border-t pt-4">
-                    <div className="flex gap-2">
-                        {onRegenerate && story && (
+                {/* Content Area */}
+                <div className="flex-1 overflow-hidden relative flex flex-row">
+                    {/* Main Script Scroll Area */}
+                    <div className="flex-1 overflow-y-auto min-h-full relative bg-muted/5">
+                        {isLoading ? (
+                            <div className="absolute inset-0 flex flex-col items-center justify-center space-y-6 bg-background/50 backdrop-blur-sm z-10">
+                                <div className="relative">
+                                    <div className="absolute inset-0 rounded-full bg-primary/20 animate-ping" />
+                                    <div className="relative bg-background rounded-full p-4 shadow-lg border">
+                                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                    </div>
+                                </div>
+                                <div className="text-center space-y-2">
+                                    <h3 className="text-lg font-medium">AI 编剧中...</h3>
+                                    <p className="text-sm text-muted-foreground max-w-xs">
+                                        正在基于大纲和角色设定构建场景、对话与动作
+                                    </p>
+                                </div>
+                            </div>
+                        ) : story ? (
+                            <div className="h-full">
+                                <div className="max-w-4xl mx-auto py-12 px-12 min-h-full bg-background shadow-sm border-x border-border/40">
+                                    <div className="prose dark:prose-invert max-w-none">
+                                        {/* Script Content */}
+                                        <div className="whitespace-pre-wrap font-serif leading-relaxed text-foreground/90 tracking-wide selection:bg-primary/20 text-[15px]">
+                                            {story.rawText}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Floating Action Bar */}
+                                <div className="absolute top-4 right-8 flex flex-col gap-2">
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        className="h-9 w-9 bg-background/80 backdrop-blur hover:bg-background shadow-sm"
+                                        onClick={handleCopy}
+                                        title="复制全文"
+                                    >
+                                        {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+                                    </Button>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="flex flex-col items-center justify-center h-full text-muted-foreground p-8">
+                                <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
+                                    <FileText className="h-8 w-8 text-muted-foreground/50" />
+                                </div>
+                                <p>暂无生成内容</p>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Analysis Sidebar (if exists and has content) */}
+                    {story?.analysis && !isLoading && (
+                        <div className="w-[320px] border-l bg-background/50 overflow-y-auto p-6 space-y-8 hidden xl:block shadow-inner">
+                            <div>
+                                <h4 className="flex items-center gap-2 text-sm font-bold text-primary mb-3">
+                                    <span className="w-1 h-4 bg-primary rounded-full" />
+                                    开场钩子 (Hook)
+                                </h4>
+                                <div className="p-3 bg-background rounded-lg border text-sm text-muted-foreground leading-relaxed shadow-sm">
+                                    {story.analysis.hook}
+                                </div>
+                            </div>
+
+                            <div>
+                                <h4 className="flex items-center gap-2 text-sm font-bold text-primary mb-3">
+                                    <span className="w-1 h-4 bg-primary rounded-full" />
+                                    爽点 / 高潮 (Highlights)
+                                </h4>
+                                <div className="space-y-3">
+                                    {story.analysis.highPoints.map((point, i) => (
+                                        <div key={i} className="p-3 bg-background rounded-lg border text-sm text-muted-foreground leading-relaxed shadow-sm flex gap-3">
+                                            <span className="flex-shrink-0 w-5 h-5 rounded-full bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 flex items-center justify-center text-xs font-bold pt-[1px]">{i + 1}</span>
+                                            <span>{point}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div>
+                                <h4 className="flex items-center gap-2 text-sm font-bold text-primary mb-3">
+                                    <span className="w-1 h-4 bg-primary rounded-full" />
+                                    结尾悬念 (Cliffhanger)
+                                </h4>
+                                <div className="p-3 bg-background rounded-lg border text-sm text-muted-foreground leading-relaxed shadow-sm">
+                                    {story.analysis.cliffhanger}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                {/* Footer */}
+                <div className="px-6 py-4 border-t bg-background flex justify-between items-center">
+                    <div className="flex items-center gap-2">
+                        {onRegenerate && (
                             <Button
-                                variant="outline"
+                                variant="ghost"
                                 onClick={onRegenerate}
                                 disabled={isLoading}
+                                className="text-muted-foreground hover:text-foreground"
                             >
-                                重新生成
+                                <svg
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    className="mr-2"
+                                >
+                                    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                                    <path d="M3 3v5h5" />
+                                    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                                    <path d="M16 16h5v5" />
+                                </svg>
+                                不满意？重新生成
                             </Button>
                         )}
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex gap-3">
                         <Button
                             variant="outline"
                             onClick={onClose}
                             disabled={isLoading}
+                            className="w-24"
                         >
                             取消
                         </Button>
@@ -205,12 +248,13 @@ export function StoryPreviewDialog({
                             <Button
                                 onClick={handleAccept}
                                 disabled={isLoading}
+                                className="w-32 shadow-md hover:shadow-lg transition-all"
                             >
                                 采用此剧本
                             </Button>
                         )}
                     </div>
-                </DialogFooter>
+                </div>
             </DialogContent>
         </Dialog>
     );
