@@ -88,10 +88,6 @@ export async function PATCH(
             return notFoundResponse("Series character");
         }
 
-        const imageUrlChanged = data.imageUrl !== undefined && data.imageUrl !== character.imageUrl;
-        const shouldClearThumbnail = imageUrlChanged && data.thumbnailUrl === undefined;
-        const thumbnailUrl = shouldClearThumbnail ? null : data.thumbnailUrl ?? undefined;
-
         const updated = await prisma.seriesCharacter.update({
             where: { id: characterId },
             data: {
@@ -105,8 +101,6 @@ export async function PATCH(
                 ageRange: data.ageRange,
                 storyRole: data.storyRole,
                 voiceConfig: toJsonString(data.voiceConfig),
-                imageUrl: data.imageUrl ?? undefined,
-                thumbnailUrl,
             },
         });
 

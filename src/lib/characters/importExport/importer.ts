@@ -439,8 +439,6 @@ async function importSeriesCharacters(
           voiceConfig: charData.character.voiceConfig
             ? JSON.stringify(charData.character.voiceConfig)
             : null,
-          // Use the first form's three view image as the character image
-          imageUrl: uploadedImages.get(`${charData.forms[0]?.id}_three_view`) || null,
         },
       });
 

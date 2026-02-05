@@ -223,17 +223,6 @@ async function syncCharacters(
                     voiceConfig: sc.voiceConfig,
                     isMain: episodeCharacters.length === 0 && createdNames.length === 0,
                     seriesCharacterId: sc.id,
-                    forms: sc.imageUrl ? {
-                        create: {
-                            name: "默认形态",
-                            description: "初始形态",
-                            appearance: sc.appearance,
-                            clothing: sc.clothing,
-                            colors: sc.colors,
-                            order: 0,
-                            faceSheetImageUrl: sc.imageUrl,
-                        } as any
-                    } : undefined
                 },
             });
 
@@ -313,26 +302,6 @@ async function syncCharactersRefactored(
                 }
             });
 
-            // Create Default Form if image exists
-            if (sc.imageUrl) {
-                const form = await prisma.characterForm.create({
-                    data: {
-                        characterId: created.id,
-                        name: "默认形态",
-                        description: "From Series Sync",
-                        appearance: sc.appearance,
-                        clothing: sc.clothing,
-                        colors: sc.colors,
-                        order: 0,
-                        faceSheetImageUrl: sc.imageUrl,
-                    } as any
-                });
-
-                await prisma.character.update({
-                    where: { id: created.id },
-                    data: { defaultFormId: form.id } as any
-                });
-            }
             createdNames.push(sc.name);
         }
     }

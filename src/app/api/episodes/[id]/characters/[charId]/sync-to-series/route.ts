@@ -24,16 +24,6 @@ export async function POST(
             return errorResponse("Character is not linked to a series character", 400);
         }
 
-        // Get reference images from default form
-        const form = character.defaultForm as any;
-
-        // Select best image to sync (Face Sheet > Three View > Action > Outfit)
-        const displayImageUrl =
-            form?.faceSheetImageUrl ||
-            form?.threeViewImageUrl ||
-            form?.actionPoseImageUrl ||
-            form?.outfitDesignImageUrl ||
-            form?.itemDesignImageUrl;
 
         // Update the series character with episode character data
         const updated = await prisma.seriesCharacter.update({
@@ -49,9 +39,6 @@ export async function POST(
                 ageRange: character.ageRange,
                 storyRole: character.storyRole,
                 voiceConfig: character.voiceConfig,
-                // Sync image from best reference image
-                imageUrl: displayImageUrl || undefined,
-                thumbnailUrl: undefined, // Thumbnail handling might need update if URLs don't have separate thumbs
             },
         });
 
@@ -67,7 +54,6 @@ export async function POST(
         return successResponse({
             message: "Series character updated from episode character",
             seriesCharacter: updated,
-            imagesSynced: !!displayImageUrl,
         });
     } catch (error) {
         return handleApiError(error, "sync character to series");

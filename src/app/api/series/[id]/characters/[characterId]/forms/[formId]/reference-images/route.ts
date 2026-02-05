@@ -97,15 +97,6 @@ export async function POST(
             }
         });
 
-        // If updating three_view, also update the main character imageUrl for display consistency
-        // This ensures the Character card/detail matches the default form's main image
-        if (imageType === 'three_view' && form.isDefault) {
-            await prisma.seriesCharacter.update({
-                where: { id: characterId },
-                data: { imageUrl, thumbnailUrl }
-            });
-        }
-
         return successResponse({
             imageUrl,
             thumbnailUrl,

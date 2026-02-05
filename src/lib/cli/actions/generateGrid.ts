@@ -23,14 +23,13 @@ function determineImageLabel(
     // Check if it's a character reference
     const character = episode.characters.find(
         (c) =>
-            (c.defaultForm && (
+            c.defaultForm && (
                 c.defaultForm.faceSheetImageUrl === url ||
                 c.defaultForm.threeViewImageUrl === url ||
                 c.defaultForm.actionPoseImageUrl === url ||
                 c.defaultForm.outfitDesignImageUrl === url ||
                 c.defaultForm.itemDesignImageUrl === url
-            )) ||
-            c.seriesCharacter?.imageUrl === url
+            )
     );
     if (character) {
         return `character:${character.name || 'unknown'}`;
@@ -165,9 +164,8 @@ export async function generateGridAction(
                         f.outfitDesignImageUrl ||
                         f.itemDesignImageUrl
                     );
-                    const url = bestImage || char.seriesCharacter?.imageUrl;
-                    if (url && referenceImageUrls.includes(url)) {
-                        characterUrls.add(url);
+                    if (bestImage && referenceImageUrls.includes(bestImage)) {
+                        characterUrls.add(bestImage);
                     }
                 }
             }

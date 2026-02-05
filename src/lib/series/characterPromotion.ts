@@ -122,9 +122,7 @@ export async function promoteCharacterToSeries(
                 storyRole: episodeCharacter.storyRole,
                 voiceConfig: episodeCharacter.voiceConfig,
 
-                // Save primary image and type
-                imageUrl: primaryImage,
-                imageType: imageType,
+
 
                 // Save all images as JSON
                 imagesJson: JSON.stringify(images),
@@ -132,8 +130,6 @@ export async function promoteCharacterToSeries(
                 // Save all forms as JSON
                 formsJson: JSON.stringify(formsData),
 
-                thumbnailUrl: null,
-                imageData: null,
                 isConfirmed: true,
             },
         });

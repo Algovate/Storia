@@ -120,9 +120,6 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
                         ageRange: projChar.ageRange,
                         storyRole: projChar.storyRole,
                         voiceConfig: projChar.voiceConfig,
-                        imageUrl: imageUrl,
-                        thumbnailUrl: imageUrl,
-                        imageData: null, // imageData is not stored for URL fields
                         isConfirmed: true, // Auto-confirm promoted assets
                     },
                 });

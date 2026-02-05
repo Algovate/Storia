@@ -138,10 +138,6 @@ export async function POST(
             const images = (seriesCharacter as any).imagesJson
                 ? JSON.parse((seriesCharacter as any).imagesJson)
                 : {};
-            const imageType = (seriesCharacter as any).imageType || 'faceSheet';
-            if (seriesCharacter.imageUrl && !images[imageType]) {
-                images[imageType] = seriesCharacter.imageUrl;
-            }
 
             // Parse forms (if available)
             const formsData = (seriesCharacter as any).formsJson

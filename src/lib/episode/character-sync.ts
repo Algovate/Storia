@@ -40,10 +40,6 @@ export async function syncCharacterFormsFromSeries(
         }
     }
 
-    const imageType = sc.imageType || 'faceSheet';
-    if (sc.imageUrl && !defaultImages[imageType]) {
-        defaultImages[imageType] = sc.imageUrl;
-    }
 
     // If no forms data, at least ensure default form matches series character main appearance
     if (formsData.length === 0) {

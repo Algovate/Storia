@@ -4,6 +4,7 @@ import Image from "next/image";
 import { cn } from "@/lib/infra/utils";
 import { getRoleMeta, getGenderLabel, getAgeRangeLabel } from "@/components/shared/resource/character/constants";
 import type { SeriesCharacter } from "@/types/episode";
+import { getCharacterDisplayImage } from "@/lib/utils/characterImageUtils";
 
 interface SeriesCharacterDetailSidebarProps {
     character: SeriesCharacter;
@@ -12,6 +13,8 @@ interface SeriesCharacterDetailSidebarProps {
 
 export function SeriesCharacterDetailSidebar({ character, onBack }: SeriesCharacterDetailSidebarProps) {
     const roleMeta = getRoleMeta(character.storyRole);
+
+    const displayImage = getCharacterDisplayImage(character.forms);
 
     return (
         <div className="w-[300px] flex-shrink-0 border-r border-border/50 bg-muted/10 flex flex-col h-full overflow-y-auto">
@@ -25,9 +28,9 @@ export function SeriesCharacterDetailSidebar({ character, onBack }: SeriesCharac
 
                 {/* Hero Image */}
                 <div className="aspect-[3/4] relative rounded-xl overflow-hidden shadow-sm ring-1 ring-black/5 dark:ring-white/10 group bg-card">
-                    {character.imageUrl ? (
+                    {displayImage ? (
                         <Image
-                            src={character.imageUrl}
+                            src={displayImage}
                             alt={character.name}
                             fill
                             sizes="300px"

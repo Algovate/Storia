@@ -29,7 +29,13 @@ export async function GET(
         const series = await prisma.series.findUnique({
             where: { id },
             include: {
-                characters: true,
+                characters: {
+                    include: {
+                        forms: {
+                            orderBy: { order: 'asc' }
+                        }
+                    }
+                },
                 locations: true,
                 episodes: {
                     select: {

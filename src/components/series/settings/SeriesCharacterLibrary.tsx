@@ -11,6 +11,7 @@ import {
 import type { SeriesCharacter } from "@/types/episode";
 import Link from "next/link";
 import Image from "next/image";
+import { getCharacterThumbnail, getCharacterFormCount } from "@/lib/utils/characterImageUtils";
 
 interface SeriesCharacterLibraryProps {
     characters: SeriesCharacter[];
@@ -54,6 +55,7 @@ export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, i
         setNewCharName("");
     };
 
+    // Helper functions moved to characterImageUtils
 
 
     return (
@@ -113,39 +115,47 @@ export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, i
                 </div>
             }
         >
-            {filteredCharacters.map((char) => (
-                <ResourceGridCard
-                    key={char.id}
-                    title={char.name}
-                    href={`/series/${seriesId}/characters/${char.id}`}
-                    imageSrc={char.thumbnailUrl || char.imageUrl}
-                    badge={getRoleLabel(char.storyRole || "")}
-                    fallbackIcon={Users}
-                    fallbackText="暂无立绘"
-                    actions={
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                            onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                onDeleteCharacter(char.id);
-                            }}
-                        >
-                            <Trash2 className="h-4 w-4" />
-                        </Button>
-                    }
-                    subtitle={
-                        <div className="flex flex-wrap gap-1.5 items-center">
-                            {char.gender && <span>{getGenderLabel(char.gender)}</span>}
-                            {char.gender && char.ageRange && <span className="w-0.5 h-0.5 rounded-full bg-muted-foreground/50" />}
-                            {char.ageRange && <span>{getAgeRangeLabel(char.ageRange)}</span>}
-                            {!char.gender && !char.ageRange && <span>未设定属性</span>}
-                        </div>
-                    }
-                />
-            ))}
+            {filteredCharacters.map((char) => {
+                const formCount = getCharacterFormCount(char);
+                const roleLabel = getRoleLabel(char.storyRole || "");
+                const badgeText = formCount > 1
+                    ? `${roleLabel} · ${formCount}形态`
+                    : roleLabel;
+
+                return (
+                    <ResourceGridCard
+                        key={char.id}
+                        title={char.name}
+                        href={`/series/${seriesId}/characters/${char.id}`}
+                        imageSrc={getCharacterThumbnail(char)}
+                        badge={badgeText}
+                        fallbackIcon={Users}
+                        fallbackText="暂无立绘"
+                        actions={
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    onDeleteCharacter(char.id);
+                                }}
+                            >
+                                <Trash2 className="h-4 w-4" />
+                            </Button>
+                        }
+                        subtitle={
+                            <div className="flex flex-wrap gap-1.5 items-center">
+                                {char.gender && <span>{getGenderLabel(char.gender)}</span>}
+                                {char.gender && char.ageRange && <span className="w-0.5 h-0.5 rounded-full bg-muted-foreground/50" />}
+                                {char.ageRange && <span>{getAgeRangeLabel(char.ageRange)}</span>}
+                                {!char.gender && !char.ageRange && <span>未设定属性</span>}
+                            </div>
+                        }
+                    />
+                );
+            })}
         </SeriesResourceLibraryLayout>
     );
 }

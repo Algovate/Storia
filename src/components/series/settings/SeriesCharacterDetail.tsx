@@ -8,6 +8,7 @@ import { BaseCharacterInfo } from "@/components/shared/resource/character";
 import { FormCard } from "@/components/shared/resource/character/form-card/FormCard";
 import { getRoleMeta, getGenderLabel, getAgeRangeLabel } from "@/components/shared/resource/character/constants";
 import { useState } from "react";
+import { getCharacterDisplayImage } from "@/lib/utils/characterImageUtils";
 
 interface SeriesCharacterDetailData extends SeriesCharacter {
     usages: AssetUsage[];
@@ -28,6 +29,8 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
 
     const roleMeta = getRoleMeta(character.storyRole);
 
+    const displayImage = getCharacterDisplayImage(forms);
+
     return (
         <div className="flex h-full overflow-hidden bg-background">
             {/* Left Sidebar - Fixed Layout */}
@@ -42,9 +45,9 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
 
                     {/* Hero Image */}
                     <div className="aspect-[3/4] relative rounded-xl overflow-hidden shadow-sm ring-1 ring-black/5 dark:ring-white/10 group bg-card">
-                        {character.imageUrl ? (
+                        {displayImage ? (
                             <Image
-                                src={character.imageUrl}
+                                src={displayImage}
                                 alt={character.name}
                                 fill
                                 sizes="300px"

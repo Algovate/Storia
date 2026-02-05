@@ -589,8 +589,6 @@ model SeriesCharacter {
   storyRole    String?
   background   String?
   voiceConfig  String? // JSON: VoiceConfig { voiceId, timbre?, speed?, emotionVariation?, speechHabits? }
-  imageUrl     String?
-  thumbnailUrl String?
   imageData    Bytes?
   isConfirmed  Boolean @default(false)
 

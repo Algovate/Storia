@@ -121,7 +121,7 @@ export function collectPanelReferenceImages(
         for (const char of uniqueChars) {
             const formName = characterForms?.[char.name];
             const imageResult = selectCharacterReferenceImage(char as unknown as CharacterWithForms, formName);
-            addImage(imageResult.imageUrl || char.seriesCharacter?.imageUrl);
+            addImage(imageResult.imageUrl);
         }
     }
 

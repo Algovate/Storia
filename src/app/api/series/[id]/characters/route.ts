@@ -77,8 +77,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
                 ageRange: data.ageRange,
                 storyRole: data.storyRole,
                 voiceConfig: toJsonString(data.voiceConfig),
-                imageUrl: data.imageUrl ?? undefined,
-                thumbnailUrl: data.thumbnailUrl ?? undefined,
             },
         });
 

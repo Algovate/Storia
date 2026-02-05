@@ -79,9 +79,6 @@ export async function handleAssetSyncBulkTask(task: AsyncTask) {
                             ageRange: character.ageRange,
                             storyRole: character.storyRole,
                             voiceConfig: character.voiceConfig,
-                            imageUrl: imageUrl,
-                            thumbnailUrl: imageUrl,
-                            imageData: null,
                             isConfirmed: true,
                         },
                     });

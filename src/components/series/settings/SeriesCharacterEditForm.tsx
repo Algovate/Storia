@@ -36,7 +36,6 @@ export function SeriesCharacterEditForm({
         ageRange: character.ageRange || "",
         storyRole: character.storyRole || "",
         personality: character.personality || "",
-        imageUrl: character.imageUrl || "",
     });
 
     const [forms, setForms] = useState<SeriesCharacterForm[]>(character.forms || []);
@@ -64,12 +63,7 @@ export function SeriesCharacterEditForm({
     };
 
     const handleSave = () => {
-        // Sanitize empty string to null for Zod validation
-        const cleanData = {
-            ...formData,
-            imageUrl: formData.imageUrl || null
-        };
-        onSave(cleanData);
+        onSave(formData);
     };
 
     return (
@@ -195,11 +189,6 @@ export function SeriesCharacterEditForm({
                                                     const newForms = [...forms];
                                                     newForms[0] = updatedForm;
                                                     setForms(newForms);
-
-                                                    // Sync to main image URL
-                                                    if (newImages.three_view) {
-                                                        handleChange("imageUrl", newImages.three_view);
-                                                    }
                                                 }}
                                             />
                                         ) : (

@@ -121,7 +121,11 @@ export function SeriesCharacterLibrary({
                         <ResourceGridCard
                             key={character.id}
                             title={character.name}
-                            imageSrc={character.imageUrl}
+                            imageSrc={
+                                character.forms?.[0]?.faceSheetImageUrl ||
+                                character.forms?.[0]?.threeViewImageUrl ||
+                                null
+                            }
                             badge={getRoleLabel(character.storyRole || "")}
                             fallbackIcon={Users}
                             className={cn(
