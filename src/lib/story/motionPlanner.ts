@@ -7,7 +7,7 @@
 
 import { buildContentArray } from '../ai/config';
 import { unifiedAI as genAI, type AICallContext } from '../ai/unifiedClient';
-import { getEffectiveModel } from "@/lib/config/server";
+import { getEffectiveModel, getModelOrDefault } from "@/lib/config/server";
 import { resolveModelProvider } from "@/lib/ai/modelRegistry";
 import type { ConfigSource } from '@/lib/cli/utils/aiRequestLogger';
 import { VideoShotSpec, createDefaultVideoShotSpec, VideoModelParameters } from '@/types/shotSpec';
@@ -422,7 +422,7 @@ export async function generateShotSpecFromPanel(
         series?: SeriesSanitizationConfig | null;
     }
 ): Promise<VideoShotSpec> {
-    const modelName = (options.model || panel.videoModel || getEffectiveModel("video_generation")) as VideoModelParameters['model'];
+    const modelName = getModelOrDefault(options.model || panel.videoModel, "video_generation") as VideoModelParameters['model'];
     const modelCaps = getVideoModelCapabilities(modelName);
     // Get start image
     const startImage = panel.imageUrl;

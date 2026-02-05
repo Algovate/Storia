@@ -5,7 +5,7 @@
 
 import type { ShotTimelinePhase } from "@/types/keyframes";
 import type { StyleContext } from "@/lib/style/composer";
-import { getEffectiveModel, getGridTemplatesConfig, getGridConfig } from "@/lib/config/server";
+import { getEffectiveModel, getModelOrDefault, getGridTemplatesConfig, getGridConfig } from "@/lib/config/server";
 import { unifiedAI } from "@/lib/ai/unifiedClient";
 import { composeStylePrompt } from "@/lib/style/composer";
 import { sanitizeGenerationText } from "@/lib/ai/generationSanitizer";
@@ -314,7 +314,7 @@ export async function generateTimelineGridDirectly(
 
     // Call image generation model
     // If imageGenModel is provided, use it; otherwise get the effective model for 'image_generation'
-    const targetModel = imageGenModel || getEffectiveModel('image_generation');
+    const targetModel = getModelOrDefault(imageGenModel, 'image_generation');
 
     // Get grid-specific resolution (optimized for Sora input, default 1280x720)
     // Automatically adjusted to meet model's minimum pixel requirement if needed

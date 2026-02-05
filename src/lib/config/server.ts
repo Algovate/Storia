@@ -64,6 +64,15 @@ export {
     type GridConfig,
 } from "./loader";
 
+export {
+    // Model helper utilities
+    getModelWithFallback,
+    getModelOrDefault,
+    validateModelConfiguration,
+    getConfiguredModels,
+    type ModelFunction,
+} from "./modelHelpers";
+
 // =============================================================================
 // Storage Path Helpers
 // =============================================================================
@@ -180,12 +189,12 @@ export async function updateSystemSettings(data: { audioEnabled?: boolean; updat
         const updateData: { audioEnabled?: boolean; updatedBy?: string; updatedAt: Date } = {
             updatedAt: new Date(),
         };
-        
+
         // Only include audioEnabled if it's explicitly provided (not undefined)
         if (data.audioEnabled !== undefined) {
             updateData.audioEnabled = data.audioEnabled;
         }
-        
+
         // Only include updatedBy if it's provided
         if (data.updatedBy !== undefined) {
             updateData.updatedBy = data.updatedBy;

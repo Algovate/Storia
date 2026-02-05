@@ -3,7 +3,7 @@
  * AI-driven generation of Shot Timelines for ALL panels in an episode with a single LLM call
  */
 
-import { getEffectiveModel } from "@/lib/config/server";
+import { getEffectiveModel, getModelOrDefault } from "@/lib/config/server";
 import { unifiedAI } from "./unifiedClient";
 import { parseAIResponse } from "./aiResponseParser";
 import { getTemplate, buildPrompt } from "./story/templateUtils";
@@ -96,7 +96,7 @@ interface AIEpisodeShotTimelineResponse {
 export async function generateEpisodeShotTimelines(
     input: EpisodeShotTimelineInput
 ): Promise<EpisodeShotTimelineResult> {
-    const modelName = input.model || getEffectiveModel("shot_timeline_analysis");
+    const modelName = getModelOrDefault(input.model, "shot_timeline_analysis");
     const prompt = await buildEpisodeTimelinePrompt(input);
 
     if (input.dryRun) {
