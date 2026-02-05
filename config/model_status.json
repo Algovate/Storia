@@ -1,7 +1,7 @@
 {
   "seedance-1-5-pro": true,
   "yunwu-sora-2-openai": true,
-  "gemini-3-pro": false,
+  "gemini-3-pro": true,
   "gemini-3-pro-preview": false,
   "gemini-3-pro-image-preview": false,
   "gptproto-sora-2": false,
