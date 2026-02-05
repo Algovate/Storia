@@ -1,5 +1,5 @@
 {
-  "seedance-1-5-pro": false,
+  "seedance-1-5-pro": true,
   "yunwu-sora-2-openai": true,
   "gemini-3-pro": false,
   "gemini-3-pro-preview": false,
@@ -34,7 +34,7 @@
   "yunwu-veo3.1-fast": false,
   "yunwu-veo3.1-pro": false,
   "yunwu-veo2-fast": false,
-  "doubao-seedream-4-5": false,
+  "doubao-seedream-4-5": true,
   "doubao-seedream-4-5-apimart": false,
   "gemini-3-pro-image-apimart": false,
   "tencent-gem-2.5": false,

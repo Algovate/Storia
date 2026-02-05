@@ -12,8 +12,8 @@
 # - 也可以使用完整 ID (例: models/gemini-3-pro-preview)
 defaults:
   text: gemini-3-flash
-  image: nano-banana
-  high_fidelity_image: nano-banana
+  image: doubao-seedream-4-5
+  high_fidelity_image: doubao-seedream-4-5
   image_edit: doubao-seededit-3-0-i2i
   tts: doubao-tts
   video: seedance-1-5-pro
@@ -44,10 +44,10 @@ models:
 
   # 图像生成 - 生成角色参考图、场景图和分镜图像
 
-  image_generation: nano-banana
+  image_generation: doubao-seedream-4-5
 
   # 高保真图像生成 - 多角色场景，强角色一致性
-  high_fidelity_image_generation: nano-banana
+  high_fidelity_image_generation: doubao-seedream-4-5
 
   # 相似度检查 - 检查生成图像与参考图像的一致性
 
