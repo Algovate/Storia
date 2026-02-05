@@ -15,7 +15,7 @@ template: |
   {scriptContext}
 
   请以 JSON 格式输出，必须为每个场景包含多个分镜（Panels），格式如下（单场景也输出 scene_1）：
-  **action**：视频描述（该分镜的视频内容：场景、动作与变化，用于视频生成与 Shot Timeline）。
+  **action**：视频描述（该分镜的视频内容：场景、动作与变化，用于视频生成与 Shot Timeline）。**必须使用简体中文**。
   **startFrame**：首帧专用，用于首帧图生成。含 description（首帧静态画面）、timeOfDay、focalLength、depthOfField。
   {
     "scene_1": {
