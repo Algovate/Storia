@@ -76,21 +76,29 @@ export function buildShotTimelinePrompt(input: ShotTimelineInput): string {
     // const hasEmotion = !!emotion && emotion !== "未指定"; // unused currently
 
     // Logic for phase count suggestion
-    // More aggressive phase count: approx 1 phase every 1.5s is a good baseline for detailed video
-    let suggestedMin = Math.max(2, Math.floor(duration / 2));
-    let suggestedMax = Math.max(3, Math.ceil(duration / 1.2));
+    // More aggressive phase count: targeting high density for detailed control
+    // User request: At least 4 phases for normal clips
 
-    // For very short clips, keep it simple
-    if (duration < 2.5) {
+    let suggestedMin = 4;
+    let suggestedMax = 6;
+
+    if (duration < 2.0) {
+        // Ultra short: 1-2 phases
         suggestedMin = 1;
         suggestedMax = 2;
-    } else if (duration < 5) {
+    } else if (duration < 3.5) {
+        // Short: 2-4 phases
         suggestedMin = 2;
         suggestedMax = 4;
+    } else {
+        // Normal to Long (>= 3.5s): 4-8 phases
+        // Base density: roughly 1 phase per 0.8s - 1.0s
+        suggestedMin = Math.max(4, Math.floor(duration / 1.2));
+        suggestedMax = Math.max(5, Math.ceil(duration / 0.8));
     }
 
     if (hasDialogue || hasNarration) {
-        suggestedMin = Math.max(suggestedMin, 2);
+        suggestedMin = Math.max(suggestedMin, 3);
     }
 
     // Cap at reasonable limits
@@ -98,7 +106,8 @@ export function buildShotTimelinePrompt(input: ShotTimelineInput): string {
     suggestedMax = Math.min(Math.max(suggestedMax, suggestedMin), 9);
 
     const phaseSuggestion = `**Phase数量要求**：必须生成 ${suggestedMin}-${suggestedMax} 个 Phase。
-    * 对于长镜头（>5秒），请务必体现“起承转合”结构，或分解细微动作/表情变化，切勿过少。`;
+    * 重要：请尽可能细分动作和画面变化，即使是短镜头也请尝试拆分出更多细节，避免过于笼统。
+    * 对于长镜头，必须体现丰富的“起承转合”结构。`;
 
     prompt += `
 ## 任务要求
@@ -141,6 +150,11 @@ export function buildBatchShotTimelinePrompt(inputs: ShotTimelineInput[]): strin
 2. "timelines" 是一个Map，键是分镜索引（字符串 "0", "1", ...），值是对应的Shot Timeline Plan。
 3. 每个Plan的格式与单独生成时一致。
 4. **JSON格式必须严格合法**。
+
+## Phase数量通用原则 (重要)
+- 时长 < 2.0s: 1-2个 Phase
+- 时长 2.0s - 3.5s: 2-4个 Phase
+- 时长 >= 3.5s: 4-8个 Phase (请尽可能细分动作和画面，体现丰富细节，避免过于简单)
 
 ## 分镜列表
 
