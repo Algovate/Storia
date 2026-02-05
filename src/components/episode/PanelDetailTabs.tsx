@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/infra/utils";
-import { Video, Info, Volume2, Loader2, Image, Scissors } from "lucide-react";
+import { Video, Info, Volume2, Loader2, Image, Scissors, FileText } from "lucide-react";
 import type { Panel, Character, SeriesItem, EpisodeItem } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 
@@ -12,6 +12,7 @@ import type { PanelKeyframe } from "@/types/keyframes";
 import { MotionTab } from "./panel-detail/MotionTab";
 import { SoundTab } from "./panel-detail/SoundTab";
 import { VisualTab } from "./panel-detail/VisualTab";
+import { ScriptTab } from "./panel-detail/ScriptTab";
 import { PanelDetailHeader } from "./panel-detail/PanelDetailHeader";
 import { ContextSection } from "./panel-detail/ContextSection";
 
@@ -141,7 +142,7 @@ export function PanelDetailTabs({
     //     setSelectedPanelId,
     // });
     const { audioEnabled, isLoading } = useAudioSettings();
-    const [activeTab, setActiveTab] = useState<"visuals" | "motion" | "audio">("visuals");
+    const [activeTab, setActiveTab] = useState<"visuals" | "motion" | "audio" | "script">("visuals");
     const [showSavedHint, setShowSavedHint] = useState(false);
     const wasSavingRef = useRef(false);
 
@@ -185,18 +186,19 @@ export function PanelDetailTabs({
         }
     })();
 
-    // Updated Tabs: Visuals, Motion, Audio
-    const tabs: { id: "visuals" | "motion" | "audio"; label: string; icon: React.ElementType; isReady?: boolean }[] = [
+    // Updated Tabs: Visuals, Motion, Script, Audio
+    const tabs: { id: "visuals" | "motion" | "audio" | "script"; label: string; icon: React.ElementType; isReady?: boolean }[] = [
         { id: "visuals", label: "视觉", icon: Image, isReady: hasImage },
         { id: "motion", label: "动态", icon: Video, isReady: hasVideo },
+        { id: "script", label: "台词", icon: FileText },
         // Only show sound tab when audio is enabled (and not loading)
         ...(isLoading ? [] : (audioEnabled ? [{ id: "audio" as const, label: "声音", icon: Volume2, isReady: hasAudio || hasSfx }] : [])),
     ];
 
-    // If audio is disabled and we're on the sound tab, switch to visuals
+    // If audio is disabled and we're on the sound tab, switch to script
     useEffect(() => {
         if (!isLoading && !audioEnabled && activeTab === "audio") {
-            setActiveTab("visuals");
+            setActiveTab("script");
         }
     }, [audioEnabled, isLoading, activeTab]);
 
@@ -279,6 +281,15 @@ export function PanelDetailTabs({
 
             {/* Tab content */}
             <div className="flex-1 overflow-y-auto bg-background/50 scrollbar-thin scrollbar-thumb-muted-foreground/20">
+
+                {activeTab === "script" && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-200">
+                        <ScriptTab
+                            panel={panel}
+                            onPanelChange={onPanelChange}
+                        />
+                    </div>
+                )}
 
                 {activeTab === "visuals" && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-200">

@@ -1,6 +1,6 @@
 "use client";
 
-import { Type, Camera, Sparkles } from "lucide-react";
+import { Camera, Sparkles } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import {
     Accordion,
@@ -12,7 +12,6 @@ import { Badge } from "@/components/ui";
 import { ArtifactHistoryButton } from "@/components/artifacts";
 import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
 
-import { NarrativeContentSection } from "./sections/NarrativeContentSection";
 import { CinematicSection } from "./sections/CinematicSection";
 import { CameraSection } from "./sections/CameraSection";
 import { StartFrameDescriptionSection } from "./sections/StartFrameDescriptionSection";
@@ -44,13 +43,7 @@ export function VisualTab({
 
     return (
         <div className="h-full flex flex-col pt-2">
-
-            {/* 0. Script Context (Scanning) */}
-            <div className="px-3 pb-2 shrink-0">
-                <NarrativeContentSection panel={panel} onPanelChange={onPanelChange} />
-            </div>
-
-            {/* 1. Start Frame Description - Always Visible (Moved from Accordion) */}
+            {/* Start Frame Description - Always Visible (Moved from Accordion) */}
             <div className="px-3 pb-4 shrink-0">
                 <StartFrameDescriptionSection panel={panel} onPanelChange={onPanelChange} />
             </div>
