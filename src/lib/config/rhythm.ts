@@ -10,11 +10,11 @@
 
 // Rhythm tag definitions with default durations
 export const RHYTHM_TAGS = [
-    { value: "slow", label: "缓慢", defaultDuration: 8, icon: "🐢", description: "情感沉淀、回忆、独白" },
-    { value: "normal", label: "正常", defaultDuration: 5, icon: "▶️", description: "标准叙事、对话场景" },
-    { value: "fast", label: "快速", defaultDuration: 2.5, icon: "⚡", description: "动作、追逐、紧张" },
-    { value: "dramatic", label: "戏剧性", defaultDuration: 6, icon: "🎭", description: "高潮、转折、揭示" },
-    { value: "pause", label: "停顿", defaultDuration: 1.5, icon: "⏸️", description: "反应、过渡、静止" },
+    { value: "slow", label: "缓慢", defaultDuration: 12, icon: "🐢", description: "情感沉淀、回忆、独白" },
+    { value: "normal", label: "正常", defaultDuration: 10, icon: "▶️", description: "标准叙事、对话场景" },
+    { value: "fast", label: "快速", defaultDuration: 5, icon: "⚡", description: "动作、追逐、紧张" },
+    { value: "dramatic", label: "戏剧性", defaultDuration: 8, icon: "🎭", description: "高潮、转折、揭示" },
+    { value: "pause", label: "停顿", defaultDuration: 3, icon: "⏸️", description: "反应、过渡、静止" },
 ] as const;
 
 export type RhythmTag = typeof RHYTHM_TAGS[number]["value"];
@@ -36,10 +36,10 @@ export function getRecommendedDuration(rhythmTag: RhythmTag | string | null | un
  * @returns Inferred rhythm tag
  */
 export function inferRhythmFromDuration(duration: number): RhythmTag {
-    if (duration <= 2) return "pause";
-    if (duration <= 3) return "fast";
-    if (duration <= 6) return "normal";
-    if (duration <= 8) return "dramatic";
+    if (duration <= 4) return "pause";
+    if (duration <= 7) return "fast";
+    if (duration <= 12) return "normal";
+    if (duration <= 15) return "dramatic";
     return "slow";
 }
 

@@ -207,7 +207,7 @@ export function createYunwuAdapter(): VideoAdapter {
                 // Common video parameters
                 const aspectRatio = parameters.aspectRatio || '16:9';
                 const size = getSizeForAspectRatio(aspectRatio);
-                const duration = snapDurationUp(parameters.model, parameters.duration || 5);
+                const duration = snapDurationUp(parameters.model, parameters.duration || 10);
                 const style = ((vendorParams as Record<string, unknown>)?.style as string | undefined) || DEFAULT_STYLE;
 
                 // Determine upload strategy

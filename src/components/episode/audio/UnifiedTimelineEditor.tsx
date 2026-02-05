@@ -43,7 +43,7 @@ export function UnifiedTimelineEditor({
     onTimelineDurationChange,
     readOnly
 }: UnifiedTimelineEditorProps) {
-    const [duration, setDuration] = useState(panel.videoDuration || 5.0);
+    const [duration, setDuration] = useState(panel.videoDuration || 10.0);
     const [internalIsPlaying, setInternalIsPlaying] = useState(false);
 
     // Use external playback state if provided, otherwise use internal

@@ -23,7 +23,7 @@ export class ApimartWan26Adapter extends BaseApimartAdapter {
         const { inputs, parameters } = spec;
 
         // Snap duration to 5, 10, or 15
-        const requestedDuration = parameters.duration || 5;
+        const requestedDuration = parameters.duration || 10;
         let duration = 5;
         if (requestedDuration >= 15) duration = 15;
         else if (requestedDuration >= 10) duration = 10;

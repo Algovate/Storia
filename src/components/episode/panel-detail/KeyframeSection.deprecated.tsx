@@ -50,7 +50,7 @@ export function KeyframeSection({
         shotTimelineGridImage,
     });
 
-    const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
+    const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 10;
     const keyframes = useMemo(
         () => normalizePanelKeyframes(parsePanelKeyframes(panel.keyframes), duration),
         [panel.keyframes, duration]

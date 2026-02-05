@@ -231,7 +231,7 @@ export async function prepareVideoGenerationContext(
     }
 
     // Use overrideDuration if provided, otherwise fall back to panel.targetVideoDuration
-    const baseDuration = overrideDuration !== undefined ? overrideDuration : (panel.targetVideoDuration || 5);
+    const baseDuration = overrideDuration !== undefined ? overrideDuration : (panel.targetVideoDuration || 10);
 
     const panelInput: PanelInput = {
         id: panel.id,

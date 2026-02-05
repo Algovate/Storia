@@ -76,7 +76,7 @@ export class Sora2Adapter implements VideoAdapter {
             const { inputs, parameters } = spec;
 
             // Use snapDuration to handle discrete duration values (4, 8, 12 for Sora 2)
-            const durationValue = snapDuration('sora-2', parameters.duration || 5);
+            const durationValue = snapDuration('sora-2', parameters.duration || 10);
             const seconds = String(durationValue);
 
             // Get resolution from config (with aspect ratio fallback)

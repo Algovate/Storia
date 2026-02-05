@@ -89,7 +89,7 @@ export async function POST(
         });
 
         // Prepare input for Shot Timeline generation
-        const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 4;
+        const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 10;
         // Normalize dryRun to boolean (handle string "true"/"false" or undefined)
         const isDryRun = body.dryRun === true || body.dryRun === "true";
         const input = {

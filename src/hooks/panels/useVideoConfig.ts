@@ -385,7 +385,7 @@ function useKeyframeControls({
 
     const handleKeyframesChange = useCallback(async (frames: PanelKeyframe[]) => {
         if (!selectedPanel) return;
-        const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5;
+        const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 10;
         const normalized = normalizePanelKeyframes(frames, duration);
         const serialized = serializePanelKeyframes(normalized);
 
@@ -413,7 +413,7 @@ function useKeyframeControls({
 
     const upsertGeneratedKeyframe = useCallback((imageUrl: string, options: { timeRatio: number; timeSec?: number; keyframeId?: string; action?: string }) => {
         if (!selectedPanel) return;
-        const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5;
+        const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 10;
         const ratio = typeof options.timeRatio === "number" ? options.timeRatio : 1;
         const existing = parsePanelKeyframes(selectedPanel.keyframes);
         const nextFrames = [...existing];
@@ -448,7 +448,7 @@ function useKeyframeControls({
             return;
         }
 
-        const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5;
+        const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 10;
         const rawRatio = typeof options.timeRatio === "number"
             ? options.timeRatio
             : (typeof options.timeSec === "number" ? options.timeSec / duration : 1);

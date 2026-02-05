@@ -23,7 +23,7 @@ export class ApimartDoubaoAdapter extends BaseApimartAdapter {
         const { inputs, parameters } = spec;
 
         // Duration: 2-12s. Default 5.
-        const requestedDuration = parameters.duration || 5;
+        const requestedDuration = parameters.duration || 10;
         const duration = Math.min(Math.max(requestedDuration, 2), 12);
 
         // Resolution: 480p, 720p, 1080p

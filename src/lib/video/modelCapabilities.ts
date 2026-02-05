@@ -80,7 +80,7 @@ export function willTriggerChainGeneration(
     }
 
     // Get panel duration (default to 5 seconds if not set)
-    const panelDuration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
+    const panelDuration = panel.targetVideoDuration ?? panel.videoDuration ?? 10;
 
     // Get model's max duration
     const maxDuration = getMaxDuration(videoModel);
@@ -101,7 +101,7 @@ export function getChainGenerationTooltip(
         return `🔗 关键帧分段生成\n关键帧 ${keyframeCount} 张\n将按时间比例分为 ${segmentCount} 段`;
     }
 
-    const panelDuration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
+    const panelDuration = panel.targetVideoDuration ?? panel.videoDuration ?? 10;
     const maxDuration = getMaxDuration(videoModel);
 
     return `🔗 分段生成链\n时长 ${panelDuration}s 超过模型上限 ${maxDuration}s\n将拆分为多段生成`;

@@ -89,7 +89,7 @@ export function createSmartGptprotoAdapter(modelVariant: ModelVariant): VideoAda
             try {
                 const { inputs, parameters } = spec;
                 const prompt = inputs.positivePrompt;
-                const requestedDuration = parameters.duration || 5;
+                const requestedDuration = parameters.duration || 10;
 
                 // Try to convert local path to public URL for V3/Reverse formats
                 const publicImageUrl = toPublicUrl(inputs.startImage);

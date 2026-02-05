@@ -23,7 +23,7 @@ export class ApimartSeedanceAdapter extends BaseApimartAdapter {
         const { inputs, parameters } = spec;
 
         // Duration: 4-12s. Default 5.
-        const requestedDuration = parameters.duration || 5;
+        const requestedDuration = parameters.duration || 10;
         const duration = Math.min(Math.max(requestedDuration, 4), 12);
 
         // Resolution: 480p, 720p. 1.5 Pro max is 720p.

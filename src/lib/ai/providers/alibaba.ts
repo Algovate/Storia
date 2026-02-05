@@ -465,7 +465,7 @@ export class AlibabaProvider implements AIProvider {
             }
         }
 
-        const duration = input.duration ?? 5;
+        const duration = input.duration ?? 10;
         const resolution = input.resolution === "1080p" ? "1080P" : "720P";
 
         const requestBody: WanVideoRequest = {

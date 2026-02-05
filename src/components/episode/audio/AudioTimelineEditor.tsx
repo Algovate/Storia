@@ -15,7 +15,7 @@ interface AudioTimelineEditorProps {
 const PIXELS_PER_SECOND = 40;
 
 export function AudioTimelineEditor({ panel, spec, onUpdate, onAIPlan, readOnly }: AudioTimelineEditorProps) {
-    const [duration, setDuration] = useState(panel.videoDuration || 5.0);
+    const [duration, setDuration] = useState(panel.videoDuration || 10.0);
     const [isPlaying, setIsPlaying] = useState(false);
     const [isGenerating, setIsGenerating] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);

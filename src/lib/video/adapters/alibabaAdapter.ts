@@ -72,7 +72,7 @@ export class AlibabaAdapter implements VideoAdapter {
             }
         }
 
-        const duration = snapDuration(model, parameters.duration ?? 5);
+        const duration = snapDuration(model, parameters.duration ?? 10);
         const resolution = this.resolveResolution();
 
         const requestBody: WanVideoRequest = {

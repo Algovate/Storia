@@ -30,7 +30,7 @@ export function usePanelDetailLogic({
 
     // Parse keyframes
     const keyframes = useMemo(() => {
-        return normalizePanelKeyframes(parsePanelKeyframes(panel.keyframes), videoConfig?.duration || 5);
+        return normalizePanelKeyframes(parsePanelKeyframes(panel.keyframes), videoConfig?.duration || 10);
     }, [panel.keyframes, videoConfig?.duration]);
 
     // Handlers

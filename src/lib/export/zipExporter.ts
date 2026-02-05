@@ -311,7 +311,7 @@ export async function createCapCutZip(
             // Calculate duration for draft.json
             let totalDuration = 0;
             panels.forEach(p => {
-                totalDuration += (p.videoDuration || 5.0);
+                totalDuration += (p.videoDuration || 10.0);
             });
             const durationMicro = Math.floor(totalDuration * 1000000);
 

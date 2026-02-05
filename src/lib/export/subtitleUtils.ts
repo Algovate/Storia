@@ -16,7 +16,7 @@ export function generateSrtContent(panels: PanelData[]): string {
     let counter = 1;
 
     panels.forEach((panel) => {
-        const duration = panel.videoDuration || 5;
+        const duration = panel.videoDuration || 10;
         const startTime = currentTime;
         const endTime = currentTime + duration;
 

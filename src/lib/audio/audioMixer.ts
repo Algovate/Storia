@@ -349,7 +349,7 @@ export async function generateMixedAudioTrack(
     };
 
     // Calculate total duration
-    const totalDuration = panels.reduce((acc, p) => acc + (p.videoDuration || 5), 0);
+    const totalDuration = panels.reduce((acc, p) => acc + (p.videoDuration || 10), 0);
 
     // 1. Process Episode BGM
     if (episodeBGM) {
@@ -360,7 +360,7 @@ export async function generateMixedAudioTrack(
     let currentTime = 0;
     for (const panel of panels) {
         processPanelAudio(state, panel, currentTime, episodeBGM?.audioUrl);
-        currentTime += (panel.videoDuration || 5);
+        currentTime += (panel.videoDuration || 10);
     }
 
     if (state.inputs.length === 0) return null;

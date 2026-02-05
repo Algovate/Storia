@@ -23,7 +23,7 @@ export class ApimartHailuoAdapter extends BaseApimartAdapter {
         const { inputs, parameters } = spec;
 
         // Duration: 5 or 10. Default 5.
-        const requestedDuration = parameters.duration || 5;
+        const requestedDuration = parameters.duration || 10;
         const duration = requestedDuration >= 10 ? 10 : 5;
 
         // Resolution: 768p (default), 512p, 1080p

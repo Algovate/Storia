@@ -208,7 +208,7 @@ export function buildVideoDirectorConfig(
         }
     } else {
         // Keep existing video config when scope is audio-only
-        finalConfig.duration = panel.currentConfig?.duration || 5;
+        finalConfig.duration = panel.currentConfig?.duration || 10;
         finalConfig.cameraMotion = panel.currentConfig?.cameraMotion || "static";
         finalConfig.cameraAngle = panel.currentConfig?.cameraAngle || null;
         finalConfig.transitionType = panel.currentConfig?.transitionType || "cut";

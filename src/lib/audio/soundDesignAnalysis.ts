@@ -98,7 +98,7 @@ export async function analyzePanelSoundDesign(
             action: panel.action,
             emotion: panel.emotion,
             actionSemantic: panel.actionSemantic,
-            videoDuration: panel.videoDuration || 5.0,
+            videoDuration: panel.videoDuration || 10.0,
             order: panel.order,
             narration: panel.narration,
             dialogue: panel.dialogue,

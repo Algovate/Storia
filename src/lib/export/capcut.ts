@@ -110,7 +110,7 @@ export function generateCapCutDraft(
     // Calculate total duration
     let totalDuration = 0;
     panels.forEach(p => {
-        totalDuration += (p.videoDuration || 5.0);
+        totalDuration += (p.videoDuration || 10.0);
     });
 
     // Build materials for images/videos
@@ -123,7 +123,7 @@ export function generateCapCutDraft(
     let currentTime = 0;
 
     panels.forEach((panel) => {
-        const duration = panel.videoDuration || 5.0;
+        const duration = panel.videoDuration || 10.0;
         const durationMicro = microsecondsFromSeconds(duration);
 
         // Prefer video, then clean image, then regular image
@@ -168,7 +168,7 @@ export function generateCapCutDraft(
     currentTime = 0;
 
     panels.forEach((panel) => {
-        const duration = panel.videoDuration || 5.0;
+        const duration = panel.videoDuration || 10.0;
         const durationMicro = microsecondsFromSeconds(duration);
 
         if (panel.audioUrl) {
@@ -204,7 +204,7 @@ export function generateCapCutDraft(
     currentTime = 0;
 
     panels.forEach((panel) => {
-        const duration = panel.videoDuration || 5.0;
+        const duration = panel.videoDuration || 10.0;
         const durationMicro = microsecondsFromSeconds(duration);
 
         if (panel.dialogue) {

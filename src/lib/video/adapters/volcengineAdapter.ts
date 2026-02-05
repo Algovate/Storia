@@ -96,7 +96,7 @@ export class VolcengineAdapter implements VideoAdapter {
             const modelCaps = getVideoModelCapabilities(modelKey);
 
             // Use snapDuration to handle min/max and discrete values
-            const duration = snapDuration(modelKey, parameters.duration || 5);
+            const duration = snapDuration(modelKey, parameters.duration || 10);
 
             // Build prompt text with --dur parameter
             // According to API docs, duration is specified via --dur N in the text prompt

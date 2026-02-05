@@ -37,7 +37,7 @@ export async function POST(
             return badRequestResponse("Panel must have a start image to generate keyframes");
         }
 
-        const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
+        const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 10;
         const effectiveRatio = typeof timeSec === "number" && duration > 0
             ? Math.min(1, Math.max(0, timeSec / duration))
             : (typeof timeRatio === "number" ? Math.min(1, Math.max(0, timeRatio)) : 1);
@@ -126,7 +126,7 @@ export async function PUT(
 
         const imageUrl = `/uploads/${filename}`;
 
-        const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
+        const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 10;
         const existingKeyframes = parsePanelKeyframes(panel.keyframes);
         const endFrameId = createKeyframeId();
         const withoutEnd = existingKeyframes.filter((kf) => (kf.timeRatio ?? 0) < 0.999);
