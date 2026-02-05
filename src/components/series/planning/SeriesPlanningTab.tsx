@@ -171,23 +171,48 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
         if (!expandingBrief) return;
 
         try {
-            // Create episode with the generated story
-            const episodeId = await createEpisodeFromBrief(expandingBrief.id);
+            // Check if episode already exists for this brief
+            let episodeId = expandingBrief.episodeId;
+
+            // Only create episode if it doesn't exist
+            if (!episodeId) {
+                const newId = await createEpisodeFromBrief(expandingBrief.id);
+                if (newId) {
+                    episodeId = newId;
+                }
+            }
 
             if (episodeId && typeof episodeId === 'string') {
                 // Save the story to the episode via API
-                const loadingToastId = toast.loading("正在保存剧本内容...");
-                await updateEpisodeStory(episodeId, rawText, analysis);
+                // Use a unique ID for the loading toast
+                // Force cast to any because TS build seems to complain about 'loading' missing despite it being in Toast.tsx
+                const loadingToastId = (toast as any).loading("正在保存剧本内容...");
 
-                toast.dismiss(loadingToastId);
-                toast.success("剧集已创建，剧本已保存");
+                try {
+                    const success = await updateEpisodeStory(episodeId, rawText, analysis);
 
-                handleCloseStoryPreview();
-                refreshBriefs();
+                    // Dismiss loading toast
+                    toast.dismiss(loadingToastId);
+
+                    if (success) {
+                        toast.success("剧集已创建，剧本已保存");
+                        handleCloseStoryPreview();
+                        refreshBriefs();
+                    }
+                } catch (error) {
+                    toast.dismiss(loadingToastId);
+                    throw error;
+                }
+            } else {
+                toast.error("创建剧集失败");
             }
         } catch (error) {
-            console.error("Failed to create episode:", error);
-            toast.error("创建失败");
+            console.error("Failed to create/update episode:", error);
+            // Error handling is partly done in hooks, but ensure toast is dismissed if we manually caught it
+            toast.dismiss();
+            // Since we might have dismissed specific ID above, generic dismiss clears all? 
+            // ToastContext dismiss(id?) -> if id optional.
+            // But let's rely on hooking catching 'updateEpisodeStory' returning false
         }
     };
 

@@ -211,7 +211,7 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
     ): Promise<boolean> => {
         try {
             const result = await apiPatch(
-                `/api/series/${seriesId}/episodes/${episodeId}/story`,
+                `/api/episodes/${episodeId}/story`,
                 {
                     rawText,
                     storySummary: analysis ? JSON.stringify(analysis) : undefined

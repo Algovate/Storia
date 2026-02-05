@@ -305,12 +305,24 @@ export async function GET(
             return notFoundResponse("Episode");
         }
 
+        // Fetch associated brief info
+        const brief = await prisma.episodeBrief.findFirst({
+            where: { episodeId: id },
+            select: {
+                synopsis: true,
+                goal: true,
+                hook: true,
+                cliffhanger: true,
+            }
+        });
+
         const { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan, sanitizationConfig } = parseEpisodeConfigFields(episode);
         const storyWithScript = episode.story || null;
 
         const transformedEpisode = {
             ...episode,
             story: storyWithScript,
+            brief: brief || null,
             characters: transformCharacters(episode.characters),
             narratorVoiceConfig,
             videoGenerationConfig,

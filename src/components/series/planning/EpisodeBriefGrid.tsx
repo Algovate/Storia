@@ -77,7 +77,7 @@ export function EpisodeBriefGrid({
                         onEdit={onEditBrief}
                         onDelete={onDeleteBrief}
                         onCreateEpisode={!brief.episodeId ? () => onCreateEpisode(brief) : undefined}
-                        onExpandToStory={!brief.episodeId && onExpandToStory ? () => onExpandToStory(brief) : undefined}
+                        onExpandToStory={onExpandToStory ? () => onExpandToStory(brief) : undefined}
                     />
                 ))}
             </div>

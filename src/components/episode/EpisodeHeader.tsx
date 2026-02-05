@@ -3,11 +3,12 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookText, LayoutGrid, Settings, Edit2, Check, X, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui";
+import { BookText, LayoutGrid, Settings, Edit2, Check, X, Loader2, Info } from "lucide-react";
+import { Button, HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
 import { UnifiedTopBar, TopBarDivider, Branding } from "@/components/layout";
 import { UserMenu } from "@/components/auth/UserMenu";
+import { useEpisode } from "@/hooks/useEpisode";
 
 interface EpisodeHeaderProps {
     episodeId: string;
@@ -290,9 +291,51 @@ export function EpisodeHeader({
         </div>
     );
 
+    const { episode } = useEpisode({ episodeId });
+
     const rightContent = (
         <div className="flex items-center space-x-2">
             {children}
+
+            {episode?.brief && (
+                <HoverCard openDelay={0}>
+                    <HoverCardTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground hover:text-foreground" title="剧情梗概">
+                            <Info className="h-5 w-5" />
+                        </Button>
+                    </HoverCardTrigger>
+                    <HoverCardContent className="w-80 max-h-[80vh] overflow-y-auto" align="end" sideOffset={8}>
+                        <div className="space-y-4">
+                            <h4 className="font-semibold text-sm">剧情梗概</h4>
+                            <div className="text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">{episode.brief.synopsis}</div>
+
+                            {(episode.brief.goal || episode.brief.hook || episode.brief.cliffhanger) && (
+                                <div className="border-t border-border/50 pt-3 flex flex-col gap-3">
+                                    {episode.brief.goal && (
+                                        <div className="space-y-1">
+                                            <h5 className="text-xs font-medium text-muted-foreground">本集目标</h5>
+                                            <p className="text-sm bg-muted/40 p-2 rounded">{episode.brief.goal}</p>
+                                        </div>
+                                    )}
+                                    {episode.brief.hook && (
+                                        <div className="space-y-1">
+                                            <h5 className="text-xs font-medium text-muted-foreground">开篇钩子</h5>
+                                            <p className="text-sm bg-muted/40 p-2 rounded">{episode.brief.hook}</p>
+                                        </div>
+                                    )}
+                                    {episode.brief.cliffhanger && (
+                                        <div className="space-y-1">
+                                            <h5 className="text-xs font-medium text-muted-foreground">结尾悬念</h5>
+                                            <p className="text-sm bg-muted/40 p-2 rounded">{episode.brief.cliffhanger}</p>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </HoverCardContent>
+                </HoverCard>
+            )}
+
             <div className="pl-2 border-l border-border/50 ml-2">
                 <UserMenu />
             </div>

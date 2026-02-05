@@ -87,6 +87,12 @@ export interface Episode {
     globalNegativePrompt?: string | null; // Negative prompt applied to all panels
 
     story?: Story | null;
+    brief?: {
+        synopsis: string;
+        goal?: string | null;
+        hook?: string | null;
+        cliffhanger?: string | null;
+    } | null;
     characters?: Character[];
     locations?: EpisodeLocation[];
     items?: EpisodeItem[];

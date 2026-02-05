@@ -104,17 +104,19 @@ export function EpisodeBriefCard({
 
             {/* Footer Actions */}
             <div className="flex items-center justify-between pt-3 border-t border-border/50">
-                {/* Left: Episode Link or Create Button */}
-                {hasEpisode ? (
-                    <a
-                        href={`/episodes/${brief.episodeId}/panels`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="text-xs text-primary hover:underline flex items-center gap-1"
-                    >
-                        <Link2 className="h-3 w-3" />
-                        查看剧集
-                    </a>
-                ) : (
+                {/* Left: Actions */}
+                <div className="flex items-center gap-3">
+                    {hasEpisode && (
+                        <a
+                            href={`/episodes/${brief.episodeId}/panels`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-xs text-primary hover:underline flex items-center gap-1"
+                        >
+                            <Link2 className="h-3 w-3" />
+                            查看剧集
+                        </a>
+                    )}
+
                     <div className="flex gap-1.5">
                         {onExpandToStory && (
                             <Button
@@ -127,10 +129,10 @@ export function EpisodeBriefCard({
                                 }}
                             >
                                 <Wand2 className="h-3 w-3 mr-1" />
-                                AI 展开剧本
+                                {hasEpisode ? "AI 重新展开" : "AI 展开剧本"}
                             </Button>
                         )}
-                        {onCreateEpisode && (
+                        {!hasEpisode && onCreateEpisode && (
                             <Button
                                 variant="outline"
                                 size="sm"
@@ -145,7 +147,7 @@ export function EpisodeBriefCard({
                             </Button>
                         )}
                     </div>
-                )}
+                </div>
 
                 {/* Right: Edit/Delete Actions */}
                 <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
