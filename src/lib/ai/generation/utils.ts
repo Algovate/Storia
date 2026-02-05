@@ -1,5 +1,4 @@
 
-import { DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
 import { getEffectiveModel } from "@/lib/config/server";
 import { sanitizeGenerationText, sanitizePromptConstraints } from "../generationSanitizer"; // Relative to src/lib/ai/generation is ../generationSanitizer
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
@@ -47,7 +46,7 @@ export async function logImageAudit(
  * Helper to determine model override from input string
  */
 export function getTargetModel(imageGenModel?: string): string {
-    return imageGenModel || DEFAULT_IMAGE_MODEL;
+    return imageGenModel || getEffectiveModel("image_generation", "image");
 }
 
 /**

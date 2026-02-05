@@ -45,6 +45,9 @@ models:
   # 图像生成 - 生成角色参考图、场景图和分镜图像
 
   image_generation: doubao-seedream-4-5
+  
+  # 视频生成 - 生成分镜视频
+  video_generation: seedance-1-5-pro
 
   # 高保真图像生成 - 多角色场景，强角色一致性
   high_fidelity_image_generation: doubao-seedream-4-5

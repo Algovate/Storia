@@ -247,6 +247,7 @@ export interface AIModelDefaults {
     high_fidelity_image: string;
     image_edit: string;
     tts: string;
+    video: string;
 }
 
 export interface AIModels {
@@ -257,6 +258,7 @@ export interface AIModels {
     action_analysis: string | null;
     image_generation: string | null;
     high_fidelity_image_generation: string | null;
+    video_generation: string | null;
     similarity_check: string | null;
     comic_mode_detection: string | null;
     video_perception: string | null;

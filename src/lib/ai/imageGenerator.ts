@@ -1,6 +1,6 @@
 
 import { unifiedAI } from "@/lib/ai/unifiedClient";
-import { getAIConfig } from "@/lib/config/server";
+import { getAIConfig, getEffectiveModel } from "@/lib/config/server";
 import { getSanitizationConfig, sanitizeGenerationText } from "./generationSanitizer"; // Updated relative path from ./generationSanitizer which is in same dir
 import { composeStylePrompt, type StyleContext } from "@/lib/style/composer";
 import type { ImageGenerationResult } from "@/lib/ai/config";
@@ -192,7 +192,7 @@ export async function editReferenceImage(
         preserveStructure?: boolean;
     }
 ): Promise<ImageGenerationResult> {
-    const DEFAULT_EDIT_MODEL = getAIConfig().image_generation.default_edit_model;
+    const DEFAULT_EDIT_MODEL = getEffectiveModel("image_edit", "image_edit");
     const targetModel = imageEditModel || DEFAULT_EDIT_MODEL;
 
     // Sanitize the edit instruction

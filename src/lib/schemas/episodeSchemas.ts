@@ -1,18 +1,16 @@
+
 import { z } from "zod";
-import { DEFAULT_TTS_MODEL, DEFAULT_IMAGE_MODEL, DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
 import { DEFAULT_SINGLE_CLIP_MODE } from "@/lib/video/utils/videoConfigUtils";
 
 /**
  * Default values for new episode creation
  */
 export const EPISODE_DEFAULTS = {
-    ttsModel: DEFAULT_TTS_MODEL,
-    imageGenModel: DEFAULT_IMAGE_MODEL,
-    videoModel: DEFAULT_VIDEO_MODEL,
     targetDuration: 90, // 1.5 minutes
     aspectRatio: "16:9",
     videoGenerationConfig: { enableModelAudio: true, transitionDuration: 0.35, singleClipMode: DEFAULT_SINGLE_CLIP_MODE, gridIncludeBlackFrame: false },
 } as const;
+
 
 /**
  * Zod schema for episode creation
@@ -25,13 +23,14 @@ export const createEpisodeSchema = z.object({
     styleDetail: z.string().optional().nullable(),
     seriesId: z.string().cuid().optional().nullable(),
     episodeNumber: z.number().int().min(1).optional().default(1),
-    ttsModel: z.enum(["volcengine", "gemini"]).optional().default(EPISODE_DEFAULTS.ttsModel),
-    imageGenModel: z.string().optional().default(EPISODE_DEFAULTS.imageGenModel), // Validated dynamically from models registry
+    ttsModel: z.enum(["volcengine", "gemini"]).optional().nullable(),
+    imageGenModel: z.string().optional().nullable(), // Validated dynamically from models registry
     targetDuration: z.number().min(30).max(600).optional().default(EPISODE_DEFAULTS.targetDuration),
     editingBuffer: z.number().min(1.0).max(3.0).optional().default(1.0),
     aspectRatio: z.string().optional().default(EPISODE_DEFAULTS.aspectRatio),
     sandiaoMode: z.boolean().optional().default(false),
 });
+
 
 export type CreateEpisodeInput = z.infer<typeof createEpisodeSchema>;
 

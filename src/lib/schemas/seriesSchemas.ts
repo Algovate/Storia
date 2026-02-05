@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+
 const jsonish = z.union([z.string(), z.record(z.any())]).optional().nullable();
 
 export const createSeriesSchema = z.object({
@@ -25,6 +26,8 @@ export const createSeriesSchema = z.object({
     qaChecks: jsonish,
     imageResolution: z.string().optional().nullable(),
     imageGenModel: z.string().optional().nullable(),
+
+
     highFidelityMode: z.boolean().optional().default(false),
     videoModel: z.string().optional().nullable(),
     representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]).optional().default("three_d"),

@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { getEffectiveModel } from "@/lib/config/loader";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, errorResponse } from "@/lib/api/utils";
 import { createEpisodeSchema, EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
@@ -146,14 +147,14 @@ export async function POST(request: NextRequest) {
                 consistencyProfile: seriesDefaults.consistencyProfile as string | undefined ?? undefined,
                 bgmConfig: seriesDefaults.bgmConfig as string | undefined ?? undefined,
                 narratorVoiceConfig: seriesDefaults.narratorVoiceConfig as string | undefined ?? undefined,
-                ttsModel: data.ttsModel ?? seriesDefaults.ttsModel as string | undefined ?? EPISODE_DEFAULTS.ttsModel,
+                ttsModel: data.ttsModel ?? seriesDefaults.ttsModel as string | undefined ?? getEffectiveModel("tts", "tts"),
                 imageResolution: seriesDefaults.imageResolution as string | undefined ?? undefined,
-                imageGenModel: data.imageGenModel ?? seriesDefaults.imageGenModel as string | undefined ?? EPISODE_DEFAULTS.imageGenModel,
+                imageGenModel: data.imageGenModel ?? seriesDefaults.imageGenModel as string | undefined ?? getEffectiveModel("image_generation", "image"),
                 highFidelityMode: seriesDefaults.highFidelityMode as boolean | undefined ?? false,
                 targetDuration: data.targetDuration ?? seriesDefaults.targetDuration as number | undefined ?? EPISODE_DEFAULTS.targetDuration,
                 editingBuffer: data.editingBuffer ?? 1.0,
                 aspectRatio: seriesDefaults.aspectRatio as string | undefined ?? EPISODE_DEFAULTS.aspectRatio ?? "16:9",
-                videoModel: seriesDefaults.videoModel as string | undefined ?? EPISODE_DEFAULTS.videoModel,
+                videoModel: seriesDefaults.videoModel as string | undefined ?? getEffectiveModel("video_generation", "video"),
                 sandiaoMode: data.sandiaoMode ?? seriesDefaults.sandiaoMode as boolean | undefined ?? false,
                 videoGenerationConfig: JSON.stringify(EPISODE_DEFAULTS.videoGenerationConfig),
             },

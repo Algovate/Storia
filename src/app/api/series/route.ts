@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { getEffectiveModel } from "@/lib/config/loader";
 
 export const dynamic = "force-dynamic";
 import prisma from "@/lib/infra/db";
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
                 consistencyProfile: toJsonString(data.consistencyProfile),
                 bgmConfig: toJsonString(data.bgmConfig),
                 narratorVoiceConfig: toJsonString(data.narratorVoiceConfig),
-                ttsModel: data.ttsModel ?? undefined,
+                ttsModel: data.ttsModel ?? getEffectiveModel("tts", "tts"),
                 colorPalette: toJsonString(data.colorPalette),
                 lightingStyle: data.lightingStyle ?? undefined,
                 textureStyle: data.textureStyle ?? undefined,
@@ -94,9 +95,9 @@ export async function POST(request: NextRequest) {
                 productionLocks: toJsonString(data.productionLocks),
                 qaChecks: toJsonString(data.qaChecks),
                 imageResolution: data.imageResolution ?? undefined,
-                imageGenModel: data.imageGenModel ?? undefined,
+                imageGenModel: data.imageGenModel ?? getEffectiveModel("image_generation", "image"),
                 highFidelityMode: data.highFidelityMode ?? false,
-                videoModel: data.videoModel ?? undefined,
+                videoModel: data.videoModel ?? getEffectiveModel("video_generation", "video"),
                 representationType: data.representationType ?? undefined,
                 sandiaoMode: data.sandiaoMode ?? false,
                 productionStrategy: data.productionStrategy ?? undefined,

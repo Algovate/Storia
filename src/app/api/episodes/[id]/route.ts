@@ -21,7 +21,7 @@ import {
     panelSelect,
 } from "@/lib/infra/queryBuilders";
 import { getAllModels } from "@/lib/models/registry";
-import { DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
+import { getEffectiveModel } from "@/lib/config/loader";
 import { parseProductionLocks } from "@/lib/utils/productionLocks";
 
 // VoiceConfig schema for narrator voice configuration
@@ -156,9 +156,8 @@ function validateAndMigrateImageModel(
         return null;
     }
 
-    // Migrate legacy "doubao" to new default
     if (validatedData.imageGenModel === "doubao") {
-        validatedData.imageGenModel = DEFAULT_IMAGE_MODEL;
+        validatedData.imageGenModel = getEffectiveModel("image_generation", "image");
     }
 
     const allModels = getAllModels();
