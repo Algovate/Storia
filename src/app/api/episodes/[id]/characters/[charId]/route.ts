@@ -105,6 +105,15 @@ export async function DELETE(
     try {
         const { charId } = await getRouteParams(params);
 
+        // Check if character exists before attempting delete
+        const character = await prisma.character.findUnique({
+            where: { id: charId },
+        });
+
+        if (!character) {
+            return notFoundResponse("Character");
+        }
+
         await prisma.character.delete({
             where: { id: charId },
         });
