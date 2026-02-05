@@ -17,6 +17,7 @@ import { RepresentationType } from "@/lib/style/profiles";
 import { sceneReferenceImageSelect } from "@/lib/infra/queryBuilders";
 import type { CharacterReferenceInput } from "@/lib/ai/imageGenerator";
 import { identifyCharactersOnScreen } from "@/lib/characters/utils";
+import { resolveSceneResources, resolveItemResources, resolveCharacterReferences } from "@/lib/panels/context";
 
 /**
  * Check for missing scene and item references in panels
@@ -218,64 +219,12 @@ export async function POST(
                 series: episode.series
             });
 
-            // 2. Resolve Character References (Using URLs for preview speed)
-            const { parseCharacterForms } = await import("@/lib/characters/forms");
-            const characterForms = parseCharacterForms(panel.characterConstraints);
+            // 2. Resolve Character References (Using URLs for preview speed) - Refactored
+            // We still import parseCharacterForms just to log or check (if needed), or we can rely on resolveCharacterReferences to handle the structure.
+            // However, the original code used parseCharacterForms(panel.characterConstraints) separately.
+            // Let's keep the existing flow but replace the mapping logic.
 
-            const allCharacterRefs = (episode.characters as CharacterWithRef[]).map(c => {
-                // Get character-level reference images from defaultForm
-                const df = c.defaultForm as any;
-                const charImages: any[] = [];
-                if (df) {
-                    if (df.faceSheetImageUrl) charImages.push({ data: df.faceSheetImageUrl, type: 'sheet', label: `${c.name} - face` });
-                    if (df.threeViewImageUrl) charImages.push({ data: df.threeViewImageUrl, type: 'three_view', label: `${c.name} - three_view` });
-                    if (df.itemDesignImageUrl) charImages.push({ data: df.itemDesignImageUrl, type: 'item_design', label: `${c.name} - items` });
-                    if (df.actionPoseImageUrl) charImages.push({ data: df.actionPoseImageUrl, type: 'action_pose', label: `${c.name} - action` });
-                    if (df.outfitDesignImageUrl) charImages.push({ data: df.outfitDesignImageUrl, type: 'outfit_design', label: `${c.name} - outfit` });
-                }
-
-                // Collect forms data if available (using URLs for preview speed)
-                const formsData: Array<{
-                    name: string;
-                    appearance: string;
-                    clothing: string;
-                    colors: string;
-                    referenceImages: Array<{ data: string; type: string; label: string }>;
-                }> = [];
-
-                if (c.forms && c.forms.length > 0) {
-                    for (const form of c.forms) {
-                        const f = form as any;
-                        const formImages: any[] = [];
-                        if (f.faceSheetImageUrl) formImages.push({ data: f.faceSheetImageUrl, type: 'sheet', label: `${c.name} - ${form.name} - face` });
-                        if (f.threeViewImageUrl) formImages.push({ data: f.threeViewImageUrl, type: 'three_view', label: `${c.name} - ${form.name} - three_view` });
-                        if (f.itemDesignImageUrl) formImages.push({ data: f.itemDesignImageUrl, type: 'item_design', label: `${c.name} - ${form.name} - items` });
-                        if (f.actionPoseImageUrl) formImages.push({ data: f.actionPoseImageUrl, type: 'action_pose', label: `${c.name} - ${form.name} - action` });
-                        if (f.outfitDesignImageUrl) formImages.push({ data: f.outfitDesignImageUrl, type: 'outfit_design', label: `${c.name} - ${form.name} - outfit` });
-
-                        formsData.push({
-                            name: form.name,
-                            appearance: form.appearance,
-                            clothing: form.clothing,
-                            colors: form.colors,
-                            referenceImages: formImages,
-                        });
-                    }
-                }
-
-                return {
-                    name: c.name,
-                    referenceImages: charImages,
-                    isMain: c.isMain,
-                    forms: formsData.length > 0 ? formsData : undefined,
-                    defaultForm: df ? {
-                        appearance: df.appearance || c.appearance,
-                        clothing: df.clothing || c.clothing,
-                        colors: df.colors || c.colors,
-                        referenceImages: charImages,
-                    } : undefined
-                } as CharacterReferenceInput;
-            });
+            const allCharacterRefs = await resolveCharacterReferences(episode.characters as CharacterWithRef[], { useUrls: true });
 
             // 3. Identify Characters On Screen
             const identifiedChars = identifyCharactersOnScreen(
@@ -295,77 +244,9 @@ export async function POST(
                 charactersOnScreen.push(mainCharacter.name);
             }
 
-            // 4. Resolve Scene Context
-            const sceneContext = panel.scene?.episodeLocation ? {
-                name: panel.scene.episodeLocation.name,
-                setting: panel.scene.episodeLocation.setting,
-                visuals: null
-            } as any : null;
-
-            // 4.5. Resolve Scene Reference Image (with fallback to episodeLocation)
-            // IMPORTANT: Dry Run must match actual generation logic exactly
-            // Priority: 1. SceneReferenceImage (must be confirmed) > 2. EpisodeLocation.imageUrl
-            // This ensures Dry Run accurately reflects what will be used in actual generation
-            let sceneReferenceImageUrl: string | undefined;
-            const sceneName = panel.scene?.name || (panel.scene ? `Scene #${panel.scene.order + 1}` : 'unknown');
-
-            // Match the exact logic from processSinglePanel (lines 461-479)
-            if (panel.scene?.referenceImage?.imageUrl && panel.scene.referenceImage.isConfirmed) {
-                sceneReferenceImageUrl = panel.scene.referenceImage.imageUrl;
-            } else if (panel.scene?.referenceImage?.imageUrl && !panel.scene.referenceImage.isConfirmed) {
-                // Scene reference image exists but is not confirmed - will not be used, try fallback
-                if (panel.scene?.episodeLocation?.imageUrl) {
-                    sceneReferenceImageUrl = panel.scene.episodeLocation.imageUrl;
-                }
-            } else if (panel.scene?.episodeLocation?.imageUrl) {
-                sceneReferenceImageUrl = panel.scene.episodeLocation.imageUrl;
-            }
-
-            // 5. Resolve Action Semantic
-            const actionSemantic = panel.actionSemantic ? JSON.parse(panel.actionSemantic as string) : null;
-
-            // 6. Resolve Item Contexts
-            const itemContexts: Array<{ name: string; description: string; referenceImage?: string }> = [];
-
-            // Process Series Item
-            if (panel.seriesItem) {
-                itemContexts.push({
-                    name: panel.seriesItem.name,
-                    description: panel.seriesItem.description || "",
-                    referenceImage: panel.seriesItem.imageUrl || undefined
-                });
-            }
-
-            // Process Episode Items
-            if (panel.items && panel.items.length > 0) {
-                for (const item of panel.items) {
-                    if (panel.seriesItem && item.id === panel.seriesItem.id) continue;
-
-                    itemContexts.push({
-                        name: item.name,
-                        description: item.description || "",
-                        referenceImage: item.imageUrl || undefined
-                    });
-                }
-            }
-
-            // Scene Items
-            if (panel.scene?.items && panel.scene.items.length > 0) {
-                for (const item of panel.scene.items) {
-                    // Check duplicates using ID if possible, or name/logic. 
-                    // Note: 'item' here is EpisodeItem. panel.items elements are EpisodeItem.
-                    // We need to cast panel.items elements to access ID if they are basic types, 
-                    // but they should be full objects from include.
-                    const alreadyIncluded = panel.items?.some((pi: any) => pi.id === item.id) || (panel.seriesItem?.id === item.id);
-                    if (alreadyIncluded) continue;
-
-                    itemContexts.push({
-                        name: item.name,
-                        description: item.description || "",
-                        referenceImage: item.imageUrl || undefined
-                    });
-                }
-            }
+            // 4. Resolve Scene Context & Item Contexts using shared helpers
+            const { sceneContext, sceneReferenceImageData: sceneReferenceImageUrl } = await resolveSceneResources(panel as any);
+            const itemContexts = await resolveItemResources(panel as any);
 
             // 6. Parse character constraints (including characterForms)
             const { parseCharacterConstraints } = await import("@/lib/characters/forms");

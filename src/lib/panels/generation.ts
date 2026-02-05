@@ -17,8 +17,9 @@ import type { Character, Panel, Scene, EpisodeItem, SeriesItem, CharacterForm } 
 import {
     loadImageAsBase64,
     loadImageAsBase64ForPerception,
-    updateEpisodeStatusFromPanels
+    updateEpisodeStatusFromPanels,
 } from "@/lib/panels/serverUtils";
+import { resolveSceneResources, resolveItemResources } from "@/lib/panels/context";
 import { getSceneLocationSetting, getSceneMood } from "@/lib/scene/utils";
 
 // Types
@@ -444,123 +445,9 @@ export async function processSinglePanel(
         }
     }
 
-    // Get scene reference image
-    // Priority and responsibility:
-    // 1. SceneReferenceImage (if confirmed): Scene-specific composition guide (for scene-specific visual composition)
-    // 2. EpisodeLocation.imageUrl: Location consistency reference (preferred for location/environment consistency)
-    //
-    // Architecture:
-    // - EpisodeLocation: Shared location resources across multiple scenes (primary for location consistency)
-    // - SceneReferenceImage: Scene-specific visual composition guide (only when scene needs unique composition)
-    let sceneReferenceImageData: string | undefined;
-
-    // Try scene reference image first (if confirmed)
-    if (panel.scene?.referenceImage?.imageUrl && panel.scene.referenceImage.isConfirmed) {
-        const imageData = await loadImageAsBase64(panel.scene.referenceImage.imageUrl);
-        if (imageData) {
-            sceneReferenceImageData = imageData;
-            const sceneName = panel.scene.name || `Scene #${panel.scene.order + 1}`;
-            console.log(`[panels/generate] Using specific scene reference image for panel ${panel.id} (scene: "${sceneName}", scene-specific composition)`);
-        } else {
-            console.warn(`[panels/generate] Scene reference image file not found for panel ${panel.id} (URL: ${panel.scene.referenceImage.imageUrl}) - falling back to episode location image`);
-            // Continue to fallback below
-        }
-    }
-
-    // Fallback to episode location image if scene reference image not available or failed to load
-    if (!sceneReferenceImageData && panel.scene?.episodeLocation?.imageUrl) {
-        const imageData = await loadImageAsBase64(panel.scene.episodeLocation.imageUrl);
-        if (imageData) {
-            sceneReferenceImageData = imageData;
-            const locationName = panel.scene.episodeLocation.name || panel.scene.episodeLocation.setting || 'location';
-            console.log(`[panels/generate] Using linked location image for panel ${panel.id} (Location: "${locationName}")`);
-        } else {
-            console.warn(`[panels/generate] Location reference image file not found for panel ${panel.id} (URL: ${panel.scene.episodeLocation.imageUrl}) - generation will continue without it`);
-        }
-    }
-
-    // Log diagnostic information when no scene reference is available
-    if (!sceneReferenceImageData) {
-        const sceneName = panel.scene?.name || (panel.scene ? `Scene #${panel.scene.order + 1}` : 'unknown');
-        if (!panel.scene) {
-            console.log(`[panels/generate] Panel ${panel.id} has no scene - no scene reference image available`);
-        } else if (!panel.scene.referenceImage && !panel.scene.episodeLocation) {
-            console.log(`[panels/generate] No scene reference image for panel ${panel.id} (scene: "${sceneName}") - scene has no SceneReferenceImage and is not linked to an EpisodeLocation`);
-        } else if (panel.scene.referenceImage && !panel.scene.referenceImage.isConfirmed) {
-            console.log(`[panels/generate] No scene reference image for panel ${panel.id} (scene: "${sceneName}") - SceneReferenceImage exists but is not confirmed`);
-        } else if (!panel.scene.episodeLocation) {
-            console.log(`[panels/generate] No scene reference image for panel ${panel.id} (scene: "${sceneName}") - scene is not linked to an EpisodeLocation`);
-        } else if (!panel.scene.episodeLocation.imageUrl) {
-            const locationName = panel.scene.episodeLocation.name || panel.scene.episodeLocation.setting || 'location';
-            console.log(`[panels/generate] No scene reference image for panel ${panel.id} (scene: "${sceneName}") - linked location "${locationName}" has no imageUrl`);
-        }
-    }
-
-    // Build Scene Context
-    // Location information now comes from EpisodeLocation only
-    const sceneContext: SceneContext | null = panel.scene ? {
-        description: panel.scene.description,
-        mood: getSceneMood(panel.scene),
-        location: getSceneLocationSetting(panel.scene)
-    } : null;
-
-    // Build Item Contexts
-    const itemContexts: Array<{ name: string; description: string; referenceImage?: string }> = [];
-
-    // Process Series Item
-    if (panel.seriesItem) {
-        let itemRefImage: string | undefined;
-        if (panel.seriesItem.imageUrl) {
-            itemRefImage = await loadImageAsBase64(panel.seriesItem.imageUrl);
-        }
-        itemContexts.push({
-            name: panel.seriesItem.name,
-            description: panel.seriesItem.description || "",
-            referenceImage: itemRefImage
-        });
-        console.log(`[panels/generate] Using series item context: ${panel.seriesItem.name}`);
-    }
-
-    // Process Episode Items (Directly on Panel)
-    if (panel.items && panel.items.length > 0) {
-        for (const item of panel.items) {
-            // Avoid duplicates if same as series item (unlikely but safe)
-            if (panel.seriesItem && item.id === panel.seriesItem.id) continue;
-
-            let itemRefImage: string | undefined;
-            if (item.imageUrl) {
-                itemRefImage = await loadImageAsBase64(item.imageUrl);
-            }
-            itemContexts.push({
-                name: item.name,
-                description: item.description || "",
-                referenceImage: itemRefImage
-            });
-            console.log(`[panels/generate] Using panel item context: ${item.name}`);
-        }
-    }
-
-    if (panel.scene?.items && panel.scene.items.length > 0) {
-        for (const item of panel.scene.items) {
-
-            // Avoid duplicates if already in itemContexts via panel.items or seriesItem
-            // Simple check by name or logic. Since we don't have IDs easily mapped in itemContexts, 
-            // we check if we processed this item ID in panel.items.
-            const alreadyIncluded = panel.items?.some(pi => pi.id === item.id) || (panel.seriesItem?.id === item.id);
-            if (alreadyIncluded) continue;
-
-            let itemRefImage: string | undefined;
-            if (item.imageUrl) {
-                itemRefImage = await loadImageAsBase64(item.imageUrl);
-            }
-            itemContexts.push({
-                name: item.name,
-                description: item.description || "",
-                referenceImage: itemRefImage
-            });
-            console.log(`[panels/generate] Using scene item context: ${item.name}`);
-        }
-    }
+    // Build Scene Context & Item Contexts using shared helpers
+    const { sceneContext, sceneReferenceImageData } = await resolveSceneResources(panel);
+    const itemContexts = await resolveItemResources(panel);
 
     const charactersOnScreen = parseStringArray(panel.charactersOnScreen);
 

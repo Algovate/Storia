@@ -8,9 +8,15 @@ import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/type
 import {
     processSinglePanel,
     generateEpisodeThumbnail,
+    type CharacterWithRef,
     type PanelWithScene
 } from "@/lib/panels/generation";
-import { loadImageAsBase64 } from "@/lib/panels/serverUtils";
+import {
+    loadImageAsBase64,
+    loadImageAsBase64ForPerception,
+    updateEpisodeStatusFromPanels,
+} from "@/lib/panels/serverUtils";
+import { resolveCharacterReferences } from "@/lib/panels/context";
 import { type CharacterReferenceInput, type HighFidelityOptions } from "@/lib/ai/imageGenerator";
 import { getConsistencyProfile } from "@/lib/style/consistencyProfiles";
 import { getStyleContext } from "@/lib/style/composer";
@@ -173,52 +179,9 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         const characterForms = parseCharacterForms(panel.characterConstraints);
 
         // Collect all character reference images for multi-character consistency
-        // Nano Banana Pro supports up to 5 human reference images
-        const allCharacterRefs: CharacterReferenceInput[] = [];
-        for (const char of episode.characters) {
-            const form = char.defaultForm;
-            const imagesData: { data: string; type: string; label?: string }[] = [];
+        // Uses shared logic from context.ts (Base64 mode by default)
+        const allCharacterRefs = await resolveCharacterReferences(episode.characters as CharacterWithRef[]);
 
-            // Load images from direct fields (new schema)
-            const imageFieldMap: { field: string | null | undefined; type: string; label: string }[] = [
-                { field: form?.threeViewImageUrl, type: "three_view", label: "three-view" },
-                { field: form?.faceSheetImageUrl, type: "sheet", label: "face sheet" },
-                { field: form?.itemDesignImageUrl, type: "item_design", label: "items" },
-                { field: form?.actionPoseImageUrl, type: "action_pose", label: "action" },
-                { field: form?.outfitDesignImageUrl, type: "outfit_design", label: "outfit" },
-            ];
-
-            for (const { field: imageUrl, type, label } of imageFieldMap) {
-                if (imageUrl) {
-                    const data = await loadImageAsBase64(imageUrl);
-                    if (data) {
-                        imagesData.push({ data, type, label });
-                    }
-                }
-            }
-
-            // Build forms data using utility function
-            const formsData = await buildAllFormsData(char, async (url: string) => {
-                const result = await loadImageAsBase64(url);
-                return result || null;
-            });
-
-            // Only add character if it has images (either character-level or form-level)
-            if (imagesData.length > 0 || formsData.length > 0) {
-                allCharacterRefs.push({
-                    name: char.name,
-                    referenceImages: imagesData,
-                    isMain: char.isMain,
-                    forms: formsData.length > 0 ? formsData : undefined,
-                    defaultForm: form ? {
-                        appearance: form.appearance || char.appearance || "",
-                        clothing: form.clothing || char.clothing || "",
-                        colors: form.colors || char.colors || "",
-                        referenceImages: imagesData,
-                    } : undefined
-                });
-            }
-        }
         console.log(`[panelQueue] Collected ${allCharacterRefs.length} character reference(s) for multi-character consistency${characterForms ? ` with ${Object.keys(characterForms).length} form mapping(s)` : ""}`);
 
         // High-fidelity options (can be extended to read from episode settings)
