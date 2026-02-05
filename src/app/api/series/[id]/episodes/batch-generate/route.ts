@@ -95,7 +95,7 @@ export async function POST(
                     case "parse":
                         taskType = AsyncTaskType.STORY_PARSING;
                         metadata = {
-                            rawText: episode.story || "",
+                            rawText: episode.story?.rawText || "",
                             narrationPreference: episode.narrationPreference || "auto",
                             targetDuration: episode.targetDuration || EPISODE_DEFAULTS.targetDuration,
                             batchId,
