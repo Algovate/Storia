@@ -1,3 +1,5 @@
+"use client";
+
 import { useCallback } from "react";
 import type { Panel } from "@/types/episode";
 import { useVideoModelCapabilities } from "@/hooks/useVideoModelCapabilities";
@@ -5,6 +7,7 @@ import { useActiveModels } from "@/hooks/useActiveModels";
 import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
 
 // Sub-components
+import { ActionSection } from "./sections/ActionSection";
 import { VisualReferenceSection } from "./visual-reference";
 import { ShotTimelineSection } from "./ShotTimelineSection";
 import { VideoEffectsSection } from "./VideoEffectsSection";
@@ -31,6 +34,7 @@ interface MotionTabProps {
     videoModel?: string | null;
     episodeVideoModel?: string; // Episode's default video model
     onVideoConfigChange?: (field: string, value: string | number | boolean) => void;
+    onPanelChange?: (field: string, value: string, targetPanelId?: string) => void; // For ActionSection
     onStartFrameChange?: (url: string | null) => void;
     onOpenImageLightbox?: (url: string, title: string) => void;
     onPanelUpdate?: (updates: Partial<Panel>) => Promise<void>; // For updating panel fields like videoModel
@@ -50,6 +54,7 @@ export function MotionTab({
     videoModel,
     episodeVideoModel,
     onVideoConfigChange,
+    onPanelChange,
     onStartFrameChange,
     onOpenImageLightbox,
     onPanelUpdate,
@@ -88,6 +93,13 @@ export function MotionTab({
 
     return (
         <div className="space-y-4 pt-1 px-1">
+            {/* Action Description Section - Always Visible */}
+            {onPanelChange && (
+                <div className="pb-2">
+                    <ActionSection panel={panel} onPanelChange={onPanelChange} />
+                </div>
+            )}
+
             {/* Video Model Selector & Target Duration - Show if episodeVideoModel is provided */}
             {episodeVideoModel && onPanelUpdate && (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">

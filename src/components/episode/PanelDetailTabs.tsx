@@ -300,6 +300,7 @@ export function PanelDetailTabs({
                             videoModel={videoModel}
                             episodeVideoModel={episodeVideoModel}
                             onVideoConfigChange={onVideoConfigChange}
+                            onPanelChange={onPanelChange}
                             onStartFrameChange={onStartFrameChange}
                             onOpenImageLightbox={onOpenImageLightbox}
                             onPanelUpdate={onPanelUpdate}

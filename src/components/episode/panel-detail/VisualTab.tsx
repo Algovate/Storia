@@ -13,8 +13,6 @@ import { ArtifactHistoryButton } from "@/components/artifacts";
 import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
 
 import { NarrativeContentSection } from "./sections/NarrativeContentSection";
-
-import { ActionSection } from "./sections/ActionSection";
 import { CinematicSection } from "./sections/CinematicSection";
 import { CameraSection } from "./sections/CameraSection";
 import { StartFrameDescriptionSection } from "./sections/StartFrameDescriptionSection";
@@ -52,12 +50,7 @@ export function VisualTab({
                 <NarrativeContentSection panel={panel} onPanelChange={onPanelChange} />
             </div>
 
-            {/* 1. Main Action Description - Always Visible */}
-            <div className="px-3 pb-2 shrink-0">
-                <ActionSection panel={panel} onPanelChange={onPanelChange} />
-            </div>
-
-            {/* 1.5 Start Frame Description - Always Visible (Moved from Accordion) */}
+            {/* 1. Start Frame Description - Always Visible (Moved from Accordion) */}
             <div className="px-3 pb-4 shrink-0">
                 <StartFrameDescriptionSection panel={panel} onPanelChange={onPanelChange} />
             </div>
