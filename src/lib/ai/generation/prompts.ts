@@ -566,7 +566,7 @@ export async function buildPanelPrompt(
     styleContext?: StyleContext | null
 ): Promise<{ prompt: string; images: Array<{ data: string; mimeType?: string; label?: string }> }> {
     let prompt = `Create a storyboard panel image:
-Scene: ${action}
+Visual Content: ${action}
 Character: ${characterDescription}`;
 
     // Add scene context

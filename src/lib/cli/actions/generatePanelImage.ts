@@ -321,7 +321,10 @@ export async function generatePanelImageAction(
             const targetModel = model || 'default';
             const sceneContext = buildSceneContext(panel);
 
-            const startFrameDesc = (panel.startFrameDescription ?? panel.action) || "";
+            if (!panel.startFrameDescription) {
+                throw new Error("Missing startFrameDescription. Cannot generate panel image.");
+            }
+            const startFrameDesc = panel.startFrameDescription;
             const imageResult = await generatePanelImage(
                 startFrameDesc,
                 panel.emotion || null,

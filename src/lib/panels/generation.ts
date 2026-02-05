@@ -617,10 +617,13 @@ export async function processSinglePanel(
         }
 
         try {
-            const usePreviousPanel = attempts < 3;
-
-            // Generate image (use start-frame description when available, else video description)
-            const startFrameDesc = panel.startFrameDescription ?? panel.action;
+            // Generate image using start-frame description (static scene for first frame)
+            // Note: Do NOT fallback to action (video description) as they have different semantics
+            // Strict Validation: startFrameDescription must be present
+            if (!panel.startFrameDescription) {
+                throw new Error("无法生成：缺少首帧静态画面描述 (startFrameDescription)。请先运行剧本解析或手动填写该字段。");
+            }
+            const startFrameDesc = panel.startFrameDescription;
             const result = await generatePanelImage(
                 startFrameDesc,
                 panel.emotion,

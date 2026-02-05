@@ -372,8 +372,14 @@ export async function POST(
             const parsedCharacterConstraints = parseCharacterConstraints(panel.characterConstraints);
 
             // 7. Generate Prompt Context
+            // Use startFrameDescription for image generation (static scene), consistent with generation.ts
+            // Strict Validation: startFrameDescription must be present
+            if (!panel.startFrameDescription) {
+                return badRequestResponse("无法生成预览：缺少首帧静态画面描述 (startFrameDescription)。请先运行剧本解析或手动填写该字段。");
+            }
+
             const result = await preparePanelGenerationContext(
-                panel.action || "",
+                panel.startFrameDescription,
                 panel.emotion || null,
                 panel.cameraType || null,
                 panel.cameraAngle || null,
