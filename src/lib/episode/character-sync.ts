@@ -28,24 +28,28 @@ export async function syncCharacterFormsFromSeries(
     //          2) formsJson (legacy JSON string)
     let formsData: SerializedCharacterForm[] = [];
 
+
+
     // First, try to read from the forms relation (modern approach)
     if (sc.forms && sc.forms.length > 0) {
-        formsData = sc.forms.map(form => ({
-            name: form.name,
-            description: form.description || "",
-            appearance: form.appearance || "",
-            clothing: form.clothing || "",
-            colors: form.colors || "",
-            order: form.order,
-            isDefault: form.isDefault || false,  // Track which form is the default
-            images: {
-                faceSheet: form.faceSheetImageUrl || null,
-                threeView: form.threeViewImageUrl || null,
-                actionPose: form.actionPoseImageUrl || null,
-                outfitDesign: form.outfitDesignImageUrl || null,
-                itemDesign: form.itemDesignImageUrl || null
-            }
-        }));
+        formsData = sc.forms.map((form) => {
+            return {
+                name: form.name,
+                description: form.description || "",
+                appearance: form.appearance || "",
+                clothing: form.clothing || "",
+                colors: form.colors || "",
+                order: form.order,
+                isDefault: form.isDefault || false,  // Track which form is the default
+                images: {
+                    faceSheet: form.faceSheetImageUrl || null,
+                    threeView: form.threeViewImageUrl || null,
+                    actionPose: form.actionPoseImageUrl || null,
+                    outfitDesign: form.outfitDesignImageUrl || null,
+                    itemDesign: form.itemDesignImageUrl || null
+                }
+            };
+        });
     }
     // Fallback to formsJson if no forms relation exists
     else if (sc.formsJson) {
@@ -78,7 +82,6 @@ export async function syncCharacterFormsFromSeries(
         const formImages: SerializedCharacterImages = { ...defaultImages };
 
         if (sc.defaultForm) {
-            // Copy all image fields from the series character's default form
             if (sc.defaultForm.faceSheetImageUrl) formImages.faceSheet = sc.defaultForm.faceSheetImageUrl;
             if (sc.defaultForm.threeViewImageUrl) formImages.threeView = sc.defaultForm.threeViewImageUrl;
             if (sc.defaultForm.actionPoseImageUrl) formImages.actionPose = sc.defaultForm.actionPoseImageUrl;
@@ -183,6 +186,8 @@ export async function syncCharacterFormsFromSeries(
             where: { id: episodeCharacterId },
             data: { defaultFormId: updatedDefaultFormId }
         });
+    } else {
+        console.warn(`[character-sync] No default form set for character ${episodeCharacterId}!`);
     }
 
     return processedFormIds;
