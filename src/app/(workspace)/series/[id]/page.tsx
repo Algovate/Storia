@@ -16,7 +16,8 @@ import { DeleteSeriesDialog } from "@/components/series/DeleteSeriesDialog";
 import {
     Loader2, Save, Users,
     ArrowLeft, Settings,
-    LayoutDashboard, BookOpen
+    LayoutDashboard, BookOpen,
+    ChevronLeft, ChevronRight
 } from "lucide-react";
 import { useSeriesData } from "@/hooks/useSeriesData";
 // Removed missing useShortcuts import
@@ -40,6 +41,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
     const { id: seriesId } = use(params);
     const router = useRouter();
     const [currentMode, setCurrentMode] = useState<SeriesMode>("dashboard");
+    const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
     const toast = useToast();
 
     // We treat the mode as the tab now
@@ -143,17 +145,18 @@ export default function SeriesPage({ params }: SeriesPageProps) {
 
             <div className="flex-1 flex overflow-hidden">
                 {/* Sidebar Navigation */}
-                <aside className="w-64 border-r bg-muted/10 flex flex-col">
-                    <div className="p-4">
-                        <Link href="/series">
-                            <Button variant="ghost" size="sm" className="w-full justify-start text-muted-foreground hover:text-foreground">
-                                <ArrowLeft className="mr-2 h-4 w-4" />
-                                返回首页
-                            </Button>
-                        </Link>
-                    </div>
+                <aside className={`${isSidebarCollapsed ? "w-[70px]" : "w-64"} border-r bg-muted/10 flex flex-col transition-all duration-300 ease-in-out relative group/sidebar`}>
 
-                    <nav className="flex-1 px-4 space-y-1">
+                    {/* Toggle Button */}
+                    <button
+                        onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+                        className="absolute -right-3 top-6 z-10 h-6 w-6 rounded-full border bg-background shadow-md flex items-center justify-center text-muted-foreground hover:text-foreground opacity-0 group-hover/sidebar:opacity-100 transition-opacity"
+                        title={isSidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}
+                    >
+                        {isSidebarCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
+                    </button>
+
+                    <nav className="flex-1 px-2 space-y-1 mt-4">
                         {navKeys.map((key) => {
                             const item = NAV_ITEMS_MAP[key];
                             const isActive = activeTab === key;
@@ -163,33 +166,42 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                 <button
                                     key={key}
                                     onClick={() => setCurrentMode(key)}
-                                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${isActive
+                                    title={isSidebarCollapsed ? item.label : undefined}
+                                    className={`w-full flex items-center ${isSidebarCollapsed ? "justify-center px-0" : "gap-3 px-3"} py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${isActive
                                         ? "bg-primary/10 text-primary shadow-sm"
                                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
                                         }`}
                                 >
                                     <Icon className={`h-4 w-4 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
-                                    <div className="flex flex-col items-start gap-0.5">
-                                        <span>{item.label}</span>
-                                        <span className="text-[10px] opacity-70 font-normal">{item.description}</span>
-                                    </div>
+                                    {!isSidebarCollapsed && (
+                                        <div className="flex flex-col items-start gap-0.5 overflow-hidden">
+                                            <span className="truncate w-full text-left">{item.label}</span>
+                                            <span className="text-[10px] opacity-70 font-normal truncate w-full text-left">{item.description}</span>
+                                        </div>
+                                    )}
                                 </button>
                             );
                         })}
                     </nav>
 
                     <div className="p-4 border-t bg-muted/5">
-                        <div className="rounded-lg bg-blue-50/50 border border-blue-100 p-3">
-                            <div className="flex items-start gap-2">
-                                <Users className="h-4 w-4 text-blue-600 mt-0.5" />
-                                <div className="space-y-1">
-                                    <p className="text-xs font-medium text-blue-900">协作提示</p>
-                                    <p className="text-[10px] text-blue-700 leading-relaxed">
-                                        多人协作时，请留意&quot;一致性检查&quot;报告，确保角色设定统一。
-                                    </p>
+                        {!isSidebarCollapsed ? (
+                            <div className="rounded-lg bg-blue-50/50 border border-blue-100 p-3">
+                                <div className="flex items-start gap-2">
+                                    <Users className="h-4 w-4 text-blue-600 mt-0.5 shrink-0" />
+                                    <div className="space-y-1 overflow-hidden">
+                                        <p className="text-xs font-medium text-blue-900 truncate">协作提示</p>
+                                        <p className="text-[10px] text-blue-700 leading-relaxed line-clamp-2">
+                                            多人协作时，请留意&quot;一致性检查&quot;报告，确保角色设定统一。
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        ) : (
+                            <div className="flex justify-center" title="多人协作提示">
+                                <Users className="h-4 w-4 text-blue-600" />
+                            </div>
+                        )}
                     </div>
                 </aside>
 
