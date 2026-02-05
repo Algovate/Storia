@@ -46,7 +46,7 @@ export async function logImageAudit(
  * Helper to determine model override from input string
  */
 export function getTargetModel(imageGenModel?: string): string {
-    return imageGenModel || getEffectiveModel("image_generation", "image");
+    return imageGenModel || getEffectiveModel("image_generation");
 }
 
 /**
@@ -59,7 +59,7 @@ export function getTargetModelWithHighFidelity(
     let targetModel = getTargetModel(imageGenModel);
 
     if (highFidelityOptions?.enabled) {
-        const hifiModel = getEffectiveModel("high_fidelity_image_generation", "high_fidelity_image");
+        const hifiModel = getEffectiveModel("high_fidelity_image_generation");
         if (hifiModel) {
             targetModel = hifiModel;
         }

@@ -37,7 +37,7 @@ export async function callVideoDirectorAI(prompt: string, episodeId: string): Pr
     const startTime = performance.now();
 
     const response = await unifiedAI.models.generateContent({
-        model: getEffectiveModel("video_director", "text"),
+        model: getEffectiveModel("video_director"),
         contents,
         config: {
             temperature: 0.3,
@@ -56,7 +56,7 @@ export async function callVideoDirectorAI(prompt: string, episodeId: string): Pr
         prompt,
         responseText,
         {
-            model: getEffectiveModel("video_director", "text"),
+            model: getEffectiveModel("video_director"),
             modelParams: { temperature: 0.3 }
         }
     );

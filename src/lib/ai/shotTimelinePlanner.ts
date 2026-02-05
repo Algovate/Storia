@@ -42,7 +42,7 @@ export interface ShotTimelineInput {
 export async function generateShotTimelinePlan(
     input: ShotTimelineInput
 ): Promise<ShotTimelinePlan> {
-    const modelName = input.model || getEffectiveModel("shot_timeline_analysis", "text");
+    const modelName = input.model || getEffectiveModel("shot_timeline_analysis");
 
     const prompt = buildShotTimelinePrompt(input);
 
@@ -193,7 +193,7 @@ export async function generateShotTimelinePlansBatch(
     }
 
     // Use the model from the first input or default
-    const modelName = inputs[0].model || getEffectiveModel("shot_timeline_analysis", "text");
+    const modelName = inputs[0].model || getEffectiveModel("shot_timeline_analysis");
 
     const prompt = buildBatchShotTimelinePrompt(inputs);
 

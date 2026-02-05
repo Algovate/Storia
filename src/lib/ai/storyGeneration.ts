@@ -61,7 +61,7 @@ ${storyText}
     const parts = buildContentArray(prompt);
     const contents = [{ parts }];
     const response = await genAI.models.generateContent({
-        model: getEffectiveModel("story_parse", "text"),
+        model: getEffectiveModel("story_parse"),
         contents,
         config: {
             responseMimeType: "application/json",
@@ -105,7 +105,7 @@ export async function generateStory(
     const parts = buildContentArray(systemPrompt);
     const contents = [{ parts }];
     const response = await genAI.models.generateContent({
-        model: getEffectiveModel("story_generation", "text"),
+        model: getEffectiveModel("story_generation"),
         contents,
     });
 
@@ -141,7 +141,7 @@ ${currentText}
     const parts = buildContentArray(systemPrompt);
     const contents = [{ parts }];
     const response = await genAI.models.generateContent({
-        model: getEffectiveModel("story_improvement", "text"),
+        model: getEffectiveModel("story_improvement"),
         contents,
     });
 

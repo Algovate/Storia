@@ -241,14 +241,7 @@ export interface ProvidersConfig {
 }
 
 // AI Config Types
-export interface AIModelDefaults {
-    text: string;
-    image: string;
-    high_fidelity_image: string;
-    image_edit: string;
-    tts: string;
-    video: string;
-}
+
 
 export interface AIModels {
     story_parse: string | null;
@@ -304,7 +297,7 @@ export interface SanitizationConfig {
 }
 
 export interface AIConfig {
-    defaults: AIModelDefaults;
+
     models: AIModels;
     retry: RetryConfig;
     similarity: SimilarityConfig;
@@ -988,20 +981,22 @@ export function isServiceConfigured(service: "gemini" | "openai" | "volcengine" 
 // =============================================================================
 
 type ModelFunction = keyof AIModels;
-type ModelType = keyof AIModelDefaults;
 
 /**
  * Get the effective model for a given function.
- * Returns the function-specific model if set, otherwise the default.
+ * Returns the function-specific model if set, otherwise throws an error.
  */
 export function getEffectiveModel(
-    functionName: ModelFunction,
-    modelType: ModelType = "text"
+    functionName: ModelFunction
 ): string {
     const aiConfig = getAIConfig();
     const override = aiConfig.models[functionName];
-    if (override) return override;
-    return aiConfig.defaults[modelType];
+
+    if (!override) {
+        throw new Error(`Model configuration missing for function: ${functionName}. Please check config/ai.yaml.`);
+    }
+
+    return override;
 }
 
 // =============================================================================

@@ -27,7 +27,7 @@ export async function analyzeDialogueForVoiceParams(
     });
 
     const startTime = performance.now();
-    const modelName = getEffectiveModel("video_perception", "text");
+    const modelName = getEffectiveModel("video_perception");
 
     try {
         const response = await unifiedAI.models.generateContent({

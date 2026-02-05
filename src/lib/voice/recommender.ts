@@ -88,7 +88,7 @@ export async function recommendVoices(params: VoiceRecommendParams): Promise<Voi
 
     const contents = buildContentArray(prompt);
     const response = await genAI.models.generateContent({
-        model: getEffectiveModel("action_analysis", "text"),
+        model: getEffectiveModel("action_analysis"),
         contents,
         config: {
             responseMimeType: "application/json",
@@ -197,7 +197,7 @@ ${JSON.stringify(descriptions, null, 2)}
     try {
         const contents = buildContentArray(prompt);
         const response = await genAI.models.generateContent({
-            model: getEffectiveModel("action_analysis", "text"),
+            model: getEffectiveModel("action_analysis"),
             contents,
             config: {
                 responseMimeType: "application/json",

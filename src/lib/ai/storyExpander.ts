@@ -92,7 +92,7 @@ export async function expandBriefToStory(
     const contents = [{ parts }];
 
     const response = await genAI.models.generateContent({
-        model: getEffectiveModel("story_generation", "text"),
+        model: getEffectiveModel("story_generation"),
         contents,
         config: {
             temperature: 0.7,
@@ -362,7 +362,7 @@ ${storyText}
     const contents = [{ parts }];
 
     const response = await genAI.models.generateContent({
-        model: getEffectiveModel("story_generation", "text"),
+        model: getEffectiveModel("story_generation"),
         contents,
         config: {
             temperature: 0.5,

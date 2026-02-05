@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
         const parts = buildContentArray(prompt);
         const contents = [{ parts }];
         const response = await genAI.models.generateContent({
-            model: getEffectiveModel("action_analysis", "text"), // Use a fast model
+            model: getEffectiveModel("action_analysis"), // Use a fast model
             contents,
             config: {
                 responseMimeType: "application/json",

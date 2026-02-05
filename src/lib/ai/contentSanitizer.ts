@@ -98,7 +98,7 @@ export async function sanitizeContent(
         const contents = [{ parts }];
 
         // Use the configured sanitizer model (defaults to flash for speed)
-        const model = getEffectiveModel("content_sanitizer", "text");
+        const model = getEffectiveModel("content_sanitizer");
 
         const response = await genAI.models.generateContent({
             model,

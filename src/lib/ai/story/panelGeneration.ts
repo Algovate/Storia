@@ -238,7 +238,7 @@ export async function generatePanelsForScene(
         }
 
         const response = await genAI.models.generateContent({
-            model: getEffectiveModel("story_parse", "text"),
+            model: getEffectiveModel("story_parse"),
             contents,
             config: {
                 responseMimeType: "application/json",
@@ -321,7 +321,7 @@ export async function generatePanelsForScene(
                 });
                 const retryContents = buildContentArray(sanitizedPrompt);
                 const retryResponse = await genAI.models.generateContent({
-                    model: getEffectiveModel("story_parse", "text"),
+                    model: getEffectiveModel("story_parse"),
                     contents: retryContents,
                     config: { responseMimeType: "application/json", safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS },
                 });
@@ -486,7 +486,7 @@ export async function generatePanelsForAllScenes(
 
     const contents = buildContentArray(prompt);
 
-    const modelName = getEffectiveModel("story_parse", "text");
+    const modelName = getEffectiveModel("story_parse");
     let maxOutputTokens = 8192;
     try {
         const modelsConfig = getModelsConfig();
@@ -639,7 +639,7 @@ export async function generateGapPanels(
 
     try {
         const response = await genAI.models.generateContent({
-            model: getEffectiveModel("story_parse", "text"),
+            model: getEffectiveModel("story_parse"),
             contents,
             config: {
                 responseMimeType: "application/json",

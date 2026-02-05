@@ -25,7 +25,7 @@ export async function detectComicMode(storyText: string): Promise<ComicModeDetec
   try {
     const contents = buildContentArray(prompt);
     const response = await genAI.models.generateContent({
-      model: getEffectiveModel("comic_mode_detection", "text"),
+      model: getEffectiveModel("comic_mode_detection"),
       contents,
       config: {
         responseMimeType: "application/json",

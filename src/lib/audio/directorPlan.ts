@@ -106,7 +106,7 @@ export async function generateAudioDirectorPlan(
         const parts = buildContentArray(prompt);
         const contents = [{ parts }];
         const response = await unifiedAI.models.generateContent({
-            model: getEffectiveModel("audio_director", "text"),
+            model: getEffectiveModel("audio_director"),
             contents,
             config: {
                 temperature: 0.4,
@@ -124,7 +124,7 @@ export async function generateAudioDirectorPlan(
             prompt,
             rawText,
             {
-                model: getEffectiveModel("audio_director", "text"),
+                model: getEffectiveModel("audio_director"),
                 modelParams: { temperature: 0.4 }
             }
         );

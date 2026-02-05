@@ -294,7 +294,7 @@ export async function inferMotionFromAction(
     try {
         const contents = buildContentArray(prompt);
         // Resolve model alias to full model ID
-        const modelAlias = getEffectiveModel("action_analysis", "text");
+        const modelAlias = getEffectiveModel("action_analysis");
         const { realModelId } = resolveModelProvider(modelAlias);
 
         // Prepare AI call context for verbose logging
@@ -422,7 +422,7 @@ export async function generateShotSpecFromPanel(
         series?: SeriesSanitizationConfig | null;
     }
 ): Promise<VideoShotSpec> {
-    const modelName = (options.model || panel.videoModel || 'seedance-1-5-pro') as VideoModelParameters['model'];
+    const modelName = (options.model || panel.videoModel || getEffectiveModel("video_generation")) as VideoModelParameters['model'];
     const modelCaps = getVideoModelCapabilities(modelName);
     // Get start image
     const startImage = panel.imageUrl;

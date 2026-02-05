@@ -96,7 +96,7 @@ export async function calculateImageSimilarity(
 
     try {
         const response = await genAI.models.generateContent({
-            model: getEffectiveModel("similarity_check", "image"),
+            model: getEffectiveModel("similarity_check"),
             contents,
         });
 
@@ -180,7 +180,7 @@ export async function calculateImageSimilarity(
                 { prompt: "Image similarity comparison" },
                 result,
                 {
-                    model: getEffectiveModel("similarity_check", "image"),
+                    model: getEffectiveModel("similarity_check"),
                     visionScore,
                     colorScore,
                     combinedScore: result.combined,

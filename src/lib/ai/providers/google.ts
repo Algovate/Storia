@@ -334,17 +334,17 @@ export class GoogleProvider implements AIProvider {
         const { getEffectiveModel } = await import("@/lib/config/server");
 
         if (input.resolution && input.resolution !== "1K") {
-            return getEffectiveModel("high_fidelity_image_generation", "high_fidelity_image");
+            return getEffectiveModel("high_fidelity_image_generation");
         }
 
         switch (input.usageContext) {
             case "character_reference":
-                return getEffectiveModel("image_generation", "image");
+                return getEffectiveModel("image_generation");
             case "panel":
             case "scene_reference":
             case "end_frame":
             default:
-                return getEffectiveModel("image_generation", "image");
+                return getEffectiveModel("image_generation");
         }
     }
 }

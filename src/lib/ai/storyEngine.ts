@@ -182,7 +182,7 @@ export async function generateStory(
   const contents = buildContentArray(systemPrompt);
 
   const response = await genAI.models.generateContent({
-    model: getEffectiveModel("story_generation", "text"),
+    model: getEffectiveModel("story_generation"),
     contents,
     config: {
       safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
@@ -212,7 +212,7 @@ export async function improveStory(
   const contents = buildContentArray(systemPrompt);
 
   const response = await genAI.models.generateContent({
-    model: getEffectiveModel("story_improvement", "text"),
+    model: getEffectiveModel("story_improvement"),
     contents,
     config: {
       safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
@@ -380,7 +380,7 @@ export async function expandPanelAction(
     }
 
     const response = await genAI.models.generateContent({
-      model: getEffectiveModel("story_improvement", "text"),
+      model: getEffectiveModel("story_improvement"),
       contents,
       config: {
         safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
@@ -472,7 +472,7 @@ export async function expandPanelAction(
         }
 
         const retryResponse = await genAI.models.generateContent({
-          model: getEffectiveModel("story_improvement", "text"),
+          model: getEffectiveModel("story_improvement"),
           contents: retryContents,
           config: {
             safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
@@ -599,7 +599,7 @@ export async function expandPanelActionsBatch(
 
   try {
     const response = await genAI.models.generateContent({
-      model: getEffectiveModel("story_improvement", "text"),
+      model: getEffectiveModel("story_improvement"),
       contents,
       config: {
         safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
@@ -703,7 +703,7 @@ export async function expandPanelActionsBatch(
           const retryContents = buildContentArray(retryPrompt);
 
           const retryResponse = await genAI.models.generateContent({
-            model: getEffectiveModel("story_improvement", "text"),
+            model: getEffectiveModel("story_improvement"),
             contents: retryContents,
             config: {
               safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
@@ -870,7 +870,7 @@ export async function expandStartFrameDescription(
 
     const response = await genAI.models.generateContent(
       {
-        model: getEffectiveModel("story_improvement", "text"),
+        model: getEffectiveModel("story_improvement"),
         contents,
         config: { safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS },
       },
@@ -949,7 +949,7 @@ export async function expandStartFrameDescriptionsBatch(
     try {
       const response = await genAI.models.generateContent(
         {
-          model: getEffectiveModel("story_improvement", "text"),
+          model: getEffectiveModel("story_improvement"),
           contents,
           config: {
             safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,

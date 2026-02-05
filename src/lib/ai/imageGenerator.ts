@@ -192,7 +192,7 @@ export async function editReferenceImage(
         preserveStructure?: boolean;
     }
 ): Promise<ImageGenerationResult> {
-    const DEFAULT_EDIT_MODEL = getEffectiveModel("image_edit", "image_edit");
+    const DEFAULT_EDIT_MODEL = getEffectiveModel("image_edit");
     const targetModel = imageEditModel || DEFAULT_EDIT_MODEL;
 
     // Sanitize the edit instruction

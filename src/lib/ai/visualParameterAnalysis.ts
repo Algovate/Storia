@@ -78,7 +78,7 @@ function normalizeVisualAudioParams(parsed: Partial<VisualAudioParams>): VisualA
 }
 
 function getVideoPerceptionModel(): string {
-    return getEffectiveModel("video_perception", "text");
+    return getEffectiveModel("video_perception");
 }
 
 /**

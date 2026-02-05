@@ -96,7 +96,7 @@ interface AIEpisodeShotTimelineResponse {
 export async function generateEpisodeShotTimelines(
     input: EpisodeShotTimelineInput
 ): Promise<EpisodeShotTimelineResult> {
-    const modelName = input.model || getEffectiveModel("shot_timeline_analysis", "text");
+    const modelName = input.model || getEffectiveModel("shot_timeline_analysis");
     const prompt = await buildEpisodeTimelinePrompt(input);
 
     if (input.dryRun) {

@@ -314,7 +314,7 @@ export async function generateTimelineGridDirectly(
 
     // Call image generation model
     // If imageGenModel is provided, use it; otherwise get the effective model for 'image_generation'
-    const targetModel = imageGenModel || getEffectiveModel('image_generation', 'image');
+    const targetModel = imageGenModel || getEffectiveModel('image_generation');
 
     // Get grid-specific resolution (optimized for Sora input, default 1280x720)
     // Automatically adjusted to meet model's minimum pixel requirement if needed

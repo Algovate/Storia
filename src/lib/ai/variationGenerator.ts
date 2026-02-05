@@ -26,7 +26,7 @@ export async function generateVariations(
 
     try {
         const response = await genAI.models.generateContent({
-            model: getEffectiveModel("story_generation", "text"), // Using story generation model for creativity
+            model: getEffectiveModel("story_generation"), // Using story generation model for creativity
             contents,
             config: {
                 responseMimeType: "application/json",

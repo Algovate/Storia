@@ -157,7 +157,7 @@ function validateAndMigrateImageModel(
     }
 
     if (validatedData.imageGenModel === "doubao") {
-        validatedData.imageGenModel = getEffectiveModel("image_generation", "image");
+        validatedData.imageGenModel = getEffectiveModel("image_generation");
     }
 
     const allModels = getAllModels();

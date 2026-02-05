@@ -42,7 +42,7 @@ function normalizeScriptResult(parsed: unknown, defaultDetailLevel: ScriptDetail
   const storySummary = typeof raw?.scriptText === "string"
     ? raw.scriptText.trim()
     : "";
-  
+
   // Validate detail level from response, fallback to default
   const outputDetailLevel = raw?.detailLevel && validateDetailLevel(String(raw.detailLevel))
     ? (raw.detailLevel as ScriptDetailLevel)
@@ -67,14 +67,14 @@ export async function generateScript(
   }
 ): Promise<ScriptResult> {
   const requestedDetailLevel = options?.detailLevel || "medium";
-  
+
   // Validate detail level
   if (!validateDetailLevel(requestedDetailLevel)) {
     const errorMessage = `Invalid detailLevel: "${requestedDetailLevel}". Must be one of: low, medium, high`;
     logger.error(`[generateScript] ${errorMessage}`);
     throw new Error(errorMessage);
   }
-  
+
   const detailLevel = requestedDetailLevel;
   const representationLabel = options?.representationType
     ? getRepresentationTypeLabel(options.representationType)
@@ -111,7 +111,7 @@ export async function generateScript(
           initialPrompt,
           responseText,
           {
-            model: getEffectiveModel("story_script", "text"),
+            model: getEffectiveModel("story_script"),
             detailLevel,
             tone: options?.tone,
             retries: attempt

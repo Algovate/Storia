@@ -84,7 +84,7 @@ ${panelsContext}
 
     try {
         const response = await genAI.models.generateContent({
-            model: getEffectiveModel("story_improvement", "text"), // Reuse a smart text model
+            model: getEffectiveModel("story_improvement"), // Reuse a smart text model
             contents,
             config: {
                 safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,

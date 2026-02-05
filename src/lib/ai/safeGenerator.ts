@@ -50,13 +50,13 @@ export async function safeGenerateContent(
 ): Promise<string> {
     const logPrefix = options.logPrefix || "[safeGenerateContent]";
     // biome-ignore lint/suspicious/noExplicitAny: modelKey is a string but getEffectiveModel expects keyof AIModels
-    const currentModel = getEffectiveModel(options.modelKey as any, "text");
+    const currentModel = getEffectiveModel(options.modelKey as any);
     const safetySettings = options.safetySettings || DEFAULT_TEXT_SAFETY_SETTINGS;
     const maxRetries = options.maxRetries ?? 2;
 
     const generate = async (promptText: string, isRetry: boolean = false) => {
         const contents = buildContentArray(promptText);
-        
+
         // Prepare AI call context for verbose logging
         const context: AICallContext = {
             caller: `${logPrefix}${isRetry ? ' (retry)' : ''}`,
@@ -64,7 +64,7 @@ export async function safeGenerateContent(
                 modelConfig: `config/models.yaml -> ${options.modelKey} (${currentModel})`,
             },
         };
-        
+
         return await genAI.models.generateContent({
             model: currentModel,
             contents,
@@ -154,7 +154,7 @@ export async function safeGenerateContent(
             }
 
             // Check for non-retryable errors
-            const isNonRetryable = 
+            const isNonRetryable =
                 errorMessage.includes("INVALID_API_KEY") ||
                 errorMessage.includes("PERMISSION_DENIED") ||
                 errorMessage.includes("quota") ||
@@ -169,7 +169,7 @@ export async function safeGenerateContent(
             }
 
             // Retry on transient errors (500, 503, network errors, etc.)
-            const isTransientError = 
+            const isTransientError =
                 statusCode === 500 ||
                 statusCode === 503 ||
                 statusCode === 502 ||

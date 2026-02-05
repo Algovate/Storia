@@ -35,7 +35,7 @@ export async function analyzeActionSemantic(
   try {
     const contents = buildContentArray(prompt);
     const response = await genAI.models.generateContent({
-      model: getEffectiveModel("action_analysis", "text"),
+      model: getEffectiveModel("action_analysis"),
       contents,
       config: {
         responseMimeType: "application/json",

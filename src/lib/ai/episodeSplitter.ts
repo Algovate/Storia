@@ -79,7 +79,7 @@ export async function splitStoryIntoEpisodes(
     const contents = [{ parts }];
 
     const response = await genAI.models.generateContent({
-        model: getEffectiveModel("story_parse", "text"),
+        model: getEffectiveModel("story_parse"),
         contents,
         config: {
             responseMimeType: "application/json",

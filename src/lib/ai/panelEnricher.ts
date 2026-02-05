@@ -126,12 +126,7 @@ function normalizeEnrichment(parsed: Partial<PanelEnrichment>): PanelEnrichment 
 function getEnrichmentModel(): string {
     const configModel = getAnalysisConfig().ai_analysis.enrich_panel.model;
     if (configModel) return configModel;
-    try {
-        return getEffectiveModel("video_perception", "text");
-    } catch {
-        // Fallback to default text model from config
-        return getAIConfig().defaults.text;
-    }
+    return getEffectiveModel("video_perception");
 }
 
 export async function enrichPanel(context: PanelContext): Promise<PanelEnrichment> {
