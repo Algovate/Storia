@@ -211,6 +211,10 @@ export async function POST(
             }
             const panel = panelsToGenerate[0];
             const { preparePanelGenerationContext } = await import("@/lib/ai/imageGenerator");
+            const { analyzeActionSemantic } = await import("@/lib/story/actionPlanner");
+
+            // Analyze action semantic (needed for context preparation)
+            const actionSemantic = await analyzeActionSemantic(panel.action);
 
             // 1. Resolve Style Context
             const styleContext = getStyleContext({

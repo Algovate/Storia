@@ -40,7 +40,7 @@ models:
 
   # 动作分析 - 分析动作语义（类别、阶段、强度、镜头、特效等）
 
-  action_analysis:gemini-3-pro
+  action_analysis: gemini-3-pro
 
   # 图像生成 - 生成角色参考图、场景图和分镜图像
 
