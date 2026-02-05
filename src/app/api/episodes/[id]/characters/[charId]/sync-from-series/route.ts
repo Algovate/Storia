@@ -15,7 +15,12 @@ export async function POST(
         const character = await prisma.character.findFirst({
             where: { id: charId, episodeId },
             include: {
-                seriesCharacter: true,
+                seriesCharacter: {
+                    include: {
+                        defaultForm: true,
+                        forms: true  // Include all forms for multi-form characters
+                    }
+                },
                 defaultForm: true,
             } as any,
         }) as any;
@@ -56,11 +61,12 @@ export async function POST(
             character.defaultFormId || undefined
         );
 
-        // Fetch updated character
+        // Fetch updated character with all forms for UI refresh
         const updated = await prisma.character.findUnique({
             where: { id: charId },
             include: {
                 defaultForm: true,
+                forms: true,  // Include all forms so UI can display them
             } as any,
         });
 

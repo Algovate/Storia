@@ -17,6 +17,7 @@ export interface SerializedCharacterForm {
     clothing: string;
     colors: string;
     order: number;
+    isDefault?: boolean;  // Whether this form is the default form for the character
     images?: SerializedCharacterImages;
 }
 

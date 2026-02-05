@@ -83,7 +83,9 @@ export function BaseCharacterImageGallery({
                 createdAt: currentForm.updatedAt
             });
         }
-    } else {
+    }
+
+    if (referenceImages.length === 0 && !currentForm) {
         // Fallback for SeriesCharacter or Character without forms
         const char = character as SeriesCharacter;
         if ('imageUrl' in char && char.imageUrl) {

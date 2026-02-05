@@ -47,6 +47,7 @@ export async function POST(
         // Get the series character
         const seriesCharacter = await prisma.seriesCharacter.findUnique({
             where: { id: seriesCharacterId },
+            include: { defaultForm: true }
         });
 
         if (!seriesCharacter) {

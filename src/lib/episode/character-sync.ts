@@ -1,5 +1,5 @@
 import prisma from "@/lib/infra/db";
-import { SeriesCharacter, Prisma, PrismaClient } from "@prisma/client";
+import { SeriesCharacter, SeriesCharacterForm, Prisma, PrismaClient } from "@prisma/client";
 import { SerializedCharacterForm, SerializedCharacterImages } from "@/types/character-sync";
 
 // Helper type to handle potentially missing generated types
@@ -7,6 +7,8 @@ interface SeriesCharacterWithJson extends SeriesCharacter {
     imagesJson: string | null;
     formsJson: string | null;
     imageType: string | null;
+    defaultForm?: SeriesCharacterForm | null;
+    forms?: SeriesCharacterForm[];  // Array of form records
 }
 
 /**
@@ -20,9 +22,33 @@ export async function syncCharacterFormsFromSeries(
     tx: Prisma.TransactionClient | PrismaClient = prisma
 ) {
     const sc = seriesCharacter as SeriesCharacterWithJson;
+
     // Parse forms from series character
+    // Priority: 1) forms relation (array of SeriesCharacterForm records)
+    //          2) formsJson (legacy JSON string)
     let formsData: SerializedCharacterForm[] = [];
-    if (sc.formsJson) {
+
+    // First, try to read from the forms relation (modern approach)
+    if (sc.forms && sc.forms.length > 0) {
+        formsData = sc.forms.map(form => ({
+            name: form.name,
+            description: form.description || "",
+            appearance: form.appearance || "",
+            clothing: form.clothing || "",
+            colors: form.colors || "",
+            order: form.order,
+            isDefault: form.isDefault || false,  // Track which form is the default
+            images: {
+                faceSheet: form.faceSheetImageUrl || null,
+                threeView: form.threeViewImageUrl || null,
+                actionPose: form.actionPoseImageUrl || null,
+                outfitDesign: form.outfitDesignImageUrl || null,
+                itemDesign: form.itemDesignImageUrl || null
+            }
+        }));
+    }
+    // Fallback to formsJson if no forms relation exists
+    else if (sc.formsJson) {
         try {
             formsData = JSON.parse(sc.formsJson) as SerializedCharacterForm[];
         } catch (e) {
@@ -46,6 +72,20 @@ export async function syncCharacterFormsFromSeries(
         // We will handle this by creating/updating a "Default" form in the loop if we construct it artificially,
         // OR we can just update the default form if passed.
         // Let's construct a synthetic form list if empty, to ensure at least one form exists (the default one).
+
+        // AntiGravity Fix: If no specific faceSheet image, use the main series character image from defaultForm
+        // Copy ALL image fields from the defaultForm if available
+        const formImages: SerializedCharacterImages = { ...defaultImages };
+
+        if (sc.defaultForm) {
+            // Copy all image fields from the series character's default form
+            if (sc.defaultForm.faceSheetImageUrl) formImages.faceSheet = sc.defaultForm.faceSheetImageUrl;
+            if (sc.defaultForm.threeViewImageUrl) formImages.threeView = sc.defaultForm.threeViewImageUrl;
+            if (sc.defaultForm.actionPoseImageUrl) formImages.actionPose = sc.defaultForm.actionPoseImageUrl;
+            if (sc.defaultForm.outfitDesignImageUrl) formImages.outfitDesign = sc.defaultForm.outfitDesignImageUrl;
+            if (sc.defaultForm.itemDesignImageUrl) formImages.itemDesign = sc.defaultForm.itemDesignImageUrl;
+        }
+
         formsData.push({
             name: "默认形态", // Or "Default"
             description: "初始形态",
@@ -53,7 +93,7 @@ export async function syncCharacterFormsFromSeries(
             clothing: seriesCharacter.clothing,
             colors: seriesCharacter.colors,
             order: 0,
-            images: defaultImages
+            images: formImages
         });
     }
 
@@ -94,8 +134,11 @@ export async function syncCharacterFormsFromSeries(
             });
             processedFormIds.push(existingForm.id);
 
-            // If this is the "default" form or first form, candidate for default
-            if (!updatedDefaultFormId && formData.order === 0) {
+            // If this form is marked as default in series, use it as default
+            if (formData.isDefault) {
+                updatedDefaultFormId = existingForm.id;
+            } else if (!updatedDefaultFormId && formData.order === 0) {
+                // Fallback: if no default marked, use first form (order 0)
                 updatedDefaultFormId = existingForm.id;
             }
         } else {
@@ -109,10 +152,25 @@ export async function syncCharacterFormsFromSeries(
             });
             processedFormIds.push(newForm.id);
 
-            if (!updatedDefaultFormId && formData.order === 0) {
+            // If this form is marked as default in series, use it as default
+            if (formData.isDefault) {
+                updatedDefaultFormId = newForm.id;
+            } else if (!updatedDefaultFormId && formData.order === 0) {
+                // Fallback: if no default marked, use first form (order 0)
                 updatedDefaultFormId = newForm.id;
             }
         }
+    }
+
+    // Clean up forms that are no longer in the series character
+    // Delete any existing forms that weren't processed (i.e., not in series anymore)
+    const formsToDelete = existingForms.filter(f => !processedFormIds.includes(f.id));
+    if (formsToDelete.length > 0) {
+        await tx.characterForm.deleteMany({
+            where: {
+                id: { in: formsToDelete.map(f => f.id) }
+            }
+        });
     }
 
     // Ensure character has a default form

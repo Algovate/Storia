@@ -16,7 +16,10 @@ export class SeriesService {
             return new Map();
         }
 
-        const seriesCharacters = await prisma.seriesCharacter.findMany({ where: { seriesId } });
+        const seriesCharacters = await prisma.seriesCharacter.findMany({
+            where: { seriesId },
+            include: { defaultForm: true } // Include default form to get reference images
+        });
         return new Map(seriesCharacters.map((char) => [char.name, char]));
     }
 

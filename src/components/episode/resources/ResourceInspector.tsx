@@ -29,6 +29,7 @@ interface ResourceInspectorProps {
     onCharacterUpdate?: (characterId: string, updates: Partial<Character>) => Promise<any>;
     onLocationUpdate?: (locationId: string, updates: Partial<EpisodeLocation>) => Promise<any>;
     onItemUpdate?: (itemId: string, updates: Partial<EpisodeItem>) => Promise<any>;
+    onSyncFromSeries?: (item: InspectableItem) => void;
     isPromoting?: boolean;
 }
 
@@ -41,6 +42,7 @@ export function ResourceInspector({
     onDelete,
     onPromote,
     onPush,
+    onSyncFromSeries,
     onCharacterUpdate,
     onLocationUpdate,
     onItemUpdate,
@@ -232,6 +234,13 @@ export function ResourceInspector({
                     {canPush && onPush && (
                         <Button variant="ghost" size="icon" onClick={() => onPush(item)} title="更新到系列">
                             <Upload className="w-4 h-4" />
+                        </Button>
+                    )}
+
+                    {/* Sync from Series button - only for episode characters linked to series */}
+                    {!isSeries && isCharacter && onSyncFromSeries && (item as Character).seriesCharacterId && (
+                        <Button variant="ghost" size="icon" onClick={() => onSyncFromSeries(item)} title="更新到本集">
+                            <ArrowDownToLine className="w-4 h-4" />
                         </Button>
                     )}
 

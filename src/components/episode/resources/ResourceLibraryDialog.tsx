@@ -228,7 +228,8 @@ export function ResourceLibraryDialog({
         handlePromoteEpisodeCharacter,
         handlePushEpisodeLocation,
         handlePushEpisodeItem,
-        handlePushEpisodeCharacter
+        handlePushEpisodeCharacter,
+        handleSyncFromSeries
     } = useResourceOperations({
         episodeId,
         seriesId,
@@ -397,6 +398,7 @@ export function ResourceLibraryDialog({
                             handlePushEpisodeLocation(item);
                         }
                     }}
+                    onSyncFromSeries={handleSyncFromSeries}
 
                     isPromoting={isPromoting}
                 />

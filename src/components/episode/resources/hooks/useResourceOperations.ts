@@ -423,6 +423,70 @@ export function useResourceOperations({
         });
     };
 
+    // =========================================================================
+    // SYNC FROM SERIES (Series -> Episode Update)
+    // =========================================================================
+
+    const handleSyncEpisodeCharacter = async (item: InspectableItem) => {
+        if (item.type !== "episode-character") return;
+        const episodeCharacter = item as Character;
+
+        if (!episodeCharacter.seriesCharacterId) {
+            toast.error("该角色未关联系列角色");
+            return;
+        }
+
+        setConfirmation({
+            title: "确认同步",
+            message: `确定要从系列角色同步最新数据到本集角色「${episodeCharacter.name}」吗？这将覆盖本集角色的当前信息（除状态外）。`,
+            action: async () => {
+                setIsOperationLoading(true);
+                try {
+                    const res = await fetch(`/api/episodes/${episodeId}/characters/${episodeCharacter.id}/sync-from-series`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                    });
+
+                    if (!res.ok) {
+                        const data = await res.json();
+                        throw new Error(data.error || data.message || "同步失败");
+                    }
+
+                    const updatedCharacter = await res.json();
+
+                    // Update character in state
+                    characters.setCharacters(prev =>
+                        prev.map(c => c.id === episodeCharacter.id
+                            ? { ...c, ...updatedCharacter }
+                            : c
+                        )
+                    );
+
+                    // Update selected item if it's this character
+                    if (selectedItem?.id === episodeCharacter.id && onSelectionChange) {
+                        onSelectionChange({
+                            ...updatedCharacter,
+                            type: "episode-character"
+                        } as Character & { type: "episode-character" });
+                    }
+
+                    toast.success(`角色「${episodeCharacter.name}」已从系列同步更新`);
+                } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "同步失败");
+                } finally {
+                    setIsOperationLoading(false);
+                }
+            }
+        });
+    };
+
+    const handleSyncFromSeries = (item: InspectableItem) => {
+        if (item.type === "episode-character") {
+            handleSyncEpisodeCharacter(item);
+        }
+        // Future: Add location and item sync handlers here
+    };
+
     return {
         isPromoting, // Actually "isOperationLoading"
         confirmation,
@@ -437,6 +501,7 @@ export function useResourceOperations({
         handlePromoteEpisodeCharacter,
         handlePushEpisodeLocation,
         handlePushEpisodeItem,
-        handlePushEpisodeCharacter
+        handlePushEpisodeCharacter,
+        handleSyncFromSeries
     };
 }
