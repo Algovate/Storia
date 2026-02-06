@@ -86,11 +86,14 @@ function microsecondsFromSeconds(seconds: number): number {
 // Main Export Function
 // =============================================================================
 
+
 export interface CapCutExportOptions {
     episodeName: string;
     width?: number;
     height?: number;
     fps?: number;
+    audioDirectorPlan?: any;  // AudioDirectorPlan type imported from episode
+    bgmConfig?: any;  // EpisodeBGMConfig type imported from episode
 }
 
 /**
@@ -104,13 +107,19 @@ export function generateCapCutDraft(
     panels: ExportPanelData[],
     options: CapCutExportOptions
 ): string {
-    const { episodeName, width = 1920, height = 1080 } = options;
+    const { episodeName, width = 1920, height = 1080, audioDirectorPlan, bgmConfig } = options;
     const now = Date.now();
 
-    // Calculate total duration
+    // Calculate total duration and build panel time map
     let totalDuration = 0;
+    const panelTimeMap = new Map<string, { start: number; end: number }>();
     panels.forEach(p => {
-        totalDuration += (p.videoDuration || 10.0);
+        const duration = p.videoDuration || 10.0;
+        panelTimeMap.set(p.id, {
+            start: totalDuration,
+            end: totalDuration + duration
+        });
+        totalDuration += duration;
     });
 
     // Build materials for images/videos
@@ -163,7 +172,7 @@ export function generateCapCutDraft(
         currentTime += duration;
     });
 
-    // Build audio track segments
+    // Build audio track segments (panel-level audioUrl)
     const audioSegments: CapCutSegment[] = [];
     currentTime = 0;
 
@@ -199,7 +208,7 @@ export function generateCapCutDraft(
         currentTime += duration;
     });
 
-    // Build text track segments (subtitles)
+    // Build text track segments (panel-level dialogue subtitles)
     const textSegments: CapCutSegment[] = [];
     currentTime = 0;
 
@@ -233,6 +242,150 @@ export function generateCapCutDraft(
         currentTime += duration;
     });
 
+    // ========== NEW: Build narration and dialogue tracks from audioDirectorPlan ==========
+    const narrationSegments: CapCutSegment[] = [];
+    const dialogueTrackSegments: CapCutSegment[] = [];
+
+    if (audioDirectorPlan?.speechTracks) {
+        audioDirectorPlan.speechTracks.forEach((track: any, index: number) => {
+            const startPanel = panelTimeMap.get(track.startPanelId);
+            if (!startPanel) return; // Skip if panel not found
+
+            const endPanel = track.endPanelId
+                ? panelTimeMap.get(track.endPanelId)
+                : startPanel;
+
+            if (!endPanel) return;
+
+            const startTime = startPanel.start + (track.startTime || 0);
+            const duration = track.duration || (endPanel.end - startTime);
+            const durationMicro = microsecondsFromSeconds(duration);
+            const startMicro = microsecondsFromSeconds(startTime);
+
+            if (track.type === 'narration') {
+                // Narration text track
+                const textMaterialId = generateId();
+                textMaterials.push({
+                    id: textMaterialId,
+                    type: 'text',
+                    content: track.text,
+                });
+
+                narrationSegments.push({
+                    id: generateId(),
+                    material_id: textMaterialId,
+                    target_timerange: {
+                        start: startMicro,
+                        duration: durationMicro,
+                    },
+                    source_timerange: {
+                        start: 0,
+                        duration: durationMicro,
+                    },
+                });
+
+                // Narration audio track
+                if (track.audioUrl) {
+                    const audioMaterialId = generateId();
+                    audioMaterials.push({
+                        id: audioMaterialId,
+                        type: 'audio',
+                        path: `material/audio/narration_${String(index).padStart(3, '0')}.mp3`,
+                        duration: durationMicro,
+                    });
+
+                    audioSegments.push({
+                        id: generateId(),
+                        material_id: audioMaterialId,
+                        target_timerange: {
+                            start: startMicro,
+                            duration: durationMicro,
+                        },
+                        source_timerange: {
+                            start: 0,
+                            duration: durationMicro,
+                        },
+                        volume: 1.0,
+                    });
+                }
+            } else if (track.type === 'dialogue') {
+                // Dialogue track (from speechTracks, not panel level)
+                const textMaterialId = generateId();
+                textMaterials.push({
+                    id: textMaterialId,
+                    type: 'text',
+                    content: track.text,
+                });
+
+                dialogueTrackSegments.push({
+                    id: generateId(),
+                    material_id: textMaterialId,
+                    target_timerange: {
+                        start: startMicro,
+                        duration: durationMicro,
+                    },
+                    source_timerange: {
+                        start: 0,
+                        duration: durationMicro,
+                    },
+                });
+
+                // Dialogue audio
+                if (track.audioUrl) {
+                    const audioMaterialId = generateId();
+                    audioMaterials.push({
+                        id: audioMaterialId,
+                        type: 'audio',
+                        path: `material/audio/dialogue_${String(index).padStart(3, '0')}.mp3`,
+                        duration: durationMicro,
+                    });
+
+                    audioSegments.push({
+                        id: generateId(),
+                        material_id: audioMaterialId,
+                        target_timerange: {
+                            start: startMicro,
+                            duration: durationMicro,
+                        },
+                        source_timerange: {
+                            start: 0,
+                            duration: durationMicro,
+                        },
+                        volume: 1.0,
+                    });
+                }
+            }
+        });
+    }
+
+    // ========== NEW: Build BGM track ==========
+    if (bgmConfig?.enabled && bgmConfig?.customUrl) {
+        const bgmMaterialId = generateId();
+        const totalDurationMicro = microsecondsFromSeconds(totalDuration);
+
+        audioMaterials.push({
+            id: bgmMaterialId,
+            type: 'audio',
+            path: 'material/audio/bgm.mp3',
+            duration: totalDurationMicro,
+        });
+
+        // Create BGM segment (may need looping logic in future)
+        audioSegments.push({
+            id: generateId(),
+            material_id: bgmMaterialId,
+            target_timerange: {
+                start: 0,
+                duration: totalDurationMicro,
+            },
+            source_timerange: {
+                start: 0,
+                duration: totalDurationMicro,
+            },
+            volume: bgmConfig.volume || 0.5,
+        });
+    }
+
     // Build tracks array
     const tracks: CapCutTrack[] = [
         {
@@ -256,6 +409,24 @@ export function generateCapCutDraft(
             id: generateId(),
             type: 'text',
             segments: textSegments,
+        });
+    }
+
+    // Add separate narration text track if present
+    if (narrationSegments.length > 0) {
+        tracks.push({
+            id: generateId(),
+            type: 'text',
+            segments: narrationSegments,
+        });
+    }
+
+    // Add separate dialogue track if present
+    if (dialogueTrackSegments.length > 0) {
+        tracks.push({
+            id: generateId(),
+            type: 'text',
+            segments: dialogueTrackSegments,
         });
     }
 

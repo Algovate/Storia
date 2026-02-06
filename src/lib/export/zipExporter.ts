@@ -283,7 +283,7 @@ export async function createCapCutZip(
     exportPath: string,
     episodeName: string,
     panels: PanelData[],
-    options: { width: number; height: number; fps?: number }
+    options: { width: number; height: number; fps?: number; audioDirectorPlan?: any; bgmConfig?: any }
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const output = fs.createWriteStream(exportPath);
@@ -301,6 +301,8 @@ export async function createCapCutZip(
                 width: options.width,
                 height: options.height,
                 fps: options.fps,
+                audioDirectorPlan: options.audioDirectorPlan,
+                bgmConfig: options.bgmConfig,
             });
 
             // Parse ID from content to use in info and folder naming
@@ -356,12 +358,45 @@ export async function createCapCutZip(
                     // Use .png 
                     promises.push(addFileToArchive(archive, panel.imageUrl, `${rootFolder}material/image/${padOrder}.png`));
                 }
+            });
 
-                // Audio
-                if (panel.audioUrl) {
-                    promises.push(addFileToArchive(archive, panel.audioUrl, `${rootFolder}material/audio/panel_${padOrder}.mp3`));
+            // Add audio files (panel-level)
+            panels.forEach((p, i) => {
+                if (p.audioUrl) {
+                    const padIndex = String(p.order).padStart(3, "0");
+                    promises.push(
+                        addFileToArchive(archive, p.audioUrl, `${rootFolder}material/audio/panel_${padIndex}.mp3`)
+                    );
                 }
             });
+
+            // Add SpeechTrack audio files (narration and dialogue from audioDirectorPlan)
+            if (options.audioDirectorPlan?.speechTracks) {
+                options.audioDirectorPlan.speechTracks.forEach((track: any, index: number) => {
+                    if (track.audioUrl) {
+                        const padIndex = String(index).padStart(3, '0');
+                        const prefix = track.type === 'narration' ? 'narration' : 'dialogue';
+                        promises.push(
+                            addFileToArchive(
+                                archive,
+                                track.audioUrl,
+                                `${rootFolder}material/audio/${prefix}_${padIndex}.mp3`
+                            )
+                        );
+                    }
+                });
+            }
+
+            // Add BGM audio file
+            if (options.bgmConfig?.enabled && options.bgmConfig?.customUrl) {
+                promises.push(
+                    addFileToArchive(
+                        archive,
+                        options.bgmConfig.customUrl,
+                        `${rootFolder}material/audio/bgm.mp3`
+                    )
+                );
+            }
 
             Promise.all(promises).then(() => archive.finalize());
         } catch (error) {

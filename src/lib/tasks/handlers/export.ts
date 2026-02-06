@@ -84,7 +84,13 @@ export async function handleExportTask(task: AsyncTask) {
 
         const episode = await prisma.episode.findUnique({
             where: { id: task.episodeId },
-            include: {
+            select: {
+                id: true,
+                name: true,
+                description: true,
+                thumbnailUrl: true,
+                audioDirectorPlan: true,
+                bgmConfig: true,
                 story: true,
                 panels: {
                     where: panelWhere,
@@ -127,7 +133,7 @@ export async function handleExportTask(task: AsyncTask) {
         });
 
         const safeEpisodeName = sanitizeEpisodeName(episode.name);
-        
+
         // Helper to create progress callback that maps ZIP progress to overall task progress
         const createProgressCallback = (startProgress: number, endProgress: number) => {
             return (zipProgress: number) => {
@@ -141,7 +147,7 @@ export async function handleExportTask(task: AsyncTask) {
                 });
             };
         };
-        
+
         let exportUrl: string;
         let filename: string;
 
@@ -225,13 +231,33 @@ export async function handleExportTask(task: AsyncTask) {
             }
 
             case "capcut": {
+                // Parse audio data from episode-level JSON fields
+                let audioDirectorPlan = null;
+                let bgmConfig = null;
+
+                if (episode.audioDirectorPlan) {
+                    try {
+                        audioDirectorPlan = JSON.parse(episode.audioDirectorPlan);
+                    } catch (e) {
+                        console.error('[CapCut Export] Failed to parse audioDirectorPlan:', e);
+                    }
+                }
+
+                if (episode.bgmConfig) {
+                    try {
+                        bgmConfig = JSON.parse(episode.bgmConfig);
+                    } catch (e) {
+                        console.error('[CapCut Export] Failed to parse bgmConfig:', e);
+                    }
+                }
+
                 filename = `${safeEpisodeName}_capcut.zip`;
                 const capcutZipPath = path.join(exportDir, filename);
                 await createCapCutZip(
                     capcutZipPath,
                     safeEpisodeName,
                     episode.panels as PanelData[],
-                    { width, height, fps: 30 }
+                    { width, height, fps: 30, audioDirectorPlan, bgmConfig }
                 );
                 exportUrl = getPublicExportUrl(exportsStoragePath, task.episodeId, filename);
                 break;
