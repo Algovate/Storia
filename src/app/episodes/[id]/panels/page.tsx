@@ -809,6 +809,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                 isBatchMode={isBatchMode}
                                                 selectedPanelIds={selectedPanelIds}
                                                 audioDirectorPlan={episode?.audioDirectorPlan}
+                                                onUpdateAudioDirectorPlan={handleUpdateAudioPlan}
                                                 videoModel={episode?.videoModel || DEFAULT_VIDEO_MODEL}
                                                 onToggleSelect={(panelId: string) => {
                                                     setSelectedPanelIds((prev) => {

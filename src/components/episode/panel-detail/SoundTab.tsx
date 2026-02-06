@@ -6,7 +6,6 @@ import type { Panel, SoundDesignSpec } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 import { serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { SoundEffectEditor } from "../SoundEffectEditor";
-import { BGMPlanEditor } from "../BGMPlanEditor";
 
 import { UnifiedTimelineEditor } from "@/components/episode/audio/UnifiedTimelineEditor";
 import { Button, Separator } from "@/components/ui";
@@ -182,32 +181,7 @@ export function SoundTab({
 
                 <Separator />
 
-                {/* BGM Section */}
-                <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <h4 className="text-sm font-medium flex items-center gap-2">
-                                <div className="h-1 w-1 rounded-full bg-primary/50" />
-                                背景音乐
-                            </h4>
-                            <p className="text-xs text-muted-foreground mt-0.5">
-                                配置背景音乐的情绪、BPM 和淡入淡出效果
-                            </p>
-                        </div>
-                    </div>
-                    <BGMPlanEditor
-                        bgm={soundDesignSpec.bgm || null}
-                        videoDuration={videoDuration}
-                        onChange={(bgm) => {
-                            handleSoundDesignChange({
-                                ...soundDesignSpec,
-                                bgm: bgm ?? undefined,
-                            });
-                        }}
-                        panelId={panel.id}
-                        episodeId={panel.episodeId}
-                    />
-                </div>
+
             </AudioGuard>
         </div >
     );

@@ -11,6 +11,9 @@ interface TimelineSegmentProps {
     widthPx: number;
     onSelect: (index: number) => void;
     onPlayPreview: (segment: SegmentMeta, e: React.MouseEvent) => void;
+    draggable?: boolean;
+    onDragStart?: (e: React.DragEvent) => void;
+    onEdit?: (segmentId: string) => void;
 }
 
 export function TimelineSegment({
@@ -19,7 +22,10 @@ export function TimelineSegment({
     startPx,
     widthPx,
     onSelect,
-    onPlayPreview
+    onPlayPreview,
+    draggable,
+    onDragStart,
+    onEdit
 }: TimelineSegmentProps) {
     return (
         <div
@@ -29,7 +35,17 @@ export function TimelineSegment({
                 isPlaying && "ring-2 ring-primary ring-offset-1 z-20 shadow-md"
             )}
             style={{ left: startPx, width: widthPx }}
-            onClick={() => onSelect(segment.startIndex)}
+            onClick={(e) => {
+                e.stopPropagation();
+                onSelect(segment.startIndex);
+            }}
+            onDoubleClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onEdit?.(segment.segmentId);
+            }}
+            draggable={draggable}
+            onDragStart={onDragStart}
             aria-label={`跳转到分段起点 #${segment.startIndex + 1}`}
         >
             {/* Playback Control (Only visible when audio is enabled) */}
