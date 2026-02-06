@@ -32,12 +32,12 @@ export interface GeneratePanelsOptions {
 
 function buildNarrationInstruction(preference: "auto" | "low" | "none"): string {
     if (preference === "none") {
-        return "旁白控制：不生成 narration 字段，全部用 dialogue 推进剧情。";
+        return "旁白控制：请勿生成任何 `narrationSegments`，完全依靠角色 dialogue 推进剧情。";
     }
     if (preference === "low") {
-        return "旁白控制：尽量少用 narration，旁白分镜不超过总数的 20%，优先用 dialogue。";
+        return "旁白控制：尽量减少 `narrationSegments` 的数量，仅在转场或必要说明时使用，优先使用 dialogue。";
     }
-    return "旁白控制：保持对话与旁白平衡，按剧情需要分配。";
+    return "旁白控制：根据剧情需要生成 `narrationSegments`，通过解说词连接画面，不用局限于分镜边界。";
 }
 
 /**
@@ -151,8 +151,13 @@ function validatePanelDurations(panels: AnalyzedPanel[], logPrefix: string = "[v
             finalDuration = 10;
         }
 
+        // Sanitize legacy fields
+        const sanitized = { ...p };
+        // @ts-ignore - explicitly remove legacy field if AI generated it
+        delete sanitized.narration;
+
         return {
-            ...p,
+            ...sanitized,
             estimatedDuration: finalDuration
         };
     });

@@ -103,7 +103,6 @@ export interface AnalyzedPanel {
     shotReason?: string | null;
     /** Spoken dialogue in this panel */
     dialogue?: string | null;
-    /** Narrative text/caption */
 
     /** Character names visible in this panel */
     charactersOnScreen?: string[];
