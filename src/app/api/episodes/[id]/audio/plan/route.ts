@@ -89,7 +89,7 @@ export async function POST(
 
         // Build prompt
         const prompt = AI_TIMELINE_PLANNING_PROMPT
-            .replace("{narration}", reqNarration ?? panel.narration ?? "(none)")
+            .replace("{narration}", reqNarration ?? "(none)")
             .replace("{dialogue}", reqDialogue ?? panel.dialogue ?? "(none)")
             .replace("{emotion}", panel.emotion || "neutral")
             .replace("{sceneMood}", panel.scene?.mood || "neutral")
@@ -184,6 +184,7 @@ export async function POST(
                 text: t.text,
                 voiceConfig: voiceConfig || { voiceId: "Puck" },
                 emotion: t.emotion,
+                startPanelId: panelId, // Bound to the current panel being planned
                 startTime: t.startTime,
                 duration: t.duration,
                 audioUrl: existing?.audioUrl, // Preserve if exists

@@ -22,7 +22,7 @@ export interface PanelTimelineInput {
     sceneDescription?: string | null;
     emotion?: string | null;
     dialogue?: string | null;
-    narration?: string | null;
+
     cameraMotion?: string | null;
     cameraType?: string | null;
     cameraAngle?: string | null;
@@ -254,7 +254,7 @@ ${panel.items && panel.items.length > 0 ? `- 关键道具：${panel.items.join('
 ${panel.cameraAngle ? `- 机位角度：${panel.cameraAngle}` : ''}
 ${panel.rhythmTag ? `- 节奏标签：${panel.rhythmTag}` : ''}
 - 对白：${panel.dialogue || '无'}
-- 旁白：${panel.narration || '无'}
+
 - 建议时长：${panel.duration} 秒 (可按需调整)
 `;
     }

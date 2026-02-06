@@ -20,7 +20,7 @@ export function generateSrtContent(panels: PanelData[]): string {
         const startTime = currentTime;
         const endTime = currentTime + duration;
 
-        const text = panel.dialogue || panel.narration;
+        const text = panel.dialogue;
         if (text) {
             srt += `${counter}\n`;
             srt += `${formatSrtTime(startTime)} --> ${formatSrtTime(endTime)}\n`;
@@ -55,6 +55,6 @@ function pad2(num: number): string {
  */
 export function generateTextSubtitles(panels: PanelData[]): string {
     return panels
-        .map((p, i) => `Panel ${i + 1}:\n${p.dialogue || p.narration || "(No text)"}\n`)
+        .map((p, i) => `Panel ${i + 1}:\n${p.dialogue || "(No text)"}\n`)
         .join("\n");
 }

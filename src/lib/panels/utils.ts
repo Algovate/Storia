@@ -154,7 +154,7 @@ export function serializePanelForSave(panel: Panel): Partial<PrismaPanel> {
     // Simple string/number/boolean fields
     const simpleFields: Array<keyof Panel> = [
         "action", "evidenceRefs", "evidenceNote", "shotReason", "charactersOnScreen", "itemsOnScreen",
-        "emotion", "dialogue", "narration", "imageUrl", "imagePrompt", "status",
+        "emotion", "dialogue", "imageUrl", "imagePrompt", "status",
         "errorMessage", "actionSemantic", "audioUrl", "audioPrompt", "videoUrl",
         "aiVideoUrl", "videoDuration", "targetVideoDuration", "cameraMotion",
         "transitionType", "cameraType", "cameraAngle", "rhythmTag", "motionPrompt",
@@ -319,7 +319,7 @@ export function copyPanelAttributes(
 
     // Copy dialogue and narration
     if (sourcePanel.dialogue !== undefined) copied.dialogue = sourcePanel.dialogue;
-    if (sourcePanel.narration !== undefined) copied.narration = sourcePanel.narration;
+
 
     // Copy action semantic and FX config
     if (sourcePanel.actionSemantic !== undefined) copied.actionSemantic = sourcePanel.actionSemantic;

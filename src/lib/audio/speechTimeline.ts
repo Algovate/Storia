@@ -1,4 +1,4 @@
-import { uuidv4 } from '@/lib/utils/uuid';
+import { createSpeechTrack } from '@/lib/audio/trackFactory';
 import { Panel, Character, SpeechTrack, SoundDesignSpec } from "@/types/episode";
 import { findCharacterFromDialogue, createVoiceLineSpec } from "@/lib/audio/soundDesign";
 import { parseMultiSpeakerDialogue } from "@/lib/tts/promptBuilder";
@@ -35,7 +35,7 @@ export function planSpeechTimeline(
     panel: {
         id?: string;
         dialogue?: string | null;
-        narration?: string | null;
+
         emotion?: string | null;
         soundDesignSpec?: SoundDesignSpec | null;
     },
@@ -46,30 +46,6 @@ export function planSpeechTimeline(
     const tracks: SpeechTrack[] = [];
     let currentTime = 0;
 
-    // 1. Narration Track (if present)
-    if (panel.narration && panel.narration.trim()) {
-        const text = panel.narration.trim();
-        const estimatedDuration = estimateDuration(text);
-
-        // Use existing spec config or recommend new one
-        const voiceConfig = panel.soundDesignSpec?.narration?.voiceConfig ||
-            recommendNarrationVoiceConfig(styleDetail, stylePreset);
-
-        tracks.push({
-            id: uuidv4(),
-            type: 'narration',
-            speakerName: '旁白',
-            text: text,
-            voiceConfig: voiceConfig,
-            startTime: parseFloat(currentTime.toFixed(2)),
-            duration: estimatedDuration,
-            status: 'pending'
-        });
-
-        currentTime += estimatedDuration + PAUSE_BETWEEN_TRACKS;
-    }
-
-    // 2. Dialogue Tracks (if present)
     if (panel.dialogue && panel.dialogue.trim()) {
         const rawDialogue = panel.dialogue.trim();
 
@@ -93,8 +69,8 @@ export function planSpeechTimeline(
                 const voiceSpec = createVoiceLineSpec(tempChar, panel.emotion || undefined);
                 const voiceConfig = voiceSpec?.voiceConfig || { voiceId: "Puck" }; // Fallback
 
-                tracks.push({
-                    id: uuidv4(),
+                tracks.push(createSpeechTrack({
+                    panelId: panel.id || '',
                     type: 'dialogue',
                     speakerName: speaker.speaker,
                     characterId: foundChar?.id,
@@ -102,9 +78,8 @@ export function planSpeechTimeline(
                     voiceConfig: voiceConfig,
                     emotion: voiceSpec?.emotionOverride,
                     startTime: parseFloat(currentTime.toFixed(2)),
-                    duration: estimatedDuration,
-                    status: 'pending'
-                });
+                    duration: estimatedDuration
+                }));
 
                 currentTime += estimatedDuration + PAUSE_BETWEEN_TRACKS; // Slight pause between speakers
             }
@@ -125,8 +100,8 @@ export function planSpeechTimeline(
             const voiceSpec = createVoiceLineSpec(tempChar, panel.emotion || undefined);
             const voiceConfig = voiceSpec?.voiceConfig || { voiceId: "Puck" }; // Fallback
 
-            tracks.push({
-                id: uuidv4(),
+            tracks.push(createSpeechTrack({
+                panelId: panel.id || '',
                 type: 'dialogue',
                 speakerName: foundChar?.name || '角色',
                 characterId: foundChar?.id,
@@ -134,9 +109,8 @@ export function planSpeechTimeline(
                 voiceConfig: voiceConfig,
                 emotion: voiceSpec?.emotionOverride,
                 startTime: parseFloat(currentTime.toFixed(2)),
-                duration: estimatedDuration,
-                status: 'pending'
-            });
+                duration: estimatedDuration
+            }));
 
             currentTime += estimatedDuration;
         }

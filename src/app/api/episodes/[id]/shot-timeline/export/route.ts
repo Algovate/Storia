@@ -34,7 +34,7 @@ export async function GET(
                         order: true,
                         action: true,
                         dialogue: true,
-                        narration: true,
+
                         emotion: true,
                         cameraType: true,
                         shotTimeline: true,
@@ -73,7 +73,7 @@ export async function GET(
                 order: panel.order,
                 action: panel.action,
                 dialogue: panel.dialogue,
-                narration: panel.narration,
+
                 emotion: panel.emotion,
                 cameraType: panel.cameraType,
                 duration: panel.targetVideoDuration ?? panel.videoDuration ?? 4,

@@ -256,9 +256,9 @@ export async function generatePanelsForScene(
 
         const parsed = parseJsonFromText(text) as unknown;
         const root = resolvePanelsRoot(parsed);
-        const panels = extractPanelsFromSceneData(root, "scene_1");
-        if (panels) {
-            return validatePanelDurations(panels, "[generatePanelsForScene] scene_1");
+        const extracted = extractDataFromSceneData(root, "scene_1");
+        if (extracted && extracted.panels) {
+            return validatePanelDurations(extracted.panels, "[generatePanelsForScene] scene_1");
         }
 
         if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
@@ -329,9 +329,9 @@ export async function generatePanelsForScene(
                 if (!retryText.trim()) throw new Error("Empty response after sanitization");
                 const parsedRetry = parseJsonFromText(retryText) as unknown;
                 const retryRoot = resolvePanelsRoot(parsedRetry);
-                const retryPanels = extractPanelsFromSceneData(retryRoot, "scene_1");
-                if (retryPanels) {
-                    return validatePanelDurations(retryPanels, "[generatePanelsForScene] retry scene_1");
+                const retryExtracted = extractDataFromSceneData(retryRoot, "scene_1");
+                if (retryExtracted && retryExtracted.panels) {
+                    return validatePanelDurations(retryExtracted.panels, "[generatePanelsForScene] retry scene_1");
                 }
                 if (typeof parsedRetry === "object" && parsedRetry !== null && !Array.isArray(parsedRetry)) {
                     const legacyPanels = (parsedRetry as { panels?: AnalyzedPanel[] }).panels;
@@ -354,16 +354,50 @@ export async function generatePanelsForScene(
  * Handles: (1) { panels: [...] }, (2) scene value as array directly, (3) nested data/scenes.
  * Returns panels array or null if missing/invalid.
  */
-function extractPanelsFromSceneData(
+// Re-export AnalyzedScene to use its types
+
+/**
+ * Result of analyzing a scene's panels and narration
+ */
+export interface SceneAnalysisResult {
+    panels: AnalyzedPanel[];
+    narrationSegments?: AnalyzedScene['narrationSegments'];
+}
+
+/**
+ * Extract panels and narration for a scene from parsed AI output.
+ * Handles: (1) { panels: [...], narrationSegments: [...] }, (2) { panels: [...] }, (3) Array (panels only)
+ */
+function extractDataFromSceneData(
     root: Record<string, unknown>,
     sceneKey: string
-): AnalyzedPanel[] | null {
+): SceneAnalysisResult | null {
     const sceneData = root[sceneKey];
+
+    // Case 1 & 2: Object with 'panels' (and optional 'narrationSegments')
     if (sceneData && typeof sceneData === "object" && !Array.isArray(sceneData)) {
         const obj = sceneData as Record<string, unknown>;
-        if (Array.isArray(obj.panels)) return obj.panels as AnalyzedPanel[];
+        if (Array.isArray(obj.panels)) {
+            const result: SceneAnalysisResult = {
+                panels: obj.panels as AnalyzedPanel[]
+            };
+
+            // Extract narration segments if present
+            if (Array.isArray(obj.narrationSegments)) {
+                result.narrationSegments = obj.narrationSegments as AnalyzedScene['narrationSegments'];
+            }
+
+            return result;
+        }
     }
-    if (Array.isArray(sceneData)) return sceneData as AnalyzedPanel[];
+
+    // Case 3: Array of panels (legacy/fallback)
+    if (Array.isArray(sceneData)) {
+        return {
+            panels: sceneData as AnalyzedPanel[]
+        };
+    }
+
     return null;
 }
 
@@ -419,7 +453,7 @@ function safeSummary(value: unknown, maxLen: number = 400): string {
 export async function generatePanelsForAllScenes(
     scenes: AnalyzedScene[],
     options: GeneratePanelsOptions
-): Promise<Map<number, AnalyzedPanel[]>> {
+): Promise<Map<number, SceneAnalysisResult>> {
     if (scenes.length === 0) {
         return new Map();
     }
@@ -542,20 +576,22 @@ export async function generatePanelsForAllScenes(
 
         const parsed = parseJsonFromText(text) as unknown;
         const root = resolvePanelsRoot(parsed);
-        const resultMap = new Map<number, AnalyzedPanel[]>();
+        const resultMap = new Map<number, SceneAnalysisResult>();
         const failed: { sceneKey: string; sceneData: unknown }[] = [];
         for (let i = 0; i < scenes.length; i++) {
             const sceneKey = `scene_${i + 1}`;
-            const panels = extractPanelsFromSceneData(root, sceneKey);
-            if (panels !== null) {
+            const extracted = extractDataFromSceneData(root, sceneKey);
+            if (extracted !== null) {
                 const validatedPanels = validatePanelDurations(
-                    panels,
+                    extracted.panels,
                     `[generatePanelsForAllScenes] scene_${i + 1}`
                 );
-                resultMap.set(i, validatedPanels);
+                // Store validated panels back
+                extracted.panels = validatedPanels;
+                resultMap.set(i, extracted);
             } else {
                 failed.push({ sceneKey, sceneData: root[sceneKey] });
-                resultMap.set(i, []);
+                resultMap.set(i, { panels: [] });
             }
         }
 

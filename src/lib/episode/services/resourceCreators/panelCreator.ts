@@ -46,9 +46,7 @@ export async function createPanels(
     const batchPanelsData: Prisma.PanelCreateManyInput[] = panelsData.map(({ sceneId, panelData, order }) => {
         // Ensure dialogue and narration are mutually exclusive
         const dialogue = panelData.dialogue || null;
-        const narration = (!dialogue && panelData.narration && narrationPreference !== "none")
-            ? panelData.narration
-            : null;
+
 
         const sf = panelData.startFrame;
 
@@ -64,7 +62,7 @@ export async function createPanels(
             cameraAngle: panelData.cameraAngle || "eye-level",
             rhythmTag: "normal",
             dialogue,
-            narration,
+
             targetVideoDuration: panelData.estimatedDuration || 10,
             transitionType: "cut",
             cameraMotion: "static",

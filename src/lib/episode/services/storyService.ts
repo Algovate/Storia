@@ -2,8 +2,10 @@ import prisma from "@/lib/infra/db";
 import { Prisma, Character, EpisodeItem } from "@prisma/client";
 import { transformCharacters } from "@/lib/characters/utils";
 
+import { v4 as uuidv4 } from 'uuid';
 import type { ParsedStoryData, ParsedCharacter, ParsedScene } from "@/lib/types/story";
 import { SeriesService } from "@/lib/episode/services/seriesService";
+import type { AudioDirectorPlan, SpeechTrack } from "@/types/audioDirectorPlan";
 import type { ScriptResult } from "@/types/script";
 import { logger } from "@/lib/infra/logger";
 import { mergeProgress, createProgressCollector } from "./utils/progressTracker";
@@ -12,10 +14,7 @@ import { createCharacters } from "./resourceCreators/characterCreator";
 import { createItems } from "./resourceCreators/itemCreator";
 import { createScenes } from "./resourceCreators/sceneCreator";
 import { getSceneLocationSetting } from "@/lib/scene/utils";
-import { createPanels } from "./resourceCreators/panelCreator";
-
-
-
+import { createPanels, type CreatedPanel } from "./resourceCreators/panelCreator";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 /**
@@ -204,15 +203,102 @@ export class StoryService {
 
 
 
-            // Transaction 6: Update episode status
+            panelCount = createdPanelCount;
+
+            // --- Process Decoupled Narration (SpeechTracks) ---
+            const speechTracks: SpeechTrack[] = [];
+
+            // 1. Group panels by sceneId for easy access
+            const panelsBySceneId = new Map<string, CreatedPanel[]>();
+            for (const p of createdPanels) {
+                if (p.sceneId) {
+                    const list = panelsBySceneId.get(p.sceneId) || [];
+                    list.push(p);
+                    panelsBySceneId.set(p.sceneId, list);
+                }
+            }
+
+            // 2. Iterate scenes and map narration segments
+            if (parsedData.scenes) {
+                for (let i = 0; i < parsedData.scenes.length; i++) {
+                    const parsedScene = parsedData.scenes[i];
+                    // createdScenes[i] corresponds to parsedData.scenes[i] due to sequential creation
+                    if (!createdScenes[i]) continue;
+
+                    const sceneId = createdScenes[i].id;
+                    const scenePanels = panelsBySceneId.get(sceneId) || [];
+                    // Ensure panels are sorted by order
+                    scenePanels.sort((a, b) => a.order - b.order);
+
+                    if (parsedScene.narrationSegments && parsedScene.narrationSegments.length > 0) {
+                        for (const seg of parsedScene.narrationSegments) {
+                            // Validate indices
+                            if (seg.startPanelIndex < 0 || seg.startPanelIndex >= scenePanels.length) continue;
+                            const endIndex = Math.min(seg.endPanelIndex, scenePanels.length - 1);
+
+                            const startPanelId = scenePanels[seg.startPanelIndex].id;
+                            const endPanelId = scenePanels[endIndex].id;
+
+                            speechTracks.push({
+                                id: uuidv4(),
+                                type: 'narration',
+                                speakerName: seg.speakerName || "旁白",
+                                text: seg.text,
+                                voiceConfig: {
+                                    // Default/Placeholders - will be refined by AudioDirector
+                                    voiceId: "default",
+                                },
+                                emotion: seg.emotion,
+                                startPanelId,
+                                endPanelId,
+                                status: 'pending'
+                            });
+                        }
+                    }
+                }
+            }
+
+            // Transaction 6: Update episode status and save AudioDirectorPlan
             await prisma.$transaction(async (tx) => {
                 const targetDuration = episode?.targetDuration || EPISODE_DEFAULTS.targetDuration;
+
+                // Fetch existing plan to merge if needed (though usually null at this stage)
+                // For now, we assume we are initializing or appending.
+                // Since this is saveSavedStory, we might be overwriting.
+                // If clearExisting is true, we should overwrite.
+
+                let existingPlan: AudioDirectorPlan | null = null;
+                if (!clearExisting) {
+                    const currentEp = await tx.episode.findUnique({ where: { id: episodeId }, select: { audioDirectorPlan: true } });
+                    if (currentEp?.audioDirectorPlan) {
+                        try {
+                            existingPlan = JSON.parse(currentEp.audioDirectorPlan);
+                        } catch (e) { /* ignore */ }
+                    }
+                }
+
+                const newPlan: AudioDirectorPlan = existingPlan || {
+                    version: "1.0",
+                    segments: [],
+                    speechTracks: []
+                };
+
+                // Append new tracks
+                // If we are re-parsing, we might want to clean up old narration tracks for these scenes?
+                // Depending on clearExisting. If true, clean all.
+                if (clearExisting || !newPlan.speechTracks) {
+                    newPlan.speechTracks = speechTracks;
+                } else {
+                    newPlan.speechTracks = [...(newPlan.speechTracks || []), ...speechTracks];
+                }
+
                 await tx.episode.update({
                     where: { id: episodeId },
                     data: {
                         status: "STORY_READY",
                         editingBuffer,
                         effectiveDuration: Math.round(targetDuration * editingBuffer),
+                        audioDirectorPlan: JSON.stringify(newPlan)
                     },
                 });
             }, TRANSACTION_TIMEOUTS.QUICK);

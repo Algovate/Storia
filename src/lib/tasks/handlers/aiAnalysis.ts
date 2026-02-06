@@ -274,12 +274,7 @@ function calculateDurationBudget(
 
             // Calculate speech duration (Dialogue + Narration)
             const dialogueDuration = panel.dialogue ? estimateDuration(panel.dialogue) : 0;
-            const narrationDuration = panel.narration ? estimateDuration(panel.narration) : 0;
-            // Overlap logic: In simple comic mode, they usually play sequentially or overlap is minimal.
-            // For safety in "Director" mode, assuming sequential or dominant one is safer to avoid cutting.
-            // Let's assume sequential for maximum safety, or just max if they happen strictly in parallel.
-            // Given speechTimeline.ts currently stacks them sequentially (currentTime += ...), sum is correct.
-            const totalSpeechDuration = dialogueDuration + narrationDuration;
+            const totalSpeechDuration = dialogueDuration;
 
             return {
                 id: panel.id,
@@ -504,7 +499,7 @@ async function applyAudioDirectorPlanForEpisode(
             rhythmTag: string | null;
             videoDuration: number | null;
             dialogue: string | null;
-            narration: string | null;
+
             soundDesignSpec: string | null;
             keyframes?: string | null;
         }>;
@@ -531,7 +526,7 @@ async function applyAudioDirectorPlanForEpisode(
         rhythmTag: panel.rhythmTag,
         videoDuration: panel.videoDuration,
         dialogue: panel.dialogue,
-        narration: panel.narration,
+
         soundDesignSpec: panel.soundDesignSpec as string | SoundDesignSpec | null,
         keyframes: parsePanelKeyframes(panel.keyframes),
     }));

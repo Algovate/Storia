@@ -242,7 +242,7 @@ export async function GET(
                                         emotion: true,
                                         cameraType: true,
                                         dialogue: true,
-                                        narration: true,
+
                                         shotReason: true,
                                         evidenceRefs: true,
                                         charactersOnScreen: true,
@@ -449,7 +449,7 @@ export async function PATCH(
                                         emotion: true,
                                         cameraType: true,
                                         dialogue: true,
-                                        narration: true,
+
                                         shotReason: true,
                                         evidenceRefs: true,
                                         charactersOnScreen: true,

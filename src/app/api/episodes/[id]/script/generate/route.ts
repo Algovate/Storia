@@ -33,7 +33,7 @@ export async function POST(
                         sceneId: true,
                         action: true,
                         dialogue: true,
-                        narration: true,
+
                         emotion: true,
                         cameraType: true,
                         cameraAngle: true,
@@ -117,7 +117,7 @@ export async function GET(
                         sceneId: true,
                         action: true,
                         dialogue: true,
-                        narration: true,
+
                         emotion: true,
                         cameraType: true,
                         cameraAngle: true,

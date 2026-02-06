@@ -25,7 +25,7 @@ export async function POST(
                         order: true,
                         action: true,
                         dialogue: true,
-                        narration: true
+
                     },
                     orderBy: { order: "asc" }
                 }

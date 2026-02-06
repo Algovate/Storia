@@ -5,6 +5,7 @@ import type { Panel, SoundDesignSpec } from "@/types/episode";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { normalizePanelKeyframes, parsePanelKeyframes } from "@/lib/panels/keyframes";
 import { useAIOrchestration } from "@/hooks/useAIOrchestration";
+import { bindTracksToPanel } from "@/lib/audio/trackFactory";
 
 interface UsePanelDetailLogicProps {
     panel: Panel;
@@ -42,14 +43,14 @@ export function usePanelDetailLogic({
     const handleAIPlan = async () => {
         const result = await orchestrate({
             panelId: panel.id,
-            narration: panel.narration ?? null,
+
             dialogue: panel.dialogue ?? null
         });
 
         if (result.success && result.tracks) {
             handleSoundDesignChange({
                 ...soundDesignSpec,
-                speechTracks: result.tracks,
+                speechTracks: bindTracksToPanel(result.tracks, panel.id),
             });
         }
     };

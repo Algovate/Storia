@@ -70,7 +70,7 @@ export async function POST(
                         id: true,
                         order: true,
                         dialogue: true,
-                        narration: true,
+
                         audioUrl: true,
                         soundDesignSpec: true
                     }
@@ -103,7 +103,7 @@ export async function POST(
         const queueResults: BatchQueueResult[] = [];
 
         for (const panel of panelsToProcess) {
-            const hasSpeechContent = !!(panel.dialogue || panel.narration);
+            const hasSpeechContent = !!(panel.dialogue);
             const needsSpeech = hasSpeechContent && (!skipExisting || !panel.audioUrl);
 
             // Audio task is now strictly for Speech generation.
@@ -142,8 +142,8 @@ export async function POST(
             const createdTasks = await prisma.$transaction(
                 queuedPanels.map(item => {
                     const panel = panelsMap.get(item.panelId);
-                    const text = (panel?.dialogue || panel?.narration || "").substring(0, 100);
-                    const isNarration = !panel?.dialogue && !!panel?.narration;
+                    const text = (panel?.dialogue || "").substring(0, 100);
+                    const isNarration = false;
 
                     return prisma.asyncTask.create({
                         data: {

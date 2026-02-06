@@ -16,7 +16,7 @@ import {
 } from "@/components/episode";
 import { PlanDrawer } from "@/components/episode/PlanDrawer";
 import { TaskQueueMiniBar } from "@/components/episode/TaskQueueMiniBar";
-import { ChevronLeft, Loader2, LayoutGrid, Library, Clapperboard } from "lucide-react";
+import { ChevronLeft, Loader2, LayoutGrid, Library, Clapperboard, Mic } from "lucide-react";
 import { ResourceLibraryDialog } from "@/components/episode/resources/ResourceLibraryDialog";
 import { ImageLightbox, type LightboxImage } from "@/components/common/ImageLightbox";
 
@@ -48,10 +48,12 @@ import { useItems } from "@/hooks/useItems";
 import { PanelPreviewCard, PanelListView, PanelCardView } from "@/components/episode/panels";
 import { useCharacters } from "@/hooks/useCharacters";
 import { getSingleClipModeFromEpisode } from "@/lib/video/utils/videoConfigUtils";
+import { DubbingScriptView } from "@/components/episode/audio/DubbingScriptView";
 import { DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
 import { useDirectorActionMode } from "@/hooks/useDirectorActionMode";
 import { useDryRun } from "@/hooks/panels/useDryRun";
 import { DryRunDialog } from "@/components/common/DryRunDialog";
+
 
 
 interface PanelsPageProps {
@@ -136,6 +138,26 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     });
 
     // Insert hook
+    // Insert hook
+    const [isDubbingScriptOpen, setIsDubbingScriptOpen] = useState(false);
+
+    const handleUpdateAudioPlan = useCallback(async (newPlan: any) => {
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ audioDirectorPlan: JSON.stringify(newPlan) }),
+            });
+            if (!res.ok) throw new Error("Update failed");
+
+            refetchEpisode();
+            toastRef.current.success("配音脚本已保存");
+        } catch (e) {
+            console.error(e);
+            toastRef.current.error("保存失败");
+        }
+    }, [episodeId, refetchEpisode]);
+
     // Insert hook
     const { insertPanel, insertingPanelId } = usePanelInsert({
         episodeId,
@@ -501,6 +523,16 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             <Library className="mr-1.5 h-4 w-4" />
                             资源库
                         </Button>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            type="button"
+                            onClick={() => setIsDubbingScriptOpen(true)}
+                            className="mr-2 border border-white/10 text-white hover:bg-white/10"
+                        >
+                            <Mic className="mr-1.5 h-4 w-4" />
+                            配音脚本
+                        </Button>
                     </EpisodeHeader>
                 </div>
             </div>
@@ -767,13 +799,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
                                         {/* Timeline */}
                                         <div className="shrink-0 border-t border-border/60 bg-background/80">
-                                            <div className="flex items-center justify-between border-b border-border/50 bg-slate-200/60 px-4 py-2 text-xs text-muted-foreground">
-                                                <div className="flex items-center gap-2">
-                                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                                                    时间轴
-                                                </div>
-                                                <span>拖动分镜可调整顺序</span>
-                                            </div>
                                             <UnifiedTimeline
                                                 panels={panels}
                                                 selectedIndex={selectedPanelIndex}
@@ -990,6 +1015,15 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                     <ImageLightbox
                         image={lightboxImage}
                         onClose={() => setLightboxImage(null)}
+                    />
+
+                    <DubbingScriptView
+                        isOpen={isDubbingScriptOpen}
+                        onClose={() => setIsDubbingScriptOpen(false)}
+                        episodeId={episodeId}
+                        audioDirectorPlan={typeof episode?.audioDirectorPlan === 'string' ? JSON.parse(episode.audioDirectorPlan) : episode?.audioDirectorPlan}
+                        panels={panels}
+                        onUpdatePlan={handleUpdateAudioPlan}
                     />
                 </main >
             </div >

@@ -102,7 +102,7 @@ export async function POST(
             focalLength: panel.focalLength ?? null,
             startFrameDescription: panel.startFrameDescription ?? null,
             dialogue: panel.dialogue || null,
-            narration: panel.narration ?? null,
+
             duration,
             visualEnrichment: null, // Can be extracted from panel enrichment if available
             previousPanelContext: previousPanel ? {

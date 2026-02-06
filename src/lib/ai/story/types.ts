@@ -68,6 +68,21 @@ export interface AnalyzedScene {
     seriesLocationRef?: string | null;
     /** Panels within this scene (if generated) */
     panels?: AnalyzedPanel[];
+    /** 
+     * Narration/Dialogue segments that span multiple panels (or single). 
+     * Preferred over panel.narration for pacing control.
+     */
+    narrationSegments?: {
+        text: string;
+        /** 0-based index of the first panel this segment covers */
+        startPanelIndex: number;
+        /** 0-based index of the last panel this segment covers (inclusive) */
+        endPanelIndex: number;
+        /** Speaker name (default "Narrator") */
+        speakerName?: string;
+        /** Emotion/Mood for voice generation */
+        emotion?: string;
+    }[];
 }
 
 /**
@@ -89,7 +104,7 @@ export interface AnalyzedPanel {
     /** Spoken dialogue in this panel */
     dialogue?: string | null;
     /** Narrative text/caption */
-    narration?: string | null;
+
     /** Character names visible in this panel */
     charactersOnScreen?: string[];
     /** Item names visible in this panel */

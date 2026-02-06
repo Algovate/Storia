@@ -51,7 +51,7 @@ export async function GET(
                         id: true,
                         name: true,
                         panels: {
-                            select: { id: true, action: true, narration: true },
+                            select: { id: true, action: true },
                             orderBy: { order: "asc" }
                         }
                     },
@@ -248,8 +248,7 @@ export async function GET(
             let appearanceCount = 0;
             for (const episode of series.episodes) {
                 const hasAppearance = episode.panels.some(p =>
-                    p.action?.includes(character.name) ||
-                    p.narration?.includes(character.name)
+                    p.action?.includes(character.name)
                 );
                 if (hasAppearance) appearanceCount++;
             }

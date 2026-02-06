@@ -77,7 +77,7 @@ export function identifyCharactersOnScreen<T extends { name: string }>(
     panel: {
         action?: string | null;
         dialogue?: string | null;
-        narration?: string | null;
+
         charactersOnScreen?: string | null;
     },
     availableCharacters: T[]
@@ -101,8 +101,7 @@ export function identifyCharactersOnScreen<T extends { name: string }>(
     if (foundCharacters.length === 0) {
         const textToAnalyze = [
             panel.action,
-            panel.dialogue,
-            panel.narration
+            panel.dialogue
         ].filter(Boolean).join(" ").toLowerCase();
 
         foundCharacters = availableCharacters.filter(c =>

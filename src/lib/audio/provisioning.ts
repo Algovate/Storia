@@ -72,7 +72,7 @@ export async function ensureSpeechTracks(
         actionSemantic?: string | null;
         videoDuration?: number | null;
         order: number;
-        narration?: string | null;
+
         dialogue?: string | null;
         scene?: { mood?: string | null } | null;
         episode?: {
@@ -112,7 +112,7 @@ export async function ensureSpeechTracks(
                 actionSemantic: panel.actionSemantic,
                 videoDuration: panel.videoDuration,
                 order: panel.order,
-                narration: panel.narration,
+                narration: null,
                 dialogue: panel.dialogue
             },
             panel.episode?.characters || [],

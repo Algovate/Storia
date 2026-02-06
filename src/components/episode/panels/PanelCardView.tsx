@@ -170,12 +170,6 @@ export function PanelCardView({
                                             {panel.dialogue}
                                         </div>
                                     )}
-                                    {panel.narration && (
-                                        <div className="text-xs text-foreground/70 dark:text-foreground/90 italic line-clamp-1">
-                                            <span className="text-muted-foreground dark:text-muted-foreground/90 text-[10px] mr-1">旁白:</span>
-                                            {panel.narration}
-                                        </div>
-                                    )}
                                 </div>
 
                                 {/* Character & Item Tags */}

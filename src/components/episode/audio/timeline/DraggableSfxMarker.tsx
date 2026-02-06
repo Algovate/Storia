@@ -1,9 +1,11 @@
 "use client";
 
+import React from 'react';
 import { cn } from "@/lib/infra/utils";
 import { Music } from "lucide-react";
 import type { SoundEffectTrigger } from "@/types/episode";
 import { DraggableBlock } from "./DraggableBlock";
+import { normalizeTime } from '@/lib/audio/timelineUtils';
 import { SFX_INTENSITY_COLORS, getSfxIntensityLabel } from "./constants";
 
 interface DraggableSfxMarkerProps {
@@ -17,14 +19,14 @@ export function DraggableSfxMarker({ sfx, index, onUpdateStartTime, readOnly }: 
     const intensityColor = SFX_INTENSITY_COLORS[sfx.intensity || ""] || "bg-slate-500";
     const tooltip = [
         `音效: ${sfx.type || "未命名"}`,
-        `触发: ${(sfx.triggerTime || 0).toFixed(1)}s`,
+        `触发: ${normalizeTime(sfx.triggerTime).toFixed(1)}s`,
         `强度: ${getSfxIntensityLabel(sfx.intensity)}`,
         sfx.description ? `描述: ${sfx.description}` : ""
     ].filter(Boolean).join(" · ");
 
     return (
         <DraggableBlock
-            startTime={sfx.triggerTime}
+            startTime={normalizeTime(sfx.triggerTime)}
             duration={1.0} // 1s visual width
             topOffset={8}
             onUpdate={(time) => onUpdateStartTime(index, time)}

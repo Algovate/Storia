@@ -18,7 +18,7 @@ export interface AudioDirectorInputPanel {
     rhythmTag: string | null;
     videoDuration: number | null;
     dialogue: string | null;
-    narration: string | null;
+
     soundDesignSpec?: string | SoundDesignSpec | null;
     // Keyframe data for enhanced climax/transition detection
     keyframes?: PanelKeyframe[];
@@ -316,14 +316,7 @@ export function applyAudioDirectorPlanToPanels(
                 fadeOut: false,
             };
 
-            const hasNarration = !panel.dialogue && !!panel.narration;
-            if (hasNarration) {
-                bgmSpec.narrationAdjustment = {
-                    volumeReduction: 0.3,
-                    fadeOutBeforeNarration: true,
-                    fadeInAfterNarration: true,
-                };
-            }
+
 
             const merged: SoundDesignSpec = {
                 ...existingSpec,

@@ -100,7 +100,7 @@ export const panelSelect = {
     cameraType: true,
     cameraAngle: true,
     dialogue: true,
-    narration: true,
+
     imageUrl: true,
     // Exclude imageData (binary data)
     status: true,

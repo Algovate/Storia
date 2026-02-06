@@ -23,7 +23,7 @@ export interface ShotTimelineInput {
     /** 首帧静态画面描述，用于对齐 Phase 1 初始状态 */
     startFrameDescription?: string | null;
     dialogue?: string | null;
-    narration?: string | null;
+
     duration: number;
     visualEnrichment?: Record<string, unknown> | null;
     previousPanelContext?: {

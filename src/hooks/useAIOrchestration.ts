@@ -11,7 +11,7 @@ import { apiPost } from "@/lib/utils/apiClient";
 
 export interface OrchestratePanelInput {
     panelId: string;
-    narration: string | null;
+
     dialogue: string | null;
 }
 
@@ -48,7 +48,7 @@ export function useAIOrchestration(episodeId: string) {
         setError(null);
 
         // Validate panel content
-        const validation = validatePanelContent(input.narration, input.dialogue);
+        const validation = validatePanelContent(input.dialogue);
         if (!validation.valid) {
             const errorMessage = validation.error || "内容验证失败";
             errorToast(errorMessage);
@@ -66,7 +66,7 @@ export function useAIOrchestration(episodeId: string) {
                 `/api/episodes/${episodeId}/audio/plan`,
                 {
                     panelId: input.panelId,
-                    narration: input.narration,
+
                     dialogue: input.dialogue,
                 }
             );

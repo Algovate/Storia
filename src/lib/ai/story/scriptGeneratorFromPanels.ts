@@ -124,9 +124,7 @@ function formatPanel(
         lines.push(`对白: ${panel.dialogue}`);
     }
 
-    if (panel.narration) {
-        lines.push(`旁白: ${panel.narration}`);
-    }
+
 
     if (panel.emotion) {
         lines.push(`情绪: ${panel.emotion}`);

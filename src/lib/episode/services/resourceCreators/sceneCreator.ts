@@ -45,7 +45,7 @@ export async function createScenes(
             i,
             seriesLocationMap
         );
-        
+
         // Record location match if found
         if (seriesLocation && matchMethod !== "none") {
             const locationName = sceneData.setting || sceneData.name || `场景 ${i + 1}`;
@@ -103,7 +103,7 @@ export async function createScenes(
                 order: panelOrder++
             });
         }
-        
+
         // Record scene creation
         scenesCreated.push({
             name: sceneData.name || `场景 ${i + 1}`,
@@ -225,7 +225,7 @@ async function getOrCreateEpisodeLocation(
 function findItemsInScene(sceneData: ParsedScene, episodeItems: EpisodeItem[]): EpisodeItem[] {
     const searchText = (sceneData.name + " " + sceneData.description + " " + (sceneData.setting || "")).toLowerCase();
     const panelsText = sceneData.panels
-        .map(p => (p.action || "") + " " + (p.dialogue || "") + " " + (p.narration || ""))
+        .map(p => (p.action || "") + " " + (p.dialogue || ""))
         .join(" ")
         .toLowerCase();
     const totalText = searchText + " " + panelsText;

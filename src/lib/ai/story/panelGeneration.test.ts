@@ -86,10 +86,10 @@ describe('generatePanelsForAllScenes', () => {
 
         const result = await generatePanelsForAllScenes(mockScenes, mockOptions);
 
-        expect(result.get(0)).toHaveLength(1);
-        expect(result.get(0)?.[0].action).toBe('S1P1');
-        expect(result.get(1)).toHaveLength(1);
-        expect(result.get(1)?.[0].action).toBe('S2P1');
+        expect(result.get(0)?.panels).toHaveLength(1);
+        expect(result.get(0)?.panels[0].action).toBe('S1P1');
+        expect(result.get(1)?.panels).toHaveLength(1);
+        expect(result.get(1)?.panels[0].action).toBe('S2P1');
     });
 
     it('should handle array response (reproduction case)', async () => {
@@ -117,9 +117,9 @@ describe('generatePanelsForAllScenes', () => {
 
         const result = await generatePanelsForAllScenes(mockScenes, mockOptions);
 
-        expect(result.get(0)).toHaveLength(1);
-        expect(result.get(0)?.[0].action).toBe('S1P1 Array');
-        expect(result.get(1)).toHaveLength(1);
-        expect(result.get(1)?.[0].action).toBe('S2P1 Array');
+        expect(result.get(0)?.panels).toHaveLength(1);
+        expect(result.get(0)?.panels[0].action).toBe('S1P1 Array');
+        expect(result.get(1)?.panels).toHaveLength(1);
+        expect(result.get(1)?.panels[0].action).toBe('S2P1 Array');
     });
 });

@@ -525,7 +525,6 @@ export async function processSinglePanel(
                 styleContext,
                 attempts,
                 aspectRatio,
-                panel.narration,
                 globalNegativePrompt,
                 promptConstraints,
                 characterConstraints,

@@ -196,12 +196,6 @@ export function PanelListItem({
                             <span className="text-foreground/90 dark:text-foreground leading-tighter line-clamp-2">{panel.dialogue}</span>
                         </>
                     )}
-                    {panel.narration && (
-                        <>
-                            <span className="text-muted-foreground dark:text-muted-foreground/90 text-xs font-medium w-8 shrink-0 pt-0.5">旁白</span>
-                            <span className="text-foreground/90 dark:text-foreground italic leading-tighter line-clamp-2">{panel.narration}</span>
-                        </>
-                    )}
                 </div>
 
                 {/* Character & Item References */}

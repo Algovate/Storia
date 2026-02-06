@@ -130,7 +130,7 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
                     actionSemantic: panel.actionSemantic,
                     videoDuration: panel.videoDuration || 10.0,
                     order: panel.order,
-                    narration: panel.narration,
+
                     dialogue: panel.dialogue,
                 },
                 episode.characters as Character[] || [],

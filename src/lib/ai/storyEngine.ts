@@ -97,13 +97,13 @@ export async function parseStory(
     const panelsMap = await generatePanelsForAllScenes(scenes, panelOptions);
 
     // Convert map to scenes with panels
+    // Convert map to scenes with panels
     scenesWithPanels = scenes.map((scene, index) => {
-      const panels = panelsMap.get(index) || [];
+      const result = panelsMap.get(index);
+      const panels = result?.panels || [];
+      const narrationSegments = result?.narrationSegments;
 
       const normalizedPanels = panels.map(p => {
-        if (options?.narrationPreference === 'none' && p.narration) {
-          delete p.narration;
-        }
         return p;
       });
 
@@ -112,7 +112,8 @@ export async function parseStory(
 
       return {
         ...scene,
-        panels: normalizedPanels
+        panels: normalizedPanels,
+        narrationSegments
       };
     });
   } catch (batchError) {
@@ -133,9 +134,6 @@ export async function parseStory(
         const panels = await generatePanelsForScene(scene, individualOptions);
 
         const normalizedPanels = panels.map(p => {
-          if (options?.narrationPreference === 'none' && p.narration) {
-            delete p.narration;
-          }
           return p;
         });
 

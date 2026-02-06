@@ -19,7 +19,7 @@ export interface PanelForAnalysis {
     emotion: string | null;
     actionSemantic: string | null;
     videoDuration: number | null;
-    narration: string | null;
+
     dialogue: string | null;
     soundDesignSpec: string | null;
     scene: {
@@ -68,8 +68,7 @@ export function mergeSoundDesignSpecs(
         ...suggested,
         // Preserve existing voiceLine if manually set
         voiceLine: existing?.voiceLine || suggested.voiceLine,
-        // Preserve existing narration if manually set
-        narration: existing?.narration || suggested.narration,
+
         // Merge sound effects
         soundEffects: [...(existing?.soundEffects || []), ...newEffects],
         // Use existing BGM if set, otherwise use inferred
@@ -100,7 +99,7 @@ export async function analyzePanelSoundDesign(
             actionSemantic: panel.actionSemantic,
             videoDuration: panel.videoDuration || 10.0,
             order: panel.order,
-            narration: panel.narration,
+            narration: null,
             dialogue: panel.dialogue,
         },
         character || undefined,

@@ -14,13 +14,12 @@ import type { VoiceConfig } from "@/types/episode";
  * Validates if a panel has content suitable for AI orchestration
  */
 export function validatePanelContent(
-    narration: string | null,
     dialogue: string | null
 ): { valid: boolean; error?: string } {
-    if (!narration && !dialogue) {
+    if (!dialogue) {
         return {
             valid: false,
-            error: "该分镜没有旁白或对话内容，无法进行 AI 编排"
+            error: "该分镜没有对话内容，无法进行 AI 编排"
         };
     }
 

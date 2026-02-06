@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { SoundDesignSpec, PanelData } from "@/types/episode";
 import { PanelKeyframe } from "@/types/keyframes";
 import { useToast } from "@/components/ui";
+import { normalizeTime } from '@/lib/audio/timelineUtils';
 
 interface UnifiedTimelineEditorProps {
     panel: PanelData;
@@ -75,7 +76,7 @@ export function UnifiedTimelineEditor({
         }
 
         if (tracks.length > 0) {
-            const tracksEnd = Math.max(...tracks.map(t => t.startTime + (t.duration || 1)));
+            const tracksEnd = Math.max(...tracks.map(t => normalizeTime(t.startTime) + normalizeTime(t.duration, 1)));
             maxEndTime = Math.max(maxEndTime, tracksEnd);
         }
 
@@ -92,7 +93,7 @@ export function UnifiedTimelineEditor({
 
         const calculatedDuration = Math.max((maxEndTime || 0) + 1, 5);
         setDuration(calculatedDuration);
-        
+
         // Notify parent of actual timeline duration
         if (onTimelineDurationChange) {
             onTimelineDurationChange(maxEndTime || panel.videoDuration || 5);
@@ -139,8 +140,8 @@ export function UnifiedTimelineEditor({
                 const track = tracks.find(t => t.id === id);
                 if (!track) return;
 
-                const trackStart = track.startTime;
-                const trackEnd = trackStart + (track.duration || 0);
+                const trackStart = normalizeTime(track.startTime);
+                const trackEnd = trackStart + normalizeTime(track.duration);
 
                 if (playing && time >= trackStart && time < trackEnd) {
                     // Should be playing

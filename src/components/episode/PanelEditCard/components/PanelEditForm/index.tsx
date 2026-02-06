@@ -51,8 +51,6 @@ export function PanelEditForm({
             <AudioControls
                 currentSpec={currentSpec}
                 onSpecChange={(specJson) => onChange("soundDesignSpec", specJson)}
-                onAIPlan={onAIPlan}
-                panel={panel}
             />
         </div>
     );

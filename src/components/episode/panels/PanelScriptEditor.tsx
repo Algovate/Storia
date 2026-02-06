@@ -1,11 +1,8 @@
-"use client";
-
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/Dialog";
 import { Loader2 } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import { VisualTab } from "../panel-detail/VisualTab";
-import { NarrativeContentSection } from "../panel-detail/sections/NarrativeContentSection";
 
 interface PanelScriptEditorProps {
     isOpen: boolean;
@@ -38,10 +35,6 @@ export function PanelScriptEditor({
                     <div>
                         <div className="text-xs text-muted-foreground mb-2">视觉与镜头</div>
                         <VisualTab panel={panel} onPanelChange={onPanelChange || (() => { })} />
-                    </div>
-                    <div>
-                        <div className="text-xs text-muted-foreground mb-2">对白与旁白</div>
-                        <NarrativeContentSection panel={panel} onPanelChange={onPanelChange || (() => { })} />
                     </div>
                 </div>
                 <DialogFooter className="border-t pt-3">

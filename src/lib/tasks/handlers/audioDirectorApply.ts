@@ -40,7 +40,7 @@ export async function handleAudioDirectorApplyTask(task: {
                         rhythmTag: true,
                         videoDuration: true,
                         dialogue: true,
-                        narration: true,
+
                         soundDesignSpec: true,
                     },
                 },
@@ -71,7 +71,7 @@ export async function handleAudioDirectorApplyTask(task: {
             rhythmTag: panel.rhythmTag,
             videoDuration: panel.videoDuration,
             dialogue: panel.dialogue,
-            narration: panel.narration,
+
             soundDesignSpec: panel.soundDesignSpec as string | SoundDesignSpec | null,
         }));
 

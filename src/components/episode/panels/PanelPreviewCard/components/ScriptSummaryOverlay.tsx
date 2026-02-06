@@ -10,7 +10,6 @@ export function ScriptSummaryOverlay({ panel, onClose }: ScriptSummaryOverlayPro
     const scriptRows = [
         { label: "动作", value: panel?.action },
         { label: "对白", value: panel?.dialogue },
-        { label: "旁白", value: panel?.narration },
         { label: "情绪", value: panel?.emotion },
         {
             label: "机位",

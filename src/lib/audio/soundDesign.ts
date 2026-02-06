@@ -9,6 +9,7 @@ import { recommendVoiceParameters } from "@/lib/voice/parameterRecommendation";
 import { recommendNarrationVoiceConfig } from "@/lib/voice/narrationRecommendation";
 import { transformCharacter } from "@/lib/characters/utils";
 import { planSpeechTimeline } from "@/lib/audio/speechTimeline";
+import { normalizeTime } from "@/lib/audio/timelineUtils";
 import type { Prisma } from "@prisma/client";
 
 // ============================================================================
@@ -698,7 +699,7 @@ export function createDefaultSoundDesignSpec(
     const spec: SoundDesignSpec = {};
 
     // Determine if this panel has narration
-    const hasNarration = !panel.dialogue && !!panel.narration;
+    const hasNarration = false;
 
     // Audio System V2: Plan Speech Timeline
     const characters = Array.isArray(characterOrCharacters)
@@ -742,7 +743,7 @@ export function createDefaultSoundDesignSpec(
     // Calculate estimated total duration from tracks
     if (spec.speechTracks && spec.speechTracks.length > 0) {
         const lastTrack = spec.speechTracks[spec.speechTracks.length - 1];
-        spec.totalDuration = lastTrack.startTime + (lastTrack.duration || 0) + 0.5; // + padding
+        spec.totalDuration = normalizeTime(lastTrack.startTime) + normalizeTime(lastTrack.duration) + 0.5; // + padding
     }
 
     // Infer BGM plan (with narration adjustment if needed)

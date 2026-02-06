@@ -103,7 +103,7 @@ function buildTimelineInput(
         focalLength: panel.focalLength ?? null,
         startFrameDescription: panel.startFrameDescription ?? null,
         dialogue: panel.dialogue || null,
-        narration: null,
+
         duration: panel.targetVideoDuration ?? DEFAULT_DURATION,
         previousPanelContext: previousPanel
             ? {

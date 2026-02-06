@@ -548,7 +548,7 @@ export async function buildPanelPrompt(
     cameraAngle: string | null,
     dialogue: string | null,
     characterDescription: string,
-    narration: string | null,
+
     charactersOnScreen: string[] | null,
     characterConstraints: CharacterConstraints | null,
     promptConstraints: PromptConstraints | null,
@@ -590,10 +590,7 @@ Character: ${characterDescription}`;
     const cameraPrompt = calculateCameraPrompt(actionSemantic, cameraType, cameraAngle);
     if (cameraPrompt) prompt += `\n${cameraPrompt}`;
 
-    // Add dialogue or narration
-    if (narration) {
-        prompt += `\nStory Context (VISUAL REFERENCE ONLY): ${narration}\n(Note: This is for atmosphere. DO NOT render text/caption.)`;
-    } else if (dialogue) {
+    if (dialogue) {
         prompt += `\nCharacter Acting Context: The character is saying lines implying "${dialogue}"\n(Instruction: Depict the appropriate facial expression and body language matching this line. DO NOT generate speech bubbles or text.)`;
     }
 

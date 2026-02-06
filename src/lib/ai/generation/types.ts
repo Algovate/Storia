@@ -60,7 +60,7 @@ export interface AssemblePayloadInput {
     cameraAngle: string | null;
     dialogue: string | null;
     characterDescription: string;
-    narration: string | null;
+
     charactersOnScreen?: string[] | null;
     characterConstraints?: CharacterConstraints | null;
     promptConstraints?: PromptConstraints | null;

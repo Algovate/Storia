@@ -45,6 +45,7 @@ import { transformCharacters } from "@/lib/characters/utils";
 import { generateSpeechWithDuration } from "@/lib/audio/generation";
 import { mixAudioTracks } from "@/lib/audio/mixer";
 import { SoundDesignSpec } from "@/types/episode";
+import { normalizeTime } from "@/lib/audio/timelineUtils";
 
 export async function handleAudioTaskExecution(task: {
     id: string;
@@ -199,7 +200,7 @@ export async function handleAudioTaskExecution(task: {
                 if (successfulTracks.length > 0) {
                     const layers = successfulTracks.map(t => ({
                         filePath: path.join(process.cwd(), 'public', t.audioUrl!.replace(/^\//, '')),
-                        startTime: t.startTime
+                        startTime: normalizeTime(t.startTime)
                     }));
 
                     const mixFilename = `panel_mix_${panel.id}_${Date.now()}.mp3`;

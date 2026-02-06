@@ -115,7 +115,7 @@ export async function preSanitizePanelInputs(
     action: string,
     characterDescription: string,
     dialogue: string | null | undefined,
-    narration: string | null | undefined,
+
     globalNegativePrompt: string | null | undefined,
     promptConstraints: PromptConstraints | null | undefined,
     episodeConfig?: EpisodeSanitizationConfig | null,
@@ -126,7 +126,7 @@ export async function preSanitizePanelInputs(
     action: string;
     characterDescription: string;
     dialogue: string | null;
-    narration: string | null;
+
     globalNegativePrompt: string | null;
     promptConstraints: PromptConstraints | null;
 }> {
@@ -134,7 +134,7 @@ export async function preSanitizePanelInputs(
         action,
         characterDescription,
         dialogue: dialogue || null,
-        narration: narration || null,
+
         globalNegativePrompt: globalNegativePrompt || null,
         promptConstraints: promptConstraints || null
     };
@@ -143,11 +143,11 @@ export async function preSanitizePanelInputs(
         const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
         debug("[generatePanelImage] Pre-sanitizing inputs (enableLazySanitize = false)");
 
-        const [sAction, sCharDesc, sDialogue, sNarration, sGlobalNegative, sConstraints] = await Promise.all([
+        const [sAction, sCharDesc, sDialogue, sGlobalNegative, sConstraints] = await Promise.all([
             sanitizeGenerationText(action, episodeConfig, seriesConfig),
             sanitizeGenerationText(characterDescription, episodeConfig, seriesConfig),
             dialogue ? sanitizeGenerationText(dialogue, episodeConfig, seriesConfig) : Promise.resolve(null),
-            narration ? sanitizeGenerationText(narration, episodeConfig, seriesConfig) : Promise.resolve(null),
+
             globalNegativePrompt ? sanitizeGenerationText(globalNegativePrompt, episodeConfig, seriesConfig) : Promise.resolve(null),
             promptConstraints ? sanitizePromptConstraints(promptConstraints, episodeConfig, seriesConfig) : Promise.resolve(null)
         ]);
@@ -156,7 +156,7 @@ export async function preSanitizePanelInputs(
             action: sAction || action,
             characterDescription: sCharDesc || characterDescription,
             dialogue: sDialogue || dialogue || null,
-            narration: sNarration || narration || null,
+
             globalNegativePrompt: sGlobalNegative || globalNegativePrompt || null,
             promptConstraints: sConstraints || promptConstraints || null
         };
@@ -256,7 +256,7 @@ export async function sanitizeInputsForRetry(
     action: string,
     characterDescription: string,
     dialogue: string | null | undefined,
-    narration: string | null | undefined,
+
     globalNegativePrompt: string | null | undefined,
     promptConstraints: PromptConstraints | null | undefined,
     episodeConfig?: EpisodeSanitizationConfig | null,
@@ -265,15 +265,15 @@ export async function sanitizeInputsForRetry(
     action: string;
     characterDescription: string;
     dialogue: string | null;
-    narration: string | null;
+
     globalNegativePrompt: string | null;
     promptConstraints: PromptConstraints | null;
 }> {
-    const [rsAction, rsCharDesc, rsDialogue, rsNarration, rsGlobalNegative] = await Promise.all([
+    const [rsAction, rsCharDesc, rsDialogue, rsGlobalNegative] = await Promise.all([
         sanitizeGenerationText(action, episodeConfig, seriesConfig),
         sanitizeGenerationText(characterDescription, episodeConfig, seriesConfig),
         dialogue ? sanitizeGenerationText(dialogue, episodeConfig, seriesConfig) : Promise.resolve(null),
-        narration ? sanitizeGenerationText(narration, episodeConfig, seriesConfig) : Promise.resolve(null),
+
         globalNegativePrompt ? sanitizeGenerationText(globalNegativePrompt, episodeConfig, seriesConfig) : Promise.resolve(null)
     ]);
 
@@ -285,7 +285,7 @@ export async function sanitizeInputsForRetry(
         action: rsAction || action,
         characterDescription: rsCharDesc || characterDescription,
         dialogue: rsDialogue || dialogue || null,
-        narration: rsNarration || narration || null,
+
         globalNegativePrompt: rsGlobalNegative || globalNegativePrompt || null,
         promptConstraints: retrySanitizedConstraints
     };
@@ -298,27 +298,27 @@ export async function sanitizePanelInputs(
     action: string,
     characterDescription: string,
     dialogue: string | null | undefined,
-    narration: string | null | undefined,
+
     episodeConfig?: EpisodeSanitizationConfig | null,
     seriesConfig?: SeriesSanitizationConfig | null
 ): Promise<{
     action: string;
     characterDescription: string;
     dialogue: string | null;
-    narration: string | null;
+
 }> {
-    const [safeAction, safeCharDesc, safeDialogue, safeNarration] = await Promise.all([
+    const [safeAction, safeCharDesc, safeDialogue] = await Promise.all([
         sanitizeGenerationText(action, episodeConfig, seriesConfig),
         sanitizeGenerationText(characterDescription, episodeConfig, seriesConfig),
         dialogue ? sanitizeGenerationText(dialogue, episodeConfig, seriesConfig) : Promise.resolve(null),
-        narration ? sanitizeGenerationText(narration, episodeConfig, seriesConfig) : Promise.resolve(null)
+
     ]);
 
     return {
         action: safeAction || action,
         characterDescription: safeCharDesc || characterDescription,
         dialogue: safeDialogue || dialogue || null,
-        narration: safeNarration || narration || null
+
     };
 }
 

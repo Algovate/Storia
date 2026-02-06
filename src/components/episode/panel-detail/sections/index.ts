@@ -1,4 +1,3 @@
-export { NarrativeContentSection } from './NarrativeContentSection';
 export { TraceabilitySection } from './TraceabilitySection';
 export { ActionSection } from './ActionSection';
 export { CinematicSection } from './CinematicSection';

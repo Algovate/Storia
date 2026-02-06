@@ -57,7 +57,7 @@ export async function runTimelineCommand(episodeId: string, options: TimelineCom
             sceneDescription: getSceneLocationSetting(panel.scene) || null,
             emotion: panel.emotion || null,
             dialogue: panel.dialogue || null,
-            narration: panel.narration || null,
+
             cameraMotion: panel.cameraMotion || null,
             cameraType: panel.cameraType || null,
             cameraAngle: panel.cameraAngle || null,

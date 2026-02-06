@@ -36,7 +36,7 @@ export function buildAssemblePayloadInput(
     currentAction: string,
     currentCharDesc: string,
     currentDialogue: string | null,
-    currentNarration: string | null,
+
     currentGlobalNegativePrompt: string | null,
     currentPromptConstraints: PromptConstraints | null,
     params: {
@@ -75,7 +75,7 @@ export function buildAssemblePayloadInput(
         cameraAngle: params.cameraAngle,
         dialogue: currentDialogue,
         characterDescription: currentCharDesc,
-        narration: currentNarration,
+
         charactersOnScreen: params.charactersOnScreen || null,
         characterConstraints: params.characterConstraints || null,
         promptConstraints: currentPromptConstraints,
@@ -310,7 +310,7 @@ export async function assembleGenerationPayload(input: AssemblePayloadInput): Pr
         input.cameraAngle,
         input.dialogue,
         input.characterDescription,
-        input.narration,
+
         input.charactersOnScreen || null,
         input.characterConstraints || null,
         input.promptConstraints || null,
@@ -405,7 +405,7 @@ export async function preparePanelGenerationContext(
     } | null,
     styleContext?: StyleContext,
     aspectRatio?: string,
-    narration?: string | null,
+
     globalNegativePrompt?: string | null,
     promptConstraints?: PromptConstraints | null,
     characterConstraints?: CharacterConstraints | null,
@@ -430,7 +430,7 @@ export async function preparePanelGenerationContext(
     const panelCinematicPrompt = await generatePanelCinematicPrompt(panelCinematicParams);
 
     // Sanitize inputs for Dry Run preview
-    const sanitized = await sanitizePanelInputs(action, characterDescription, dialogue, narration);
+    const sanitized = await sanitizePanelInputs(action, characterDescription, dialogue);
 
     const assembled = await assembleGenerationPayload({
         action: sanitized.action,
@@ -439,7 +439,7 @@ export async function preparePanelGenerationContext(
         cameraAngle,
         dialogue: sanitized.dialogue,
         characterDescription: sanitized.characterDescription,
-        narration: sanitized.narration,
+
         charactersOnScreen: charactersOnScreen || null,
         characterConstraints: characterConstraints || null,
         promptConstraints: promptConstraints || null,

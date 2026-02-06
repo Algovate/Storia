@@ -235,7 +235,7 @@ export async function POST(
                 {
                     action: panel.action,
                     dialogue: panel.dialogue,
-                    narration: panel.narration,
+
                     charactersOnScreen: panel.charactersOnScreen
                 },
                 episode.characters as CharacterWithRef[]
@@ -276,7 +276,7 @@ export async function POST(
                 actionSemantic,
                 styleContext,
                 episode.aspectRatio || (episode.series as any)?.aspectRatio,
-                panel.narration || null,
+
                 episode.globalNegativePrompt || null,
                 null, // promptConstraints
                 parsedCharacterConstraints, // characterConstraints (includes characterForms)

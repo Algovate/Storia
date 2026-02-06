@@ -136,6 +136,7 @@ export function useResourceOperations({
             message: `确定要删除「${item.name}」吗？此操作无法撤销。`,
             variant: "destructive",
             action: async () => {
+                setIsOperationLoading(true);
                 try {
                     if (item.type === "episode-location") {
                         await onDeleteLocation(item.id);
@@ -169,6 +170,8 @@ export function useResourceOperations({
                 } catch (error) {
                     console.error("Delete failed:", error);
                     toast.error("删除失败");
+                } finally {
+                    setIsOperationLoading(false);
                 }
             }
         });

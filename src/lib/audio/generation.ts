@@ -465,7 +465,7 @@ export async function generatePanelSpeech(
     panel: {
         id: string;
         dialogue?: string | null;
-        narration?: string | null;
+
         emotion?: string | null;
         scene?: { mood?: string | null } | null;
         episode?: { characters?: any[] } | null;  // Use any[] to accept Prisma structure
@@ -478,8 +478,8 @@ export async function generatePanelSpeech(
     voiceId?: string;
     promptText?: string;
 }> {
-    const isNarration = !panel.dialogue && !!panel.narration;
-    const textToSpeak = (panel.dialogue || panel.narration || "").trim();
+    const isNarration = false;
+    const textToSpeak = (panel.dialogue || "").trim();
 
     if (!textToSpeak) {
         throw new Error("No text to generate speech from");

@@ -227,26 +227,8 @@ export function TimelinePhaseListItem({
                                 </div>
                             </div>
 
-                            <div className="space-y-1">
-                                <label className="text-[9px] font-medium text-muted-foreground flex items-center gap-1">
-                                    <Mic className="h-2.5 w-2.5" /> 对白 / 旁白
-                                </label>
-                                <div className="grid grid-cols-1 gap-2">
-                                    <input
-                                        className="w-full text-xs px-2 py-1 rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
-                                        value={editValues.dialogue || ""}
-                                        onChange={(e) => setEditValues({ ...editValues, dialogue: e.target.value || null })}
-                                        placeholder="对白..."
-                                    />
-                                    <input
-                                        className="w-full text-xs px-2 py-1 rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
-                                        value={editValues.narration || ""}
-                                        onChange={(e) => setEditValues({ ...editValues, narration: e.target.value || null })}
-                                        placeholder="(旁白)..."
-                                    />
-                                </div>
-                            </div>
                         </div>
+
                     ) : (
                         /* Read-only Display */
                         <>
@@ -302,23 +284,16 @@ export function TimelinePhaseListItem({
                                 )}
 
                                 {/* Dialogue */}
-                                {(phase.dialogue || phase.narration) && (
+                                {phase.dialogue && (
                                     <div>
                                         <div className="flex items-center gap-1 text-[9px] font-medium text-muted-foreground/80 mb-0.5">
                                             <Mic className="h-2.5 w-2.5" />
                                             <span>台词</span>
                                         </div>
                                         <div className="pl-4 space-y-0.5">
-                                            {phase.dialogue && (
-                                                <p className="text-[9px] italic text-foreground/70">
-                                                    &ldquo;{phase.dialogue}&rdquo;
-                                                </p>
-                                            )}
-                                            {phase.narration && (
-                                                <p className="text-[9px] italic text-muted-foreground/60">
-                                                    (旁白) {phase.narration}
-                                                </p>
-                                            )}
+                                            <p className="text-[9px] italic text-foreground/70">
+                                                &ldquo;{phase.dialogue}&rdquo;
+                                            </p>
                                         </div>
                                     </div>
                                 )}
@@ -326,7 +301,9 @@ export function TimelinePhaseListItem({
                         </>
                     )}
                 </div>
-            )}
+            )
+            }
         </div>
     );
 }
+

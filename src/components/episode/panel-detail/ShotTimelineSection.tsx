@@ -54,7 +54,7 @@ export function ShotTimelineSection({
             cameraInfo: "Static",
             purpose: "",
             dialogue: null,
-            narration: null,
+
         };
 
         const newPlan: ShotTimelinePlan = {

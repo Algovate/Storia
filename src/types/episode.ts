@@ -1,6 +1,7 @@
 import { EpisodeStatus, PanelStatus } from "@prisma/client";
 import type { RepresentationType } from "@/lib/style/profiles";
-import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
+import type { AudioDirectorPlan, SpeechTrack } from "@/types/audioDirectorPlan";
+export type { AudioDirectorPlan, SpeechTrack };
 import type { PanelKeyframe } from "@/types/keyframes";
 
 /**
@@ -428,27 +429,7 @@ export interface SoundDesignSpec {
     totalDuration?: number; // Estimated or actual total duration
 }
 
-export interface SpeechTrack {
-    id: string;               // Unique ID (UUID)
-    type: 'dialogue' | 'narration';
-    speakerName: string;      // Display name (e.g. "Alice", "Narrator")
-    characterId?: string;     // Link to Character (if dialogue)
-
-    // Content
-    text: string;
-
-    // Voice Settings (Snapshotted for independent regeneration)
-    voiceConfig: VoiceConfig;
-    emotion?: string;
-
-    // Timeline (Seconds relative to Panel start)
-    startTime: number;
-    duration?: number;        // Estimate initially, update after generation
-
-    // Media
-    audioUrl?: string;        // The individual file URL
-    status: 'pending' | 'generating' | 'success' | 'failed';
-}
+// SpeechTrack type moved to audioDirectorPlan.ts to avoid circular dependency issues with AudioDirectorPlan additions
 
 export interface SoundEffectTrigger {
     type: string;              // 音效类型 (e.g., impact, explosion)

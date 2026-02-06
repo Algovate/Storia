@@ -410,7 +410,7 @@ export async function generatePanelImage(
     styleContext?: StyleContext,
     retryAttempt?: number,
     aspectRatio?: string,
-    narration?: string | null,
+
     globalNegativePrompt?: string | null,
     promptConstraints?: PromptConstraints | null,
     characterConstraints?: CharacterConstraints | null,
@@ -447,7 +447,7 @@ export async function generatePanelImage(
         currentAction: string,
         currentCharDesc: string,
         currentDialogue: string | null,
-        currentNarration: string | null,
+
         currentGlobalNegativePrompt: string | null,
         currentPromptConstraints: PromptConstraints | null
     ) => {
@@ -465,7 +465,7 @@ export async function generatePanelImage(
                     currentAction,
                     currentCharDesc,
                     currentDialogue,
-                    currentNarration,
+
                     currentGlobalNegativePrompt,
                     currentPromptConstraints,
                     {
@@ -497,7 +497,7 @@ export async function generatePanelImage(
                 currentAction,
                 currentCharDesc,
                 currentDialogue,
-                currentNarration,
+
                 currentGlobalNegativePrompt,
                 currentPromptConstraints,
                 {
@@ -554,7 +554,7 @@ export async function generatePanelImage(
         action,
         characterDescription,
         dialogue,
-        narration,
+
         globalNegativePrompt,
         promptConstraints,
         sanitizeConfig.episodeConfig,
@@ -571,7 +571,7 @@ export async function generatePanelImage(
             sanitizedInputs.action,
             sanitizedInputs.characterDescription,
             sanitizedInputs.dialogue,
-            sanitizedInputs.narration,
+
             sanitizedInputs.globalNegativePrompt,
             sanitizedInputs.promptConstraints
         ),
@@ -580,7 +580,7 @@ export async function generatePanelImage(
                 action,
                 characterDescription,
                 dialogue,
-                narration,
+
                 globalNegativePrompt,
                 promptConstraints,
                 sanitizeConfig.episodeConfig,
@@ -590,7 +590,7 @@ export async function generatePanelImage(
                 sanitized.action,
                 sanitized.characterDescription,
                 sanitized.dialogue || null,
-                sanitized.narration || null,
+
                 sanitized.globalNegativePrompt || null,
                 sanitized.promptConstraints
             );

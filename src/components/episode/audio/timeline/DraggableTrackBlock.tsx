@@ -1,8 +1,11 @@
 "use client";
 
+import React, { useRef } from 'react';
 import { cn } from "@/lib/infra/utils";
 import type { SpeechTrack } from "@/types/episode";
 import { DraggableBlock } from "./DraggableBlock";
+import { Trash2 } from 'lucide-react';
+import { normalizeTime } from '@/lib/audio/timelineUtils';
 
 interface DraggableTrackBlockProps {
     track: SpeechTrack;
@@ -12,10 +15,11 @@ interface DraggableTrackBlockProps {
 }
 
 export function DraggableTrackBlock({ track, topOffset = 4, onUpdateStartTime, readOnly }: DraggableTrackBlockProps) {
+    const startTimeRef = useRef(normalizeTime(track.startTime));
     return (
         <DraggableBlock
-            startTime={track.startTime}
-            duration={track.duration || 1.0}
+            startTime={normalizeTime(track.startTime)}
+            duration={normalizeTime(track.duration, 1.0)}
             topOffset={topOffset}
             onUpdate={(time) => onUpdateStartTime(track.id, time)}
             readOnly={readOnly}
@@ -25,7 +29,7 @@ export function DraggableTrackBlock({ track, topOffset = 4, onUpdateStartTime, r
                     ? "bg-orange-600/40 border-orange-500/50 text-orange-50 hover:bg-orange-600/50"
                     : "bg-indigo-600/40 border-indigo-500/50 text-indigo-50 hover:bg-indigo-600/50",
             )}
-            title={`${track.speakerName}: ${track.text}\n[${track.startTime?.toFixed(1)}s - ${((track.startTime || 0) + (track.duration || 0)).toFixed(1)}s]`}
+            title={`${track.speakerName}: ${track.text}\n[${normalizeTime(track.startTime).toFixed(1)}s - ${(normalizeTime(track.startTime) + normalizeTime(track.duration)).toFixed(1)}s]`}
         >
             <div className="truncate font-medium mr-1">{track.speakerName}:</div>
             <div className="truncate opacity-70 flex-1">{track.text}</div>

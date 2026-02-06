@@ -7,7 +7,7 @@ import type { PanelKeyframe } from "@/types/keyframes";
 import { serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { SoundEffectEditor } from "../SoundEffectEditor";
 import { BGMPlanEditor } from "../BGMPlanEditor";
-import { NarrativeContentSection } from "./sections/NarrativeContentSection";
+
 import { UnifiedTimelineEditor } from "@/components/episode/audio/UnifiedTimelineEditor";
 import { Button, Separator } from "@/components/ui";
 import { useSunoGeneration } from "@/hooks/useSunoGeneration";
@@ -82,8 +82,7 @@ export function SoundTab({
 
     return (
         <div className="space-y-3">
-            {/* Narrative Content: Dialogue & Narration - Always visible */}
-            <NarrativeContentSection panel={panel} onPanelChange={onPanelChange} />
+
 
             {/* Audio generation features - Only visible when audio is enabled */}
             <AudioGuard

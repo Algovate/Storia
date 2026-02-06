@@ -766,7 +766,7 @@ model Panel {
   audioPrompt String? // Prompt used for TTS generation
   videoUrl    String? // URL to the generated motion comic video (Mixed with audio)
   aiVideoUrl  String? // URL to the raw AI-generated video (Silent / Visual only)
-  narration   String? // Optional narration text if different from dialogue
+
 
   // Video Director Config (AI-assisted)
   videoDuration         Float? // Actual duration of the generated video file

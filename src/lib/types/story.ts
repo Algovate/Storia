@@ -35,7 +35,7 @@ export interface ParsedPanel {
     cameraAngle?: string | null;
     rhythmTag?: string | null;
     dialogue?: string | null;
-    narration?: string | null;
+
     charactersOnScreen?: string[] | null;
     itemsOnScreen?: string[] | null;
     characterConstraints?: Record<string, unknown> | null;
@@ -66,6 +66,13 @@ export interface ParsedScene {
     evidenceNote?: string | null;
     sceneReason?: string | null;
     panels: ParsedPanel[];
+    narrationSegments?: {
+        text: string;
+        startPanelIndex: number;
+        endPanelIndex: number;
+        speakerName?: string;
+        emotion?: string;
+    }[];
 }
 
 export interface ParsedStoryData {

@@ -119,7 +119,11 @@ export async function DELETE(
         });
 
         return successResponse({ success: true });
-    } catch (error) {
+    } catch (error: any) {
+        // Handle Prisma P2025 error (record not found for delete) as 404
+        if (error?.code === 'P2025') {
+            return notFoundResponse("Character");
+        }
         return handleApiError(error, "delete character");
     }
 }

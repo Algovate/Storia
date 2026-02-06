@@ -339,7 +339,7 @@ export async function generatePanelImageAction(
                 styleContext,
                 undefined,
                 episode.aspectRatio || "16:9",
-                panel.narration || null,
+
                 episode.globalNegativePrompt || episode.series?.globalNegativePrompt || null,
                 null, null, null, null, null,
                 model,

@@ -37,7 +37,7 @@ export function buildShotTimelinePrompt(input: ShotTimelineInput): string {
         focalLength,
         startFrameDescription,
         dialogue,
-        narration,
+
         duration,
         visualEnrichment,
         previousPanelContext,
@@ -56,7 +56,7 @@ export function buildShotTimelinePrompt(input: ShotTimelineInput): string {
 - 焦距：${focalLength || '未指定'}
 - 首帧画面描述：${startFrameDescription || '未指定'}
 - 对白：${dialogue || '无'}
-- 旁白：${narration || '无'}
+
 - 视觉增强信息：${visualEnrichment ? JSON.stringify(visualEnrichment) : '无'}`;
 
     if (startFrameDescription?.trim()) {
@@ -72,7 +72,7 @@ export function buildShotTimelinePrompt(input: ShotTimelineInput): string {
     }
 
     const hasDialogue = !!dialogue && dialogue !== "无";
-    const hasNarration = !!narration && narration !== "无";
+
     // const hasEmotion = !!emotion && emotion !== "未指定"; // unused currently
 
     // Logic for phase count suggestion
@@ -97,7 +97,7 @@ export function buildShotTimelinePrompt(input: ShotTimelineInput): string {
         suggestedMax = Math.max(5, Math.ceil(duration / 0.8));
     }
 
-    if (hasDialogue || hasNarration) {
+    if (hasDialogue) {
         suggestedMin = Math.max(suggestedMin, 3);
     }
 
@@ -128,7 +128,7 @@ ${PHASE_GENERATION_RULES}
       "sceneDescription": "画面描述 (中文, 简洁具体, 如 '晨光透入，角色手握门把。')",
       "action": "动作描述 (中文, 简洁具体, 如 '缓慢推门，停顿片刻。')",
       "dialogue": "对白 (按需)",
-      "narration": "旁白 (按需)",
+
       "description": "综合视觉描述 (中文, 整合动作镜头光影, 如 '镜头推进，聚焦手部动作，晨光营造期待感。')",
       "cameraInfo": "镜头参数 (如 '35mm, 缓慢推进')",
       "purpose": "目的 (中文)"
@@ -163,7 +163,7 @@ export function buildBatchShotTimelinePrompt(inputs: ShotTimelineInput[]): strin
     inputs.forEach((input, index) => {
         const {
             action, sceneDescription, emotion, mood, cameraMotion, cameraType, focalLength,
-            startFrameDescription, dialogue, narration, duration, visualEnrichment, previousPanelContext
+            startFrameDescription, dialogue, duration, visualEnrichment, previousPanelContext
         } = input;
 
         prompt += `### 分镜 ${index} (时长: ${duration}s)\n`;
