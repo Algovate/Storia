@@ -14,8 +14,11 @@ template: |
   {itemContext}
   {scriptContext}
 
+  **旁白/解说控制**：
+  {narrationInstruction}
+
   请以 JSON 格式输出，必须为每个场景包含多个分镜（Panels），格式如下（单场景也输出 scene_1）：
-  **narrationSegments**：解说/旁白片段列表（可选）。当一段解说词较长，需要跨越多个分镜时，请使用此字段，而不是将文字拆分到每个分镜的 narration 字段中。这能提供更流畅的解说体验。
+  **narrationSegments**：解说/旁白片段列表。**所有旁白/解说必须放在此列表中**，不要放在分镜的 narration 字段中（该字段已废弃）。此列表允许解说跨越多个分镜，提供更流畅的体验。
   {
     "scene_1": {
       "panels": [
@@ -32,7 +35,6 @@ template: |
           "charactersOnScreen": ["角色名"],
           "itemsOnScreen": ["物品名1", "物品名2"], 
           "dialogue": "对话内容（可选）",
-          // "narration": "...", // 尽量少用单分镜 narration，优先使用下方 narrationSegments
           "emotion": "情绪（可选）",
           "cameraType": "景别（必需）",
           "cameraAngle": "机位角度（必需）",
