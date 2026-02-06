@@ -187,6 +187,7 @@ export interface BaseCharacterForm {
     itemDesignImageUrl: string | null;
     actionPoseImageUrl: string | null;
     outfitDesignImageUrl: string | null;
+    referenceVideoUrl?: string | null;
     createdAt: Date;
     updatedAt: Date;
 }

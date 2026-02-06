@@ -252,6 +252,7 @@ export interface AIModels {
     image_generation: string | null;
     high_fidelity_image_generation: string | null;
     video_generation: string | null;
+    character_ref_video: string | null;
     similarity_check: string | null;
     comic_mode_detection: string | null;
     video_perception: string | null;

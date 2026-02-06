@@ -1,11 +1,12 @@
 import prisma from "@/lib/infra/db";
+import { getAIConfig } from "@/lib/config/server";
 import { AsyncTaskStatus, AsyncTaskType, Panel } from "@prisma/client";
 import { emitTaskUpdate } from "@/lib/ws";
 import { generateShotSpecFromPanel } from "@/lib/story/motionPlanner";
 import { getVideoAdapter, updateSpecStatus } from "@/lib/video/adapters";
 import { mixVideoForPanel } from "@/lib/video/mixing";
 import { getVideoDuration, convertToPublicUrl } from "@/lib/video";
-import { VideoShotSpec } from "@/types/shotSpec";
+import { VideoShotSpec, VideoModel } from "@/types/shotSpec";
 import { GenerationResult } from "@/lib/video/adapters";
 import { redactShotSpecPrompts } from "@/lib/ai/generationSanitizer";
 import { parseBatchMetadata, updateBatchProgress } from "./batchUtils";
@@ -253,6 +254,114 @@ async function updatePanelForGeneration(
     return { videoUrl, aiVideoUrl };
 }
 
+async function handleCharacterRefVideoTask(task: {
+    id: string;
+    episodeId: string;
+    panelId: string | null;
+    metadata: string | null;
+    status: string;
+}, metadata: Record<string, unknown>): Promise<TaskResult> {
+    const { characterId, formId, sourceImageUrl, model } = metadata;
+    const selectedModel = (model as string) || (getAIConfig().models.character_ref_video || "yunwu-sora-2");
+
+    if (!characterId || !formId || !sourceImageUrl) {
+        throw new Error("Missing required metadata for character reference video task");
+    }
+
+    try {
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: { status: AsyncTaskStatus.RUNNING, progress: 0, model: selectedModel }
+        });
+
+        // Log start
+        await logVideoAudit(task.episodeId, null, "generate_char_video_start", { characterId }, {}, { taskId: task.id, model: selectedModel });
+
+        const adapter = getVideoAdapter(selectedModel);
+
+        // Construct spec for character turnaround
+        const shotSpec: VideoShotSpec = {
+            id: task.id,
+            panelId: "character-ref", // Dummy panelId for this task type
+            type: "video",
+            status: "pending",
+            inputs: {
+                positivePrompt: "Character turnaround, 360 degree view, smooth rotation, white background, high quality, consistent character features",
+                startImage: sourceImageUrl as string,
+            },
+            parameters: {
+                model: selectedModel as VideoModel,
+                duration: 4,
+                aspectRatio: "16:9",
+            }
+        };
+
+        const generationStartTime = Date.now();
+        const genResult = await adapter.generate(shotSpec);
+        const durationMs = Date.now() - generationStartTime;
+
+        if (!genResult.success) {
+            throw new Error(genResult.error || "Video generation failed");
+        }
+
+        let videoUrl = genResult.assetUrl ? convertToPublicUrl(genResult.assetUrl) : undefined;
+
+        // If async, we update the task with external ID and wait for webhook (or polling)
+        // But for simplifiction in this feature, we handle resultUrl if available immediately or assume polling will handle it if asyncGeneration is true.
+        // However, this function is called from the worker. If it returns RUNNING, the worker might not poll it unless configured.
+        // Existing logic in handleQueuedVideoTask handles async/sync branching. We should mirror it or reuse it.
+        // Reusing "updatePanelForGeneration" isn't possible because it takes a Panel.
+
+        const caps = adapter.getCapabilities(selectedModel);
+
+        if (caps.asyncGeneration && genResult.taskId) {
+            await prisma.asyncTask.update({
+                where: { id: task.id },
+                data: {
+                    status: AsyncTaskStatus.RUNNING,
+                    externalId: genResult.taskId,
+                    model: selectedModel,
+                    metadata: JSON.stringify({
+                        ...metadata,
+                        createdAt: generationStartTime,
+                    }),
+                },
+            });
+            return { taskId: task.id, status: "RUNNING", updated: true };
+        } else if (videoUrl) {
+            // Sync success
+            await prisma.characterForm.update({
+                where: { id: formId as string },
+                data: { referenceVideoUrl: videoUrl }
+            });
+
+            await prisma.asyncTask.update({
+                where: { id: task.id },
+                data: {
+                    status: AsyncTaskStatus.SUCCEEDED,
+                    progress: 100,
+                    resultUrl: videoUrl,
+                    model: selectedModel,
+                },
+            });
+
+            await logVideoAudit(task.episodeId, null, "generate_char_video_success", shotSpec, { videoUrl }, { model: selectedModel, durationMs });
+
+            return { taskId: task.id, status: "SUCCEEDED", updated: true };
+        } else {
+            throw new Error("No video URL returned from sync generation");
+        }
+
+    } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : "Unknown error";
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: { status: AsyncTaskStatus.FAILED, error: errorMessage }
+        });
+        return { taskId: task.id, status: "FAILED", error: errorMessage, updated: true };
+    }
+}
+
 export async function handleQueuedVideoTask(task: {
     id: string;
     episodeId: string;
@@ -261,11 +370,18 @@ export async function handleQueuedVideoTask(task: {
     status: string;
     updatedAt: Date;
 }): Promise<TaskResult | null> {
-    if (!task.panelId) {
+    const rawMetadata = task.metadata ? JSON.parse(task.metadata) : {};
+    const isCharacterRefVideo = rawMetadata.subType === 'CHARACTER_REF_VIDEO';
+
+    if (!task.panelId && !isCharacterRefVideo) {
         return { taskId: task.id, status: "skipped", error: "Missing panelId" };
     }
     if (task.status !== "PENDING" && task.status !== "RUNNING") return null;
     if (!(await claimAsyncTask(task))) return null;
+
+    if (isCharacterRefVideo) {
+        return handleCharacterRefVideoTask(task, rawMetadata);
+    }
 
     const batchMeta = parseBatchMetadata(task.metadata);
     const metadata: TaskMetadata = {
@@ -305,7 +421,7 @@ export async function handleQueuedVideoTask(task: {
 
     try {
         const panel = await prisma.panel.findUnique({
-            where: { id: task.panelId },
+            where: { id: task.panelId! },
             include: {
                 scene: {
                     include: {

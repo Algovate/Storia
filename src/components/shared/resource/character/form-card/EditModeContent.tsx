@@ -1,4 +1,6 @@
-import { Image as ImageIcon, Loader2, Sparkles, Wand2 } from "lucide-react";
+import { Image as ImageIcon, Loader2, Sparkles, Wand2, Video, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { cn } from "@/lib/infra/utils";
 import { Button, Input, Textarea, Label, ScrollArea } from "@/components/ui";
 import { CharacterReferenceManager } from "@/components/shared/resource/character/CharacterReferenceManager";
 import { ColorDisplay } from "../ColorDisplay";
@@ -33,6 +35,28 @@ export function EditModeContent({
     onImageUpdate,
     readOnly
 }: EditModeContentProps) {
+    const [isVideoGenerating, setIsVideoGenerating] = useState(false);
+
+    const handleGenerateVideo = async () => {
+        if (!baseApiUrl || readOnly) return;
+        setIsVideoGenerating(true);
+        try {
+            const res = await fetch(`${baseApiUrl}/generate-video`, { method: "POST" });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.error || "Failed to start generation");
+            }
+            // Ideally we show a toast here
+            // toast.success("视频生成任务已开始，请稍候...");
+            alert("视频生成任务已开始，请稍候刷新查看结果。");
+        } catch (e) {
+            console.error(e);
+            alert(e instanceof Error ? e.message : "生成失败");
+        } finally {
+            setIsVideoGenerating(false);
+        }
+    };
+
     return (
         <div className="space-y-3 pt-2 border-t">
             {!readOnly ? (
@@ -167,6 +191,56 @@ export function EditModeContent({
                     onImagesChange={(newImages) => onImageUpdate(newImages)}
                     readOnly={readOnly}
                 />
+            </div>
+
+            <div className="pt-2 border-t">
+                <Label className="text-xs mb-2 block">动态参考 (视频)</Label>
+                <div className="rounded-lg border bg-muted/10 p-3 min-h-[100px] flex items-center justify-center relative">
+                    {form.referenceVideoUrl ? (
+                        <div className="relative w-full aspect-video bg-black rounded overflow-hidden group">
+                            <video
+                                src={form.referenceVideoUrl}
+                                controls
+                                className="w-full h-full object-contain"
+                                poster={form.faceSheetImageUrl || form.threeViewImageUrl || undefined} // Fallback to char images
+                            />
+                            {!readOnly && (
+                                <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity h-8 px-2"
+                                    onClick={handleGenerateVideo}
+                                    disabled={isVideoGenerating}
+                                >
+                                    <RefreshCw className={cn("h-3.5 w-3.5 mr-1", isVideoGenerating && "animate-spin")} />
+                                    重新生成
+                                </Button>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="text-center space-y-2 py-4">
+                            <p className="text-[10px] text-muted-foreground leading-relaxed">
+                                生成一段 4秒 的角色 360° 动态预览视频<br />
+                                用于辅助视频模型保持一致性
+                            </p>
+                            {!readOnly && (
+                                <Button
+                                    size="sm"
+                                    variant="secondary" // Changed from outline to secondary for better visibility
+                                    onClick={handleGenerateVideo}
+                                    disabled={isVideoGenerating || !(form.threeViewImageUrl || form.faceSheetImageUrl || form.actionPoseImageUrl || form.outfitDesignImageUrl)}
+                                    className="h-8"
+                                >
+                                    {isVideoGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Video className="h-3.5 w-3.5 mr-1.5" />}
+                                    生成参考视频
+                                </Button>
+                            )}
+                            {(!readOnly && !form.threeViewImageUrl && !form.faceSheetImageUrl && !form.actionPoseImageUrl && !form.outfitDesignImageUrl) && (
+                                <p className="text-[10px] text-destructive mt-1">需先上传三视图或面部特写</p>
+                            )}
+                        </div>
+                    )}
+                </div>
             </div>
         </div>
     );

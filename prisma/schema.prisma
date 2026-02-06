@@ -636,6 +636,7 @@ model SeriesCharacterForm {
   itemDesignImageUrl   String? // 随身物品: Props/weapons
   actionPoseImageUrl   String? // 动作参考: Action poses
   outfitDesignImageUrl String? // 服饰细节: Clothing details
+  referenceVideoUrl    String? // 动态参考: Dynamic character reference video
 
   // Form metadata
   order     Int     @default(0) // Display order
@@ -712,6 +713,7 @@ model CharacterForm {
   itemDesignImageUrl   String? // 随身物品: Props/weapons
   actionPoseImageUrl   String? // 动作参考: Action poses
   outfitDesignImageUrl String? // 服饰细节: Clothing details
+  referenceVideoUrl    String? // 动态参考: Dynamic character reference video
 
   // Form metadata
   order Int @default(0) // Display order

@@ -108,6 +108,8 @@ export function ModelAssignment() {
                 {renderSelector("视频导演", "video_director", MODEL_TYPES.TEXT, "运镜与蒙太奇规划")}
                 {renderSelector("视频感知", "video_perception", MODEL_TYPES.TEXT, "视觉与语音参数分析")}
                 {renderSelector("视频 Prompt", "video_prompt_generation", MODEL_TYPES.TEXT, "生成视频模型专用提示词")}
+                {renderSelector("视频生成", "video_generation", MODEL_TYPES.VIDEO, "分镜视频生成")}
+                {renderSelector("角色参考视频", "character_ref_video", MODEL_TYPES.VIDEO, "角色 360 度展示视频")}
             </ModelSection>
 
             <ModelSection

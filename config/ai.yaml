@@ -1,120 +1,38 @@
-# ==============================================================================
-# AI 模型配置
-# ==============================================================================
-# Gemini 模型名称和参数配置
-# API密钥请使用环境变量 LLM_API_KEY
-
-# ------------------------------------------------------------------------------
-
-# ------------------------------------------------------------------------------
-# 功能专用模型（必须明确配置）
-# 如果未设置或设置为 null，ConfigLoader 将抛出错误
-# ------------------------------------------------------------------------------
 models:
-  # ============================================================================
-  # 文本生成模型 (Text Generation Models)
-  # ============================================================================
-  
-  # 故事解析 - 将自然语言故事解析为场景和分镜
   story_parse: gemini-3-pro
-
-  # 故事生成 - 根据用户想法生成完整故事
   story_generation: gemini-3-flash
-
-  # 故事优化 - 优化和改进现有故事文本
   story_improvement: gemini-3-flash
-
-  # 剧本生成 - 在分镜前生成剧本文本
   story_script: gemini-3-pro
-
-  # 动作分析 - 分析动作语义（类别、阶段、强度、镜头、特效等）
   action_analysis: gemini-3-pro
-
-  # 相似度检查 - 检查生成图像与参考图像的一致性
   similarity_check: gemini-3-flash
-
-  # 漫画模式检测 - 自动检测故事类型
   comic_mode_detection: gemini-3-flash
-
-  # 视频感知 - 视觉与语音参数分析（快模型）
   video_perception: gemini-3-flash
-
-  # 视频导演 - 运镜与蒙太奇规划（强模型）
   video_director: gemini-3-flash
-  
-  # 音频导演
   audio_director: gemini-3-flash
-
-  # 视频 Prompt 生成 - 为 Sora 等视频模型优化动态描述
-  # 将中文场景描述转换为英文动态 prompt
   video_prompt_generation: gemini-3-flash
-
-  # 内容审核
   content_sanitizer: gemini-3-flash
-
-  # Shot Timeline分析 - 生成分镜的Shot Timeline规划（Phase数量、时间位置、视觉描述等）
   shot_timeline_analysis: gemini-3-flash
-
-  # ============================================================================
-  # 图像生成模型 (Image Generation Models)
-  # ============================================================================
-  
-  # 图像生成 - 生成角色参考图、场景图和分镜图像
   image_generation: doubao-seedream-4-5
-
-  # 高保真图像生成 - 多角色场景，强角色一致性
   high_fidelity_image_generation: doubao-seedream-4-5
-
-  # 图像编辑 - 用于画面重绘与修改
   image_edit: doubao-seededit-3-0-i2i
-
-  # ============================================================================
-  # 视频生成模型 (Video Generation Models)
-  # ============================================================================
-  
-  # 视频生成 - 生成分镜视频
   video_generation: seedance-1-5-pro
-
-  # ============================================================================
-  # TTS 语音合成 (Text-to-Speech Models)
-  # ============================================================================
-  
-  # TTS 语音合成
-  # 注意：TTS 模型不使用 "models/" 前缀
+  character_ref_video: seedance-1-5-pro
   tts: doubao-tts
-
-# ----------------------------------------------------------------------------
-# Content Sanitization
-# ----------------------------------------------------------------------------
 sanitization:
-  # 最小长度阈值：只 sanitize 长度 >= 此值的文本（短文本风险低，跳过可节省 API 成本）
   min_length: 50
-  # 是否启用 sanitize（默认关闭以节省 API 成本，可通过 episode/series 配置启用）
   enabled: false
-  # 白名单模式：跳过明显安全的内容模式
   whitelist:
     enabled: true
-    # 安全模式匹配规则（正则表达式）
     patterns:
-      # 简短的技术提示词（如 "3D写实风格", "cinematic lighting"）
-      - pattern: '^[a-zA-Z0-9\\s\\-_，。、]+$'
+      - pattern: ^[a-zA-Z0-9\\s\\-_，。、]+$
         max_length: 30
-      # 仅包含常见视觉描述词的短文本（如 "特写镜头", "俯视角度"）
-      - pattern: '^(特写|远景|中景|近景|俯视|仰视|镜头|构图|光影|色彩|动作|表情|眼神|肢体|姿态|手势|氛围|气氛|环境|背景|光线|阴影|色调|移动|注视|行走|奔跑|跳跃|转身|挥手|抬头|低头|点头|摇头|走近)[\\s，。、]*$'
+      - pattern: ^(特写|远景|中景|近景|俯视|仰视|镜头|构图|光影|色彩|动作|表情|眼神|肢体|姿态|手势|氛围|气氛|环境|背景|光线|阴影|色调|移动|注视|行走|奔跑|跳跃|转身|挥手|抬头|低头|点头|摇头|走近)[\\s，。、]*$
         max_length: 40
-
-# ------------------------------------------------------------------------------
-# 重试配置
-# ------------------------------------------------------------------------------
 retry:
   max_retries: 3
   base_delay_ms: 1000
   max_delay_ms: 30000
   panel_generation_max_retries: 3
-
-# ------------------------------------------------------------------------------
-# 一致性检测阈值
-# ------------------------------------------------------------------------------
 similarity:
   default_score: 0.75
   character_threshold: 0.8
@@ -122,70 +40,55 @@ similarity:
   continuity_vision_threshold: 0.7
   continuity_color_threshold: 0.5
   relaxed_threshold_multiplier: 0.7
-
-# ------------------------------------------------------------------------------
-# 图像生成配置
-# ------------------------------------------------------------------------------
 image_generation:
-  default_aspect_ratio: "1:1"
-  reference_sheet_aspect_ratio: "16:9"
-  default_edit_model: "doubao-seededit-3-0-i2i"
+  default_aspect_ratio: '1:1'
+  reference_sheet_aspect_ratio: '16:9'
+  default_edit_model: doubao-seededit-3-0-i2i
   limits:
     max_character_references: 5
   prompts:
-    strict_negative: "text, watermark, signature, username, artist name, title, caption, date, timestamp, dialogue, speech bubble, thought bubble, comic text, subtitles, label, sign, handwriting, letters, alphabet, alphanumeric, blurry, low quality, distorted, bad anatomy, jpeg artifacts"
-    strict_instruction: "The image must be completely text-free. Do not include any speech bubbles, labels, or captions."
-    style_reference_exclusion: "DO NOT copy physical features, body parts, facial features, accessories, clothing details, or any visual elements from style reference images. Only reference artistic techniques: line weight, coloring method, shading style."
+    strict_negative: text, watermark, signature, username, artist name, title, caption, date, timestamp, dialogue, speech bubble, thought bubble, comic text, subtitles, label, sign, handwriting, letters, alphabet, alphanumeric, blurry, low quality, distorted, bad anatomy, jpeg artifacts
+    strict_instruction: The image must be completely text-free. Do not include any speech bubbles, labels, or captions.
+    style_reference_exclusion: 'DO NOT copy physical features, body parts, facial features, accessories, clothing details, or any visual elements from style reference images. Only reference artistic techniques: line weight, coloring method, shading style.'
   style_reference:
-    strength: "light"  # "light" | "medium" | "strong" - 控制风格参考强度
-    max_images_for_character: 1  # 生成角色母图时最多使用的参考图数量
-    feature_exclusion: true  # 是否启用特征排除模式
+    strength: light
+    max_images_for_character: 1
+    feature_exclusion: true
   end_frame:
     duration_threshold_significant: 30
     duration_threshold_moderate: 15
     duration_threshold_subtle: 8
   base_styles:
     comic:
-      positive: "comic panel illustration, inked line art, clear outlines, stylized shading"
-      negative: "photorealistic, live action, film grain, CGI, 3D render"
+      positive: comic panel illustration, inked line art, clear outlines, stylized shading
+      negative: photorealistic, live action, film grain, CGI, 3D render
     live_action:
-      positive: "photorealistic live-action frame, real camera optics, natural skin texture"
-      negative: "illustration, line art, anime, comic panel, cel shading"
+      positive: photorealistic live-action frame, real camera optics, natural skin texture
+      negative: illustration, line art, anime, comic panel, cel shading
     anime:
-      positive: "anime frame, cel shading, clean outlines, expressive features"
-      negative: "photorealistic, live action, film grain, oil paint textures"
+      positive: anime frame, cel shading, clean outlines, expressive features
+      negative: photorealistic, live action, film grain, oil paint textures
     illustration:
-      positive: "illustrated artwork, stylized rendering, artistic composition"
-      negative: "photorealistic, live action, CGI, film frame"
+      positive: illustrated artwork, stylized rendering, artistic composition
+      negative: photorealistic, live action, CGI, film frame
     three_d:
-      positive: "3D rendered scene, realistic materials, volumetric lighting"
-      negative: "hand-drawn, 2D illustration, inked line art, watercolor"
+      positive: 3D rendered scene, realistic materials, volumetric lighting
+      negative: hand-drawn, 2D illustration, inked line art, watercolor
   camera_angles:
-    eye-level: "eye level shot"
-    high-angle: "high angle shot (looking down)"
-    low-angle: "low angle shot (looking up, character appears powerful)"
-    dutch: "dutch angle (tilted, creates tension)"
-    bird-eye: "bird's eye view (looking straight down)"
-    worm-eye: "worm's eye view (extreme low angle)"
+    eye-level: eye level shot
+    high-angle: high angle shot (looking down)
+    low-angle: low angle shot (looking up, character appears powerful)
+    dutch: dutch angle (tilted, creates tension)
+    bird-eye: bird's eye view (looking straight down)
+    worm-eye: worm's eye view (extreme low angle)
   camera_motion:
-    zoom_in: "The camera executes a zoom in. The subject should appear noticeably closer/larger."
-    zoom_out: "The camera executes a zoom out. The subject should appear noticeably further/smaller."
-    pan_left: "The camera pans left. The scene composition shifts to the right."
-    pan_right: "The camera pans right. The scene composition shifts to the left."
-    shake: "Dynamic camera shake effect. The angle is askew, conveying movement or impact."
-    static: "Static shot with subtle changes in pose, expression, or lighting."
-
-# ------------------------------------------------------------------------------
-# 代理配置
-# ------------------------------------------------------------------------------
-# 代理 URL 应通过环境变量 HTTPS_PROXY 或 HTTP_PROXY 设置（敏感信息）
-# 此处仅配置代理行为逻辑（是否启用、使用的方法等）
+    zoom_in: The camera executes a zoom in. The subject should appear noticeably closer/larger.
+    zoom_out: The camera executes a zoom out. The subject should appear noticeably further/smaller.
+    pan_left: The camera pans left. The scene composition shifts to the right.
+    pan_right: The camera pans right. The scene composition shifts to the left.
+    shake: Dynamic camera shake effect. The angle is askew, conveying movement or impact.
+    static: Static shot with subtle changes in pose, expression, or lighting.
 proxy:
-  # 是否启用代理（如果环境变量设置了代理 URL，此项控制是否实际使用代理）
   enabled: true
-  # 优先使用的方法: "undici" 或 "global-agent"
-  # undici: 使用 undici 库替换全局 fetch（推荐，Node.js 18+）
-  # global-agent: 使用 global-agent 库（备选方案）
-  preferred_method: "undici"
-  # 是否自动回退到其他方法（如果首选方法失败）
+  preferred_method: undici
   fallback_enabled: true
