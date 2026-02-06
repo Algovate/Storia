@@ -161,13 +161,8 @@ function validatePanelDurations(panels: AnalyzedPanel[], logPrefix: string = "[v
             finalDuration = 10;
         }
 
-        // Sanitize legacy fields
-        const sanitized = { ...p };
-        // @ts-ignore - explicitly remove legacy field if AI generated it
-        delete sanitized.narration;
-
         return {
-            ...sanitized,
+            ...p,
             estimatedDuration: finalDuration
         };
     });
