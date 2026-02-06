@@ -156,6 +156,7 @@ export async function POST(request: NextRequest) {
                 aspectRatio: seriesDefaults.aspectRatio as string | undefined ?? EPISODE_DEFAULTS.aspectRatio ?? "16:9",
                 videoModel: seriesDefaults.videoModel as string | undefined ?? getEffectiveModel("video_generation"),
                 sandiaoMode: data.sandiaoMode ?? seriesDefaults.sandiaoMode as boolean | undefined ?? false,
+                videoMode: data.videoMode ?? "narrative",
                 videoGenerationConfig: JSON.stringify(EPISODE_DEFAULTS.videoGenerationConfig),
             },
         });

@@ -3,19 +3,37 @@ import { parseStory } from "@/lib/ai/storyEngine";
 import { withTimeout, type ParseMetrics } from "../common";
 import type { RepresentationType } from "@/lib/style/profiles";
 
+/**
+ * Options for parsing story with AI
+ */
 export interface ParseStoryOptions {
+    /** Raw story text to parse */
     rawText: string;
+    /** Narration density preference */
     narrationPreference: "auto" | "low" | "none";
+    /** Video mode: dialogue or narrative */
+    videoMode?: "dialogue" | "narrative" | undefined;
+    /** Target duration in seconds */
     targetDuration: number;
+    /** Optional panel count constraints */
     panelCountRange?: { min: number; max: number };
+    /** Visual representation type */
     representationType?: RepresentationType;
+    /** Series context for consistency */
     seriesContext?: any;
+    /** Story summary for context */
     storySummary?: string;
+    /** Editing buffer multiplier */
     editingBuffer: number;
 }
 
+/**
+ * Result from story parsing operation
+ */
 export interface ParseStoryResult {
+    /** Parsed scene and panel data */
     parsedData: any;
+    /** Shot timeline statistics if available */
     shotTimelineStats?: {
         panelsWithTimeline: number;
         totalPanels: number;
@@ -25,13 +43,21 @@ export interface ParseStoryResult {
     };
 }
 
+/**
+ * Parse story text into structured scenes and panels with timeout protection
+ * @param options - Story parsing configuration
+ * @param onProgress - Optional progress callback
+ * @param metrics - Performance metrics object to populate
+ * @returns Parsed story data with optional timeline statistics
+ * @throws Error if parsing times out (10 minutes)
+ */
 export async function parseStoryWithTimeout(
     options: ParseStoryOptions,
     onProgress?: (progress: number, message: string, feedbackData?: Record<string, unknown>, metrics?: ParseMetrics) => void | Promise<void>,
     metrics: ParseMetrics = {}
 ): Promise<ParseStoryResult> {
     const {
-        rawText, narrationPreference, targetDuration, panelCountRange,
+        rawText, narrationPreference, videoMode, targetDuration, panelCountRange,
         representationType, seriesContext, storySummary, editingBuffer
     } = options;
 
@@ -44,6 +70,7 @@ export async function parseStoryWithTimeout(
     const parsedData = await withTimeout(
         parseStory(rawText, {
             narrationPreference,
+            videoMode,
             targetDuration,
             panelCountRange,
             representationType,

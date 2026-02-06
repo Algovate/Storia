@@ -59,6 +59,7 @@ export interface Episode {
     videoResolution?: string | null; // Video resolution override (inherits from Series if null)
     videoModel?: string; // Video generation model (default "seedance-1-5-pro")
     ttsModel?: string; // TTS engine: "volcengine" | "gemini" (default "volcengine")
+    videoMode?: "dialogue" | "narrative"; // Video mode: "dialogue" (剧情) | "narrative" (解说) - default "narrative"
     narratorVoiceConfig?: VoiceConfig | null; // Episode-level narrator voice configuration
     narrationPreference?: "auto" | "low" | "none";
     imageGenModel?: string; // Image generation model: "gemini" | "doubao"

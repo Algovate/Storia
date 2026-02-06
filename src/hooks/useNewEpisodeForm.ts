@@ -54,6 +54,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
     const [editingBuffer, setEditingBuffer] = useState(1.0);
     const [sandiaoMode, setSandiaoMode] = useState(false);
     const [isTargetDurationLocked, setIsTargetDurationLocked] = useState(false);
+    const [videoMode, setVideoMode] = useState<"dialogue" | "narrative">("narrative");
 
     // Fetch series list on mount
     useEffect(() => {
@@ -234,6 +235,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
                 targetDuration: parseInt(targetDuration),
                 editingBuffer,
                 sandiaoMode,
+                videoMode,
             });
 
             if (!result.success || !result.data) {
@@ -256,7 +258,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
         } finally {
             setIsLoading(false);
         }
-    }, [name, description, seriesId, episodeNumber, ttsModel, imageGenModel, representationType, stylePreset, styleDetail, targetDuration, editingBuffer, sandiaoMode, router, options]);
+    }, [name, description, seriesId, episodeNumber, ttsModel, imageGenModel, representationType, stylePreset, styleDetail, targetDuration, editingBuffer, sandiaoMode, videoMode, router, options]);
 
     const isValid = name.trim().length > 0;
 
@@ -299,6 +301,8 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
         isTargetDurationLocked,
         sandiaoMode,
         setSandiaoMode,
+        videoMode,
+        setVideoMode,
 
         // Actions
         handleSubmit,

@@ -57,6 +57,16 @@ export function ToolbarStats({
                             {styleLabel}
                         </Badge>
                     )}
+                    {/* Video Mode Badge */}
+                    <Badge
+                        variant="outline"
+                        className={`h-6 font-medium text-xs px-2 ${episode.videoMode === "narrative"
+                                ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800"
+                                : "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-800"
+                            }`}
+                    >
+                        {episode.videoMode === "narrative" ? "解说" : "剧情"}
+                    </Badge>
                 </>
             )}
 

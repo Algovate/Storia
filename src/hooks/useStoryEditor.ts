@@ -95,6 +95,7 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
     const [scriptPreview, setScriptPreview] = useState<ScriptResult | null>(initialScript);
     const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
     const [selectedLength, setSelectedLength] = useState("standard");
+    const [videoMode, setVideoMode] = useState<"dialogue" | "narrative">("narrative");
 
     // Derived state
     const isDirty = storyText !== lastSavedText;
@@ -177,7 +178,7 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
         try {
             const result = await apiPost<ParseStoryResponse>(
                 `/api/episodes/${episodeId}/story/parse`,
-                { rawText: storyText, detailLevel }
+                { rawText: storyText, detailLevel, videoMode }
             );
 
             if (!result.success || !result.data) {
@@ -291,7 +292,7 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
             setParseStep("");
             setIsParsing(false);
         }
-    }, [storyText, episodeId, toast, onParseSuccess, waitForTask, detailLevel, isConnected]);
+    }, [storyText, episodeId, toast, onParseSuccess, waitForTask, detailLevel, isConnected, videoMode]);
 
     const handleSmartGenerate = useCallback(async (type: "create" | "improve") => {
         if (!smartPrompt.trim()) {
@@ -405,6 +406,9 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
         setSelectedGenre,
         selectedLength,
         setSelectedLength,
+
+        videoMode,
+        setVideoMode,
         detailLevel,
         setDetailLevel,
         wordCount,

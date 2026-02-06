@@ -37,6 +37,8 @@ interface StoryEditorToolbarProps {
         isDirty: boolean;
         detailLevel: ScriptDetailLevel;
         setDetailLevel: (level: ScriptDetailLevel) => void;
+        videoMode?: "dialogue" | "narrative";
+        setVideoMode?: (mode: "dialogue" | "narrative") => void;
     };
     hasParsed: boolean;
     characterCount: number;
@@ -50,6 +52,11 @@ const DETAIL_LEVEL_OPTIONS = [
     { value: "low", label: "低 - 概述", description: "快速解析，关注核心场景" },
     { value: "medium", label: "中 - 推荐", description: "平衡场景细节与对话" },
     { value: "high", label: "高 - 动作/情绪", description: "详细解析，包含镜头和情绪提示" },
+];
+
+const VIDEO_MODE_OPTIONS = [
+    { value: "narrative", label: "解说模式", description: "连续旁白推进，画面配合解说（适合知识/解说类短视频）" },
+    { value: "dialogue", label: "剧情模式", description: "无气泡，纯对话表演（适合剧情/短剧类短视频）" },
 ];
 
 const MIN_STORY_TEXT_LENGTH = 10;
@@ -81,6 +88,8 @@ export function StoryEditorToolbar({
         isDirty,
         detailLevel,
         setDetailLevel,
+        videoMode = "narrative",
+        setVideoMode,
     } = storyEditor;
 
     const [showSavedHint, setShowSavedHint] = useState(false);
@@ -121,6 +130,16 @@ export function StoryEditorToolbar({
                             </div>
                         )}
 
+                        {/* Video Mode Badge */}
+                        <div className={cn(
+                            "flex items-center gap-1.5 px-2 py-1 rounded-full text-xs font-medium",
+                            videoMode === "narrative"
+                                ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                                : "bg-purple-500/10 text-purple-600 dark:text-purple-400"
+                        )}>
+                            <span>{videoMode === "narrative" ? "解说" : "剧情"}</span>
+                        </div>
+
                         {/* Save Status */}
                         {(isSaving || showSavedHint || isDirty) && (
                             <div
@@ -150,6 +169,16 @@ export function StoryEditorToolbar({
 
                 {/* Center Section: Primary Action */}
                 <div className="flex items-center gap-2">
+                    {/* Video Mode Selector */}
+                    {setVideoMode && (
+                        <ChipSelector
+                            label=""
+                            options={VIDEO_MODE_OPTIONS}
+                            value={videoMode}
+                            onChange={(value) => setVideoMode(value as "dialogue" | "narrative")}
+                        />
+                    )}
+
                     {/* Detail Level */}
                     <ChipSelector
                         label=""

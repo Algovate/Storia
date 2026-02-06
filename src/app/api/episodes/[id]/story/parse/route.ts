@@ -14,6 +14,7 @@ const parseStorySchema = z.object({
     rawText: z.string().min(10, "故事内容至少需要10个字符"),
     detailLevel: z.enum(["low", "medium", "high"]).optional(),
     editingBuffer: z.number().min(1.0).max(3.0).optional(),
+    videoMode: z.enum(["dialogue", "narrative"]).optional(),
 });
 
 // POST /api/episodes/[id]/story/parse - Parse story and create scenes/panels (Async)
@@ -24,7 +25,7 @@ export async function POST(
     try {
         const episodeId = await getEpisodeId(params);
         const body = await request.json();
-        const { rawText, detailLevel, editingBuffer } = parseStorySchema.parse(body);
+        const { rawText, detailLevel, editingBuffer, videoMode } = parseStorySchema.parse(body);
 
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
@@ -56,6 +57,7 @@ export async function POST(
                     rawText,
                     detailLevel: detailLevel || "medium",
                     narrationPreference,
+                    videoMode,
                     targetDuration,
                     panelCountRange,
                     editingBuffer: editingBuffer || 1.0,

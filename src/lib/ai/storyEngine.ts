@@ -30,6 +30,7 @@ export async function parseStory(
   storyText: string,
   options?: {
     narrationPreference?: "auto" | "low" | "none";
+    videoMode?: "dialogue" | "narrative";
     targetDuration?: number;
     panelCountRange?: { min: number; max: number };
     representationType?: RepresentationType;
@@ -83,6 +84,7 @@ export async function parseStory(
     items: items,
     representationType: options?.representationType,
     narrationPreference: options?.narrationPreference,
+    videoMode: options?.videoMode,
     targetDuration: options?.targetDuration,
     sceneCount: sceneCount,
     storySummary: effectiveStorySummary,

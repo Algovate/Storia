@@ -28,6 +28,7 @@ export { CollapsedSidebarToggle } from "./CollapsedSidebarToggle";
 export { CompactSelect } from "./CompactSelect";
 export { SwitchRow } from "./SwitchRow";
 export { ChipSelector } from "./ChipSelector";
+export { CompactButtonGroup } from "./CompactButtonGroup";
 export * from "./LockedBadge";
 export { RelativeTime } from "./RelativeTime";
 export { EmptyState } from "./EmptyState";

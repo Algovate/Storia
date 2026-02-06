@@ -17,6 +17,7 @@ export interface GeneratePanelsOptions {
     stylePreset?: string;    // Visual style (informational for prompt tone)
     representationType?: RepresentationType;
     narrationPreference?: "auto" | "low" | "none";
+    videoMode?: "dialogue" | "narrative"; // "剧情模式" | "解说模式"
     targetDuration?: number; // Total episode target duration, used to estimate panel count per scene
     sceneCount?: number; // Total scenes in episode, to allocate panel budget
     editingBuffer?: number; // Multiplier for generating extra material (e.g., 2.0 = 2x footage)
@@ -30,7 +31,16 @@ export interface GeneratePanelsOptions {
     };
 }
 
-function buildNarrationInstruction(preference: "auto" | "low" | "none"): string {
+function buildNarrationInstruction(preference: "auto" | "low" | "none", videoMode?: "dialogue" | "narrative"): string {
+    // Priority: Video Mode > Preference
+    if (videoMode === "narrative") {
+        return "【解说模式】：(Narrative Video Mode)\n   - **旁白 (Narration)**：必须生成丰富、连贯的旁白（`narrationSegments`），这是解说视频的核心。旁白应像纪录片解说或有声书一样，持续讲解剧情、背景或心理活动。\n   - **画面 (Visuals)**：画面是为旁白服务的。请根据旁白的内容设计分镜，展示旁白提到的物体、场景或动作。";
+    }
+    if (videoMode === "dialogue") {
+        return "【剧情模式】：(Dialogue/Drama Video Mode)\n   - **旁白 (Narration)**：严禁生成长篇大论的旁白。仅在必要时（如场景切换、时间流逝）生成极简的说明性旁白。主要剧情必须通过角色 Dialogue 表达。\n   - **视觉 (Visuals)**：**严禁使用漫画气泡 (Speech Bubbles)**。这是一部依靠配音和字幕的影视化短视频。画面应聚焦于说话人的动态（口型、表情）或听话人的反应。";
+    }
+
+    // Fallback to legacy preference logic
     if (preference === "none") {
         return "旁白控制：请勿生成任何 `narrationSegments`，完全依靠角色 dialogue 推进剧情。";
     }
@@ -172,7 +182,7 @@ export async function generatePanelsForScene(
     const representationLabel = options.representationType
         ? getRepresentationTypeLabel(options.representationType)
         : "通用";
-    const narrationInstruction = buildNarrationInstruction(options.narrationPreference || "auto");
+    const narrationInstruction = buildNarrationInstruction(options.narrationPreference || "auto", options.videoMode);
 
     // Editing buffer support: calculate effective duration for AI
     const editingBuffer = options.editingBuffer || 1.0;
@@ -467,7 +477,7 @@ export async function generatePanelsForAllScenes(
     const representationLabel = options.representationType
         ? getRepresentationTypeLabel(options.representationType)
         : "通用";
-    const narrationInstruction = buildNarrationInstruction(options.narrationPreference || "auto");
+    const narrationInstruction = buildNarrationInstruction(options.narrationPreference || "auto", options.videoMode);
 
     // Editing buffer support: calculate effective duration for AI
     const editingBuffer = options.editingBuffer || 1.0;

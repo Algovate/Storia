@@ -26,6 +26,7 @@ import { generateShotTimelines } from "./steps/generateShotTimelines";
 interface StoryParsingMetadata {
     rawText: string;
     narrationPreference?: "auto" | "low" | "none";
+    videoMode?: "dialogue" | "narrative";
     targetDuration?: number;
     panelCountRange?: { min: number; max: number };
     detailLevel?: ScriptDetailLevel;
@@ -43,6 +44,7 @@ interface StoryParsingMetadata {
 export interface StoryParsingSyncOptions {
     detailLevel: "low" | "medium" | "high";
     narrationPreference: "auto" | "low" | "none";
+    videoMode?: "dialogue" | "narrative";
     targetDuration: number;
     panelCountRange?: { min: number; max: number };
     editingBuffer: number;
@@ -118,6 +120,7 @@ export async function processStoryParsingSync(
         const { parsedData, shotTimelineStats: initialShotTimelineStats } = await parseStoryWithTimeout({
             rawText,
             narrationPreference: options.narrationPreference,
+            videoMode: options.videoMode,
             targetDuration: options.targetDuration,
             panelCountRange: options.panelCountRange,
             representationType: options.representationType || episode.representationType,
@@ -207,7 +210,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
     if (!(await claimAsyncTask(task))) return null;
 
     const metadata = JSON.parse(task.metadata || "{}") as StoryParsingMetadata;
-    const { rawText, narrationPreference, targetDuration, panelCountRange, editingBuffer } = metadata;
+    const { rawText, narrationPreference, videoMode, targetDuration, panelCountRange, editingBuffer } = metadata;
 
     const episode = await prisma.episode.findUnique({
         where: { id: task.episodeId },
@@ -224,6 +227,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             {
                 detailLevel: metadata.detailLevel || "medium",
                 narrationPreference: narrationPreference || "auto",
+                videoMode: videoMode,
                 targetDuration: targetDuration || EPISODE_DEFAULTS.targetDuration,
                 panelCountRange,
                 editingBuffer: editingBuffer || 1.0,
