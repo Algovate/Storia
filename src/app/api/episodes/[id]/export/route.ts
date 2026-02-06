@@ -4,6 +4,7 @@ import { AsyncTaskType } from "@prisma/client";
 import {
   buildPanelWhereClause,
   validateExportInput,
+  isExportReady,
   ExportErrors,
   type ExportFormat,
 } from "@/lib/export/shared";
@@ -40,6 +41,7 @@ export async function POST(
         id: true,
         name: true,
         story: { select: { id: true } },
+        audioDirectorPlan: true, // Fetch audioDirectorPlan
       },
     });
 
@@ -56,7 +58,10 @@ export async function POST(
       },
     });
 
-    if (panelCount === 0) {
+    // Validate export readiness (check for panels or specialized requirements like CapCut audio plan)
+    const hasAudioPlan = !!(episode.audioDirectorPlan && episode.audioDirectorPlan !== '{}');
+
+    if (!isExportReady(exportFormat, panelCount, hasAudioPlan)) {
       return badRequestResponse(ExportErrors.NO_PANELS);
     }
 

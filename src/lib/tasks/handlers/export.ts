@@ -24,6 +24,9 @@ import {
     getPublicExportUrl,
     setupExportDirectory,
     validateExportInput,
+    MAX_FILE_SIZE_BYTES,
+    parseAudioDirectorPlan,
+    isExportReady,
     ExportErrors,
 } from "@/lib/export/shared";
 
@@ -116,7 +119,10 @@ export async function handleExportTask(task: AsyncTask) {
             throw new Error(ExportErrors.EPISODE_NOT_FOUND);
         }
 
-        if (episode.panels.length === 0) {
+        // Validate export readiness (check for panels or specialized requirements like CapCut audio plan)
+        const hasAudioPlan = !!(episode.audioDirectorPlan && episode.audioDirectorPlan !== '{}');
+
+        if (!isExportReady(format, episode.panels.length, hasAudioPlan)) {
             throw new Error(ExportErrors.NO_PANELS);
         }
 
@@ -232,16 +238,8 @@ export async function handleExportTask(task: AsyncTask) {
 
             case "capcut": {
                 // Parse audio data from episode-level JSON fields
-                let audioDirectorPlan = null;
+                const audioDirectorPlan = parseAudioDirectorPlan(episode.audioDirectorPlan);
                 let bgmConfig = null;
-
-                if (episode.audioDirectorPlan) {
-                    try {
-                        audioDirectorPlan = JSON.parse(episode.audioDirectorPlan);
-                    } catch (e) {
-                        console.error('[CapCut Export] Failed to parse audioDirectorPlan:', e);
-                    }
-                }
 
                 if (episode.bgmConfig) {
                     try {

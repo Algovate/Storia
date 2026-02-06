@@ -48,10 +48,23 @@ export function buildPanelWhereClause(
             panelWhere = { videoUrl: { not: null } };
             break;
         case "webtoon":
+            panelWhere = {
+                OR: [
+                    { imageUrl: { not: null } },
+                    { videoUrl: { not: null } },
+                    { aiVideoUrl: { not: null } },
+                    { audioUrl: { not: null } },
+                ],
+            };
+            break;
         case "capcut":
+            // CapCut needs all panels to establish correct timeline structure,
+            // even if they don't have media (they might be covered by audio plan)
+            panelWhere = {};
+            break;
         case "png":
         default:
-            // webtoon, capcut, png require images
+            // webtoon, png require images
             panelWhere = { imageUrl: { not: null } };
             break;
     }
@@ -250,10 +263,10 @@ export function checkDiskSpace(directoryPath: string, requiredBytes: number): {
     try {
         // Note: statfsSync is not available in standard Node.js fs module
         // This is a platform-specific extension that may not be available
-         
+
         const fsWithStatfs = fs as typeof fs & { statfsSync?: (path: string) => { bavail: number; bsize: number } };
         const stats = fsWithStatfs.statfsSync ? fsWithStatfs.statfsSync(directoryPath) : null;
-        
+
         // statfsSync may not be available on all platforms
         if (!stats) {
             // Fallback: assume sufficient space if we can't check
@@ -279,4 +292,42 @@ export function checkDiskSpace(directoryPath: string, requiredBytes: number): {
         console.warn(`[Export] Failed to check disk space:`, error);
         return { sufficient: true, required: requiredBytes };
     }
+}
+
+/**
+ * Safely parse audioDirectorPlan from string or object
+ * @param plan Raw audio director plan (string or object)
+ * @returns Parsed object or null
+ */
+export function parseAudioDirectorPlan(plan: any): any {
+    if (!plan) return null;
+    if (typeof plan === 'string') {
+        try {
+            return JSON.parse(plan);
+        } catch (e) {
+            console.error('[Export] Failed to parse audioDirectorPlan:', e);
+            return null;
+        }
+    }
+    return plan;
+}
+
+/**
+ * Check if an episode is ready for export based on format requirements
+ * Centralizes logic for "Audio-only CapCut" support
+ * @param format Export format
+ * @param panelCount Number of panels
+ * @param hasAudioPlan Whether episode has a valid audio director plan
+ * @returns boolean true if ready
+ */
+export function isExportReady(format: string, panelCount: number, hasAudioPlan: boolean): boolean {
+    // Standard check: usually need panels
+    if (panelCount > 0) return true;
+
+    // Special case: CapCut allows export with just Audio Plan (no visual panels)
+    if (format === 'capcut' && hasAudioPlan) {
+        return true;
+    }
+
+    return false;
 }

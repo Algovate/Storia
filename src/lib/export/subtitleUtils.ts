@@ -1,4 +1,5 @@
 import { PanelData } from "@/types/episode";
+import { parseAudioDirectorPlan } from "./shared";
 
 // ============================================================================
 // Subtitle Generation
@@ -10,11 +11,44 @@ import { PanelData } from "@/types/episode";
  * @param panels Panel data with dialogue/narration and video durations
  * @returns SRT format string with subtitle entries
  */
-export function generateSrtContent(panels: PanelData[]): string {
+export function generateSrtContent(panels: PanelData[], audioDirectorPlan?: any): string {
     let srt = "";
-    let currentTime = 0;
     let counter = 1;
 
+    // Priority: Use audioDirectorPlan if available (more precise timing)
+    const plan = parseAudioDirectorPlan(audioDirectorPlan);
+
+    if (plan && plan.speechTracks && Array.isArray(plan.speechTracks)) {
+        // Build a map of panel start times
+        let totalDuration = 0;
+        const panelStartTimes = new Map<string, number>();
+
+        panels.forEach(p => {
+            panelStartTimes.set(p.id, totalDuration);
+            totalDuration += (p.videoDuration || 10.0);
+        });
+
+        plan.speechTracks.forEach((track: any) => {
+            if (!track.text) return;
+
+            const panelStart = panelStartTimes.get(track.startPanelId);
+            if (panelStart === undefined) return;
+
+            const startTime = panelStart + (track.startTime || 0);
+            const duration = track.duration || 3.0; // Default if missing
+            const endTime = startTime + duration;
+
+            srt += `${counter}\n`;
+            srt += `${formatSrtTime(startTime)} --> ${formatSrtTime(endTime)}\n`;
+            srt += `${track.text.trim()}\n\n`;
+            counter++;
+        });
+
+        if (counter > 1) return srt;
+    }
+
+    // Fallback: Use panel-level dialogue
+    let currentTime = 0;
     panels.forEach((panel) => {
         const duration = panel.videoDuration || 10;
         const startTime = currentTime;

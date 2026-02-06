@@ -339,7 +339,7 @@ export async function createCapCutZip(
 
             // 1.2 Add subtitle files (optional extras, can put in root or separate)
             // Let's put them in the draft folder for convenience
-            const srtContent = generateSrtContent(panels);
+            const srtContent = generateSrtContent(panels, options.audioDirectorPlan);
             archive.append(srtContent, { name: `${rootFolder}${episodeName}.srt` });
 
             // 2. Add Media Files

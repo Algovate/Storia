@@ -6,6 +6,7 @@
  */
 
 import { PanelData as ExportPanelData } from "@/types/episode";
+import { parseAudioDirectorPlan } from "./shared";
 
 // =============================================================================
 // Types (Based on CapCut draft_content.json structure)
@@ -107,8 +108,11 @@ export function generateCapCutDraft(
     panels: ExportPanelData[],
     options: CapCutExportOptions
 ): string {
-    const { episodeName, width = 1920, height = 1080, audioDirectorPlan, bgmConfig } = options;
+    const { episodeName, width = 1920, height = 1080, audioDirectorPlan: rawAudioDirectorPlan, bgmConfig } = options;
     const now = Date.now();
+
+    // Parse audioDirectorPlan using shared utility
+    const audioDirectorPlan = parseAudioDirectorPlan(rawAudioDirectorPlan);
 
     // Calculate total duration and build panel time map
     let totalDuration = 0;
@@ -138,6 +142,13 @@ export function generateCapCutDraft(
         // Prefer video, then clean image, then regular image
         // Check for either mixed video or raw AI video
         const hasVideo = panel.videoUrl || panel.aiVideoUrl;
+        const hasImage = panel.imageUrl;
+
+        // Skip video track segment if no visual asset exists
+        if (!hasVideo && !hasImage) {
+            currentTime += duration;
+            return;
+        }
 
         const mediaPath = hasVideo
             ? `material/video/panel_${String(panel.order).padStart(3, '0')}.mp4`
