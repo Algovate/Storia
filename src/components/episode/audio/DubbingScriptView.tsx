@@ -7,8 +7,9 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Play, Pause, AlertCircle, Check, Loader2, Mic, Volume2 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/Avatar";
 
-import type { Panel } from "@/types/episode";
+import type { Panel, Character } from "@/types/episode";
 import type { AudioDirectorPlan, SpeechTrack } from "@/types/audioDirectorPlan";
 
 interface DubbingScriptViewProps {
@@ -17,7 +18,10 @@ interface DubbingScriptViewProps {
     episodeId: string;
     audioDirectorPlan?: AudioDirectorPlan | null;
     panels: Panel[];
+    characters: Character[];
     onUpdatePlan: (newPlan: AudioDirectorPlan) => Promise<void>;
+    onGenerateTrack?: (track: SpeechTrack) => Promise<void>;
+    onViewImage: (url: string) => void;
 }
 
 export function DubbingScriptView({
@@ -26,11 +30,15 @@ export function DubbingScriptView({
     episodeId,
     audioDirectorPlan,
     panels,
-    onUpdatePlan
+    characters,
+    onUpdatePlan,
+    onGenerateTrack,
+    onViewImage
 }: DubbingScriptViewProps) {
     const [editingTrackId, setEditingTrackId] = useState<string | null>(null);
     const [editText, setEditText] = useState("");
     const [playingUrl, setPlayingUrl] = useState<string | null>(null);
+    const [generatingTrackIds, setGeneratingTrackIds] = useState<Set<string>>(new Set());
     const audioRef = useRef<HTMLAudioElement | null>(null);
 
     useEffect(() => {
@@ -57,9 +65,20 @@ export function DubbingScriptView({
         }
     };
 
+    // Helper to find panel image (kept for reference if needed elsewhere, or remove if unused)
+    // const getTrackPanelImage = (panelId: string) => {
+    //     const panel = panels.find(p => p.id === panelId);
+    //     return panel?.imageUrl || null;
+    // };
+
     const tracks = useMemo(() => {
         return audioDirectorPlan?.speechTracks || [];
     }, [audioDirectorPlan]);
+
+    // DEBUG: Check panels data - Removed
+    // useEffect(() => {
+    //     console.log("DubbingScriptView: Received panels count:", panels.length);
+    // }, [panels]);
 
     // Group tracks by Scene
     const groupedTracks = useMemo(() => {
@@ -103,114 +122,309 @@ export function DubbingScriptView({
         setEditingTrackId(null);
     };
 
+
+    const handleGenerateClick = async (track: SpeechTrack) => {
+        if (!onGenerateTrack) return;
+        setGeneratingTrackIds(prev => new Set(prev.add(track.id)));
+        try {
+            await onGenerateTrack(track);
+        } catch (error) {
+            console.error("Failed to generate track audio:", error);
+            // Optionally show an error message
+        } finally {
+            setGeneratingTrackIds(prev => {
+                const newSet = new Set(prev);
+                newSet.delete(track.id);
+                return newSet;
+            });
+        }
+    };
+
+    const isTrackGenerating = (trackId: string) => generatingTrackIds.has(trackId);
+
+    const getCharacterAvatar = (characterId?: string) => {
+        if (!characterId) return null;
+        const character = characters.find(c => c.id === characterId);
+        if (!character) return null;
+
+        // Prefer thumbnail, then full image, then nothing
+        // 1. Check SeriesCharacter (if linked)
+        if (character.seriesCharacter?.thumbnailUrl) return character.seriesCharacter.thumbnailUrl;
+        if (character.seriesCharacter?.imageUrl) return character.seriesCharacter.imageUrl;
+
+        // 2. Check Forms (use first form's three-view or face-sheet)
+        if (character.forms && character.forms.length > 0) {
+            const form = character.forms[0];
+            return form.faceSheetImageUrl || form.threeViewImageUrl || form.itemDesignImageUrl || null;
+        }
+
+        return null;
+    };
+
+    const getCharacterName = (speakerName: string, characterId?: string) => {
+        if (characterId) {
+            const char = characters.find(c => c.id === characterId);
+            if (char) return char.name;
+        }
+        return speakerName;
+    }
+
+
     return (
         <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <SheetContent className="w-[500px] sm:w-[600px] flex flex-col p-0">
-                <SheetHeader className="px-6 py-4 border-b">
-                    <SheetTitle>配音脚本 (Dubbing Script)</SheetTitle>
-                    <SheetDescription>
-                        查看和编辑全集旁白与对白。
-                    </SheetDescription>
+            <SheetContent className="!w-[900px] !max-w-[1200px] min-w-[500px] flex flex-col p-0 gap-0 overflow-hidden" side="right">
+                <SheetHeader className="px-6 py-4 border-b shrink-0 bg-background z-10">
+                    <div className="flex justify-between items-center">
+                        <div>
+                            <SheetTitle>配音脚本 (Dubbing Script)</SheetTitle>
+                            <SheetDescription>
+                                全集旁白与对白管理
+                            </SheetDescription>
+                        </div>
+                    </div>
                 </SheetHeader>
 
                 <ScrollArea className="flex-1">
-                    <div className="flex flex-col gap-6 p-6">
+                    <div className="flex flex-col pb-20">
                         {groupedTracks.map(([sceneId, sceneTracks]) => {
+                            const sceneLabel = sceneId === "unknown"
+                                ? "未知场景"
+                                : `场景 (Scene ID: ${sceneId.slice(-4)})`;
+
                             return (
-                                <div key={sceneId} className="flex flex-col gap-3">
-                                    <div className="flex items-center gap-2">
-                                        <Badge variant="outline" className="text-muted-foreground">
-                                            {sceneId === "unknown" ? "未知场景" : `场景 (Scene ID: ${sceneId.slice(-4)})`}
-                                        </Badge>
-                                        <Separator className="flex-1" />
+                                <div key={sceneId} className="flex flex-col">
+                                    <div className="sticky top-0 z-10 bg-muted/80 backdrop-blur-sm px-6 py-2 border-y text-xs font-medium text-muted-foreground flex items-center gap-2">
+                                        <div className="w-1 h-3 bg-primary rounded-full" />
+                                        {sceneLabel}
                                     </div>
 
-                                    <div className="flex flex-col gap-3">
-                                        {sceneTracks.map(track => (
-                                            <div key={track.id} className="group relative flex gap-3 p-3 rounded-lg border bg-card hover:border-primary/50 transition-colors">
-                                                {/* Left: Metadata */}
-                                                <div className="flex flex-col gap-1 w-24 shrink-0 text-xs text-muted-foreground">
-                                                    <span className="font-medium text-foreground truncate" title={track.speakerName}>
-                                                        {track.speakerName}
-                                                    </span>
-                                                    <span>{track.type === 'narration' ? '旁白' : '对白'}</span>
-                                                    {track.emotion && (
-                                                        <Badge variant="secondary" className="px-1 py-0 text-[10px] w-fit">
-                                                            {track.emotion}
-                                                        </Badge>
-                                                    )}
-                                                </div>
+                                    <div className="flex flex-col px-6 py-4 gap-4">
+                                        {sceneTracks.map(track => {
+                                            const isNarration = track.type === 'narration';
+                                            const avatarUrl = !isNarration && track.characterId ? getCharacterAvatar(track.characterId) : null;
+                                            // Helper to resolve panel status/image (moved inside loop scope or extracted)
+                                            const resolvePanelImage = (p: Panel) => {
+                                                let imgUrl = p.imageUrl;
+                                                const isGen = p.status === 'GENERATING' || p.status === 'PENDING';
 
-                                                {/* Center: Text */}
-                                                <div className="flex-1 min-w-0">
-                                                    {editingTrackId === track.id ? (
-                                                        <div className="flex flex-col gap-2">
-                                                            <Textarea
-                                                                value={editText}
-                                                                onChange={(e) => setEditText(e.target.value)}
-                                                                className="min-h-[80px] text-sm"
-                                                            />
-                                                            <div className="flex justify-end gap-2">
-                                                                <Button size="sm" variant="ghost" onClick={() => setEditingTrackId(null)}>取消</Button>
-                                                                <Button size="sm" onClick={() => handleSaveText(track.id)}>保存</Button>
+                                                if (!imgUrl && p.keyframes) {
+                                                    const kfs = Array.isArray(p.keyframes)
+                                                        ? p.keyframes
+                                                        : (typeof p.keyframes === 'string' ? JSON.parse(p.keyframes) : []);
+                                                    if (kfs.length > 0 && kfs[0].imageUrl) {
+                                                        imgUrl = kfs[0].imageUrl;
+                                                    }
+                                                }
+                                                if (!imgUrl && p.shotTimelineGridImageUrl) {
+                                                    imgUrl = p.shotTimelineGridImageUrl;
+                                                }
+                                                return { imgUrl, isGen };
+                                            };
+
+                                            // Determine panels for this track
+                                            const trackPanels = useMemo(() => {
+                                                const startIndex = panels.findIndex(p => p.id === track.startPanelId);
+                                                if (startIndex === -1) return [];
+
+                                                let endIndex = startIndex;
+                                                if (track.endPanelId) {
+                                                    const foundEnd = panels.findIndex(p => p.id === track.endPanelId);
+                                                    if (foundEnd !== -1 && foundEnd >= startIndex) {
+                                                        endIndex = foundEnd;
+                                                    }
+                                                }
+                                                return panels.slice(startIndex, endIndex + 1);
+                                            }, [panels, track.startPanelId, track.endPanelId]);
+
+                                            const speakerDisplay = isNarration ? "旁白" : getCharacterName(track.speakerName, track.characterId);
+                                            const initials = speakerDisplay.slice(0, 2).toUpperCase();
+
+                                            const existingAudioUrl = track.audioUrl;
+                                            const isPlaying = playingUrl === existingAudioUrl;
+
+                                            return (
+                                                <div key={track.id} className="group flex gap-4 w-full">
+                                                    {/* Avatar Column */}
+                                                    <div className="w-10 shrink-0 pt-1">
+                                                        {!isNarration ? (
+                                                            <Avatar className="w-10 h-10 border">
+                                                                <AvatarImage src={avatarUrl || undefined} />
+                                                                <AvatarFallback>{initials}</AvatarFallback>
+                                                            </Avatar>
+                                                        ) : (
+                                                            <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center border">
+                                                                <span className="text-[10px] text-muted-foreground font-medium">旁白</span>
                                                             </div>
-                                                        </div>
-                                                    ) : (
-                                                        <p
-                                                            className="text-sm whitespace-pre-wrap cursor-pointer hover:bg-muted/50 p-1 rounded"
-                                                            onClick={() => {
-                                                                setEditText(track.text);
-                                                                setEditingTrackId(track.id);
-                                                            }}
-                                                        >
-                                                            {track.text}
-                                                        </p>
-                                                    )}
-                                                </div>
+                                                        )}
+                                                    </div>
 
-                                                {/* Right: Actions */}
-                                                <div className="flex flex-col gap-1 shrink-0">
-                                                    {track.audioUrl ? (
-                                                        <Button
-                                                            size="icon"
-                                                            variant="ghost"
-                                                            className="h-6 w-6"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                if (track.audioUrl) handlePlay(track.audioUrl);
-                                                            }}
-                                                        >
-                                                            {playingUrl === track.audioUrl ? (
-                                                                <Pause className="h-3 w-3" />
-                                                            ) : (
-                                                                <Play className="h-3 w-3" />
+                                                    {/* Panel Images Column */}
+                                                    <div className="shrink-0 pt-1 flex flex-col gap-2">
+                                                        {trackPanels.map((p) => {
+                                                            const { imgUrl, isGen } = resolvePanelImage(p);
+                                                            return (
+                                                                <div key={p.id}>
+                                                                    {imgUrl ? (
+                                                                        <div
+                                                                            className="relative w-16 h-16 rounded-md overflow-hidden border bg-muted cursor-zoom-in hover:ring-2 ring-primary/50 transition-all"
+                                                                            onClick={() => onViewImage(imgUrl)}
+                                                                        >
+                                                                            <img
+                                                                                src={imgUrl}
+                                                                                alt={`Panel ${p.order + 1}`}
+                                                                                className="w-full h-full object-cover"
+                                                                            />
+                                                                        </div>
+                                                                    ) : (
+                                                                        <div className="w-16 h-16 rounded-md border bg-muted/50 flex flex-col items-center justify-center text-[10px] text-muted-foreground/50 gap-1">
+                                                                            {isGen ? (
+                                                                                <>
+                                                                                    <Loader2 className="w-4 h-4 animate-spin opacity-50" />
+                                                                                    <span className="scale-75">Gen...</span>
+                                                                                </>
+                                                                            ) : (
+                                                                                <span>{p.order + 1}</span>
+                                                                            )}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                    {/* Content Column */}
+                                                    <div className="flex-1 min-w-0 flex flex-col gap-1.5 w-full">
+                                                        <div className="flex items-center justify-between">
+                                                            <span className={cn("text-sm font-semibold", isNarration ? "text-muted-foreground" : "text-foreground")}>
+                                                                {speakerDisplay}
+                                                            </span>
+                                                            {track.emotion && (
+                                                                <Badge variant="outline" className="text-[10px] h-5 px-1.5 font-normal text-muted-foreground">
+                                                                    {track.emotion}
+                                                                </Badge>
                                                             )}
-                                                        </Button>
-                                                    ) : (
-                                                        <Button size="icon" variant="ghost" className="h-6 w-6 text-muted-foreground" disabled>
-                                                            <Volume2 className="h-3 w-3 opacity-20" />
-                                                        </Button>
-                                                    )}
+                                                        </div>
+
+                                                        {editingTrackId === track.id ? (
+                                                            <div className="flex flex-col gap-2 mt-1 w-full">
+                                                                <Textarea
+                                                                    value={editText}
+                                                                    onChange={(e) => setEditText(e.target.value)}
+                                                                    className="min-h-[120px] text-sm leading-relaxed w-full !max-w-none"
+                                                                    autoFocus
+                                                                />
+                                                                <div className="flex justify-end gap-2">
+                                                                    <Button size="sm" variant="ghost" onClick={() => setEditingTrackId(null)}>取消</Button>
+                                                                    <Button size="sm" onClick={() => handleSaveText(track.id)}>保存</Button>
+                                                                </div>
+                                                            </div>
+                                                        ) : (
+                                                            <div
+                                                                className={cn(
+                                                                    "relative p-3 rounded-lg text-sm leading-relaxed whitespace-pre-wrap cursor-text group-hover:ring-1 ring-border transition-all w-full !max-w-none",
+                                                                    isNarration ? "bg-muted/30 italic text-muted-foreground" : "bg-accent/50 text-foreground"
+                                                                )}
+                                                                onClick={() => {
+                                                                    setEditText(track.text);
+                                                                    setEditingTrackId(track.id);
+                                                                }}
+                                                            >
+                                                                {track.text}
+                                                                <div className="opacity-0 group-hover:opacity-100 absolute bottom-1 right-2 text-[10px] text-muted-foreground pointer-events-none">
+                                                                    点击编辑
+                                                                </div>
+                                                            </div>
+                                                        )}
+
+                                                        {/* Audio Actions Row */}
+                                                        <div className="flex items-center gap-2 mt-0.5 min-h-[24px]">
+                                                            {track.audioUrl ? (
+                                                                <Button
+                                                                    size="sm"
+                                                                    variant="ghost"
+                                                                    className={cn("h-6 px-2 text-xs gap-1.5", playingUrl === track.audioUrl ? "text-primary bg-primary/10" : "text-muted-foreground")}
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        if (track.audioUrl) handlePlay(track.audioUrl);
+                                                                    }}
+                                                                >
+                                                                    {playingUrl === track.audioUrl ? (
+                                                                        <>
+                                                                            <Pause className="h-3 w-3" />
+                                                                            <span className="w-8 tabular-nums">Playing</span>
+                                                                        </>
+                                                                    ) : (
+                                                                        <>
+                                                                            <Play className="h-3 w-3" />
+                                                                            <span>试听</span>
+                                                                        </>
+                                                                    )}
+                                                                </Button>
+                                                            ) : (
+                                                                <div className="flex items-center gap-2">
+                                                                    {onGenerateTrack && (
+                                                                        <Button
+                                                                            variant="outline"
+                                                                            size="sm"
+                                                                            className="h-6 text-[10px] gap-1 px-2 border-dashed"
+                                                                            disabled={isTrackGenerating(track.id)}
+                                                                            onClick={(e) => {
+                                                                                e.stopPropagation();
+                                                                                handleGenerateClick(track);
+                                                                            }}
+                                                                        >
+                                                                            {isTrackGenerating(track.id) ? (
+                                                                                <>
+                                                                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                                                                    Generating...
+                                                                                </>
+                                                                            ) : (
+                                                                                <>
+                                                                                    <Mic className="h-3 w-3" />
+                                                                                    生成配音
+                                                                                </>
+                                                                            )}
+                                                                        </Button>
+                                                                    )}
+                                                                    {!existingAudioUrl && !isTrackGenerating(track.id) && (
+                                                                        <div className="flex items-center gap-1.5 h-6 px-1 text-[10px] text-muted-foreground/50 select-none">
+                                                                            <Volume2 className="h-3 w-3" />
+                                                                            <span>未生成</span>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
+                                    <Separator />
                                 </div>
                             );
                         })}
 
                         {groupedTracks.length === 0 && (
-                            <div className="text-center text-muted-foreground py-10">
-                                暂无旁白/配音轨道。请重新生成故事板或手动添加。
+                            <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
+                                <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mb-4">
+                                    <Mic className="h-8 w-8 text-muted-foreground/50" />
+                                </div>
+                                <h3 className="text-lg font-medium text-muted-foreground">暂无脚本</h3>
+                                <p className="text-sm text-muted-foreground/70 mt-2 max-w-xs">
+                                    请在故事板中生成分镜，或在“导演检查”中生成配音轨道。
+                                </p>
                             </div>
                         )}
                     </div>
                 </ScrollArea>
 
-                <SheetFooter className="p-4 border-t bg-muted/20">
-                    <Button variant="outline" onClick={onClose}>关闭</Button>
+                <SheetFooter className="p-4 border-t bg-background shrink-0 z-10">
+                    <div className="w-full flex justify-end">
+                        <Button variant="outline" onClick={onClose}>关闭</Button>
+                    </div>
                 </SheetFooter>
             </SheetContent>
         </Sheet>
     );
 }
+

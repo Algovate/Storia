@@ -42,7 +42,6 @@ export interface ToolbarActionsProps {
     onSmartVideoAdjust: (scope?: "all" | "video" | "audio") => void;
     perceptionCompressionEnabled: boolean;
     onPerceptionCompressionChange: (enabled: boolean) => void;
-    onOpenPlan: () => void;
     onRetryRejected: () => void;
     onDeleteSelected: () => void;
     onExport: (format: ExportFormat, options?: { panelIds?: string[] }) => Promise<void>;
@@ -65,7 +64,7 @@ export function ToolbarActions({
     onSelectAll,
     handleBatchGenerate,
     onSmartVideoAdjust,
-    onOpenPlan,
+    onPerceptionCompressionChange,
     onRetryRejected,
     onDeleteSelected,
     onExport,
@@ -286,17 +285,6 @@ export function ToolbarActions({
                         </DropdownMenuContent>
                     </DropdownMenu>
 
-                    <Button
-                        onClick={onOpenPlan}
-                        disabled={buttonStates.director.disabled}
-                        variant="ghost"
-                        size="sm"
-                        className={cn(toolbarButtonClass, "w-8 px-0 sm:w-auto sm:px-2.5")}
-                        title={buttonStates.director.reason || "查看导演计划"}
-                        aria-label="计划"
-                    >
-                        <ClipboardList className="h-3.5 w-3.5" />
-                    </Button>
                 </div>
             )}
 

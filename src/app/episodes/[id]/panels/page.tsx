@@ -14,7 +14,6 @@ import {
     TopToolbar,
     DirectorDialog,
 } from "@/components/episode";
-import { PlanDrawer } from "@/components/episode/PlanDrawer";
 import { TaskQueueMiniBar } from "@/components/episode/TaskQueueMiniBar";
 import { ChevronLeft, Loader2, LayoutGrid, Library, Clapperboard, Mic } from "lucide-react";
 import { ResourceLibraryDialog } from "@/components/episode/resources/ResourceLibraryDialog";
@@ -67,8 +66,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(null);
 
     const {
-        isPlanDrawerOpen,
-        setIsPlanDrawerOpen,
         isResourceLibraryOpen,
         setIsResourceLibraryOpen,
         handleResourceLibraryOpenChange,
@@ -157,6 +154,34 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             toastRef.current.error("保存失败");
         }
     }, [episodeId, refetchEpisode]);
+
+    const handleGenerateTrack = useCallback(async (track: any) => {
+        try {
+            // 1. Find the panel
+            const panel = panels.find(p => p.id === track.startPanelId);
+            if (!panel) throw new Error("Panel not found");
+
+            // 2. Trigger generation
+            const res = await fetch(`/api/episodes/${episodeId}/audio/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    panelId: panel.id,
+                    trackIds: [track.id],
+                    forceRegenerate: true
+                }),
+            });
+
+            if (!res.ok) throw new Error("Generation failed");
+
+            toastRef.current.success("已开始生成配音");
+            // Optionally refresh to see status change if needed, though socket should handle it
+            // refetchEpisode(); 
+        } catch (e) {
+            console.error(e);
+            toastRef.current.error("生成配音失败");
+        }
+    }, [episodeId, panels]);
 
     // Insert hook
     const { insertPanel, insertingPanelId } = usePanelInsert({
@@ -496,9 +521,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                     if (task.type === 'AI_ANALYSIS') {
                                         handleAnalysisComplete(task);
                                     }
-                                    if (task.type === 'AUDIO_DIRECTOR_APPLY') {
-                                        setIsPlanDrawerOpen(true);
-                                    }
                                 }}
                             />
                         }
@@ -573,7 +595,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             onSmartVideoAdjust={handleSmartVideoAdjust}
                             perceptionCompressionEnabled={perceptionCompressionEnabled}
                             onPerceptionCompressionChange={setPerceptionCompressionEnabled}
-                            onOpenPlan={() => setIsPlanDrawerOpen(true)}
                             onDeleteSelected={async () => {
                                 if (!confirm(`确定要删除 ${selectedPanelIds.size} 个分镜吗？此操作无法撤销。`)) return;
                                 try {
@@ -963,54 +984,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         highlightItemId={highlightItemId}
                     />
 
-                    {/* Plan Drawer */}
-                    <PlanDrawer
-                        isOpen={isPlanDrawerOpen}
-                        onClose={() => setIsPlanDrawerOpen(false)}
-                        episodeId={episodeId}
-                        episode={episode}
-                        panels={panels}
-                        currentTotalDuration={currentTotalDuration}
-                        targetDuration={targetDuration}
-                        audioSegmentStrategy={audioSegmentStrategy}
-                        onAudioSegmentStrategyChange={setAudioSegmentStrategy}
-                        onTargetDurationChange={handleTargetDurationChange}
-                        onJumpToPanel={(panelId) => {
-                            const index = panels.findIndex(panel => panel.id === panelId);
-                            if (index >= 0) {
-                                handleSelectPanelIndex(index);
-                                setIsDetailPanelOpen(true);
-                                setIsPlanDrawerOpen(false);
-                            }
-                        }}
-                        onInsertPanel={async (action, insertAfterId) => {
-                            try {
-                                let newOrder = 0;
-                                let sceneId: string | undefined = undefined;
-
-                                if (insertAfterId && panels) {
-                                    const prevPanel = panels.find(p => p.id === insertAfterId);
-                                    if (prevPanel) {
-                                        newOrder = prevPanel.order + 1;
-                                        sceneId = prevPanel.sceneId ?? undefined;
-                                    } else {
-                                        // Fallback: insert at end
-                                        const maxOrder = Math.max(...panels.map(p => p.order), -1);
-                                        newOrder = maxOrder + 1;
-                                    }
-                                } else if (panels?.length) {
-                                    // Insert at start
-                                    newOrder = 0;
-                                    sceneId = panels[0].sceneId ?? undefined;
-                                }
-
-                                await handleCreatePanel(action, newOrder, sceneId || "");
-                            } catch (e) {
-                                console.error(e);
-                                toastRef.current.error("添加失败");
-                            }
-                        }}
-                    />
 
                     {/* Image Lightbox */}
                     <ImageLightbox
@@ -1018,13 +991,17 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onClose={() => setLightboxImage(null)}
                     />
 
+
                     <DubbingScriptView
                         isOpen={isDubbingScriptOpen}
                         onClose={() => setIsDubbingScriptOpen(false)}
                         episodeId={episodeId}
                         audioDirectorPlan={typeof episode?.audioDirectorPlan === 'string' ? JSON.parse(episode.audioDirectorPlan) : episode?.audioDirectorPlan}
                         panels={panels}
+                        characters={characters.characters}
                         onUpdatePlan={handleUpdateAudioPlan}
+                        onGenerateTrack={handleGenerateTrack}
+                        onViewImage={(url) => setLightboxImage({ src: url, alt: "Panel Image" })}
                     />
                 </main >
             </div >

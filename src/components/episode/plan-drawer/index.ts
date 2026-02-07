@@ -1,4 +1,1 @@
-
-export * from "./DurationOverviewCard";
-export * from "./AudioPlanCard";
-export * from "./ScriptCoverageCard";
+export { ScriptCoverageCard } from "./ScriptCoverageCard";

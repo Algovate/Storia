@@ -75,20 +75,6 @@ export function PanelModelSelector({
     const selectedLabel = selectedModelData?.name || displayModel;
     const isInvalidModel = !!displayModel && !selectedModelData;
 
-    // Debug logging
-    console.log('[PanelModelSelector] Rendering:', {
-        panelId: panel.id,
-        modelType,
-        panelModel,
-        episodeDefaultModel,
-        defaultConstant: config.defaultConstant,
-        displayModel,
-        isUsingCustomModel,
-        isInvalidModel,
-        foundInActive: !!selectedModelData,
-        activeModelsCount: activeModels.length
-    });
-
     // Get duration info for video models
     const getDurationInfo = (model: (typeof activeModels)[0]) => {
         if (modelType !== "video") return "";
@@ -109,7 +95,7 @@ export function PanelModelSelector({
         setIsUpdating(true);
         close();
         try {
-            console.log('[PanelModelSelector] Changing model:', { value });
+
             // "default" means use Episode's model (set to null)
             await onModelChange(value === "default" ? null : value);
         } finally {

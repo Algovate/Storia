@@ -73,3 +73,39 @@ export function inferAspectRatioFromResolution(resolution: string): string | und
 
     return undefined;
 }
+
+/**
+ * Map aspect ratio to resolution using model-specific resolution map
+ * 
+ * @param modelName - The model name to get resolution map from
+ * @param aspectRatio - The aspect ratio (e.g., "16:9")
+ * @returns The mapped resolution (e.g., "2560x1440") or undefined if no mapping exists
+ * 
+ * @example
+ * ```typescript
+ * const resolution = mapAspectRatioToResolution("doubao-seedream-4-5", "16:9");
+ * // Returns "2560x1440" (from model's resolution_map in models.yaml)
+ * ```
+ */
+export function mapAspectRatioToResolution(
+    modelName: string,
+    aspectRatio?: string
+): string | undefined {
+    if (!aspectRatio) {
+        return undefined;
+    }
+
+    try {
+        const caps = getImageModelCapabilities(modelName);
+
+        if (!caps.resolutionMap) {
+            return undefined;
+        }
+
+        return caps.resolutionMap[aspectRatio];
+    } catch (error) {
+        // Model not found in capabilities, return undefined
+        console.warn(`[resolutionResolver] Could not get capabilities for model: ${modelName}`, error);
+        return undefined;
+    }
+}

@@ -33,6 +33,8 @@ export interface ImageModelCapabilities extends BaseCapabilities {
     defaultAspectRatio: string;
     /** Default resolution when not specified (e.g., "1920x1920") */
     defaultResolution?: string;
+    /** Map aspect ratios to specific resolutions (e.g., "16:9" -> "2560x1440") */
+    resolutionMap?: Record<string, string>;
 }
 
 // =============================================================================

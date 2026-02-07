@@ -1,7 +1,6 @@
 import { useCallback, useState } from "react";
 
 export function usePanelsDialogs() {
-    const [isPlanDrawerOpen, setIsPlanDrawerOpen] = useState(false);
     const [isResourceLibraryOpen, setIsResourceLibraryOpen] = useState(false);
     const [highlightCharacterId, setHighlightCharacterId] = useState<string | null>(null);
     const [highlightItemId, setHighlightItemId] = useState<string | null>(null);
@@ -31,8 +30,6 @@ export function usePanelsDialogs() {
     }, [closeResourceLibrary]);
 
     return {
-        isPlanDrawerOpen,
-        setIsPlanDrawerOpen,
         isResourceLibraryOpen,
         setIsResourceLibraryOpen,
         handleResourceLibraryOpenChange,

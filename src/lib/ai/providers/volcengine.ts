@@ -1,7 +1,6 @@
-
-
-import { AIProvider, GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput, ImageEditInput } from "./types";
-// import { getProvidersConfig } from "@/lib/config/server"; // Removed to prevent client-side bundling
+import type { AIProvider, GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput, VideoGenerationInput, ImageEditInput } from "./types";
+import { getImageModelCapabilities, snapDurationUp } from "@/lib/modelCapabilities";
+import { mapAspectRatioToResolution } from "@/lib/ai/resolutionResolver"; // Removed to prevent client-side bundling
 
 const VOLCENGINE_API_BASE = "https://ark.cn-beijing.volces.com/api/v3";
 
@@ -159,9 +158,12 @@ export class VolcengineProvider implements AIProvider {
 
         const { prompt, referenceImages, aspectRatio, size } = input;
 
-        // Build request
-        // If size is explicitly provided, use it; otherwise map from aspectRatio
-        const targetSize = size || await this.mapAspectRatioToSize(aspectRatio);
+        // Resolve size using centralized resolution mapping
+        // Priority: explicit size > model resolution map > fallback mapping
+        const modelName = input.modelOverride || DEFAULT_MODEL;
+        const targetSize = size ||
+            mapAspectRatioToResolution(modelName, aspectRatio) ||
+            this.mapAspectRatioToSize(aspectRatio);
 
         const requestBody: DoubaoImageRequest = {
             model: input.modelOverride || DEFAULT_MODEL,
@@ -426,40 +428,18 @@ export class VolcengineProvider implements AIProvider {
         throw new Error("No image data or URL in SeedEdit response");
     }
 
-    private async mapAspectRatioToSize(aspectRatio?: string): Promise<string> {
-        // Dynamic import to avoid client-side bundling
-        const { getProvidersConfig } = await import("@/lib/config/server");
-        const volcengineImageConfig = getProvidersConfig().volcengine.image;
-        const resolutionMap = volcengineImageConfig.resolution_map || {};
 
-        // Use config-based mapping with fallback to old values
-        const configSize = resolutionMap[aspectRatio || "1:1"];
-        if (configSize) {
-            return configSize;
-        }
-
-        // Fallback for Seedream-4.5/4.0 compliant resolutions
-        switch (aspectRatio) {
-            case "16:9":
-                return "2560x1440";
-            case "9:16":
-                return "1440x2560";
-            case "4:3":
-                return "2304x1728";
-            case "3:4":
-                return "1728x2304";
-            case "3:2":
-                return "2496x1664";
-            case "2:3":
-                return "1664x2496";
-            case "21:9":
-                return "3024x1296";
-            case "9:21":
-                return "1296x3024";
-            case "1:1":
-            default:
-                return "2048x2048";
-        }
+    /**
+     * Fallback resolution mapping (deprecated - prefer using resolution_map in models.yaml)
+     * Returns a safe default resolution when model-specific mapping is not configured.
+     */
+    private mapAspectRatioToSize(aspectRatio?: string): string {
+        console.warn(
+            `[VolcengineProvider] Using fallback resolution for aspect ratio "${aspectRatio || 'default'}". ` +
+            `Consider adding resolution_map to the model configuration in models.yaml for optimal results.`
+        );
+        // Return conservative 1:1 default that works for all models
+        return "2048x2048";
     }
 
     async generateVideo(input: import("./types").VideoGenerationInput): Promise<import("./types").VideoGenerationOutput> {
