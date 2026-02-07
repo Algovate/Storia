@@ -7,14 +7,17 @@ import type { TTSAdapter, TTSEngine, TTSVoice } from "./types";
 import { VolcengineAdapter, isVolcengineConfigured } from "./volcengineAdapter";
 import { GeminiAdapter, isGeminiConfigured } from "./geminiAdapter";
 import { AlibabaAdapter, isAlibabaConfigured } from "./alibabaAdapter";
+import { MinimaxAdapter, isMinimaxConfigured } from "./minimaxAdapter";
 import { VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE } from "./volcengineVoices";
 import { VOICES as GEMINI_VOICES, DEFAULT_VOICE as DEFAULT_GEMINI_VOICE } from "../../voice/constants";
 import { ALIBABA_VOICES, DEFAULT_ALIBABA_VOICE } from "./alibabaVoices";
+import { MINIMAX_VOICES, DEFAULT_MINIMAX_VOICE } from "./minimaxVoices";
 
 // Adapter instances (cached)
 let volcengineAdapter: VolcengineAdapter | null = null;
 let geminiAdapter: GeminiAdapter | null = null;
 let alibabaAdapter: AlibabaAdapter | null = null;
+let minimaxAdapter: MinimaxAdapter | null = null;
 
 /**
  * Get TTS adapter by engine type
@@ -37,6 +40,11 @@ export function getTTSAdapter(engine: TTSEngine = "volcengine"): TTSAdapter {
                 alibabaAdapter = new AlibabaAdapter();
             }
             return alibabaAdapter;
+        case "minimax":
+            if (!minimaxAdapter) {
+                minimaxAdapter = new MinimaxAdapter();
+            }
+            return minimaxAdapter;
         default:
             // Default to Volcengine
             if (!volcengineAdapter) {
@@ -63,6 +71,8 @@ export function getVoicesForEngine(engine: TTSEngine): TTSVoice[] {
             }));
         case "alibaba":
             return ALIBABA_VOICES;
+        case "minimax":
+            return MINIMAX_VOICES;
         default:
             return VOLCENGINE_VOICES;
     }
@@ -79,6 +89,8 @@ export function getDefaultVoiceForEngine(engine: TTSEngine): string {
             return DEFAULT_GEMINI_VOICE;
         case "alibaba":
             return DEFAULT_ALIBABA_VOICE;
+        case "minimax":
+            return DEFAULT_MINIMAX_VOICE;
         default:
             return DEFAULT_VOLCENGINE_VOICE;
     }
@@ -95,6 +107,8 @@ export function isTTSEngineConfigured(engine: TTSEngine): boolean {
             return isGeminiConfigured();
         case "alibaba":
             return isAlibabaConfigured();
+        case "minimax":
+            return isMinimaxConfigured();
         default:
             return false;
     }
@@ -108,6 +122,7 @@ export function getAvailableTTSEngines(): { engine: TTSEngine; configured: boole
         { engine: "volcengine", configured: isVolcengineConfigured() },
         { engine: "gemini", configured: isGeminiConfigured() },
         { engine: "alibaba", configured: isAlibabaConfigured() },
+        { engine: "minimax", configured: isMinimaxConfigured() },
     ];
 }
 
@@ -133,3 +148,6 @@ export { VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE } from "./volcengineVoices"
 export { VolcengineAdapter, isVolcengineConfigured } from "./volcengineAdapter";
 export { GeminiAdapter, isGeminiConfigured } from "./geminiAdapter";
 export { AlibabaAdapter, isAlibabaConfigured } from "./alibabaAdapter";
+export { ALIBABA_VOICES, DEFAULT_ALIBABA_VOICE } from "./alibabaVoices";
+export { MinimaxAdapter, isMinimaxConfigured } from "./minimaxAdapter";
+export { MINIMAX_VOICES, DEFAULT_MINIMAX_VOICE } from "./minimaxVoices";

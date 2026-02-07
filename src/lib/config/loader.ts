@@ -198,6 +198,19 @@ export interface AlibabaTTSConfig {
     max_text_length: number;
 }
 
+export interface MinimaxTTSConfig {
+    api_url: string;
+    default_model: string;
+    default_format: "mp3" | "pcm" | "flac" | "wav";
+    default_sample_rate: number;
+    default_bitrate: number;
+    max_text_length: number;
+    timeout_ms?: number;
+    default_speed?: number;
+    default_pitch?: number;
+    default_volume?: number;
+}
+
 export interface AlibabaImageConfig {
     api_url: string;
 }
@@ -237,6 +250,9 @@ export interface ProvidersConfig {
         text: AlibabaTextConfig;
         tts?: AlibabaTTSConfig;
         image?: AlibabaImageConfig;
+    };
+    minimax?: {
+        tts?: MinimaxTTSConfig;
     };
 }
 

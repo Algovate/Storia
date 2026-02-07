@@ -6,7 +6,7 @@
  */
 
 /** Supported TTS engine types */
-export type TTSEngine = "volcengine" | "gemini" | "alibaba";
+export type TTSEngine = "volcengine" | "gemini" | "alibaba" | "minimax";
 
 /**
  * Voice category for filtering
@@ -94,7 +94,7 @@ export interface TTSAdapter {
  * @returns True if valid audio format
  */
 export function isValidAudioFormat(format: unknown): format is AudioFormat {
-    return typeof format === 'string' && 
+    return typeof format === 'string' &&
         ['mp3', 'pcm', 'wav', 'ogg'].includes(format);
 }
 
@@ -106,7 +106,7 @@ export function isValidAudioFormat(format: unknown): format is AudioFormat {
 export function isTTSResult(value: unknown): value is TTSResult {
     if (typeof value !== 'object' || value === null) return false;
     const obj = value as Partial<TTSResult>;
-    return Buffer.isBuffer(obj.audioData) && 
+    return Buffer.isBuffer(obj.audioData) &&
         isValidAudioFormat(obj.format);
 }
 

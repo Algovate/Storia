@@ -1,9 +1,8 @@
 import { isValidVoiceId, VOICES, VOICE_MAPPING, DEFAULT_VOICE } from "@/lib/voice/constants";
-import { VOLCENGINE_VOICES } from "@/lib/adapters/tts";
+import { VOLCENGINE_VOICES, ALIBABA_VOICES, MINIMAX_VOICES } from "@/lib/adapters/tts";
 
 /**
- * Validates if a voice ID exists in either the Gemini voices list or the Volcengine voices list.
- * This is a comprehensive check that validates against all available TTS engines.
+ * Validates if a voice ID exists in any supported TTS engine (Gemini, Volcengine, Alibaba, MiniMax)
  * 
  * For Gemini-only validation with type narrowing, use `isValidVoiceId` from './constants'.
  * 
@@ -16,7 +15,15 @@ export function isValidVoiceIdForAnyEngine(voiceId: string): boolean {
         return true;
     }
     // Check Volcengine voices
-    return VOLCENGINE_VOICES.some(v => v.id === voiceId);
+    if (VOLCENGINE_VOICES.some(v => v.id === voiceId)) {
+        return true;
+    }
+    // Check Alibaba voices
+    if (ALIBABA_VOICES.some(v => v.id === voiceId || v.voiceType === voiceId)) {
+        return true;
+    }
+    // Check MiniMax voices
+    return MINIMAX_VOICES.some(v => v.id === voiceId);
 }
 
 /**

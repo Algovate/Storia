@@ -132,26 +132,33 @@ export async function generateSpeechWithDuration(
 
     // Determine which model/engine to use
     const ttsModel = getEffectiveModel("tts");
-    const isVolcengine = ttsModel?.includes("doubao") || ttsModel?.includes("volcengine");
+    let provider = "google"; // Default to google/gemini
+
+    if (ttsModel) {
+        if (ttsModel.includes("doubao") || ttsModel.includes("volcengine")) {
+            provider = "volcengine";
+        } else {
+            const resolved = resolveModelProvider(ttsModel);
+            provider = resolved.providerId;
+        }
+    }
 
     // -------------------------------------------------------------------------
-    // Path A: Volcengine TTS (Standard TTS)
+    // Path A: Standard TTS Adapters (Volcengine, Alibaba, MiniMax)
     // -------------------------------------------------------------------------
-    if (isVolcengine) {
-        if (multiSpeakerConfig) {
+    if (provider === "volcengine" || provider === "alibaba" || provider === "minimax") {
+        if (multiSpeakerConfig && provider === "volcengine") {
             console.warn("[TTS] Volcengine does not support multi-speaker prompt. Falling back to single speaker.");
         }
 
-        const adapter = getTTSAdapter("volcengine");
-
-        // Resolve voice ID (adapter handles Volcengine/Gemini mapping internally usually, 
-        // but here we pass the ID directly. Volcengine adapter expects Volcengine IDs or legacy IDs)
-        // We use the raw voiceId here, letting the adapter map it.
+        // Map provider to engine type
+        const engineType = provider as "volcengine" | "alibaba" | "minimax";
+        const adapter = getTTSAdapter(engineType);
 
         try {
             const result = await adapter.generateSpeech({
                 text,
-                voiceId: voiceId, // Adapter will resolve `vc_` etc.
+                voiceId: voiceId,
                 emotion: emotion || undefined,
             });
 
@@ -161,10 +168,10 @@ export async function generateSpeechWithDuration(
             return {
                 audioUrl,
                 durationMs: result.duration,
-                promptText: text // Volcengine prompt is just the text
+                promptText: text
             };
         } catch (error) {
-            console.error("[TTS] Volcengine generation failed:", error);
+            console.error(`[TTS] ${provider} generation failed:`, error);
             throw error;
         }
     }

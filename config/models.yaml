@@ -1377,6 +1377,58 @@ tts_models:
       - "volume"     # 音量
       - "emotion"    # 情感
 
+  # MiniMax TTS - MiniMax 语音合成模型
+  minimax-tts:
+    name: "MiniMax TTS"
+    provider: "minimax"
+    model_id: "speech-2.8-hd"
+    description: "MiniMax 语音合成模型，支持中文、英文、日文三种语言，提供16种预设声音和8种情感控制，高质量音频输出。"
+    max_text_length: 10000
+    default_format: "mp3"
+    default_sample_rate: 32000
+    default_bitrate: 128000
+    supported_languages:
+      - "zh-CN"  # 中文（普通话）
+      - "en-US"  # 英语
+      - "ja-JP"  # 日语
+    supported_formats:
+      - "mp3"
+      - "pcm"
+      - "flac"
+      - "wav"
+    supports_streaming: false
+    supports_voice_cloning: false
+    max_voices: 16
+    low_latency: false
+    controllable_parameters:
+      - "speed"      # 语速: 0.5-2.0
+      - "pitch"      # 音高: -12 to 12
+      - "volume"     # 音量: 0-10
+      - "emotion"    # 情感
+    speed_range:
+      min: 0.5
+      max: 2.0
+      default: 1.0
+    pitch_range:
+      min: -12
+      max: 12
+      default: 0
+    volume_range:
+      min: 0
+      max: 10
+      default: 1.0
+    supports_emotion: true
+    supported_emotions:
+      - happy
+      - sad
+      - angry
+      - fearful
+      - disgusted
+      - surprised
+      - calm
+      - fluent
+    default_emotion: calm
+
 # ------------------------------------------------------------------------------
 # 文本生成模型 (LLM)
 # ------------------------------------------------------------------------------
@@ -1673,6 +1725,7 @@ aliases:
   gemini: gemini-2-5-flash-image
   gemini-tts: gemini-2-5-flash-tts
   qwen3-tts-flash: qwen3-tts-flash
+  minimax-tts: minimax-tts
 
   # Music model aliases
   suno: suno

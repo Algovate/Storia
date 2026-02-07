@@ -17,7 +17,7 @@ models:
   image_edit: doubao-seededit-3-0-i2i
   video_generation: seedance-1-5-pro
   character_ref_video: seedance-1-5-pro
-  tts: doubao-tts
+  tts: minimax-tts
 sanitization:
   min_length: 50
   enabled: false
