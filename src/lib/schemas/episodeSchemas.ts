@@ -23,7 +23,7 @@ export const createEpisodeSchema = z.object({
     styleDetail: z.string().optional().nullable(),
     seriesId: z.string().cuid().optional().nullable(),
     episodeNumber: z.number().int().min(1).optional().default(1),
-    ttsModel: z.enum(["volcengine", "gemini"]).optional().nullable(),
+    ttsModel: z.enum(["volcengine", "gemini", "qwen3-tts-flash", "doubao-tts"]).optional().nullable(),
     imageGenModel: z.string().optional().nullable(), // Validated dynamically from models registry
     targetDuration: z.number().min(30).max(600).optional().default(EPISODE_DEFAULTS.targetDuration),
     editingBuffer: z.number().min(1.0).max(3.0).optional().default(1.0),
