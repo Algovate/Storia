@@ -105,29 +105,50 @@ export async function POST(
             updateData.isConfirmed = true;
         }
 
-        // Handle Forms
-        const formsData = episodeCharacter.forms.map((f: any) => ({
-            name: f.name,
-            description: f.description,
-            appearance: f.appearance,
-            clothing: f.clothing,
-            colors: f.colors,
-            order: f.order,
-            images: {
-                faceSheet: f.faceSheetImageUrl,
-                threeView: f.threeViewImageUrl,
-                actionPose: f.actionPoseImageUrl,
-                outfitDesign: f.outfitDesignImageUrl,
-                itemDesign: f.itemDesignImageUrl,
-            }
-        }));
-        updateData.formsJson = JSON.stringify(formsData);
-
         // Perform Update
         const updatedSeriesCharacter = await prisma.seriesCharacter.update({
             where: { id: seriesCharacter.id },
             data: updateData,
         });
+
+        // Sync Forms - Delete existing forms and create new ones
+        // Delete all existing forms for this character
+        await prisma.seriesCharacterForm.deleteMany({
+            where: { characterId: seriesCharacter.id }
+        });
+
+        // Create new forms from episode character
+        const newForms = await Promise.all(
+            episodeCharacter.forms.map(async (f: any) => {
+                return prisma.seriesCharacterForm.create({
+                    data: {
+                        characterId: seriesCharacter.id,
+                        name: f.name,
+                        description: f.description || null,
+                        appearance: f.appearance,
+                        clothing: f.clothing,
+                        colors: f.colors,
+                        order: f.order,
+                        isDefault: f.id === episodeCharacter.defaultFormId,
+                        faceSheetImageUrl: f.faceSheetImageUrl || null,
+                        threeViewImageUrl: f.threeViewImageUrl || null,
+                        actionPoseImageUrl: f.actionPoseImageUrl || null,
+                        outfitDesignImageUrl: f.outfitDesignImageUrl || null,
+                        itemDesignImageUrl: f.itemDesignImageUrl || null,
+                        referenceVideoUrl: f.referenceVideoUrl || null,
+                    }
+                });
+            })
+        );
+
+        // Set default form if exists
+        const defaultForm = newForms.find(f => f.isDefault) || newForms[0];
+        if (defaultForm) {
+            await prisma.seriesCharacter.update({
+                where: { id: seriesCharacter.id },
+                data: { defaultFormId: defaultForm.id }
+            });
+        }
 
         // Update episode character's sync status
         await prisma.character.update({
