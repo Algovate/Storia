@@ -100,7 +100,6 @@ export async function POST(
                                 null;
 
         if (primaryImage) {
-            updateData.imageUrl = primaryImage;
             updateData.imageType = imageType;
             updateData.imagesJson = JSON.stringify(images);
             updateData.isConfirmed = true;

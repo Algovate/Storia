@@ -133,6 +133,7 @@ export function PanelListItem({
                                 src={panel.imageUrl}
                                 alt={`Panel ${index + 1}`}
                                 fill
+                                priority={index === 0}
                                 className="object-cover"
                                 style={{
                                     filter: "contrast(1.1) saturate(1.15) brightness(1.03)",

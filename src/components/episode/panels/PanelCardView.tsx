@@ -122,6 +122,7 @@ export function PanelCardView({
                                         src={panel.imageUrl}
                                         alt={`Panel ${index + 1}`}
                                         fill
+                                        priority={index === 0}
                                         className="object-cover group-hover:scale-105 transition-transform duration-200"
                                         style={{
                                             filter: "contrast(1.1) saturate(1.15) brightness(1.03)",
