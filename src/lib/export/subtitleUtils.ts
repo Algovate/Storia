@@ -54,7 +54,7 @@ export function generateSrtContent(panels: PanelData[], audioDirectorPlan?: any)
         const startTime = currentTime;
         const endTime = currentTime + duration;
 
-        const text = panel.dialogue;
+        const text = panel.dialogue || panel.narration;
         if (text) {
             srt += `${counter}\n`;
             srt += `${formatSrtTime(startTime)} --> ${formatSrtTime(endTime)}\n`;
@@ -68,8 +68,10 @@ export function generateSrtContent(panels: PanelData[], audioDirectorPlan?: any)
 }
 
 function formatSrtTime(seconds: number): string {
+    // Clamp negative time to 0 to prevent date wrap-around
+    const safeSeconds = Math.max(0, seconds);
     const date = new Date(0);
-    date.setMilliseconds(seconds * 1000);
+    date.setMilliseconds(safeSeconds * 1000);
     const hh = pad2(date.getUTCHours());
     const mm = pad2(date.getUTCMinutes());
     const ss = pad2(date.getUTCSeconds());
@@ -89,6 +91,6 @@ function pad2(num: number): string {
  */
 export function generateTextSubtitles(panels: PanelData[]): string {
     return panels
-        .map((p, i) => `Panel ${i + 1}:\n${p.dialogue || "(No text)"}\n`)
+        .map((p, i) => `Panel ${i + 1}:\n${p.dialogue || p.narration || "(No text)"}\n`)
         .join("\n");
 }

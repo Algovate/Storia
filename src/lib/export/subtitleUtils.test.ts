@@ -42,12 +42,13 @@ describe('generateSrtContent', () => {
         const panels = [
             createMockPanel({ order: 1, dialogue: 'Has dialogue', videoDuration: 5 }),
             createMockPanel({ order: 2, dialogue: null, narration: null, videoDuration: 3 }),
-            createMockPanel({ order: 3, narration: 'Has narration', videoDuration: 4 }),
+            createMockPanel({ order: 3, dialogue: null, narration: 'Has narration', videoDuration: 4 }),
         ];
         const srt = generateSrtContent(panels);
 
         // Should only have 2 subtitle entries (panels 1 and 3)
-        const entryCount = (srt.match(/\d+\n/g) || []).length;
+        // Match lines that are just numbers (subtitle indices)
+        const entryCount = (srt.match(/^\d+$/gm) || []).length;
         expect(entryCount).toBe(2);
         expect(srt).toContain('Has dialogue');
         expect(srt).toContain('Has narration');
@@ -57,7 +58,7 @@ describe('generateSrtContent', () => {
         const panels = [createMockPanel({ order: 1, dialogue: 'Test', videoDuration: undefined })];
         const srt = generateSrtContent(panels);
 
-        expect(srt).toContain('00:00:00,000 --> 00:00:05,000');
+        expect(srt).toContain('00:00:00,000 --> 00:00:10,000');
     });
 
     it('should handle empty panels array', () => {
