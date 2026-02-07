@@ -9,7 +9,7 @@ import { Play, Pause, AlertCircle, Check, Loader2, Mic, Volume2 } from "lucide-r
 import { cn } from "@/lib/infra/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/Avatar";
 
-import type { Panel, Character } from "@/types/episode";
+import type { Panel, Character, Scene } from "@/types/episode";
 import type { AudioDirectorPlan, SpeechTrack } from "@/types/audioDirectorPlan";
 
 interface DubbingScriptViewProps {
@@ -19,6 +19,7 @@ interface DubbingScriptViewProps {
     audioDirectorPlan?: AudioDirectorPlan | null;
     panels: Panel[];
     characters: Character[];
+    scenes?: Scene[];
     onUpdatePlan: (newPlan: AudioDirectorPlan) => Promise<void>;
     onGenerateTrack?: (track: SpeechTrack) => Promise<void>;
     onViewImage: (url: string) => void;
@@ -31,6 +32,7 @@ export function DubbingScriptView({
     audioDirectorPlan,
     panels,
     characters,
+    scenes = [],
     onUpdatePlan,
     onGenerateTrack,
     onViewImage
@@ -187,9 +189,11 @@ export function DubbingScriptView({
                 <ScrollArea className="flex-1">
                     <div className="flex flex-col pb-20">
                         {groupedTracks.map(([sceneId, sceneTracks]) => {
+                            // Find scene info
+                            const scene = scenes.find(s => s.id === sceneId);
                             const sceneLabel = sceneId === "unknown"
                                 ? "未知场景"
-                                : `场景 (Scene ID: ${sceneId.slice(-4)})`;
+                                : scene?.name || `场景 ${scene?.order ? scene.order + 1 : sceneId.slice(-4)}`;
 
                             return (
                                 <div key={sceneId} className="flex flex-col">
@@ -274,6 +278,17 @@ export function DubbingScriptView({
                                                                                 alt={`Panel ${p.order + 1}`}
                                                                                 className="w-full h-full object-cover"
                                                                             />
+                                                                            {/* Panel number and duration overlay - always visible */}
+                                                                            <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none">
+                                                                                <div className="absolute bottom-0 left-0 right-0 px-1.5 py-0.5 flex items-end justify-between text-[9px] text-white font-medium">
+                                                                                    <span className="drop-shadow-md">#{p.order + 1}</span>
+                                                                                    {(p.videoDuration || p.targetVideoDuration) && (
+                                                                                        <span className="drop-shadow-md">
+                                                                                            {(p.videoDuration || p.targetVideoDuration)!.toFixed(1)}s
+                                                                                        </span>
+                                                                                    )}
+                                                                                </div>
+                                                                            </div>
                                                                         </div>
                                                                     ) : (
                                                                         <div className="w-16 h-16 rounded-md border bg-muted/50 flex flex-col items-center justify-center text-[10px] text-muted-foreground/50 gap-1">
@@ -294,9 +309,19 @@ export function DubbingScriptView({
                                                     {/* Content Column */}
                                                     <div className="flex-1 min-w-0 flex flex-col gap-1.5 w-full">
                                                         <div className="flex items-center justify-between">
-                                                            <span className={cn("text-sm font-semibold", isNarration ? "text-muted-foreground" : "text-foreground")}>
-                                                                {speakerDisplay}
-                                                            </span>
+                                                            <div className="flex items-center gap-2">
+                                                                <span className={cn("text-sm font-semibold", isNarration ? "text-muted-foreground" : "text-foreground")}>
+                                                                    {speakerDisplay}
+                                                                </span>
+                                                                {/* Character count badge */}
+                                                                <Badge variant="outline" className="text-[10px] h-5 px-1.5 font-normal text-muted-foreground/60">
+                                                                    {track.text.length}字
+                                                                </Badge>
+                                                                {/* Estimated audio duration */}
+                                                                <Badge variant="outline" className="text-[10px] h-5 px-1.5 font-normal text-muted-foreground/60">
+                                                                    ~{(track.text.length / 3.5).toFixed(1)}s
+                                                                </Badge>
+                                                            </div>
                                                             {track.emotion && (
                                                                 <Badge variant="outline" className="text-[10px] h-5 px-1.5 font-normal text-muted-foreground">
                                                                     {track.emotion}

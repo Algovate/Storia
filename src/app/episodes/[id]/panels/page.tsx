@@ -999,6 +999,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         audioDirectorPlan={typeof episode?.audioDirectorPlan === 'string' ? JSON.parse(episode.audioDirectorPlan) : episode?.audioDirectorPlan}
                         panels={panels}
                         characters={characters.characters}
+                        scenes={episode?.story?.scenes || []}
                         onUpdatePlan={handleUpdateAudioPlan}
                         onGenerateTrack={handleGenerateTrack}
                         onViewImage={(url) => setLightboxImage({ src: url, alt: "Panel Image" })}
