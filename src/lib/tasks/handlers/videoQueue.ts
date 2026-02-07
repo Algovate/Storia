@@ -286,7 +286,7 @@ async function handleCharacterRefVideoTask(task: {
             type: "video",
             status: "pending",
             inputs: {
-                positivePrompt: "Character turnaround, 360 degree view, smooth rotation, white background, high quality, consistent character features",
+                positivePrompt: "Single character 3D view, character turnaround, rotating 360 degrees, focus on one character, white background, best quality, high detail, 4k",
                 startImage: sourceImageUrl as string,
             },
             parameters: {

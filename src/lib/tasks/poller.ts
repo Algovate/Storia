@@ -246,7 +246,7 @@ export async function processEpisodeTasks(episodeId: string): Promise<TaskPollRe
     ];
 
     const processTaskType = async (config: TaskConfig) => {
-         
+
         const where: import("@prisma/client").Prisma.AsyncTaskWhereInput = {
             episodeId,
         };
@@ -311,7 +311,7 @@ export async function processEpisodeTasks(episodeId: string): Promise<TaskPollRe
             type: AsyncTaskType.VIDEO_GENERATION,
             status: { in: ["PENDING", "RUNNING"] },
             externalId: null,
-            panelId: { not: null },
+            // panelId: { not: null }, // Allow null panelId for character ref video duties
         },
         orderBy: { createdAt: "asc" },
         take: 10,
@@ -319,7 +319,10 @@ export async function processEpisodeTasks(episodeId: string): Promise<TaskPollRe
 
     const processableTasks = [];
     for (const task of queuedVideoTasks) {
-        if (task.panelId) {
+        const rawMetadata = task.metadata ? JSON.parse(task.metadata) : {};
+        const isCharacterRefVideo = rawMetadata.subType === 'CHARACTER_REF_VIDEO';
+
+        if (task.panelId || isCharacterRefVideo) {
             const canProcess = await canProcessVideoTask();
             if (canProcess) {
                 processableTasks.push(task);

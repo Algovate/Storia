@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { AsyncTaskType } from "@prisma/client";
+import { getAIConfig } from "@/lib/config/server";
 import {
     getRouteParams,
     handleApiError,
@@ -40,7 +41,9 @@ export async function POST(
         }
 
         // Create task
-        // We defaults to yunwu-sora-2 for character reference as it supports visual consistency well
+        const config = getAIConfig();
+        const selectedModel = config.models.character_ref_video || "yunwu-sora-2";
+
         const task = await prisma.asyncTask.create({
             data: {
                 episodeId,
@@ -51,7 +54,7 @@ export async function POST(
                     characterId: charId,
                     formId: formId,
                     sourceImageUrl,
-                    model: "yunwu-sora-2"
+                    model: selectedModel
                 }),
             },
         });
