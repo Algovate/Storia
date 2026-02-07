@@ -560,7 +560,7 @@ export function useVideoConfig({
             // Check for explicit panel setting first, then episode default, then false
             const enableModelAudio = soundSpec.enableModelAudio !== undefined
                 ? soundSpec.enableModelAudio
-                : (episodeConfig?.enableModelAudio ?? true);
+                : (episodeConfig?.enableModelAudio ?? false);
 
             // Parse character constraints with error handling
             let characterConstraints: Record<string, unknown> = {};
@@ -676,7 +676,7 @@ export function useVideoConfig({
                 transitionType: selectedPanel.transitionType || "cut",
                 bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
 
-                enableModelAudio: currentSpec.enableModelAudio ?? true,
+                enableModelAudio: currentSpec.enableModelAudio ?? false,
                 actualDuration: selectedPanel.videoDuration || undefined,
                 targetDuration: selectedPanel.targetVideoDuration ?? null,
             };
@@ -755,7 +755,7 @@ export function useVideoConfig({
                     transitionType: selectedPanel.transitionType || "cut",
                     bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
 
-                    enableModelAudio: true,
+                    enableModelAudio: false,
                     actualDuration: selectedPanel.videoDuration || undefined,
                     targetDuration: selectedPanel.targetVideoDuration ?? null,
                 };
@@ -817,7 +817,7 @@ export function useVideoConfig({
                 transitionType: selectedPanel.transitionType || "cut",
                 bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
 
-                enableModelAudio: true,
+                enableModelAudio: false,
                 actualDuration: selectedPanel.videoDuration || undefined,
                 targetDuration: selectedPanel.targetVideoDuration ?? null,
             };

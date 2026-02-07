@@ -244,7 +244,7 @@ export async function prepareVideoGenerationContext(
         videoModel: selectedModel,
         enableModelAudio: parseSoundDesignSpec(panel.soundDesignSpec)?.enableModelAudio !== undefined
             ? parseSoundDesignSpec(panel.soundDesignSpec)!.enableModelAudio!
-            : (episodeVideoConfig?.enableModelAudio ?? true),
+            : (episodeVideoConfig?.enableModelAudio ?? false),
         visualEnrichment: (panel as ExtendedPanel).visualEnrichment ? JSON.parse((panel as ExtendedPanel).visualEnrichment!) : null,
         styleConfig: {
             colorContext: styleContext.colorContext,

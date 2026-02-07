@@ -107,7 +107,7 @@ function toPanelInput(
     const soundSpec = panel.soundDesignSpec ? JSON.parse(panel.soundDesignSpec as string) : {};
     const enableModelAudio = soundSpec.enableModelAudio !== undefined
         ? soundSpec.enableModelAudio
-        : (episodeConfig?.enableModelAudio ?? true);
+        : (episodeConfig?.enableModelAudio ?? false);
 
     return {
         id: panel.id,

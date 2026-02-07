@@ -8,7 +8,7 @@ import { DEFAULT_SINGLE_CLIP_MODE } from "@/lib/video/utils/videoConfigUtils";
 export const EPISODE_DEFAULTS = {
     targetDuration: 90, // 1.5 minutes
     aspectRatio: "16:9",
-    videoGenerationConfig: { enableModelAudio: true, transitionDuration: 0.35, singleClipMode: DEFAULT_SINGLE_CLIP_MODE, gridIncludeBlackFrame: false },
+    videoGenerationConfig: { enableModelAudio: false, transitionDuration: 0.35, singleClipMode: DEFAULT_SINGLE_CLIP_MODE, gridIncludeBlackFrame: false },
 } as const;
 
 
