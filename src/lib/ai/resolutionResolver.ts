@@ -38,8 +38,10 @@ export function resolveImageResolution(
     }
 
     // Priority 3: Model default resolution
+    // Only apply default resolution if NO aspect ratio is provided
+    // Otherwise, let the provider handle aspect ratio mapping
     const modelCapabilities = getImageModelCapabilities(modelName);
-    if (modelCapabilities.defaultResolution) {
+    if (!input.aspectRatio && modelCapabilities.defaultResolution) {
         return { size: modelCapabilities.defaultResolution };
     }
 
@@ -55,7 +57,7 @@ export function resolveImageResolution(
  */
 export function inferAspectRatioFromResolution(resolution: string): string | undefined {
     const [width, height] = resolution.split("x").map(Number);
-    
+
     if (!width || !height || isNaN(width) || isNaN(height)) {
         return undefined;
     }
@@ -64,10 +66,10 @@ export function inferAspectRatioFromResolution(resolution: string): string | und
     const tolerance = 0.01;
 
     if (Math.abs(ratio - 1) < tolerance) return "1:1";
-    if (Math.abs(ratio - 16/9) < tolerance) return "16:9";
-    if (Math.abs(ratio - 9/16) < tolerance) return "9:16";
-    if (Math.abs(ratio - 4/3) < tolerance) return "4:3";
-    if (Math.abs(ratio - 3/4) < tolerance) return "3:4";
+    if (Math.abs(ratio - 16 / 9) < tolerance) return "16:9";
+    if (Math.abs(ratio - 9 / 16) < tolerance) return "9:16";
+    if (Math.abs(ratio - 4 / 3) < tolerance) return "4:3";
+    if (Math.abs(ratio - 3 / 4) < tolerance) return "3:4";
 
     return undefined;
 }

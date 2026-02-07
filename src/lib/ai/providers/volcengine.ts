@@ -172,6 +172,8 @@ export class VolcengineProvider implements AIProvider {
             watermark: false,
         };
 
+
+
         if (referenceImages && referenceImages.length > 0) {
             // Convert reference images to base64 data URIs
             const { loadPublicImageAsBase64 } = await import("@/lib/image/operations");
@@ -436,19 +438,27 @@ export class VolcengineProvider implements AIProvider {
             return configSize;
         }
 
-        // Fallback for backward compatibility (shouldn't happen with proper config)
+        // Fallback for Seedream-4.5/4.0 compliant resolutions
         switch (aspectRatio) {
             case "16:9":
-                return "1024x576";
+                return "2560x1440";
             case "9:16":
-                return "576x1024";
+                return "1440x2560";
             case "4:3":
-                return "1024x768";
+                return "2304x1728";
             case "3:4":
-                return "768x1024";
+                return "1728x2304";
+            case "3:2":
+                return "2496x1664";
+            case "2:3":
+                return "1664x2496";
+            case "21:9":
+                return "3024x1296";
+            case "9:21":
+                return "1296x3024";
             case "1:1":
             default:
-                return "1024x1024";
+                return "2048x2048";
         }
     }
 
