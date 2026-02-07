@@ -3,7 +3,7 @@
   "yunwu-sora-2-openai": true,
   "gemini-3-pro": true,
   "gemini-3-pro-preview": false,
-  "gemini-3-pro-image-preview": false,
+  "gemini-3-pro-image-preview": true,
   "gptproto-sora-2": false,
   "gptproto-sora-2-pro": false,
   "gptproto-sora-2-reverse": false,

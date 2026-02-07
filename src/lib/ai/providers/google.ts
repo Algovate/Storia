@@ -304,18 +304,29 @@ export class GoogleProvider implements AIProvider {
         }
 
         const imageResult = extractImageFromResponse(response);
+
         if (!imageResult) {
             const candidate = response.candidates?.[0];
             const finishReason = candidate?.finishReason;
 
+            // Log detailed error info for debugging
+            console.error(`[Google] Image generation failed. FinishReason: ${finishReason}`);
+            if (finishReason === 'OTHER' || !finishReason) {
+                console.error(`[Google] Full Response: ${JSON.stringify(response, null, 2)}`);
+            }
+
             if (finishReason === 'SAFETY') {
-                throw new Error("图片生成失败：内容被安全过滤器拦截。请尝试调整角色描述，使用更中性的词汇。");
+                throw new Error("图片生成失败：内容被安全过滤器拦截 (SAFETY)。请尝试调整描述，避免敏感或成人内容。");
             } else if (finishReason === 'STOP') {
-                throw new Error("图片生成中断：AI模型遇到问题并提前终止。这通常是临时问题，请稍后重试。如果持续失败，可以尝试简化角色描述或调整关键词。");
+                // STOP usually means success for text, but for image it should have returned data
+                console.error(`[Google] FinishReason is STOP but no image data found.`);
+                throw new Error("图片生成失败：API返回成功状态但未包含图片数据。请稍后重试。");
             } else if (finishReason === 'MAX_TOKENS') {
-                throw new Error("图片生成失败：提示词过长。请简化角色的外貌和服装描述后重试。");
+                throw new Error("图片生成失败：提示词过长 (MAX_TOKENS)。请简化描述。");
+            } else if (finishReason === 'OTHER') {
+                throw new Error("图片生成失败：未知错误 (OTHER)。这可能是由于提示词触发了未知的过滤规则，或Google服务暂时不稳定。");
             } else {
-                throw new Error(`图片生成失败：未返回图片数据${finishReason ? `（原因：${finishReason}）` : ''}。请检查提示词内容或稍后重试。`);
+                throw new Error(`图片生成失败：未返回图片数据 (原因：${finishReason || 'UNKNOWN'})`);
             }
         }
 
