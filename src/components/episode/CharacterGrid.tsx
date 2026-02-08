@@ -6,9 +6,9 @@ import type { Character } from "@/types/episode";
 import { CharacterCard } from "./character/CharacterCard";
 import { EmptyState } from "./character/EmptyState";
 import { Button } from "@/components/ui/Button";
-import { FileDown, Wand2 } from "lucide-react";
-import { CharacterImportExport } from "@/components/character/CharacterImportExport";
+import { Wand2 } from "lucide-react";
 import { Input } from "@/components/ui/Input";
+import { ImportExportPanel } from "@/components/shared/ImportExportPanel";
 
 interface CharacterGridProps {
     characters: Character[];
@@ -36,7 +36,6 @@ export function CharacterGrid({
     onExtract,
     isExtracting
 }: CharacterGridProps) {
-    const [showImportExport, setShowImportExport] = useState(false);
     const [extractHints, setExtractHints] = useState("");
 
     const readyCount = characters.filter(checkHasImage).length;
@@ -77,34 +76,12 @@ export function CharacterGrid({
                     </Button>
 
                 </div>
-
-                {episodeId && (
-                    <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setShowImportExport(!showImportExport)}
-                        className="text-muted-foreground hover:text-foreground"
-                    >
-                        <FileDown className="mr-2 h-3.5 w-3.5" />
-                        {showImportExport ? "收起" : "导入/导出"}
-                    </Button>
-                )}
             </div>
 
             {/* Import/Export Panel */}
-            {showImportExport && episodeId && (
-                <div className="border rounded-lg p-4 bg-muted/30">
-                    <CharacterImportExport
-                        type="episode"
-                        id={episodeId}
-                        onImportComplete={() => {
-                            setShowImportExport(false);
-                            onRefresh?.();
-                        }}
-                        onExportComplete={() => {
-                            // Keep panel open to show success
-                        }}
-                    />
+            {episodeId && (
+                <div className="-mt-2">
+                    <ImportExportPanel type="episode" id={episodeId} onRefresh={onRefresh} />
                 </div>
             )}
 

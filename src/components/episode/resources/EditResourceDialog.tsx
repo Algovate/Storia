@@ -14,6 +14,7 @@ import type {
 } from "@/types/episode";
 import type { useCharacters } from "@/hooks/useCharacters";
 import { useResourceImage } from "@/hooks/resources/useResourceImage";
+import { getCharacterImageUrl } from "@/lib/utils/characterUtils";
 
 interface EditResourceDialogProps {
     isOpen: boolean;
@@ -58,17 +59,7 @@ export function EditResourceDialog({
         }
     }, [editingResource, isOpen]);
 
-    // Image Hook
-    const getCharacterImageUrl = (c: Character) => {
-        const f = c.defaultForm;
-        if (!f) return null;
-        return f.faceSheetImageUrl ||
-            f.threeViewImageUrl ||
-            f.actionPoseImageUrl ||
-            f.outfitDesignImageUrl ||
-            f.itemDesignImageUrl ||
-            null;
-    };
+
 
     const currentImageUrl = editingResource && (
         editingResource.type === "episode-character"

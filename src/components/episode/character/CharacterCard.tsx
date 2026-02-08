@@ -1,11 +1,12 @@
-"use client";
-
-import { useState, useRef } from "react";
-import { User, Wand2, Check, Loader2, Play, Pause, Link } from "lucide-react";
+import React, { useState } from "react";
+import { Wand2, Loader2, Play, Pause, Link } from "lucide-react";
 import { Button } from "@/components/ui";
 import type { Character } from "@/types/episode";
-import Image from "next/image";
 import { cn } from "@/lib/infra/utils";
+import { useVoicePreview } from "@/hooks/useVoicePreview";
+import { CharacterThumbnail } from "@/components/shared/CharacterThumbnail";
+import { RoleBadge } from "@/components/shared/RoleBadge";
+import { getCharacterImageUrl, getCharacterDescription } from "@/lib/utils/characterUtils";
 
 interface CharacterCardProps {
     character: Character;
@@ -13,73 +14,33 @@ interface CharacterCardProps {
     isSelected?: boolean;
     onGenerate: () => void;
     onDryRun?: () => void;
-    // onConfirm removed
     onClick?: () => void;
     onPlayVoice?: () => void;
 }
 
-export function CharacterCard({
+export const CharacterCard = React.memo(({
     character,
     isGenerating,
     isSelected = false,
     onGenerate,
     onDryRun,
-    // onConfirm removed
     onClick,
     onPlayVoice
-}: CharacterCardProps) {
+}: CharacterCardProps) => {
     const [isHovered, setIsHovered] = useState(false);
-    const [isPlayingPreview, setIsPlayingPreview] = useState(false);
-    const [isPreviewLoading, setIsPreviewLoading] = useState(false);
-    const activeAudioRef = useRef<HTMLAudioElement | null>(null);
+    const { isPlaying, isLoading, playPreview } = useVoicePreview();
 
-    // Get display image - Direct field access (Priority: Face > Three-View > Others)
-    const form = character.defaultForm;
-    const mainImage = form?.faceSheetImageUrl
-        || form?.threeViewImageUrl
-        || form?.outfitDesignImageUrl
-        || form?.actionPoseImageUrl
-        || form?.itemDesignImageUrl
-        || null;
+    const imageUrl = getCharacterImageUrl(character);
+    const description = getCharacterDescription(character);
 
-    const hasImage = !!mainImage;
+    const isPlayingPreview = isPlaying(character.id);
+    const isPreviewLoading = isLoading(character.id);
 
     const handlePlayPreview = async (e: React.MouseEvent) => {
         e.stopPropagation();
         const voiceId = character.voiceConfig?.voiceId;
-        if (!voiceId) return;
-
-        if (isPlayingPreview && activeAudioRef.current) {
-            activeAudioRef.current.pause();
-            setIsPlayingPreview(false);
-            return;
-        }
-
-        try {
-            setIsPreviewLoading(true);
-            const response = await fetch("/api/voice/preview", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ voiceId }),
-            });
-
-            if (!response.ok) throw new Error("Failed to generate preview");
-
-            const blob = await response.blob();
-            const audio = new Audio(URL.createObjectURL(blob));
-
-            audio.onended = () => {
-                setIsPlayingPreview(false);
-                activeAudioRef.current = null;
-            };
-
-            activeAudioRef.current = audio;
-            await audio.play();
-            setIsPlayingPreview(true);
-        } catch (error) {
-            console.error("Preview failed:", error);
-        } finally {
-            setIsPreviewLoading(false);
+        if (voiceId) {
+            await playPreview(character.id, voiceId);
         }
     };
 
@@ -94,8 +55,6 @@ export function CharacterCard({
         onDryRun?.();
     };
 
-    /* confirm handler removed */
-
     return (
         <div
             className={cn(
@@ -109,19 +68,12 @@ export function CharacterCard({
             onMouseLeave={() => setIsHovered(false)}
         >
             {/* Thumbnail */}
-            <div className="w-14 h-14 rounded-md bg-muted flex items-center justify-center overflow-hidden flex-shrink-0 relative">
-                {mainImage ? (
-                    <Image
-                        src={mainImage}
-                        alt={character.name}
-                        fill
-                        className="object-cover"
-                        sizes="56px"
-                    />
-                ) : (
-                    <User className="w-6 h-6 text-muted-foreground/50" />
-                )}
-            </div>
+            <CharacterThumbnail
+                imageUrl={imageUrl}
+                name={character.name}
+                size="md"
+                iconVariant="single"
+            />
 
             {/* Content */}
             <div className="flex-1 min-w-0">
@@ -136,13 +88,11 @@ export function CharacterCard({
                         </div>
                     )}
                     {character.storyRole && (
-                        <span className="px-1.5 py-0.5 text-[10px] font-medium bg-primary/10 text-primary rounded">
-                            {character.storyRole}
-                        </span>
+                        <RoleBadge role={character.storyRole} />
                     )}
                 </div>
                 <p className="text-xs text-muted-foreground truncate mt-0.5">
-                    {character.description || character.appearance || "暂无描述"}
+                    {description}
                 </p>
             </div>
 
@@ -186,4 +136,6 @@ export function CharacterCard({
             </div>
         </div>
     );
-}
+});
+
+CharacterCard.displayName = "CharacterCard";

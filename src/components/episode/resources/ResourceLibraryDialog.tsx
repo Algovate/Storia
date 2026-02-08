@@ -25,6 +25,7 @@ import { ImageLightbox } from "@/components/common/ImageLightbox";
 import { DryRunDialog, type DryRunResult } from "@/components/common/DryRunDialog";
 import { useResourceOperations } from "./hooks/useResourceOperations";
 import { useCharacterDryRun } from "@/hooks/useCharacterDryRun";
+import { getCharacterImageUrl } from "@/lib/utils/characterUtils";
 
 interface ResourceLibraryDialogProps {
     isOpen: boolean;
@@ -177,25 +178,17 @@ export function ResourceLibraryDialog({
         onGenerate: characters.handleGenerateReference
     });
 
+
+
     const handleCharacterImageClick = (charId: string) => {
         const char = characters.characters.find(c => c.id === charId);
         if (!char) return;
 
-        const f = char.defaultForm;
-        if (!f) return;
+        const imageUrl = getCharacterImageUrl(char);
 
-        // Validation: Check if any image exists
-        const displayImageUrl = f.faceSheetImageUrl ||
-            f.threeViewImageUrl ||
-            f.actionPoseImageUrl ||
-            f.outfitDesignImageUrl ||
-            f.itemDesignImageUrl;
-
-        const displayImage = displayImageUrl ? { imageUrl: displayImageUrl } : undefined;
-
-        if (displayImage?.imageUrl) {
+        if (imageUrl) {
             setLightboxImage({
-                src: displayImage.imageUrl,
+                src: imageUrl,
                 alt: char.name,
                 title: char.name
             });
