@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { isSpeakableText } from "@/lib/tts/utils";
 import type { Panel, BatchProgress } from "@/types/episode";
 
 // =============================================================================
@@ -70,6 +71,10 @@ export function useButtonStates({
         selectedPanels.some(p => p.imageUrl),
         [selectedPanels]
     );
+    const hasSpeakableText = useMemo(() =>
+        selectedPanels.some(p => isSpeakableText(p.dialogue || p.narration)),
+        [selectedPanels]
+    );
 
     // Compute all button states
     return useMemo(() => {
@@ -107,8 +112,9 @@ export function useButtonStates({
             if (globalReason) return { disabled: true, reason: globalReason };
             if (batchSelectionRequired) return { disabled: true, reason: "批量模式：请先选择分镜" };
             // Check prerequisites for batch operations
-            if (isBatchMode && selectedPanelIds.size > 0 && !hasImages) {
-                return { disabled: true, reason: "所选分镜均无图片" };
+            const hasBatchPrerequisite = hasImages || hasSpeakableText;
+            if (isBatchMode && selectedPanelIds.size > 0 && !hasBatchPrerequisite) {
+                return { disabled: true, reason: "所选分镜均无图片且无可朗读文本" };
             }
             return { disabled: false };
         })();
@@ -153,6 +159,7 @@ export function useButtonStates({
         isBatchMode,
         selectedPanelIds.size,
         hasImages,
+        hasSpeakableText,
         isAnalyzingVideo,
         hasRejectedPanels,
         panelsCount,
