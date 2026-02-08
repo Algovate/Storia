@@ -17,3 +17,16 @@ export function serializeList(
         ? JSON.stringify(data)
         : (typeof data === "string" ? JSON.stringify([data]) : null);
 }
+
+/**
+ * Helper to deserialize JSON lists into string arrays
+ */
+export function deserializeList(data: string | null | undefined): string[] {
+    if (!data) return [];
+    try {
+        const parsed = JSON.parse(data);
+        return Array.isArray(parsed) ? parsed : [String(data)];
+    } catch (e) {
+        return [String(data)];
+    }
+}

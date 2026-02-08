@@ -63,6 +63,8 @@ export const CAMERA_TYPES = [
     { value: "extreme-close-up", label: "大特写", description: "极近距离" },
     { value: "medium-wide", label: "中远景", description: "人物与环境" },
     { value: "long-shot", label: "远景", description: "大场景" },
+    { value: "dutch", label: "荷兰角", description: "倾斜构图" }, // Add missing type found in schema/builder
+    { value: "worm-eye", label: "仰视(虫瞰)", description: "极低角度" }, // Add missing type found in schema/builder
 ] as const;
 
 // Emotion options for characters
@@ -80,14 +82,32 @@ export const EMOTIONS = [
     { value: "confused", label: "困惑", emoji: "🤔" },
 ] as const;
 
-// Transition labels
+export const TRANSITION_TYPES = [
+    { value: "cut", label: "直切" },
+    { value: "fade", label: "淡入" },
+    { value: "dissolve", label: "溶解" },
+    { value: "wipe", label: "划变" },
+] as const;
+
+// Transition labels (derived for backward compatibility / quick lookup)
 export const TRANSITION_LABELS: Record<string, string> = {
-    'CUT': '硬切',
-    'DISSOLVE': '叠化',
-    'FADE': '淡入淡出',
-    'WIPE': '划像',
+    'CUT': '直切',
+    'DISSOLVE': '溶解',
+    'FADE': '淡入',
+    'WIPE': '划变',
+    // Legacy mapping if needed
     'ZOOM': '推拉',
 };
+
+// Camera motions
+export const CAMERA_MOTIONS = [
+    { value: "static", label: "静止", icon: "□" },
+    { value: "zoom_in", label: "推进", icon: "⊕" },
+    { value: "zoom_out", label: "拉远", icon: "⊖" },
+    { value: "pan_left", label: "左移", icon: "←" },
+    { value: "pan_right", label: "右移", icon: "→" },
+    { value: "shake", label: "震动", icon: "≋" },
+] as const;
 
 // Export format options
 export type ExportFormat = "webtoon" | "capcut" | "video-full" | "png" | "audio-zip" | "video-zip";

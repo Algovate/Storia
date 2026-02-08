@@ -25,6 +25,7 @@ export interface CreatedPanel {
     cameraType?: string | null;
     focalLength?: string | null;
     dialogue?: string | null;
+    charactersOnScreen?: string | null;
     targetVideoDuration?: number | null;
 }
 
@@ -105,6 +106,7 @@ export async function createPanels(
             cameraType: true,
             focalLength: true,
             dialogue: true,
+            charactersOnScreen: true,
             targetVideoDuration: true,
         },
         orderBy: { order: "asc" }
@@ -133,6 +135,7 @@ export async function createPanels(
             cameraType: p.cameraType,
             focalLength: p.focalLength,
             dialogue: p.dialogue,
+            charactersOnScreen: p.charactersOnScreen,
             targetVideoDuration: p.targetVideoDuration,
         }))
     };

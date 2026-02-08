@@ -199,13 +199,20 @@ export function DubbingScriptView({
         return null;
     };
 
-    const getCharacterName = (speakerName: string, characterId?: string) => {
-        if (characterId) {
-            const char = characters.find(c => c.id === characterId);
-            if (char) return char.name;
+    const getSpeakerDisplay = (track: SpeechTrack) => {
+        if (track.type === "narration") return "旁白";
+
+        if (track.characterId) {
+            const char = characters.find(c => c.id === track.characterId);
+            if (char?.name) return char.name;
         }
-        return speakerName;
-    }
+
+        if (track.speakerName && track.speakerName !== "角色") {
+            return track.speakerName;
+        }
+
+        return track.speakerName || "角色";
+    };
 
 
     return (
@@ -269,7 +276,7 @@ export function DubbingScriptView({
                                                 return panels.slice(startIndex, endIndex + 1);
                                             }, [panels, track.startPanelId, track.endPanelId]);
 
-                                            const speakerDisplay = isNarration ? "旁白" : getCharacterName(track.speakerName, track.characterId);
+                                            const speakerDisplay = getSpeakerDisplay(track);
                                             const initials = speakerDisplay.slice(0, 2).toUpperCase();
 
                                             const existingAudioUrl = track.audioUrl;
@@ -472,4 +479,3 @@ export function DubbingScriptView({
         </Sheet>
     );
 }
-

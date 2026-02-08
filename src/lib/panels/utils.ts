@@ -1,6 +1,6 @@
 import type { Character, Panel } from "@/types/episode";
 import type { Panel as PrismaPanel } from "@prisma/client";
-import { CAMERA_TYPES, TRANSITION_LABELS, EMOTIONS } from "@/lib/config/constants";
+import { CAMERA_TYPES, TRANSITION_LABELS, TRANSITION_TYPES, EMOTIONS } from "@/lib/config/constants";
 
 // ============================================================================
 // Character Utilities
@@ -74,7 +74,14 @@ export function formatCameraLabel(value?: string | null): string | null {
  */
 export function formatTransitionLabel(value?: string | null): string | null {
     if (!value) return null;
-    return TRANSITION_LABELS[value.toUpperCase()] || value;
+    // Check direct mapping first (for legacy uppercase keys)
+    const upperValue = value.toUpperCase();
+    if (TRANSITION_LABELS[upperValue]) {
+        return TRANSITION_LABELS[upperValue];
+    }
+    // Fallback to checking the array (for lowercase values)
+    const match = TRANSITION_TYPES.find(t => t.value === value.toLowerCase());
+    return match ? match.label : value;
 }
 
 /**

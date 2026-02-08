@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
-import { CAMERA_MOTIONS } from "./CameraMotionPicker";
-import { TRANSITIONS } from "./TransitionPicker";
+import { CAMERA_MOTIONS, TRANSITION_TYPES } from "@/lib/config/constants";
 
 interface VideoConfig {
     cameraMotion: string;
@@ -67,7 +66,7 @@ export function VideoEffectsSection({ videoConfig, onVideoConfigChange }: VideoE
                             转场效果
                         </label>
                         <div className="grid grid-cols-4 gap-1">
-                            {TRANSITIONS.map((trans) => (
+                            {TRANSITION_TYPES.map((trans) => (
                                 <button
                                     key={trans.value}
                                     onClick={() => onVideoConfigChange?.("transitionType", trans.value)}

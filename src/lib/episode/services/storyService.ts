@@ -9,12 +9,14 @@ import type { AudioDirectorPlan, SpeechTrack } from "@/types/audioDirectorPlan";
 import type { ScriptResult } from "@/types/script";
 import { logger } from "@/lib/infra/logger";
 import { mergeProgress, createProgressCollector } from "./utils/progressTracker";
+import { planSpeechTimeline } from "@/lib/audio/speechTimeline";
 import { cleanupCreatedResources, type CreatedResources } from "./utils/resourceCleanup";
 import { createCharacters } from "./resourceCreators/characterCreator";
 import { createItems } from "./resourceCreators/itemCreator";
 import { createScenes } from "./resourceCreators/sceneCreator";
 import { getSceneLocationSetting } from "@/lib/scene/utils";
 import { createPanels, type CreatedPanel } from "./resourceCreators/panelCreator";
+import { deserializeList } from "./utils/serialization";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
 /**
@@ -62,7 +64,7 @@ export class StoryService {
     ) {
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
-            select: { seriesId: true, targetDuration: true },
+            select: { seriesId: true, targetDuration: true, styleDetail: true, stylePreset: true },
         });
         const seriesCharacterMap = await SeriesService.getSeriesCharacterMap(episode?.seriesId);
         const seriesLocationMap = await SeriesService.getSeriesLocationMap(episode?.seriesId);
@@ -258,6 +260,25 @@ export class StoryService {
                 }
             }
 
+            // 3. Iterate all panels to find Dialogue and generate tracks
+            // We use planSpeechTimeline to generate initial estimates
+            for (const panel of createdPanels) {
+                if (panel.dialogue) {
+                    // We need characters for this panel to assign speaker correctly
+                    // We can use updatedCharacters which enables looking up by name
+                    // But planSpeechTimeline expects Character objects.
+                    // We should filter characters that might be in this scene?
+                    // Actually planSpeechTimeline just needs a list of candidate characters.
+                    // We can pass all episode characters.
+
+                    // Check if we have any character info relative to this panel
+                    // The panel object from createPanels doesn't have the full relation loaded usually,
+                    // but we have updatedCharacters constant from above?
+                    // Wait, updatedCharacters is fetched AFTER this transaction block in the original code.
+                    // We need to fetch characters inside the transaction or reuse savedCharacters
+                }
+            }
+
             // Transaction 6: Update episode status and save AudioDirectorPlan
             await prisma.$transaction(async (tx) => {
                 const targetDuration = episode?.targetDuration || EPISODE_DEFAULTS.targetDuration;
@@ -286,10 +307,35 @@ export class StoryService {
                 // Append new tracks
                 // If we are re-parsing, we might want to clean up old narration tracks for these scenes?
                 // Depending on clearExisting. If true, clean all.
+                const allNewTracks = [...speechTracks];
+
+                // Generate dialogue tracks using the actual saved characters
+                // We use savedCharacters which were returned from the previous transaction
+                // We need to transform them to match the expected Domain Character type (parsed voiceConfig)
+                const domainCharacters = transformCharacters(savedCharacters);
+
+                for (const panel of createdPanels) {
+                    if (panel.dialogue) {
+                        const panelDialogueTracks = planSpeechTimeline(
+                            {
+                                id: panel.id,
+                                dialogue: panel.dialogue,
+                                charactersOnScreen: deserializeList(panel.charactersOnScreen),
+                                emotion: panel.emotion,
+                                soundDesignSpec: null // Initial creation, no spec yet
+                            },
+                            domainCharacters,
+                            episode?.styleDetail, // Optional context
+                            episode?.stylePreset
+                        );
+                        allNewTracks.push(...panelDialogueTracks);
+                    }
+                }
+
                 if (clearExisting || !newPlan.speechTracks) {
-                    newPlan.speechTracks = speechTracks;
+                    newPlan.speechTracks = allNewTracks;
                 } else {
-                    newPlan.speechTracks = [...(newPlan.speechTracks || []), ...speechTracks];
+                    newPlan.speechTracks = [...(newPlan.speechTracks || []), ...allNewTracks];
                 }
 
                 await tx.episode.update({

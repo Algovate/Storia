@@ -35,6 +35,7 @@ export function planSpeechTimeline(
     panel: {
         id?: string;
         dialogue?: string | null;
+        charactersOnScreen?: string[] | null;
 
         emotion?: string | null;
         soundDesignSpec?: SoundDesignSpec | null;
@@ -85,17 +86,24 @@ export function planSpeechTimeline(
             }
         } else {
             // Single speaker handling (fallback)
-            const text = rawDialogue; // Whole text if parsing failed? Or clean "Name: Text" -> "Text"?
-            // parseMultiSpeakerDialogue returns null if it's "Single line" or "No format"
-            // We need to extract speaker if possible, or treat as generic
+            const text = rawDialogue;
 
-            const foundChar = findCharacterFromDialogue(text, characters);
+            let foundChar = findCharacterFromDialogue(text, characters);
+            let speakerName = foundChar?.name;
+
+            // Fallback: If no "Speaker: " prefix, use charactersOnScreen if available
+            if (!foundChar && panel.charactersOnScreen && panel.charactersOnScreen.length > 0) {
+                // If there's exactly one character on screen, they are the likely speaker
+                // If multiple, still better to pick one than '角色'
+                const candidateName = panel.charactersOnScreen[0];
+                foundChar = characters.find(c => c.name === candidateName) || null;
+                speakerName = candidateName;
+            }
             const cleanText = text.replace(/^[^:：]+[:：]\s*/, ""); // Remove "Name:" prefix if present
-
             const estimatedDuration = estimateDuration(cleanText);
 
             // Voice config
-            const tempChar: Character = foundChar || createFallbackCharacter('Unknown');
+            const tempChar: Character = foundChar || createFallbackCharacter(speakerName || 'Unknown');
 
             const voiceSpec = createVoiceLineSpec(tempChar, panel.emotion || undefined);
             const voiceConfig = voiceSpec?.voiceConfig || { voiceId: "Puck" }; // Fallback
@@ -103,7 +111,7 @@ export function planSpeechTimeline(
             tracks.push(createSpeechTrack({
                 panelId: panel.id || '',
                 type: 'dialogue',
-                speakerName: foundChar?.name || '角色',
+                speakerName: speakerName || '角色',
                 characterId: foundChar?.id,
                 text: cleanText,
                 voiceConfig: voiceConfig,

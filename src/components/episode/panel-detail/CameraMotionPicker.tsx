@@ -1,20 +1,12 @@
 import { useState } from "react";
 import { Video as VideoIcon, ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
+import { CAMERA_MOTIONS } from "@/lib/config/constants";
 
 interface CameraMotionPickerProps {
     value?: string;
     onChange?: (value: string) => void;
 }
-
-export const CAMERA_MOTIONS = [
-    { value: "static", label: "静止", icon: "□" },
-    { value: "zoom_in", label: "推进", icon: "⊕" },
-    { value: "zoom_out", label: "拉远", icon: "⊖" },
-    { value: "pan_left", label: "左移", icon: "←" },
-    { value: "pan_right", label: "右移", icon: "→" },
-    { value: "shake", label: "震动", icon: "≋" },
-];
 
 export function CameraMotionPicker({ value, onChange }: CameraMotionPickerProps) {
     const [isExpanded, setIsExpanded] = useState(true);

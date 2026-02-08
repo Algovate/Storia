@@ -6,11 +6,12 @@
 import type { SoundDesignSpec, SoundEffectTrigger, VoiceConfig } from "@/types/episode";
 import { isValidBGMMood, SOUND_EFFECT_TYPES, type BGMMood, type SoundEffectType } from "@/lib/audio/soundDesign";
 import { parseAIResponse, isValidEnum, clamp } from "./aiResponseParser";
+import { CAMERA_MOTIONS, TRANSITION_TYPES } from "@/lib/config/constants";
 
 // Valid enum values
-const VALID_CAMERA_MOTIONS = ["zoom_in", "zoom_out", "pan_left", "pan_right", "shake", "static"] as const;
+const VALID_CAMERA_MOTIONS = CAMERA_MOTIONS.map(m => m.value);
 const VALID_CAMERA_ANGLES = ["eye-level", "high-angle", "low-angle", "dutch", "bird-eye", "worm-eye"] as const;
-const VALID_TRANSITION_TYPES = ["cut", "fade", "dissolve", "wipe"] as const;
+const VALID_TRANSITION_TYPES = TRANSITION_TYPES.map(t => t.value);
 const VALID_RHYTHM_TAGS = ["slow", "normal", "fast", "dramatic", "pause"] as const;
 const VALID_SFX_INTENSITIES = ["low", "medium", "high"] as const;
 

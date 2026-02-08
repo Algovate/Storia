@@ -1,22 +1,16 @@
 import { useState } from "react";
 import { Layers, ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
+import { TRANSITION_TYPES } from "@/lib/config/constants";
 
 interface TransitionPickerProps {
     value?: string;
     onChange?: (value: string) => void;
 }
 
-export const TRANSITIONS = [
-    { value: "cut", label: "直切" },
-    { value: "fade", label: "淡入" },
-    { value: "dissolve", label: "溶解" },
-    { value: "wipe", label: "划变" },
-];
-
 export function TransitionPicker({ value, onChange }: TransitionPickerProps) {
     const [isExpanded, setIsExpanded] = useState(true);
-    const selectedTrans = TRANSITIONS.find(t => t.value === value);
+    const selectedTrans = TRANSITION_TYPES.find(t => t.value === value);
 
     return (
         <div className="space-y-2">
@@ -37,7 +31,7 @@ export function TransitionPicker({ value, onChange }: TransitionPickerProps) {
             </div>
             {isExpanded && (
                 <div className="grid grid-cols-4 gap-2 animate-in fade-in slide-in-from-top-1 duration-200">
-                    {TRANSITIONS.map((trans) => (
+                    {TRANSITION_TYPES.map((trans) => (
                         <button
                             key={trans.value}
                             onClick={() => onChange?.(trans.value)}
