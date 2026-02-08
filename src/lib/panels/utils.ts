@@ -1,5 +1,6 @@
 import type { Character, Panel } from "@/types/episode";
 import type { Panel as PrismaPanel } from "@prisma/client";
+import { CAMERA_TYPES, TRANSITION_LABELS, EMOTIONS } from "@/lib/config/constants";
 
 // ============================================================================
 // Character Utilities
@@ -53,6 +54,36 @@ export function parseAndMatchCharacters(
 ): Character[] {
     const names = parseStringArray(charactersOnScreen);
     return matchCharacters(names, characters);
+}
+
+// ============================================================================
+// Formatting Utilities
+// ============================================================================
+
+/**
+ * Format camera label (type or angle) to Chinese
+ */
+export function formatCameraLabel(value?: string | null): string | null {
+    if (!value) return null;
+    const match = CAMERA_TYPES.find(c => c.value === value.toLowerCase());
+    return match ? match.label : value;
+}
+
+/**
+ * Format transition label to Chinese
+ */
+export function formatTransitionLabel(value?: string | null): string | null {
+    if (!value) return null;
+    return TRANSITION_LABELS[value.toUpperCase()] || value;
+}
+
+/**
+ * Format emotion label to Chinese
+ */
+export function formatEmotionLabel(value?: string | null): string | null {
+    if (!value) return null;
+    const match = EMOTIONS.find(e => e.value === value.toLowerCase());
+    return match ? `${match.label} ${match.emoji}` : value;
 }
 
 // ============================================================================

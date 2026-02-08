@@ -3,7 +3,7 @@ import Image from "next/image";
 import { cn } from "@/lib/infra/utils";
 import type { Panel, Character, EpisodeItem, Scene, EpisodeLocation } from "@/types/episode";
 import { ImageIcon, User, Package, MapPin, Film, MoreHorizontal, Video } from "lucide-react";
-import { parseAndMatchCharacters } from "@/lib/panels/utils";
+import { parseAndMatchCharacters, formatCameraLabel, formatTransitionLabel } from "@/lib/panels/utils";
 import { VideoThumbnail } from "./VideoThumbnail";
 import { PanelQuickActions } from "./PanelQuickActions";
 import {
@@ -289,12 +289,12 @@ export function PanelListItem({
                 <div className="mt-auto pt-2 flex items-center gap-2 text-[10px] text-muted-foreground dark:text-muted-foreground/90">
                     {(panel.cameraType || panel.cameraAngle) && (
                         <div className="px-1.5 py-0.5 rounded border bg-background/50 dark:bg-background/70">
-                            {[panel.cameraType, panel.cameraAngle].filter(Boolean).join(" · ")}
+                            {[panel.cameraType, panel.cameraAngle].filter(Boolean).map(v => formatCameraLabel(v)).join(" · ")}
                         </div>
                     )}
                     {panel.transitionType && (
                         <div className="px-1.5 py-0.5 rounded border bg-background/50 dark:bg-background/70 uppercase">
-                            {panel.transitionType}
+                            {formatTransitionLabel(panel.transitionType)}
                         </div>
                     )}
                 </div>

@@ -1,5 +1,8 @@
 import { Badge } from "@/components/ui";
 
+
+import { parseEvidenceRefs, formatRhythmTag } from "../../utils";
+import { formatEmotionLabel } from "@/lib/panels/utils";
 import type { Panel } from "@/types/episode";
 
 interface ContextStoryProps {
@@ -19,7 +22,7 @@ export function ContextStory({ panel, storySummary }: ContextStoryProps) {
                     <div className="flex items-center gap-2 min-h-[24px]">
                         {panel.emotion ? (
                             <Badge variant="outline" className="text-xs font-normal bg-background/50">
-                                {panel.emotion}
+                                {formatEmotionLabel(panel.emotion)}
                             </Badge>
                         ) : (
                             <span className="text-xs text-muted-foreground/50">-</span>
@@ -31,7 +34,7 @@ export function ContextStory({ panel, storySummary }: ContextStoryProps) {
                     <div className="flex items-center gap-2 min-h-[24px]">
                         {panel.rhythmTag ? (
                             <Badge variant="outline" className="text-xs font-normal bg-background/50">
-                                {panel.rhythmTag}
+                                {formatRhythmTag(panel.rhythmTag)}
                             </Badge>
                         ) : (
                             <span className="text-xs text-muted-foreground/50">-</span>
@@ -60,15 +63,7 @@ export function ContextStory({ panel, storySummary }: ContextStoryProps) {
                 </div>
             )}
 
-            {/* Story Summary */}
-            {storySummary && (
-                <div>
-                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">故事背景</div>
-                    <div className="text-xs text-muted-foreground leading-relaxed bg-muted/20 p-2 rounded-md max-h-24 overflow-y-auto custom-scrollbar">
-                        {storySummary}
-                    </div>
-                </div>
-            )}
+
 
 
         </div>

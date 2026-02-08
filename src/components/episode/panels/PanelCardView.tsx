@@ -6,7 +6,7 @@ import type { Panel, Character, EpisodeItem } from "@/types/episode";
 import { cn } from "@/lib/infra/utils";
 import { ImageIcon, User, Package } from "lucide-react";
 import { PanelNumberBadge } from "./PanelNumberBadge";
-import { parseAndMatchCharacters } from "@/lib/panels/utils";
+import { parseAndMatchCharacters, formatCameraLabel, formatTransitionLabel } from "@/lib/panels/utils";
 import { VideoPopup } from "./VideoPopup";
 import { VideoThumbnail } from "./VideoThumbnail";
 import { PanelQuickActions } from "./PanelQuickActions";
@@ -234,12 +234,12 @@ export function PanelCardView({
                                 <div className="flex items-center gap-1.5 mt-auto pt-1.5 border-t border-border/40">
                                     {(panel.cameraType || panel.cameraAngle) && (
                                         <div className="px-1.5 py-0.5 rounded text-[9px] border bg-background/50 text-muted-foreground">
-                                            {[panel.cameraType, panel.cameraAngle].filter(Boolean).join(" · ")}
+                                            {[panel.cameraType, panel.cameraAngle].filter(Boolean).map(v => formatCameraLabel(v)).join(" · ")}
                                         </div>
                                     )}
                                     {panel.transitionType && (
                                         <div className="px-1.5 py-0.5 rounded text-[9px] border bg-background/50 text-muted-foreground uppercase">
-                                            {panel.transitionType}
+                                            {formatTransitionLabel(panel.transitionType)}
                                         </div>
                                     )}
                                 </div>
@@ -250,25 +250,29 @@ export function PanelCardView({
             </div>
 
             {/* Empty State */}
-            {panels.length === 0 && (
-                <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-                    <p>暂无分镜</p>
-                </div>
-            )}
+            {
+                panels.length === 0 && (
+                    <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                        <p>暂无分镜</p>
+                    </div>
+                )
+            }
 
             {/* Video Popup Overlay */}
-            {playingVideoId && (() => {
-                const playingPanel = panels.find(p => p.id === playingVideoId);
-                if (!playingPanel?.videoUrl) return null;
+            {
+                playingVideoId && (() => {
+                    const playingPanel = panels.find(p => p.id === playingVideoId);
+                    if (!playingPanel?.videoUrl) return null;
 
-                return (
-                    <VideoPopup
-                        videoUrl={playingPanel.videoUrl}
-                        posterUrl={playingPanel.imageUrl}
-                        onClose={() => setPlayingVideoId(null)}
-                    />
-                );
-            })()}
-        </div>
+                    return (
+                        <VideoPopup
+                            videoUrl={playingPanel.videoUrl}
+                            posterUrl={playingPanel.imageUrl}
+                            onClose={() => setPlayingVideoId(null)}
+                        />
+                    );
+                })()
+            }
+        </div >
     );
 }

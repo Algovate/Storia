@@ -59,3 +59,19 @@ export function parseStringArray(raw?: string | null): string[] {
     } catch { }
     return raw.split(/[\n,]/).map(item => item.trim()).filter(Boolean);
 }
+
+/**
+ * Format rhythm tag to Chinese
+ */
+export const RHYTHM_LABELS: Record<string, string> = {
+    'slow': '缓慢',
+    'normal': '正常',
+    'fast': '快速',
+    'dramatic': '戏剧',
+    'pause': '停顿',
+};
+
+export function formatRhythmTag(tag?: string | null): string | null {
+    if (!tag) return null;
+    return RHYTHM_LABELS[tag.toLowerCase()] || tag;
+}

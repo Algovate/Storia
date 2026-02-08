@@ -57,7 +57,12 @@ export const CAMERA_TYPES = [
     { value: "wide", label: "远景", description: "全身或场景" },
     { value: "over-shoulder", label: "过肩", description: "对话场景" },
     { value: "bird-eye", label: "俯视", description: "从上往下" },
+    { value: "high-angle", label: "高拍", description: "从上往下" },
     { value: "low-angle", label: "仰视", description: "从下往上" },
+    { value: "eye-level", label: "平视", description: "视线高度" },
+    { value: "extreme-close-up", label: "大特写", description: "极近距离" },
+    { value: "medium-wide", label: "中远景", description: "人物与环境" },
+    { value: "long-shot", label: "远景", description: "大场景" },
 ] as const;
 
 // Emotion options for characters
@@ -74,6 +79,15 @@ export const EMOTIONS = [
     { value: "determined", label: "坚定", emoji: "💪" },
     { value: "confused", label: "困惑", emoji: "🤔" },
 ] as const;
+
+// Transition labels
+export const TRANSITION_LABELS: Record<string, string> = {
+    'CUT': '硬切',
+    'DISSOLVE': '叠化',
+    'FADE': '淡入淡出',
+    'WIPE': '划像',
+    'ZOOM': '推拉',
+};
 
 // Export format options
 export type ExportFormat = "webtoon" | "capcut" | "video-full" | "png" | "audio-zip" | "video-zip";
