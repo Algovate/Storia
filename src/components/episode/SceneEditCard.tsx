@@ -4,22 +4,9 @@ import { Button, Card, CardHeader, CardContent, Textarea, Input, Badge } from "@
 import { MapPin, Loader2, Save, Edit2, X, BookOpen } from "lucide-react";
 import type { Scene } from "@/types/episode";
 import { getSceneLocationDisplay, getSceneLocationName } from "@/lib/scene/utils";
+import { parseEvidenceRefs } from "./panel-detail/utils";
 
-const parseStringArray = (raw?: string | null): string[] => {
-    if (!raw) return [];
-    try {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-            return parsed.map((item) => String(item).trim()).filter(Boolean);
-        }
-    } catch {
-        // Fall back to loose parsing below.
-    }
-    return raw
-        .split(/[\n,]/)
-        .map((item) => item.trim())
-        .filter(Boolean);
-};
+
 
 const serializeStringArray = (value: string): string | null => {
     const items = value
@@ -163,7 +150,7 @@ export function SceneEditCard({
                                 来源证据
                             </label>
                             <Textarea
-                                value={parseStringArray(scene.evidenceRefs).join("\n")}
+                                value={parseEvidenceRefs(scene.evidenceRefs).map(ref => `${ref.id}: ${ref.content}`).join("\n")}
                                 onChange={(e) => onChange("evidenceRefs", serializeStringArray(e.target.value))}
                                 className="min-h-[70px] text-sm resize-none"
                                 placeholder="每行一条证据，例如：E12：原文片段..."
