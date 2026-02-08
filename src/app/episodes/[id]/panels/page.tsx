@@ -138,50 +138,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     // Insert hook
     const [isDubbingScriptOpen, setIsDubbingScriptOpen] = useState(false);
 
-    const handleUpdateAudioPlan = useCallback(async (newPlan: any) => {
-        try {
-            const res = await fetch(`/api/episodes/${episodeId}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ audioDirectorPlan: JSON.stringify(newPlan) }),
-            });
-            if (!res.ok) throw new Error("Update failed");
 
-            refetchEpisode();
-            toastRef.current.success("配音脚本已保存");
-        } catch (e) {
-            console.error(e);
-            toastRef.current.error("保存失败");
-        }
-    }, [episodeId, refetchEpisode]);
 
-    const handleGenerateTrack = useCallback(async (track: any) => {
-        try {
-            // 1. Find the panel
-            const panel = panels.find(p => p.id === track.startPanelId);
-            if (!panel) throw new Error("Panel not found");
-
-            // 2. Trigger generation
-            const res = await fetch(`/api/episodes/${episodeId}/audio/generate`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    panelId: panel.id,
-                    trackIds: [track.id],
-                    forceRegenerate: true
-                }),
-            });
-
-            if (!res.ok) throw new Error("Generation failed");
-
-            toastRef.current.success("已开始生成配音");
-            // Optionally refresh to see status change if needed, though socket should handle it
-            // refetchEpisode(); 
-        } catch (e) {
-            console.error(e);
-            toastRef.current.error("生成配音失败");
-        }
-    }, [episodeId, panels]);
 
     // Insert hook
     const { insertPanel, insertingPanelId } = usePanelInsert({
@@ -278,6 +236,72 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         onUpdate: refreshEpisodeData,
         setTaskLastUpdate,
     });
+
+    const handleUpdateAudioPlan = useCallback(async (newPlan: any) => {
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ audioDirectorPlan: JSON.stringify(newPlan) }),
+            });
+            if (!res.ok) throw new Error("Update failed");
+
+            refetchEpisode();
+            toastRef.current.success("配音脚本已保存");
+        } catch (e) {
+            console.error(e);
+            toastRef.current.error("保存失败");
+        }
+    }, [episodeId, refetchEpisode]);
+
+    const handleGenerateTrack = useCallback(async (track: any) => {
+        try {
+            // 1. Find the panel
+            const panel = panels.find(p => p.id === track.startPanelId);
+
+            // Handle global narration or missing panel gracefully
+            if (!panel) {
+                if (!track.startPanelId) {
+                    // Global track? For now, we need a panel ID for the API
+                    console.warn("[handleGenerateTrack] Global track generation not fully supported yet", track);
+                    toast.error("无法生成全局旁白配音 (需绑定分镜)");
+                    return;
+                }
+                console.warn("[handleGenerateTrack] Panel not found for track", track);
+                toast.error("找不到对应的分镜");
+                return;
+            }
+
+            console.log("[handleGenerateTrack] Generating for panel", panel.id, track);
+
+            // 2. Trigger generation
+            const res = await fetch(`/api/episodes/${episodeId}/audio/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    panelId: panel.id,
+                    trackIds: [track.id],
+                    forceRegenerate: true
+                }),
+            });
+
+            if (!res.ok) throw new Error("Generation failed");
+
+            const text = track.text || "配音";
+            const textPreview = text.length > 10 ? `${text.slice(0, 10)}...` : text;
+
+            let speakerName = track.speakerName || "旁白";
+            if (track.characterId) {
+                const char = characters.characters.find(c => c.id === track.characterId);
+                if (char) speakerName = char.name;
+            }
+
+            toast.success(`正在为 ${speakerName} 生成配音: “${textPreview}”`);
+        } catch (e) {
+            console.error(e);
+            toast.error("生成配音失败");
+        }
+    }, [episodeId, panels, characters.characters, toast]);
 
     const {
         savingPanel,
@@ -502,9 +526,17 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                 lastUpdate={taskLastUpdate}
                                 id="task-queue-mini"
                                 onTaskComplete={(task) => {
+                                    console.log("[onTaskComplete] Triggered for task:", task.type, task.status, task.id);
                                     // Handle AI Analysis completion
                                     if (task.type === 'AI_ANALYSIS') {
                                         handleAnalysisComplete(task);
+                                    }
+
+                                    // Handle Audio Generation completion
+                                    if (task.type === 'AUDIO_GENERATION') {
+                                        console.log("[onTaskComplete] Audio generation task succeeded:", task.id);
+                                        const panelInfo = task.panel ? ` (分镜 #${task.panel.order + 1})` : "";
+                                        toast.success(`✅ 配音生成完成${panelInfo}`);
                                     }
 
                                     // Refetch panels when a task completes
@@ -998,6 +1030,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onClose={() => setIsDubbingScriptOpen(false)}
                         episodeId={episodeId}
                         audioDirectorPlan={typeof episode?.audioDirectorPlan === 'string' ? JSON.parse(episode.audioDirectorPlan) : episode?.audioDirectorPlan}
+                        narratorVoiceConfig={typeof episode?.narratorVoiceConfig === 'string' ? JSON.parse(episode.narratorVoiceConfig) : episode?.narratorVoiceConfig}
                         panels={panels}
                         characters={characters.characters}
                         scenes={episode?.story?.scenes || []}

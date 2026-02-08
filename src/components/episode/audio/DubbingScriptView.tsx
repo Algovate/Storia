@@ -9,14 +9,19 @@ import { Play, Pause, AlertCircle, Check, Loader2, Mic, Volume2 } from "lucide-r
 import { cn } from "@/lib/infra/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/Avatar";
 
-import type { Panel, Character, Scene } from "@/types/episode";
+import type { Panel, Character, Scene, VoiceConfig } from "@/types/episode";
 import type { AudioDirectorPlan, SpeechTrack } from "@/types/audioDirectorPlan";
+import { useToast } from "@/components/ui";
+import { mergePlanWithPanelUpdates } from "@/lib/audio/panelPlanUtils";
+import { MINIMAX_VOICES } from "@/lib/adapters/tts/minimaxVoices";
+import { VoiceInfoBadges } from "./VoiceInfoBadges";
 
 interface DubbingScriptViewProps {
     isOpen: boolean;
     onClose: () => void;
     episodeId: string;
     audioDirectorPlan?: AudioDirectorPlan | null;
+    narratorVoiceConfig?: VoiceConfig | null;
     panels: Panel[];
     characters: Character[];
     scenes?: Scene[];
@@ -50,6 +55,7 @@ export function DubbingScriptView({
     onClose,
     episodeId,
     audioDirectorPlan,
+    narratorVoiceConfig,
     panels,
     characters,
     scenes = [],
@@ -57,6 +63,12 @@ export function DubbingScriptView({
     onGenerateTrack,
     onViewImage
 }: DubbingScriptViewProps) {
+    // DEBUG: Check narrator config
+    useEffect(() => {
+        console.log("DubbingScriptView: narratorVoiceConfig", narratorVoiceConfig);
+    }, [narratorVoiceConfig]);
+
+    const toast = useToast();
     const [editingTrackId, setEditingTrackId] = useState<string | null>(null);
     const [editText, setEditText] = useState("");
     const [playingUrl, setPlayingUrl] = useState<string | null>(null);
@@ -95,35 +107,7 @@ export function DubbingScriptView({
 
     // Merge audio data from panels into tracks
     const tracks = useMemo(() => {
-        const rawTracks = audioDirectorPlan?.speechTracks || [];
-
-        return rawTracks.map(track => {
-            // Find the panel this track belongs to
-            const panel = panels.find(p => p.id === track.startPanelId);
-
-            if (panel && panel.soundDesignSpec) {
-                // Try to find updated track info in the panel's spec
-                // Note: handling both object and string spec for safety
-                let spec = panel.soundDesignSpec;
-                if (typeof spec === 'string') {
-                    try { spec = JSON.parse(spec); } catch { /* ignore */ }
-                }
-
-                if (spec && spec.speechTracks) {
-                    const updatedTrack = spec.speechTracks.find((t: SpeechTrack) => t.id === track.id);
-                    if (updatedTrack) {
-                        const newStatus = (updatedTrack.audioUrl ? 'success' : (updatedTrack.status || track.status)) as SpeechTrack['status'];
-                        return {
-                            ...track,
-                            audioUrl: updatedTrack.audioUrl || track.audioUrl,
-                            duration: updatedTrack.duration || track.duration,
-                            status: newStatus
-                        };
-                    }
-                }
-            }
-            return track;
-        });
+        return mergePlanWithPanelUpdates(audioDirectorPlan, panels);
     }, [audioDirectorPlan, panels]);
 
     // DEBUG: Log for verification
@@ -183,7 +167,8 @@ export function DubbingScriptView({
             await onGenerateTrack(track);
         } catch (error) {
             console.error("Failed to generate track audio:", error);
-            // Optionally show an error message
+            const errorMessage = error instanceof Error ? error.message : "未知错误";
+            toast.error(`生成失败: ${errorMessage}`);
         } finally {
             setGeneratingTrackIds(prev => {
                 const newSet = new Set(prev);
@@ -258,6 +243,16 @@ export function DubbingScriptView({
                                             const isNarration = track.type === 'narration';
                                             const avatarUrl = !isNarration && track.characterId ? getCharacterAvatar(track.characterId) : null;
 
+                                            // Resolve effective voice config
+                                            let effectiveConfig = track.voiceConfig;
+                                            if (isNarration && narratorVoiceConfig && narratorVoiceConfig.voiceId) {
+                                                effectiveConfig = { ...track.voiceConfig, ...narratorVoiceConfig };
+                                            }
+
+
+
+
+
 
                                             // Determine panels for this track
                                             const trackPanels = useMemo(() => {
@@ -290,8 +285,12 @@ export function DubbingScriptView({
                                                                 <AvatarFallback>{initials}</AvatarFallback>
                                                             </Avatar>
                                                         ) : (
-                                                            <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center border">
-                                                                <span className="text-[10px] text-muted-foreground font-medium">旁白</span>
+                                                            <div
+                                                                className="w-10 h-10 rounded-full bg-muted flex flex-col items-center justify-center border gap-0.5"
+                                                                title="Narration"
+                                                            >
+                                                                <span className="text-[10px] text-muted-foreground font-medium scale-90">旁白</span>
+                                                                <Mic className="w-3 h-3 text-muted-foreground/50" />
                                                             </div>
                                                         )}
                                                     </div>
@@ -344,8 +343,9 @@ export function DubbingScriptView({
                                                     <div className="flex-1 min-w-0 flex flex-col gap-1.5 w-full">
                                                         <div className="flex items-center justify-between">
                                                             <div className="flex items-center gap-2">
-                                                                <span className={cn("text-sm font-semibold", isNarration ? "text-muted-foreground" : "text-foreground")}>
+                                                                <span className={cn("text-sm font-semibold flex items-center", isNarration ? "text-muted-foreground" : "text-foreground")}>
                                                                     {speakerDisplay}
+
                                                                 </span>
                                                                 {/* Character count badge */}
                                                                 <Badge variant="outline" className="text-[10px] h-5 px-1.5 font-normal text-muted-foreground/60">
@@ -355,6 +355,50 @@ export function DubbingScriptView({
                                                                 <Badge variant="outline" className="text-[10px] h-5 px-1.5 font-normal text-muted-foreground/60">
                                                                     ~{(track.text.length / 3.5).toFixed(1)}s
                                                                 </Badge>
+
+                                                                {/* Audio Actions - Moved to Header */}
+                                                                {track.audioUrl ? (
+                                                                    <Button
+                                                                        size="sm"
+                                                                        variant="ghost"
+                                                                        className={cn("h-5 px-1.5 text-xs gap-1 ml-1", playingUrl === track.audioUrl ? "text-primary bg-primary/10" : "text-muted-foreground")}
+                                                                        onClick={(e) => {
+                                                                            e.stopPropagation();
+                                                                            if (track.audioUrl) handlePlay(track.audioUrl);
+                                                                        }}
+                                                                    >
+                                                                        {playingUrl === track.audioUrl ? (
+                                                                            <Pause className="h-3 w-3" />
+                                                                        ) : (
+                                                                            <Play className="h-3 w-3" />
+                                                                        )}
+                                                                        <span className="sr-only">Play</span>
+                                                                    </Button>
+                                                                ) : (
+                                                                    <div className="flex items-center gap-1 ml-1">
+                                                                        {onGenerateTrack && (
+                                                                            <Button
+                                                                                variant="ghost"
+                                                                                size="sm"
+                                                                                className="h-5 text-[10px] gap-1 px-1.5 text-muted-foreground hover:text-primary"
+                                                                                disabled={isTrackGenerating(track.id)}
+                                                                                onClick={(e) => {
+                                                                                    e.stopPropagation();
+                                                                                    handleGenerateClick(track);
+                                                                                }}
+                                                                            >
+                                                                                {isTrackGenerating(track.id) ? (
+                                                                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                                                                ) : (
+                                                                                    <Mic className="h-3 w-3" />
+                                                                                )}
+                                                                            </Button>
+                                                                        )}
+                                                                    </div>
+                                                                )}
+                                                                {isNarration && effectiveConfig && (
+                                                                    <VoiceInfoBadges voiceConfig={effectiveConfig} className="ml-1 scale-90" />
+                                                                )}
                                                             </div>
                                                             {track.emotion && (
                                                                 <Badge variant="outline" className="text-[10px] h-5 px-1.5 font-normal text-muted-foreground">
@@ -394,65 +438,7 @@ export function DubbingScriptView({
                                                             </div>
                                                         )}
 
-                                                        {/* Audio Actions Row */}
-                                                        <div className="flex items-center gap-2 mt-0.5 min-h-[24px]">
-                                                            {track.audioUrl ? (
-                                                                <Button
-                                                                    size="sm"
-                                                                    variant="ghost"
-                                                                    className={cn("h-6 px-2 text-xs gap-1.5", playingUrl === track.audioUrl ? "text-primary bg-primary/10" : "text-muted-foreground")}
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        if (track.audioUrl) handlePlay(track.audioUrl);
-                                                                    }}
-                                                                >
-                                                                    {playingUrl === track.audioUrl ? (
-                                                                        <>
-                                                                            <Pause className="h-3 w-3" />
-                                                                            <span className="w-8 tabular-nums">Playing</span>
-                                                                        </>
-                                                                    ) : (
-                                                                        <>
-                                                                            <Play className="h-3 w-3" />
-                                                                            <span>试听</span>
-                                                                        </>
-                                                                    )}
-                                                                </Button>
-                                                            ) : (
-                                                                <div className="flex items-center gap-2">
-                                                                    {onGenerateTrack && (
-                                                                        <Button
-                                                                            variant="outline"
-                                                                            size="sm"
-                                                                            className="h-6 text-[10px] gap-1 px-2 border-dashed"
-                                                                            disabled={isTrackGenerating(track.id)}
-                                                                            onClick={(e) => {
-                                                                                e.stopPropagation();
-                                                                                handleGenerateClick(track);
-                                                                            }}
-                                                                        >
-                                                                            {isTrackGenerating(track.id) ? (
-                                                                                <>
-                                                                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                                                                    Generating...
-                                                                                </>
-                                                                            ) : (
-                                                                                <>
-                                                                                    <Mic className="h-3 w-3" />
-                                                                                    生成配音
-                                                                                </>
-                                                                            )}
-                                                                        </Button>
-                                                                    )}
-                                                                    {!existingAudioUrl && !isTrackGenerating(track.id) && (
-                                                                        <div className="flex items-center gap-1.5 h-6 px-1 text-[10px] text-muted-foreground/50 select-none">
-                                                                            <Volume2 className="h-3 w-3" />
-                                                                            <span>未生成</span>
-                                                                        </div>
-                                                                    )}
-                                                                </div>
-                                                            )}
-                                                        </div>
+
                                                     </div>
                                                 </div>
                                             );

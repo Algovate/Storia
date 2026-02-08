@@ -113,26 +113,70 @@ export async function handleAudioTaskExecution(task: {
 
         // Auto-upgrade to V2 if tracks are missing
         if (!spec || !spec.speechTracks || spec.speechTracks.length === 0) {
-            const provisioningCharacters = transformCharacters((panel.episode?.characters || []) as any);
-            const panelForProvisioning = {
-                ...panel,
-                episode: panel.episode ? {
-                    ...panel.episode,
-                    characters: provisioningCharacters
-                } : null
-            };
+            // 1. Try to sync from Episode Audio Director Plan first (Source of Truth)
+            const episodePlan = panel.episode?.audioDirectorPlan ?
+                (typeof panel.episode.audioDirectorPlan === 'string'
+                    ? JSON.parse(panel.episode.audioDirectorPlan)
+                    : panel.episode.audioDirectorPlan)
+                : null;
 
-            const result = await ensureSpeechTracks(panelForProvisioning, panel.id);
-            spec = result.spec;
+            if (episodePlan && episodePlan.speechTracks && Array.isArray(episodePlan.speechTracks)) {
+                const planTracks = episodePlan.speechTracks.filter((t: any) => t.startPanelId === panel.id);
+                if (planTracks.length > 0) {
+                    spec = spec || {};
+                    spec.speechTracks = planTracks;
+                    // Preserve other spec fields if any
+                    if (!spec.voiceLine) spec.voiceLine = {};
+                }
+            }
+
+            // 2. If still no tracks, generate default ones (lazy init)
+            if (!spec || !spec.speechTracks || spec.speechTracks.length === 0) {
+                const provisioningCharacters = transformCharacters((panel.episode?.characters || []) as any);
+                const panelForProvisioning = {
+                    ...panel,
+                    episode: panel.episode ? {
+                        ...panel.episode,
+                        characters: provisioningCharacters
+                    } : null
+                };
+
+                const result = await ensureSpeechTracks(panelForProvisioning, panel.id);
+                spec = result.spec;
+            }
         }
 
         const hasV2Tracks = spec?.speechTracks && spec.speechTracks.length > 0;
 
         // --- V2 Logic: Multi-Track Generation ---
-        if (hasV2Tracks && spec) {
-            let pendingTracks = spec.speechTracks!;
+        if (spec) {
             const trackIds = metadata.trackIds;
             const forceRegenerate = metadata.forceRegenerate;
+
+            // Check if requested tracks are missing from spec (e.g. ID mismatch) and try to sync from Plan
+            if (trackIds && trackIds.length > 0 && spec.speechTracks) {
+                const missingTrackIds = trackIds.filter(id => !spec!.speechTracks!.find(t => t.id === id));
+                if (missingTrackIds.length > 0) {
+                    console.log(`[AudioTask] Requested tracks ${missingTrackIds.join(', ')} missing from panel spec. Attempting sync from Episode Plan.`);
+                    const episodePlan = panel.episode?.audioDirectorPlan ?
+                        (typeof panel.episode.audioDirectorPlan === 'string'
+                            ? JSON.parse(panel.episode.audioDirectorPlan)
+                            : panel.episode.audioDirectorPlan)
+                        : null;
+
+                    if (episodePlan && episodePlan.speechTracks && Array.isArray(episodePlan.speechTracks)) {
+                        const planTracks = episodePlan.speechTracks.filter((t: any) => t.startPanelId === panel.id);
+                        if (planTracks.length > 0) {
+                            // Merge strategy: Overwrite speechTracks with Plan's source of truth? 
+                            // Or just add missing? 
+                            // Safer to replace speechTracks if we suspect desync, as Plan is the editor source.
+                            spec.speechTracks = planTracks;
+                        }
+                    }
+                }
+            }
+
+            let pendingTracks = spec.speechTracks || [];
 
             if (trackIds && trackIds.length > 0) {
                 pendingTracks = pendingTracks.filter(t => trackIds.includes(t.id));
@@ -167,9 +211,40 @@ export async function handleAudioTaskExecution(task: {
                     try {
                         const outputFilename = `track_${panel.id}_${track.id}_${Date.now()}.mp3`;
                         // Generate
+                        // Override voice config for Narration if global config exists
+                        let effectiveVoiceConfig = track.voiceConfig;
+                        if (track.type === 'narration') {
+                            console.log(`[AudioTask] 🔍 Processing narration track ${track.id}. Current voice: ${track.voiceConfig.voiceId}`);
+                            if (panel.episode?.narratorVoiceConfig) {
+                                try {
+                                    console.log(`[AudioTask] 📄 Found panel.episode.narratorVoiceConfig:`, panel.episode.narratorVoiceConfig);
+                                    const globalNarratorConfig = typeof panel.episode.narratorVoiceConfig === 'string'
+                                        ? JSON.parse(panel.episode.narratorVoiceConfig)
+                                        : panel.episode.narratorVoiceConfig;
+
+                                    if (globalNarratorConfig && globalNarratorConfig.voiceId) {
+                                        console.log(`[AudioTask] ✅ Applying global narrator override: ${globalNarratorConfig.voiceId}`);
+                                        effectiveVoiceConfig = {
+                                            ...effectiveVoiceConfig,
+                                            ...globalNarratorConfig,
+                                            // Keep original speed/emotion if not in global? Or override all?
+                                            // Requirement: "new generated narration is still old voice". Voice ID is key.
+                                            voiceId: globalNarratorConfig.voiceId
+                                        };
+                                    } else {
+                                        console.log(`[AudioTask] ⚠️ Global narrator config parsed but missing voiceId.`);
+                                    }
+                                } catch (e) {
+                                    console.warn("[AudioTask] ❌ Failed to parse global narrator config", e);
+                                }
+                            } else {
+                                console.log(`[AudioTask] ℹ️ No global narratorVoiceConfig found on episode.`);
+                            }
+                        }
+
                         const result = await generateSpeechWithDuration(
                             track.text,
-                            track.voiceConfig,
+                            effectiveVoiceConfig,
                             outputFilename,
                             outputDir,
                             track.emotion,

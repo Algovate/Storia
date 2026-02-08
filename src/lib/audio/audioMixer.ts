@@ -197,12 +197,17 @@ function buildMixGraph(state: FilterState): string[] {
     }
 
     // D. Final Output
+    // D. Final Output & Normalization
+    // Use EBU R128 standard (I=-16 LUFS, TP=-1.5, LRA=11)
+    const loudnorm = "loudnorm=I=-16:TP=-1.5:LRA=11";
+
     if (finalMixInputs.length === 1) {
-        state.filterComplex.push(`${finalMixInputs[0]}anull[out]`);
+        state.filterComplex.push(`${finalMixInputs[0]}${loudnorm}[out]`);
     } else if (finalMixInputs.length > 1) {
         state.filterComplex.push(
-            `${finalMixInputs.join('')}amix=inputs=${finalMixInputs.length}:duration=first:dropout_transition=0[out]`
+            `${finalMixInputs.join('')}amix=inputs=${finalMixInputs.length}:duration=first:dropout_transition=0[mixed_raw]`
         );
+        state.filterComplex.push(`[mixed_raw]${loudnorm}[out]`);
     }
 
     return finalMixInputs;

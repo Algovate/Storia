@@ -217,23 +217,22 @@ export async function generateSpeechWithDuration(
         };
 
         // Use the Gemini model from configuration
-        // If we reached here, ttsModel is NOT volcengine.
-        let modelToUse: string;
-        if (ttsModel && !ttsModel.includes("doubao")) {
+        // If we reached here, ttsModel is NOT a third-party adapter (volcengine, etc.)
+        let modelToUse: string | undefined;
+
+        if (ttsModel) {
             // Resolve the actual model ID from configuration
             const resolved = resolveModelProvider(ttsModel);
-            modelToUse = resolved.realModelId;
-        } else {
-            // Fallback: use default TTS model from config
-            const defaultTtsModel = getEffectiveModel("tts");
-            if (defaultTtsModel && !defaultTtsModel.includes("doubao")) {
-                const resolved = resolveModelProvider(defaultTtsModel);
-                modelToUse = resolved.realModelId;
-            } else {
-                // Final fallback: use gemini-2-5-flash-tts from config
-                const resolved = resolveModelProvider("gemini-2-5-flash-tts");
+            // Only use if it resolves to google (safety check)
+            if (resolved.providerId === "google") {
                 modelToUse = resolved.realModelId;
             }
+        }
+
+        if (!modelToUse) {
+            // Fallback: use default gemini-2-5-flash-tts
+            const resolved = resolveModelProvider("gemini-2-5-flash-tts");
+            modelToUse = resolved.realModelId;
         }
 
         const response = await genAI.models.generateContent({

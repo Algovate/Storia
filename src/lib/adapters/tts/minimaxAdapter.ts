@@ -36,8 +36,15 @@ export class MinimaxAdapter implements TTSAdapter {
      */
     async generateSpeech(request: TTSRequest): Promise<TTSResult> {
         // Resolve voice from voice ID
+        // Resolve voice from voice ID
         const voice = getMinimaxVoice(request.voiceId);
-        const voiceId = voice?.id || request.voiceId;
+        let voiceId = voice ? voice.id : request.voiceId;
+
+        // Fallback only if ID is missing or explicit 'default'
+        if (!voiceId || voiceId === 'default') {
+            voiceId = "female-tianmei";
+        }
+
 
         // Sanitize text
         const textToSpeak = sanitizeTextForTTS(request.text);
@@ -77,7 +84,7 @@ export class MinimaxAdapter implements TTSAdapter {
                 speed: request.speed ?? configDefaults.speed,
                 pitch: request.pitch ?? configDefaults.pitch,
                 volume: request.volume ?? configDefaults.volume,
-                emotion: request.emotion,
+                emotion: mapMinimaxEmotion(request.emotion),
             });
 
             const duration = Date.now() - startTime;
@@ -118,4 +125,31 @@ export class MinimaxAdapter implements TTSAdapter {
  */
 export function isMinimaxConfigured(): boolean {
     return !!process.env.MINIMAX_API_KEY;
+}
+
+/**
+ * Map internal emotion tags to MiniMax supported emotions
+ * Supported: happy, sad, angry, fearful, disgusted, surprised, neutral
+ */
+function mapMinimaxEmotion(emotion?: string | null): string | undefined {
+    if (!emotion) return undefined;
+
+    const e = emotion.toLowerCase();
+
+    // Direct matches
+    if (['happy', 'sad', 'angry', 'fearful', 'disgusted', 'surprised', 'neutral'].includes(e)) {
+        return e;
+    }
+
+    // Chinese mappings
+    if (e.includes('开心') || e.includes('快乐') || e.includes('喜悦')) return 'happy';
+    if (e.includes('悲伤') || e.includes('沉重') || e.includes('难过') || e.includes('哭泣')) return 'sad';
+    if (e.includes('愤怒') || e.includes('生气')) return 'angry';
+    if (e.includes('恐惧') || e.includes('害怕')) return 'fearful';
+    if (e.includes('惊讶') || e.includes('震惊')) return 'surprised';
+    if (e.includes('厌恶') || e.includes('讨厌')) return 'disgusted';
+    if (e.includes('平静') || e.includes('普通') || e.includes('旁白')) return 'neutral';
+
+    // Default to undefined to let API decide or avoid error if unknown
+    return undefined;
 }

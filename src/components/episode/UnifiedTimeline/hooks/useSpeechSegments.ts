@@ -3,6 +3,7 @@ import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import type { Panel } from "@/types/episode";
 import type { SpeechSegmentMeta } from "../types";
 import type { PanelTimeline } from "./usePanelTimelines";
+import { mergePlanWithPanelUpdates } from "@/lib/audio/panelPlanUtils";
 
 export function useSpeechSegments(
     audioDirectorPlan: AudioDirectorPlan | string | null | undefined,
@@ -26,7 +27,12 @@ export function useSpeechSegments(
 
         const indexById = new Map(panels.map((panel, index) => [panel.id, index]));
 
-        return parsedAudioPlan.speechTracks
+
+
+        // Merge tracks with latest panel data (soundDesignSpec)
+        const mergedTracks = mergePlanWithPanelUpdates(parsedAudioPlan, panels);
+
+        return mergedTracks
             .map(track => {
                 const startIndex = indexById.get(track.startPanelId);
                 // For speech tracks, endPanelId is optional. If missing, it defaults to startPanelId.

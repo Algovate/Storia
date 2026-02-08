@@ -344,7 +344,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                 </div>
                             </div>
 
-                            <div className="space-y-2">
+                            <div className="space-y-1">
                                 <div className="flex items-center justify-between">
                                     <label className="text-xs font-medium">旁白音色</label>
                                     <button onClick={handleRecommendNarrator} disabled={isRecommendingNarrator} className="text-[10px] flex items-center gap-1 text-primary hover:underline">
@@ -352,44 +352,37 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                     </button>
                                 </div>
                                 {narratorRecommendReason && (
-                                    <div className="text-[10px] p-2 bg-primary/5 rounded border border-primary/10 text-primary/80">
+                                    <div className="text-[10px] p-2 mb-2 bg-primary/5 rounded border border-primary/10 text-primary/80">
                                         {narratorRecommendReason}
                                     </div>
                                 )}
-                                <div className="grid grid-cols-2 gap-2 h-[180px] overflow-y-auto pr-1 custom-scrollbar content-start">
-                                    <button
-                                        onClick={() => updateField("narratorVoiceId", "")}
-                                        className={`flex flex-col items-center justify-center p-2 rounded border text-center transition-all h-[70px] ${formState.narratorVoiceId === ""
-                                            ? "bg-primary/5 border-primary text-primary"
-                                            : "bg-background border-input hover:bg-muted/50 text-muted-foreground"}`}
+                                <div className="flex items-center gap-2">
+                                    <div className="flex-1">
+                                        <CompactSelect
+                                            label=""
+                                            value={formState.narratorVoiceId}
+                                            options={[
+                                                { value: "", label: "自动匹配", badge: "推荐", description: "根据剧情风格自动选择" },
+                                                ...narratorVoices.map(v => ({
+                                                    value: v.id,
+                                                    label: v.name,
+                                                    badge: v.gender === "male" ? "男" : "女",
+                                                    description: v.description
+                                                }))
+                                            ]}
+                                            onChange={(v) => updateField("narratorVoiceId", v)}
+                                        />
+                                    </div>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-9 w-9 shrink-0 border border-input rounded-xl hover:bg-muted"
+                                        onClick={() => handlePreviewVoice(formState.narratorVoiceId || "zh_male_guangbo_base")} // Fallback preview ID if auto
+                                        disabled={!formState.narratorVoiceId && !narratorVoices.length} // Disable if auto and no voices loaded? Or just let it try?
+                                        title="试听"
                                     >
-                                        <Sparkles className="h-4 w-4 mb-1" />
-                                        <span className="text-[10px] font-medium">自动匹配</span>
-                                    </button>
-                                    {displayedVoices.map((voice) => (
-                                        <div key={voice.id} className={`relative flex flex-col p-2 rounded border transition-all h-[70px] ${formState.narratorVoiceId === voice.id
-                                            ? "bg-primary/5 border-primary"
-                                            : "bg-background border-input hover:bg-muted/50"}`}>
-                                            <button onClick={() => updateField("narratorVoiceId", voice.id)} className="flex-1 text-left w-full">
-                                                <div className="flex items-center justify-between mb-1">
-                                                    <span className={`text-[10px] font-medium truncate ${formState.narratorVoiceId === voice.id ? "text-primary" : "text-foreground"}`}>{voice.name}</span>
-                                                    <span className="text-[9px] text-muted-foreground scale-90 origin-right opacity-70">{voice.gender === "male" ? "男" : "女"}</span>
-                                                </div>
-                                            </button>
-                                            <button
-                                                onClick={(e) => { e.stopPropagation(); handlePreviewVoice(voice.id); }}
-                                                disabled={previewingVoiceId === voice.id}
-                                                className="absolute bottom-1.5 right-1.5 p-1 rounded-full hover:bg-muted text-muted-foreground"
-                                            >
-                                                {previewingVoiceId === voice.id ? <Loader2 className="h-3 w-3 animate-spin text-primary" /> : <Play className="h-3 w-3" />}
-                                            </button>
-                                        </div>
-                                    ))}
-                                    {narratorVoices.length > 4 && (
-                                        <Button variant="ghost" size="sm" onClick={() => setShowAllVoices(!showAllVoices)} className="col-span-2 h-6 text-[10px] w-full mt-1">
-                                            {showAllVoices ? "收起" : "更多音色..."}
-                                        </Button>
-                                    )}
+                                        {previewingVoiceId === (formState.narratorVoiceId || "zh_male_guangbo_base") ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <Play className="h-4 w-4" />}
+                                    </Button>
                                 </div>
                             </div>
 
