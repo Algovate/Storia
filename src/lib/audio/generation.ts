@@ -135,12 +135,9 @@ export async function generateSpeechWithDuration(
     let provider = "google"; // Default to google/gemini
 
     if (ttsModel) {
-        if (ttsModel.includes("doubao") || ttsModel.includes("volcengine")) {
-            provider = "volcengine";
-        } else {
-            const resolved = resolveModelProvider(ttsModel);
-            provider = resolved.providerId;
-        }
+        const resolved = resolveModelProvider(ttsModel);
+        // Ensure we prioritize the resolved provider, but fallback to known logic if needed
+        provider = resolved.providerId;
     }
 
     // -------------------------------------------------------------------------

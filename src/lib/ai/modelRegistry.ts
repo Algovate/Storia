@@ -66,7 +66,7 @@ export function resolveModelProvider(modelId: string): ResolvedModel {
     }
 
     // 3. Heuristics / Fallback
-    if (modelId.startsWith("doubao") || modelId.startsWith("ep-")) {
+    if (modelId.startsWith("doubao") || modelId.startsWith("ep-") || modelId.startsWith("volcengine")) {
         return {
             providerId: "volcengine",
             realModelId: modelId // Best guess if not in config

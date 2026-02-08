@@ -63,10 +63,13 @@ export async function mixAudioTracks(
         const amixFilter = `${mixInputs.join('')}amix=inputs=${layers.length}:dropout_transition=0:normalize=0[mixed]`;
         filterParts.push(amixFilter);
 
-        // Final volume adjustment (amix can sum volumes, potentially clip, or reduce heavily if normalized)
-        // We probably want simple mixing.
+        // Loudness Normalization (EBU R128 standard)
+        // I=-16: Integrated loudness target (broadcast standard is -23, podcasts often -16)
+        // TP=-1.5: True peak limit
+        // LRA=11: Loudness range target
+        filterParts.push(`[mixed]loudnorm=I=-16:TP=-1.5:LRA=11[out]`);
 
-        command.complexFilter(filterParts, 'mixed');
+        command.complexFilter(filterParts, 'out');
 
         command
             .audioCodec('libmp3lame')

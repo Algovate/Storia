@@ -25,6 +25,26 @@ interface DubbingScriptViewProps {
     onViewImage: (url: string) => void;
 }
 
+
+// Helper to resolve panel status/image
+const resolvePanelImage = (p: Panel) => {
+    let imgUrl = p.imageUrl;
+    const isGen = p.status === 'GENERATING' || p.status === 'PENDING';
+
+    if (!imgUrl && p.keyframes) {
+        const kfs = Array.isArray(p.keyframes)
+            ? p.keyframes
+            : (typeof p.keyframes === 'string' ? JSON.parse(p.keyframes) : []);
+        if (kfs.length > 0 && kfs[0].imageUrl) {
+            imgUrl = kfs[0].imageUrl;
+        }
+    }
+    if (!imgUrl && p.shotTimelineGridImageUrl) {
+        imgUrl = p.shotTimelineGridImageUrl;
+    }
+    return { imgUrl, isGen };
+};
+
 export function DubbingScriptView({
     isOpen,
     onClose,
@@ -73,14 +93,45 @@ export function DubbingScriptView({
     //     return panel?.imageUrl || null;
     // };
 
+    // Merge audio data from panels into tracks
     const tracks = useMemo(() => {
-        return audioDirectorPlan?.speechTracks || [];
-    }, [audioDirectorPlan]);
+        const rawTracks = audioDirectorPlan?.speechTracks || [];
 
-    // DEBUG: Check panels data - Removed
-    // useEffect(() => {
-    //     console.log("DubbingScriptView: Received panels count:", panels.length);
-    // }, [panels]);
+        return rawTracks.map(track => {
+            // Find the panel this track belongs to
+            const panel = panels.find(p => p.id === track.startPanelId);
+
+            if (panel && panel.soundDesignSpec) {
+                // Try to find updated track info in the panel's spec
+                // Note: handling both object and string spec for safety
+                let spec = panel.soundDesignSpec;
+                if (typeof spec === 'string') {
+                    try { spec = JSON.parse(spec); } catch { /* ignore */ }
+                }
+
+                if (spec && spec.speechTracks) {
+                    const updatedTrack = spec.speechTracks.find((t: SpeechTrack) => t.id === track.id);
+                    if (updatedTrack) {
+                        const newStatus = (updatedTrack.audioUrl ? 'success' : (updatedTrack.status || track.status)) as SpeechTrack['status'];
+                        return {
+                            ...track,
+                            audioUrl: updatedTrack.audioUrl || track.audioUrl,
+                            duration: updatedTrack.duration || track.duration,
+                            status: newStatus
+                        };
+                    }
+                }
+            }
+            return track;
+        });
+    }, [audioDirectorPlan, panels]);
+
+    // DEBUG: Log for verification
+    useEffect(() => {
+        if (tracks.some(t => t.audioUrl)) {
+            console.log("DubbingScriptView: Found tracks with audioUrl", tracks.filter(t => t.audioUrl));
+        }
+    }, [tracks]);
 
     // Group tracks by Scene
     const groupedTracks = useMemo(() => {
@@ -206,24 +257,7 @@ export function DubbingScriptView({
                                         {sceneTracks.map(track => {
                                             const isNarration = track.type === 'narration';
                                             const avatarUrl = !isNarration && track.characterId ? getCharacterAvatar(track.characterId) : null;
-                                            // Helper to resolve panel status/image (moved inside loop scope or extracted)
-                                            const resolvePanelImage = (p: Panel) => {
-                                                let imgUrl = p.imageUrl;
-                                                const isGen = p.status === 'GENERATING' || p.status === 'PENDING';
 
-                                                if (!imgUrl && p.keyframes) {
-                                                    const kfs = Array.isArray(p.keyframes)
-                                                        ? p.keyframes
-                                                        : (typeof p.keyframes === 'string' ? JSON.parse(p.keyframes) : []);
-                                                    if (kfs.length > 0 && kfs[0].imageUrl) {
-                                                        imgUrl = kfs[0].imageUrl;
-                                                    }
-                                                }
-                                                if (!imgUrl && p.shotTimelineGridImageUrl) {
-                                                    imgUrl = p.shotTimelineGridImageUrl;
-                                                }
-                                                return { imgUrl, isGen };
-                                            };
 
                                             // Determine panels for this track
                                             const trackPanels = useMemo(() => {
