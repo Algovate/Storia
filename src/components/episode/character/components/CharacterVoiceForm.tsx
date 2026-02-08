@@ -1,8 +1,8 @@
 import { useState, useMemo } from "react";
 import { Button, Input } from "@/components/ui";
 import { Loader2, Sparkles, Volume2 } from "lucide-react";
-import { VOICES } from "@/config/voice";
 import { VOLCENGINE_VOICES, VOICE_CATEGORY_LABELS } from "@/lib/adapters/tts/volcengineVoices";
+import { MINIMAX_VOICES } from "@/lib/adapters/tts/minimaxVoices";
 import type { VoiceConfig } from "@/types/episode";
 import type { VoiceCategory } from "@/lib/adapters/tts/types";
 import type { VoiceRecommendation } from "../hooks/useCharacterEdit";
@@ -38,15 +38,21 @@ export function CharacterVoiceForm({
 
     // Get available voices based on TTS model
     const availableVoices = useMemo(() => {
-        if (ttsModel === "volcengine") {
+        if (ttsModel === "volcengine" || ttsModel.includes("doubao")) {
             // Filter by category if selected
             if (selectedCategory) {
                 return VOLCENGINE_VOICES.filter(v => v.category === selectedCategory);
             }
             return VOLCENGINE_VOICES;
+        } else if (ttsModel.startsWith("minimax")) {
+            return MINIMAX_VOICES;
         }
-        return VOICES;
+
+        throw new Error(`Unsupported TTS Model: ${ttsModel}`);
     }, [ttsModel, selectedCategory]);
+
+    // Check if current voice is valid
+    const isVoiceValid = availableVoices.some(v => v.id === voiceConfig.voiceId);
 
     return (
         <div className="pt-2 border-t">
@@ -122,6 +128,9 @@ export function CharacterVoiceForm({
                             onChange={(e) => onChange({ ...voiceConfig, voiceId: e.target.value })}
                             className="flex h-8 flex-1 items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                         >
+                            {(!voiceConfig.voiceId || !isVoiceValid) && (
+                                <option value="">请选择音色</option>
+                            )}
                             {availableVoices.map(voice => (
                                 <option key={voice.id} value={voice.id}>
                                     {voice.name} ({voice.gender === 'male' ? '男' : '女'})

@@ -218,7 +218,7 @@ export function useCharacters({
             }
 
             setCharacters((prev) =>
-                prev.map((c) => (c.id === characterId ? { ...c, ...updates } : c))
+                prev.map((c) => (c.id === characterId ? result.data! : c))
             );
             toast.success("角色信息已更新");
         } catch (err) {

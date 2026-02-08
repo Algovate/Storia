@@ -1,10 +1,10 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef } from "react";
 import { cn } from "@/lib/infra/utils";
 import { Button } from "@/components/ui/Button";
-import { Users, Check, ArrowDownToLine, Search, FileDown } from "lucide-react";
+import { Users, Check, ArrowDownToLine, Search, FileDown, Play, Pause, Loader2 } from "lucide-react";
 import Image from "next/image";
 import type { SeriesCharacter } from "@/types/episode";
 import type { Character } from "@/types/episode";
@@ -37,6 +37,66 @@ export function SeriesCharacterLibrary({
     const [searchQuery, setSearchQuery] = useState("");
     const [hoveredId, setHoveredId] = useState<string | null>(null);
     const [showImportExport, setShowImportExport] = useState(false);
+
+
+    // Voice Preview State
+    const [playingId, setPlayingId] = useState<string | null>(null);
+    const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
+    const audioRef = useRef<HTMLAudioElement | null>(null);
+
+    const handlePlayPreview = async (character: SeriesCharacter, e: React.MouseEvent) => {
+        e.stopPropagation();
+
+        // Stop current if playing
+        if (playingId === character.id) {
+            if (audioRef.current) {
+                audioRef.current.pause();
+                audioRef.current = null;
+            }
+            setPlayingId(null);
+            return;
+        }
+
+        // Stop any other playing
+        if (audioRef.current) {
+            audioRef.current.pause();
+            audioRef.current = null;
+            setPlayingId(null);
+        }
+
+        const voiceId = character.voiceConfig?.voiceId;
+        if (!voiceId) return;
+
+        try {
+            setLoadingPreviewId(character.id);
+
+            const response = await fetch("/api/voice/preview", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ voiceId }),
+            });
+
+            if (!response.ok) throw new Error("Failed to generate preview");
+
+            const blob = await response.blob();
+            const audio = new Audio(URL.createObjectURL(blob));
+
+            audio.onended = () => {
+                setPlayingId(null);
+                audioRef.current = null;
+            };
+
+            audioRef.current = audio;
+            await audio.play();
+            setPlayingId(character.id);
+        } catch (error) {
+            console.error("Preview failed:", error);
+        } finally {
+            setLoadingPreviewId(null);
+        }
+    };
+
+
 
     // Identify used characters
     const usedCharacterNames = useMemo(() =>
@@ -168,18 +228,37 @@ export function SeriesCharacterLibrary({
                             )}
                             actions={
                                 !isUsed ? (
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="h-8 w-8 hover:bg-muted bg-background/50 backdrop-blur-sm"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            onUseCharacter(character);
-                                        }}
-                                        title="引入到本集"
-                                    >
-                                        <ArrowDownToLine className="w-4 h-4" />
-                                    </Button>
+                                    <div className="flex bg-background/50 backdrop-blur-sm rounded-lg overflow-hidden border border-border/20 shadow-sm">
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            className="h-8 w-8 hover:bg-muted text-foreground/80"
+                                            onClick={(e) => handlePlayPreview(character, e)}
+                                            disabled={loadingPreviewId === character.id || !character.voiceConfig?.voiceId}
+                                            title={character.voiceConfig?.voiceId ? "试听配音" : "未设置配音"}
+                                        >
+                                            {loadingPreviewId === character.id ? (
+                                                <Loader2 className="w-4 h-4 animate-spin" />
+                                            ) : playingId === character.id ? (
+                                                <Pause className="w-4 h-4" />
+                                            ) : (
+                                                <Play className={cn("w-4 h-4", !character.voiceConfig?.voiceId && "opacity-30")} />
+                                            )}
+                                        </Button>
+                                        <div className="w-[1px] bg-border/20 h-4 self-center mx-0.5" />
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            className="h-8 w-8 hover:bg-muted text-foreground/80"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                onUseCharacter(character);
+                                            }}
+                                            title="引入到本集"
+                                        >
+                                            <ArrowDownToLine className="w-4 h-4" />
+                                        </Button>
+                                    </div>
                                 ) : (
                                     <div className="h-8 w-8 flex items-center justify-center bg-background/50 backdrop-blur-sm rounded-md">
                                         <Check className="w-4 h-4 text-green-600" />

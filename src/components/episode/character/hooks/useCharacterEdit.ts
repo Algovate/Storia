@@ -20,9 +20,11 @@ interface UseCharacterEditProps {
         voiceConfig: VoiceConfig;
     };
     onEditDataChange: (data: UseCharacterEditProps['editData']) => void;
+    ttsModel?: string;
 }
 
-export function useCharacterEdit({ editData, onEditDataChange }: UseCharacterEditProps) {
+export function useCharacterEdit({ editData, onEditDataChange, ttsModel = "volcengine" }: UseCharacterEditProps) {
+
     const [isPreviewLoading, setIsPreviewLoading] = useState(false);
     const [previewError, setPreviewError] = useState<string | null>(null);
     const [isRecommending, setIsRecommending] = useState(false);
@@ -45,6 +47,7 @@ export function useCharacterEdit({ editData, onEditDataChange }: UseCharacterEdi
                     ageRange: editData.ageRange,
                     personality: editData.description,
                     description: `${editData.appearance} ${editData.clothing}`,
+                    ttsEngine: ttsModel.startsWith("minimax") ? "minimax" : "volcengine",
                 }),
             });
 
@@ -83,6 +86,7 @@ export function useCharacterEdit({ editData, onEditDataChange }: UseCharacterEdi
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     voiceId: editData.voiceConfig.voiceId,
+                    ttsEngine: ttsModel.startsWith("minimax") ? "minimax" : (ttsModel === "volcengine" ? "volcengine" : "gemini"),
                     text: `大家好，我是${editData.name || "这个角色"}。这是我的声音测试。`,
                 }),
             });

@@ -52,6 +52,7 @@ export function CharacterEditForm({
     } = useCharacterEdit({
         editData,
         onEditDataChange,
+        ttsModel,
     });
 
     const handleFieldChange = (field: string, value: string) => {

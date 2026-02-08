@@ -10,8 +10,7 @@ export const DURATION_OPTIONS = [
 ] as const;
 
 export const TTS_OPTIONS = [
-    { value: "volcengine", label: "火山引擎", badge: "推荐", description: "300+ 高品质音色" },
-    { value: "gemini", label: "Gemini TTS", badge: "多语言", description: "Google 语音" },
+    { value: "minimax-tts", label: "MiniMax TTS", badge: "默认", description: "高质量多语种语音合成" },
 ] as const;
 
 export const IMAGE_GEN_OPTIONS = [

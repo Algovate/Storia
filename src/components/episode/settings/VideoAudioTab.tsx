@@ -5,10 +5,11 @@ import { supportsAudio } from "@/lib/video/modelCapabilities";
 import { useState, useMemo } from "react";
 import { Button, CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge, useToast, Input } from "@/components/ui";
 import { Monitor, Smartphone, Square, Volume2, Mic, Sparkles, Loader2, Play } from "lucide-react";
-import { ASPECT_RATIOS, VIDEO_MODELS, TTS_MODELS } from "@/lib/config/constants";
+import { ASPECT_RATIOS, VIDEO_MODELS } from "@/lib/config/constants";
 import type { Episode } from "@/types/episode";
 import type { ScriptDetailLevel } from "@/types/script";
 import { VOLCENGINE_VOICES } from "@/lib/adapters/tts/volcengineVoices";
+import { MINIMAX_VOICES } from "@/lib/adapters/tts/minimaxVoices";
 import { useScriptDetailLevel } from "@/hooks/useScriptDetailLevel";
 import { useActiveModels } from "@/hooks/useActiveModels";
 import { useVideoModelCapabilities } from "@/hooks/useVideoModelCapabilities";
@@ -17,6 +18,7 @@ import { SanitizationConfigPanel } from "@/components/common/SanitizationConfigP
 import { DURATION_OPTIONS } from "@/lib/episode/formConfig";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 import { AudioGuard } from "@/components/common/AudioGuard";
+import { useTTSEngine } from "@/hooks/useTTSEngine";
 
 import { SettingsFormState } from "@/hooks/useEpisodeSettings";
 
@@ -35,10 +37,6 @@ const NARRATION_PREFERENCES = [
     { value: "none", label: "无旁白" },
 ];
 
-const NARRATOR_VOICES = VOLCENGINE_VOICES.filter(v =>
-    v.category === "narrator" || ["vc_shenyeboke_emo", "vc_yuanboxiaoshu", "vc_zhixingnvsheng"].includes(v.id)
-);
-
 const SCRIPT_DETAIL_OPTIONS = [
     { value: "low", label: "低 - 概述", description: "快速解析，关注核心场景" },
     { value: "medium", label: "中 - 推荐", description: "平衡场景细节与对话" },
@@ -54,7 +52,24 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
     const [previewingVoiceId, setPreviewingVoiceId] = useState<string | null>(null);
     const isVideoDisabled = formState.sandiaoMode;
 
-    const displayedVoices = showAllVoices ? NARRATOR_VOICES : NARRATOR_VOICES.slice(0, 4);
+    // Detect current TTS engine from config
+    const { engine: ttsEngine, isLoading: isTTSEngineLoading } = useTTSEngine();
+
+    // Dynamically filter narrator voices based on TTS engine
+    const narratorVoices = useMemo(() => {
+        if (!ttsEngine) return [];
+
+        const baseVoices = ttsEngine === "minimax" ? MINIMAX_VOICES : VOLCENGINE_VOICES;
+
+        return baseVoices.filter(v =>
+            v.category === "narrator" ||
+            (ttsEngine === "minimax"
+                ? ["female-tianmei", "female-shaonv", "female-yujie", "female-chengshu", "Chinese (Mandarin)_Reliable_Executive"].includes(v.id)
+                : ["vc_shenyeboke_emo", "vc_yuanboxiaoshu", "vc_zhixingnvsheng"].includes(v.id))
+        );
+    }, [ttsEngine]);
+
+    const displayedVoices = showAllVoices ? narratorVoices : narratorVoices.slice(0, 4);
     const { detailLevel, setDetailLevel } = useScriptDetailLevel(episode?.id);
 
     // Fetch active video models dynamically
@@ -88,15 +103,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
         }))
         : VIDEO_MODELS;
 
-    const { models: activeTTSModels, isLoading: isLoadingTTS } = useActiveModels("tts");
-    const ttsOptions = activeTTSModels.length > 0
-        ? activeTTSModels.map(m => ({
-            value: m.id,
-            label: m.name,
-            badge: m.badge,
-            description: m.description
-        }))
-        : TTS_MODELS;
+
 
     function getAspectRatioIcon(ratio: string) {
         if (ratio === "16:9") return Monitor;
@@ -115,7 +122,9 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                     representationType: formState.representationType,
                     stylePreset: formState.stylePreset,
                     styleDetail: formState.styleDetail,
-                    description: episode?.description || ""
+                    description: episode?.description || "",
+                    // Use detected TTS engine from config
+                    ttsEngine: ttsEngine || "minimax"
                 }),
             });
             if (res.ok) {
@@ -141,10 +150,17 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
     async function handlePreviewVoice(voiceId: string) {
         setPreviewingVoiceId(voiceId);
         try {
+            // Use detected TTS engine, fallback to checking voice registries
+            let voiceEngine = ttsEngine || "minimax";
+            if (!ttsEngine) {
+                const isMinimax = MINIMAX_VOICES.some(v => v.id === voiceId);
+                voiceEngine = isMinimax ? "minimax" : "volcengine";
+            }
+
             const res = await fetch("/api/voice/preview", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ voiceId, ttsEngine: "volcengine", text: "你好，这是旁白试听效果。" }),
+                body: JSON.stringify({ voiceId, ttsEngine: voiceEngine, text: "你好，这是旁白试听效果。" }),
             });
             if (res.ok) {
                 const blob = await res.blob();
@@ -316,10 +332,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                             </div>
 
                             <div className="grid grid-cols-2 gap-3">
-                                <div className="space-y-1">
-                                    <label className="text-xs font-medium">语音模型</label>
-                                    <CompactSelect label="" value={formState.ttsModel} options={ttsOptions} onChange={() => { }} disabled />
-                                </div>
+
                                 <div className="space-y-1">
                                     <label className="text-xs font-medium">旁白密度</label>
                                     <CompactSelect
@@ -372,7 +385,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                             </button>
                                         </div>
                                     ))}
-                                    {NARRATOR_VOICES.length > 4 && (
+                                    {narratorVoices.length > 4 && (
                                         <Button variant="ghost" size="sm" onClick={() => setShowAllVoices(!showAllVoices)} className="col-span-2 h-6 text-[10px] w-full mt-1">
                                             {showAllVoices ? "收起" : "更多音色..."}
                                         </Button>

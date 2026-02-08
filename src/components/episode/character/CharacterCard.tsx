@@ -149,24 +149,22 @@ export function CharacterCard({
             {/* Actions */}
             <div className="flex items-center gap-1 flex-shrink-0">
                 {/* Voice preview */}
-                {character.voiceConfig?.voiceId && (
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7"
-                        onClick={handlePlayPreview}
-                        disabled={isPreviewLoading}
-                        title="试听配音"
-                    >
-                        {isPreviewLoading ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : isPlayingPreview ? (
-                            <Pause className="w-3.5 h-3.5" />
-                        ) : (
-                            <Play className="w-3.5 h-3.5" />
-                        )}
-                    </Button>
-                )}
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7"
+                    onClick={handlePlayPreview}
+                    disabled={isPreviewLoading || !character.voiceConfig?.voiceId}
+                    title={character.voiceConfig?.voiceId ? "试听配音" : "未设置配音"}
+                >
+                    {isPreviewLoading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : isPlayingPreview ? (
+                        <Pause className="w-3.5 h-3.5" />
+                    ) : (
+                        <Play className={cn("w-3.5 h-3.5", !character.voiceConfig?.voiceId && "opacity-30")} />
+                    )}
+                </Button>
 
                 {/* Generate */}
                 <Button

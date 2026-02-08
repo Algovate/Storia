@@ -11,6 +11,8 @@ import { transformCharacter } from "@/lib/characters/utils";
 import { planSpeechTimeline } from "@/lib/audio/speechTimeline";
 import { normalizeTime } from "@/lib/audio/timelineUtils";
 import type { Prisma } from "@prisma/client";
+import type { TTSEngine } from "@/hooks/useTTSEngine";
+import { getDefaultVoiceForEngine } from '@/lib/adapters/tts/engineUtils'; // Client-safe utils
 
 // ============================================================================
 // Sound Effect Types
@@ -252,7 +254,8 @@ export function determineVoiceConfig(
     providedVoiceId: string | undefined,
     panelEmotion: string | null,
     textToSpeak: string | null,
-    characters: CharacterWithReferenceImage[]
+    characters: CharacterWithReferenceImage[],
+    ttsEngine?: TTSEngine
 ): { voiceConfig: VoiceConfig; emotion: string | null } {
     // 1. Identify Target Character (Who is speaking?)
     // Priority: Dialogue Text > Spec (if no text match)
@@ -302,8 +305,8 @@ export function determineVoiceConfig(
         baseConfig = { voiceId: getVoiceNameForCharacter(transformed) };
         source = 'character';
     } else {
-        // Priority 5: System Default
-        baseConfig = { voiceId: "Puck" };
+        // Priority 5: System Default (engine-aware)
+        baseConfig = { voiceId: getDefaultVoiceForEngine(ttsEngine || 'minimax') };
         source = 'default';
     }
 
@@ -692,7 +695,8 @@ export function createDefaultSoundDesignSpec(
     characterOrCharacters?: Character | Character[] | null,
     sceneMood?: string | null,
     styleDetail?: string | null,
-    stylePreset?: string | null
+    stylePreset?: string | null,
+    ttsEngine?: TTSEngine
 ): SoundDesignSpec {
     const duration = panel.videoDuration || DEFAULT_VIDEO_DURATION;
 
@@ -721,7 +725,7 @@ export function createDefaultSoundDesignSpec(
     // Narration configuration (if narration exists)
     if (hasNarration) {
         spec.narration = {
-            voiceConfig: recommendNarrationVoiceConfig(styleDetail, stylePreset),
+            voiceConfig: recommendNarrationVoiceConfig(styleDetail, stylePreset, undefined, ttsEngine),
             emotionOverride: undefined, // Narration typically has no emotion
             volume: 1.0, // Default full volume
         };

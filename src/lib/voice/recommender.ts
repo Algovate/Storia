@@ -13,6 +13,7 @@ import { unifiedAI as genAI } from "@/lib/ai/unifiedClient";
 import { buildContentArray } from "@/lib/ai/config";
 import { getEffectiveModel } from "@/lib/config/server";
 import { VOLCENGINE_VOICES, VOICE_CATEGORY_LABELS } from "@/lib/adapters/tts/volcengineVoices";
+import { MINIMAX_VOICES } from "@/lib/adapters/tts/minimaxVoices";
 import { getTemplate, buildPrompt } from "@/lib/ai/story/templateUtils";
 
 export interface VoiceRecommendParams {
@@ -22,6 +23,7 @@ export interface VoiceRecommendParams {
     personality?: string | null;
     description?: string | null;
     role?: string | null;
+    ttsEngine?: string; // "volcengine" | "minimax"
 }
 
 export interface VoiceRecommendation {
@@ -45,8 +47,8 @@ export interface BatchVoiceRecommendResult {
 /**
  * 构建音色列表描述（复用）
  */
-function buildVoiceDescriptions(gender?: string | null) {
-    let candidates = [...VOLCENGINE_VOICES];
+function buildVoiceDescriptions(gender?: string | null, engine: string = "volcengine") {
+    let candidates = engine === "minimax" ? [...MINIMAX_VOICES] : [...VOLCENGINE_VOICES];
     if (gender === "male" || gender === "female") {
         candidates = candidates.filter(v => v.gender === gender);
     }
@@ -73,7 +75,7 @@ function buildVoiceDescriptions(gender?: string | null) {
  */
 export async function recommendVoices(params: VoiceRecommendParams): Promise<VoiceRecommendResult> {
     const startTime = Date.now();
-    const { candidates, descriptions } = buildVoiceDescriptions(params.gender);
+    const { candidates, descriptions } = buildVoiceDescriptions(params.gender, params.ttsEngine);
 
     const template = await getTemplate('voiceRecommend');
     const prompt = buildPrompt(template, {
@@ -120,7 +122,7 @@ export async function recommendVoices(params: VoiceRecommendParams): Promise<Voi
 
     // Fallback if AI didn't return valid recommendations
     if (recommendations.length === 0) {
-        const fallback = getSmartDefaultVoice(params.gender, params.ageRange);
+        const fallback = getSmartDefaultVoice(params.gender, params.ageRange, params.ttsEngine);
         recommendations.push(fallback);
     }
 
@@ -266,11 +268,12 @@ export async function recommendTopVoice(params: VoiceRecommendParams): Promise<V
  * 智能获取默认音色（根据性别和年龄）
  * 提供更准确的 fallback
  */
-export function getSmartDefaultVoice(gender?: string | null, ageRange?: string | null): VoiceRecommendation {
+export function getSmartDefaultVoice(gender?: string | null, ageRange?: string | null, engine: string = "volcengine"): VoiceRecommendation {
     // 按性别过滤
+    const voiceList = engine === "minimax" ? MINIMAX_VOICES : VOLCENGINE_VOICES;
     let candidates = gender === "female" || gender === "male"
-        ? VOLCENGINE_VOICES.filter(v => v.gender === gender)
-        : VOLCENGINE_VOICES;
+        ? voiceList.filter(v => v.gender === gender)
+        : voiceList;
 
     // 尝试按年龄段进一步筛选
     if (ageRange && candidates.length > 1) {

@@ -31,6 +31,7 @@ interface ResourceInspectorProps {
     onItemUpdate?: (itemId: string, updates: Partial<EpisodeItem>) => Promise<any>;
     onSyncFromSeries?: (item: InspectableItem) => void;
     isPromoting?: boolean;
+    ttsModel?: string; // Optional: Episode-level TTS model for voice preview
 }
 
 export function ResourceInspector({
@@ -46,7 +47,8 @@ export function ResourceInspector({
     onCharacterUpdate,
     onLocationUpdate,
     onItemUpdate,
-    isPromoting = false
+    isPromoting = false,
+    ttsModel
 }: ResourceInspectorProps) {
     const [activeTab, setActiveTab] = useState<"view" | "edit">("view");
 
@@ -127,6 +129,7 @@ export function ResourceInspector({
                         character={charData!}
                         onUpdate={onCharacterUpdate}
                         episodeId={episodeId}
+                        ttsModel={ttsModel}
                     />
                 ) : (
                     /* Detail View (Both Series and Episode) */

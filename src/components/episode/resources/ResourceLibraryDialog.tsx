@@ -45,6 +45,7 @@ interface ResourceLibraryDialogProps {
     highlightId?: string | null;
     highlightCharacterId?: string | null;
     highlightItemId?: string | null;
+    ttsModel?: string; // Optional: Episode-level TTS model for voice preview
 }
 
 export function ResourceLibraryDialog({
@@ -65,7 +66,8 @@ export function ResourceLibraryDialog({
     onDeleteItem,
     highlightId,
     highlightCharacterId,
-    highlightItemId
+    highlightItemId,
+    ttsModel
 }: ResourceLibraryDialogProps) {
     const { seriesLocations, isLoading: isSeriesLoading, refresh: refreshSeries } = useSeriesLocations({ seriesId: seriesId || "" });
     const { seriesItems, isLoading: isSeriesItemsLoading, refresh: refreshSeriesItems } = useSeriesItems({ seriesId: seriesId || "" });
@@ -399,6 +401,7 @@ export function ResourceLibraryDialog({
                         }
                     }}
                     onSyncFromSeries={handleSyncFromSeries}
+                    ttsModel={ttsModel}
 
                     isPromoting={isPromoting}
                 />

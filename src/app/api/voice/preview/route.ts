@@ -7,7 +7,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getTTSAdapter, type TTSEngine, VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE } from "@/lib/adapters/tts";
-import { VOICES } from "@/lib/voice/constants";
 
 // Sample texts for voice preview (Chinese)
 const PREVIEW_TEXTS = [
@@ -44,17 +43,11 @@ export async function POST(request: NextRequest) {
         if (ttsEngine === "volcengine") {
             // Check if it's a Volcengine voice ID
             if (!VOLCENGINE_VOICES.some(v => v.id === voiceId)) {
-                // Try to map from Gemini voice ID to Volcengine
-                const geminiVoice = VOICES.find(v => v.id === voiceId);
-                if (geminiVoice) {
-                    // Map based on gender
-                    resolvedVoiceId = geminiVoice.gender === "female"
-                        ? "vc_female_young"
-                        : DEFAULT_VOLCENGINE_VOICE;
-                } else {
-                    resolvedVoiceId = DEFAULT_VOLCENGINE_VOICE;
-                }
+                resolvedVoiceId = DEFAULT_VOLCENGINE_VOICE;
             }
+        } else if (ttsEngine === "minimax") {
+            // Minimax voice IDs are used directly
+            resolvedVoiceId = voiceId;
         }
 
         const result = await adapter.generateSpeech({

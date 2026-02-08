@@ -14,14 +14,44 @@ import type { TTSVoice } from "./types";
 export const MINIMAX_VOICES: TTSVoice[] = [
     // Chinese Voices
     {
-        id: "Chinese (Mandarin)_Lyrical_Voice",
-        name: "抒情女声",
+        id: "female-tianmei",
+        name: "甜美女声",
         gender: "female",
         language: "zh-CN",
         engine: "minimax",
         category: "general",
-        emotion: ["happy", "sad", "calm", "fluent"],
-        description: "富有抒情表现力的中文女声",
+        emotion: ["happy", "calm", "fluent"],
+        description: "甜美温柔的中文女声",
+    },
+    {
+        id: "female-shaonv",
+        name: "少女音色",
+        gender: "female",
+        language: "zh-CN",
+        engine: "minimax",
+        category: "general",
+        emotion: ["happy", "calm", "fluent"],
+        description: "清新活泼的少女声音",
+    },
+    {
+        id: "female-yujie",
+        name: "御姐音色",
+        gender: "female",
+        language: "zh-CN",
+        engine: "minimax",
+        category: "general",
+        emotion: ["calm", "fluent"],
+        description: "成熟知性的女性声音",
+    },
+    {
+        id: "female-chengshu",
+        name: "成熟女性",
+        gender: "female",
+        language: "zh-CN",
+        engine: "minimax",
+        category: "general",
+        emotion: ["calm", "fluent"],
+        description: "稳重成熟的女性声音",
     },
     {
         id: "Chinese (Mandarin)_HK_Flight_Attendant",
@@ -42,6 +72,26 @@ export const MINIMAX_VOICES: TTSVoice[] = [
         category: "general",
         emotion: ["calm", "fluent"],
         description: "自然流畅的男声",
+    },
+    {
+        id: "Chinese (Mandarin)_Reliable_Executive",
+        name: "沉稳高管",
+        gender: "male",
+        language: "zh-CN",
+        engine: "minimax",
+        category: "general",
+        emotion: ["calm", "fluent"],
+        description: "沉稳可靠的中年男性高管",
+    },
+    {
+        id: "Chinese (Mandarin)_News_Anchor",
+        name: "新闻女声",
+        gender: "female",
+        language: "zh-CN",
+        engine: "minimax",
+        category: "narrator",
+        emotion: ["calm", "fluent"],
+        description: "专业播音腔中年女性",
     },
     {
         id: "moss_audio_aaa1346a-7ce7-11f0-8e61-2e6e3c7ee85d",
@@ -182,7 +232,7 @@ export const MINIMAX_VOICES: TTSVoice[] = [
 /**
  * Default MiniMax voice
  */
-export const DEFAULT_MINIMAX_VOICE = "Chinese (Mandarin)_Lyrical_Voice";
+export const DEFAULT_MINIMAX_VOICE = "female-tianmei";
 
 /**
  * Get MiniMax voice by ID

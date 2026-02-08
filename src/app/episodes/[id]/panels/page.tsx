@@ -982,6 +982,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onDeleteItem={items.handleDeleteItem}
                         highlightCharacterId={highlightCharacterId}
                         highlightItemId={highlightItemId}
+                        ttsModel={episode?.ttsModel}
                     />
 
 

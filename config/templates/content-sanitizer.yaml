@@ -18,6 +18,9 @@ template: |
   4. Preserve character names, locations, and key objects as-is.
   5. Keep the original language and tone unless safety edits require softening.
   6. Return ONLY the sanitized text. Do not add any conversational filler or "Here is the sanitized version".
+  7. **CRITICAL**: Preserve all TTS control tags exactly as they appear:
+     - Pause tags: like `<#0.5#>`, `<#1.0#>`
+     - Expression tags: like `(laughs)`, `(sighs)`, `(breath)`, etc.
 
   CONTENT TO SANITIZE:
   {text}

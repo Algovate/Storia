@@ -135,12 +135,14 @@ export const IMAGE_EDIT_MODELS: { value: string; label: string; badge?: string; 
 
 export const VIDEO_MODELS: { value: string; label: string; badge?: string; description?: string }[] = [];
 
-export const TTS_MODELS: { value: string; label: string; badge?: string; description?: string }[] = [];
+export const TTS_MODELS: { value: string; label: string; badge?: string; description?: string }[] = [
+    { value: "minimax-tts", label: "MiniMax TTS", badge: "默认", description: "高质量多语种语音合成" }
+];
 
 export const DEFAULT_VIDEO_MODEL = "seedance-1-5-pro";
 export const DEFAULT_IMAGE_MODEL = "doubao-seedream-4-5";
 export const DEFAULT_IMAGE_EDIT_MODEL = "doubao-seededit-3-0-i2i";
-export const DEFAULT_TTS_MODEL = "volcengine";
+export const DEFAULT_TTS_MODEL = "minimax-tts";
 
 
 export const IMAGE_RESOLUTIONS = [

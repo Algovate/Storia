@@ -8,6 +8,7 @@ import { unifiedAI as genAI } from "@/lib/ai/unifiedClient";
 import { buildContentArray } from "@/lib/ai/config";
 import { getEffectiveModel } from "@/lib/config/server";
 import { VOLCENGINE_VOICES, VOICE_CATEGORY_LABELS } from "@/lib/adapters/tts/volcengineVoices";
+import { MINIMAX_VOICES } from "@/lib/adapters/tts/minimaxVoices";
 import { getTemplate, buildPrompt } from "@/lib/ai/story/templateUtils";
 
 export interface NarratorRecommendRequest {
@@ -16,6 +17,7 @@ export interface NarratorRecommendRequest {
     styleDetail?: string;        // 细化描述
     description?: string;       // 项目描述
     storyMood?: string;         // 故事情绪基调
+    ttsEngine?: string;         // "volcengine" | "minimax"
 }
 
 export interface NarratorRecommendation {
@@ -36,7 +38,13 @@ export async function POST(request: NextRequest) {
         const body: NarratorRecommendRequest = await request.json();
 
         // Filter to narrator category voices only
-        const narratorVoices = VOLCENGINE_VOICES.filter(v => v.category === "narrator");
+        const allVoices = body.ttsEngine === "minimax" ? MINIMAX_VOICES : VOLCENGINE_VOICES;
+        const narratorVoices = allVoices.filter(v =>
+            v.category === "narrator" ||
+            (body.ttsEngine === "minimax"
+                ? ["female-tianmei", "female-shaonv", "female-yujie", "female-chengshu", "English_Insightful_Speaker"].includes(v.id)
+                : ["vc_shenyeboke_emo", "vc_yuanboxiaoshu"].includes(v.id))
+        );
 
         // Build voice list description for AI
         const voiceDescriptions = narratorVoices.map(v => ({

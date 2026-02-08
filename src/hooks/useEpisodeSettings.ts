@@ -10,7 +10,7 @@ import { parseStyleLocks } from "@/lib/style/styleLocks";
 import type { StyleLocks } from "@/types/style";
 import { apiGet, apiPatch, apiPost } from "@/lib/utils/apiClient";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
-import { DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
+import { DEFAULT_IMAGE_MODEL, DEFAULT_TTS_MODEL } from "@/lib/config/constants";
 
 export interface SettingsFormState {
     aspectRatio: string;
@@ -41,7 +41,7 @@ export interface SettingsFormState {
 const defaultFormState: SettingsFormState = {
     aspectRatio: "16:9",
     videoModel: "seedance-1-5-pro",
-    ttsModel: "volcengine",
+    ttsModel: DEFAULT_TTS_MODEL,
     representationType: "comic",
     stylePreset: null,
     styleDetail: "",
@@ -72,7 +72,7 @@ function buildFormStateFromEpisode(data: Episode): SettingsFormState {
     return {
         aspectRatio: data.aspectRatio || "16:9",
         videoModel: data.videoModel || "seedance-1-5-pro",
-        ttsModel: data.ttsModel || "volcengine",
+        ttsModel: data.ttsModel || DEFAULT_TTS_MODEL,
         representationType: data.representationType || "comic",
         stylePreset: data.stylePreset || null,
         styleDetail: data.styleDetail || "",

@@ -5,19 +5,25 @@ import { Character, CharacterForm } from "@/types/episode";
 import { Input, Textarea, Label, Tabs, TabsList, TabsTrigger, TabsContent, CompactSelect, Button } from "@/components/ui";
 import { Loader2 } from "lucide-react";
 import { CharacterFormManager } from "../character/CharacterFormManager";
-import { CharacterReferenceManager } from "@/components/shared/resource/character/CharacterReferenceManager";
 import { cn } from "@/lib/infra/utils";
 import { useResourceForm } from "@/hooks/resources/useResourceForm";
 import { BaseCharacterFormFields } from "@/components/shared/resource/character";
 import { useCharacterActions } from "@/components/shared/resource/character/useCharacterActions";
+import { CharacterVoiceForm } from "@/components/episode/character/components/CharacterVoiceForm";
+import { useCharacterEdit } from "@/components/episode/character/hooks/useCharacterEdit";
+import { CharacterReferenceSection } from "./components/CharacterReferenceSection";
 
 interface CharacterEditFormProps {
     character: Character;
     onUpdate: (id: string, updates: Partial<Character>) => Promise<any>;
     episodeId?: string; // Optional: needed for form management
+    ttsModel?: string;
 }
 
-export function CharacterEditForm({ character, onUpdate, episodeId }: CharacterEditFormProps) {
+export function CharacterEditForm({ character, onUpdate, episodeId, ttsModel }: CharacterEditFormProps) {
+    if (!ttsModel) {
+        throw new Error("TTS Model is required for character editing");
+    }
     const {
         formData,
         handleChange,
@@ -44,6 +50,26 @@ export function CharacterEditForm({ character, onUpdate, episodeId }: CharacterE
         setFormData: (data) => { /* Not used for simple default form creation here */ },
         setForms: handleFormsChange,
         onSave: () => { /* Not used */ }
+    });
+
+    // Voice & Preview Logic
+    const {
+        isPreviewLoading,
+        previewError,
+        isRecommending,
+        recommendations,
+        aiAnalysis,
+        handleAIRecommend,
+        handleVoicePreview,
+    } = useCharacterEdit({
+        editData: formData as any, // Cast to any to avoid strict type checks on optional fields
+        onEditDataChange: (newData) => {
+            // Only update voice config if changed
+            if (JSON.stringify(newData.voiceConfig) !== JSON.stringify(formData.voiceConfig)) {
+                handleChange("voiceConfig", newData.voiceConfig);
+            }
+        },
+        ttsModel,
     });
 
     return (
@@ -73,13 +99,11 @@ export function CharacterEditForm({ character, onUpdate, episodeId }: CharacterE
             {/* 2. Tabs and Content */}
             <Tabs defaultValue="general" className="w-full h-full flex flex-col overflow-hidden">
                 <div className="px-4 pt-2 shrink-0">
-                    <TabsList className={cn(
-                        "grid w-full bg-muted/50 p-1",
-                        episodeId ? "grid-cols-2" : "grid-cols-1"
-                    )}>
-                        <TabsTrigger value="general" className="text-xs">通用设定</TabsTrigger>
+                    <TabsList className="flex w-full bg-muted/50 p-1 h-8">
+                        <TabsTrigger value="general" className="flex-1 text-[10px] h-6 px-2">通用设定</TabsTrigger>
+                        <TabsTrigger value="voice" className="flex-1 text-[10px] h-6 px-2">配音设置</TabsTrigger>
                         {episodeId && (
-                            <TabsTrigger value="forms" className="text-xs">形态管理</TabsTrigger>
+                            <TabsTrigger value="forms" className="flex-1 text-[10px] h-6 px-2">形态管理</TabsTrigger>
                         )}
                     </TabsList>
                 </div>
@@ -87,57 +111,13 @@ export function CharacterEditForm({ character, onUpdate, episodeId }: CharacterE
                 <TabsContent value="general" className="px-4 space-y-4 pt-4 flex-1 overflow-y-auto pb-24">
                     {/* 1. Reference Images (Prioritized) */}
                     {episodeId && (
-                        <div className="space-y-3 pb-4 border-b">
-                            <div className="flex items-center justify-between">
-                                <Label className="text-xs font-semibold uppercase text-muted-foreground tracking-wider">形象参考图</Label>
-                            </div>
-
-                            {(!forms || forms.length === 0) ? (
-                                <div className="p-3 border border-dashed rounded-lg bg-muted/30 text-center space-y-2">
-                                    <p className="text-[11px] text-muted-foreground">
-                                        上传参考图需要启用高级视觉设定
-                                    </p>
-                                    <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        className="h-7 text-[11px] px-3"
-                                        onClick={() => createDefaultForm(formData)}
-                                    >
-                                        启用并上传
-                                    </Button>
-                                </div>
-                            ) : forms.length === 1 ? (
-                                <CharacterReferenceManager
-                                    baseApiUrl={`/api/episodes/${episodeId}/characters/${character.id}/forms/${forms[0].id}`}
-                                    images={{
-                                        three_view: forms[0].threeViewImageUrl || null,
-                                        sheet: forms[0].faceSheetImageUrl || null,
-                                        item_design: forms[0].itemDesignImageUrl || null,
-                                        action_pose: forms[0].actionPoseImageUrl || null,
-                                        outfit_design: forms[0].outfitDesignImageUrl || null,
-                                    }}
-                                    onImagesChange={(newImages) => {
-                                        const updatedForm = {
-                                            ...forms[0],
-                                            threeViewImageUrl: newImages.three_view,
-                                            faceSheetImageUrl: newImages.sheet,
-                                            itemDesignImageUrl: newImages.item_design,
-                                            actionPoseImageUrl: newImages.action_pose,
-                                            outfitDesignImageUrl: newImages.outfit_design,
-                                        };
-                                        const newForms = [...forms];
-                                        newForms[0] = updatedForm;
-                                        handleFormsChange(newForms);
-                                    }}
-                                />
-                            ) : (
-                                <div className="p-3 border rounded-lg bg-muted/20 text-center">
-                                    <p className="text-[11px] text-muted-foreground">
-                                        该角色拥有多个形态，请前往「形态管理」标签页上传参考图
-                                    </p>
-                                </div>
-                            )}
-                        </div>
+                        <CharacterReferenceSection
+                            episodeId={episodeId}
+                            characterId={character.id}
+                            forms={forms}
+                            onFormsChange={handleFormsChange}
+                            onCreateDefaultForm={() => createDefaultForm(formData)}
+                        />
                     )}
 
                     {/* 2. Shared Form Fields */}
@@ -145,6 +125,25 @@ export function CharacterEditForm({ character, onUpdate, episodeId }: CharacterE
                         formData={formData}
                         onChange={handleChange}
                         mode="episode"
+                    />
+                </TabsContent>
+
+                <TabsContent value="voice" className="px-4 pt-4 flex-1 overflow-y-auto pb-24">
+                    <CharacterVoiceForm
+                        voiceConfig={formData.voiceConfig || { voiceId: "", speed: "normal" }}
+                        onChange={(newConfig) => handleChange("voiceConfig", newConfig)}
+                        ttsModel={ttsModel}
+                        onAIRecommend={handleAIRecommend}
+                        onPreview={handleVoicePreview}
+                        isRecommending={isRecommending}
+                        isPreviewLoading={isPreviewLoading}
+                        previewError={previewError}
+                        recommendations={recommendations}
+                        aiAnalysis={aiAnalysis}
+                        onRecommendationSelect={(rec) => handleChange("voiceConfig", {
+                            ...formData.voiceConfig,
+                            voiceId: rec.voiceId
+                        })}
                     />
                 </TabsContent>
 

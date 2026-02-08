@@ -66,5 +66,7 @@
   "tencent-hunyuan-1.5": false,
   "qwen3-tts-flash": false,
   "apimart-gemini-2.5-pro": false,
-  "apimart-gemini-2.5-thinking": false
+  "apimart-gemini-2.5-thinking": false,
+  "doubao-tts": false,
+  "gemini-2-5-flash-tts": false
 }

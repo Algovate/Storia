@@ -10,7 +10,6 @@ import { SanitizationConfigPanel } from "@/components/common/SanitizationConfigP
 import { ASPECT_RATIOS } from "@/lib/config/constants";
 import {
     VIDEO_MODELS,
-    TTS_MODELS,
     IMAGE_GEN_MODELS,
     IMAGE_RESOLUTIONS,
     IMAGE_EDIT_MODELS
@@ -35,7 +34,6 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
     const { models: activeImageGenModels } = useActiveModels("image");
     const { models: activeImageEditModels } = useActiveModels("image_edit");
     const { models: activeVideoModels } = useActiveModels("video");
-    const { models: activeTTSModels } = useActiveModels("tts");
 
     const imageGenOptions = useMemo(() => activeImageGenModels.length > 0
         ? activeImageGenModels.map(m => ({ value: m.id, label: m.name, badge: m.badge, description: m.description }))
@@ -49,9 +47,6 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
         ? activeVideoModels.map(m => ({ value: m.id, label: m.name, badge: m.badge, description: m.description }))
         : VIDEO_MODELS, [activeVideoModels]);
 
-    const ttsOptions = useMemo(() => activeTTSModels.length > 0
-        ? activeTTSModels.map(m => ({ value: m.id, label: m.name, badge: m.badge, description: m.description }))
-        : TTS_MODELS, [activeTTSModels]);
 
     const isVideoDisabled = formState.sandiaoMode;
 
@@ -327,12 +322,7 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
                             音频与合规
                         </div>
                         <div className="space-y-4">
-                            <CompactSelect
-                                label="默认 TTS 模型"
-                                value={formState.ttsModel}
-                                options={ttsOptions}
-                                onChange={(v) => updateField("ttsModel", v)}
-                            />
+
                             <div className="pt-2 border-t border-border/50">
                                 <SanitizationConfigPanel
                                     value={series?.sanitizationConfig ?? null}
