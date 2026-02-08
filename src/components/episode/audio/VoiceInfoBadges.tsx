@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/Badge";
 import { Mic } from "lucide-react";
-import { MINIMAX_VOICES } from "@/lib/adapters/tts/minimaxVoices";
+import { MINIMAX_VOICES, DEFAULT_MINIMAX_VOICE } from "@/lib/adapters/tts/minimaxVoices";
 import type { VoiceConfig } from "@/types/episode";
 
 interface VoiceInfoBadgesProps {
@@ -14,8 +14,13 @@ export function VoiceInfoBadges({ voiceConfig, className }: VoiceInfoBadgesProps
     const { voiceId, timbre, speed, emotionVariation } = voiceConfig;
 
     // Resolve display name
-    const voiceInfo = MINIMAX_VOICES.find(v => v.id === voiceId);
-    const voiceDisplayName = voiceInfo?.name || (voiceId.includes('_') ? voiceId.split('_').pop() : voiceId.slice(0, 4)) || '';
+    let lookupId = voiceId;
+    if (voiceId === 'default' || voiceId === 'speech-01') {
+        lookupId = DEFAULT_MINIMAX_VOICE;
+    }
+
+    const voiceInfo = MINIMAX_VOICES.find(v => v.id === lookupId);
+    const voiceDisplayName = voiceInfo?.name || (voiceId === 'default' ? '默认' : (voiceId.includes('_') ? voiceId.split('_').pop() : voiceId.slice(0, 4))) || '';
 
     // Helper for param labels
     const getParamLabel = (key: string, value: any) => {
