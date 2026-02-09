@@ -26,6 +26,8 @@ export const createSeriesSchema = z.object({
     qaChecks: jsonish,
     imageResolution: z.string().optional().nullable(),
     imageGenModel: z.string().optional().nullable(),
+    referenceImageGenModel: z.string().optional().nullable(),
+    imageEditModel: z.string().optional().nullable(),
 
 
     highFidelityMode: z.boolean().optional().default(false),

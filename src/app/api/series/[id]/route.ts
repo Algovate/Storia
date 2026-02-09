@@ -114,6 +114,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
                 qaChecks: toJsonString(data.qaChecks),
                 imageResolution: data.imageResolution ?? undefined,
                 imageGenModel: data.imageGenModel ?? undefined,
+                referenceImageGenModel: data.referenceImageGenModel ?? undefined,
+                imageEditModel: data.imageEditModel ?? undefined,
                 highFidelityMode: data.highFidelityMode ?? existing.highFidelityMode,
                 videoModel: data.videoModel ?? undefined,
                 representationType: data.representationType ?? undefined,

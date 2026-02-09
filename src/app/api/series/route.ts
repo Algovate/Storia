@@ -96,6 +96,8 @@ export async function POST(request: NextRequest) {
                 qaChecks: toJsonString(data.qaChecks),
                 imageResolution: data.imageResolution ?? undefined,
                 imageGenModel: data.imageGenModel ?? getEffectiveModel("image_generation"),
+                referenceImageGenModel: data.referenceImageGenModel ?? undefined,
+                imageEditModel: data.imageEditModel ?? undefined,
                 highFidelityMode: data.highFidelityMode ?? false,
                 videoModel: data.videoModel ?? getEffectiveModel("video_generation"),
                 representationType: data.representationType ?? undefined,
