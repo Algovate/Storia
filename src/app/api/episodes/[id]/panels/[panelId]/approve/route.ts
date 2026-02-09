@@ -12,6 +12,7 @@ import {
     buildManualApprovalMessage,
 } from "@/lib/panels/utils";
 import { updateEpisodeStatusFromPanels } from "@/lib/panels/serverUtils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 // POST /api/episodes/[id]/panels/[panelId]/approve - Manually approve a panel
 export async function POST(
@@ -20,6 +21,8 @@ export async function POST(
 ) {
     try {
         const { id: episodeId, panelId } = await getRouteParams(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
 
         // Find the panel
         const panel = await prisma.panel.findFirst({
@@ -60,4 +63,3 @@ export async function POST(
         return handleApiError(error, "approve panel");
     }
 }
-

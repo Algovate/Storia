@@ -8,6 +8,7 @@ import {
     notFoundResponse,
     badRequestResponse,
 } from "@/lib/api/utils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 // POST /api/episodes/[id]/panels/[panelId]/image - Upload panel image
 export async function POST(
@@ -16,6 +17,8 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
         const { panelId } = await params;
 
         // Verify panel exists

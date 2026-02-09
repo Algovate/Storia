@@ -16,6 +16,7 @@ import {
     notFoundResponse,
     badRequestResponse,
 } from "@/lib/api/utils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 // Helper to get image dimensions
 async function getImageDimensions(imageUrl: string): Promise<{ width: number; height: number }> {
@@ -50,6 +51,8 @@ export async function GET(
 ) {
     try {
         const { id: episodeId, panelId } = await getRouteParams(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
         const format = new URL(request.url).searchParams.get("format") || "png";
 
         if (!["png", "json", "svg"].includes(format)) {

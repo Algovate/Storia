@@ -18,6 +18,7 @@ import { sceneReferenceImageSelect } from "@/lib/infra/queryBuilders";
 import type { CharacterReferenceInput } from "@/lib/ai/imageGenerator";
 import { identifyCharactersOnScreen } from "@/lib/characters/utils";
 import { resolveSceneResources, resolveItemResources, resolveCharacterReferences } from "@/lib/panels/context";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 /**
  * Check for missing scene and item references in panels
@@ -76,6 +77,8 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
         const body = await request.json();
 
         // Validate request body

@@ -11,6 +11,7 @@ import { saveImageToFile } from "@/lib/image/operations";
 import { getSceneLocationSetting } from "@/lib/scene/utils";
 import { buildReferenceImages } from "@/lib/cli/actions/generateGrid";
 import type { PanelWithRelations, EpisodeWithRelations } from "@/lib/video/referenceCollector";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 /**
  * POST /api/episodes/[id]/panels/[panelId]/shot-timeline
@@ -22,6 +23,8 @@ export async function POST(
 ) {
     try {
         const { id: episodeId, panelId } = await getRouteParams(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
 
         // Get panel with relations
         const panel = await prisma.panel.findFirst({
@@ -360,6 +363,8 @@ export async function PATCH(
 ) {
     try {
         const { id: episodeId, panelId } = await getRouteParams(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
 
         // Verify panel exists
         const panel = await prisma.panel.findFirst({

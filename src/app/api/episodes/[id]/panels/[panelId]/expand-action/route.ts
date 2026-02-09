@@ -5,6 +5,7 @@ import {
     notFoundResponse
 } from "@/lib/api/utils";
 import { AsyncTaskType } from "@prisma/client";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 
 // POST /api/episodes/[id]/panels/[panelId]/expand-action
@@ -14,10 +15,12 @@ export async function POST(
 ) {
     try {
         const { id: episodeId, panelId } = await params;
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
 
         // 1. Verify Panel Exists
-        const panel = await prisma.panel.findUnique({
-            where: { id: panelId },
+        const panel = await prisma.panel.findFirst({
+            where: { id: panelId, episodeId },
         });
 
         if (!panel) {

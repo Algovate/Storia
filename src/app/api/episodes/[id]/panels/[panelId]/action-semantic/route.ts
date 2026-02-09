@@ -10,6 +10,7 @@ import {
 } from "@/lib/api/utils";
 import { AsyncTaskType } from "@prisma/client";
 import { isActionComicStyle } from "@/lib/style/profiles";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 const updateActionSemanticSchema = z.object({
     action: z.string().optional(),
@@ -22,6 +23,8 @@ export async function GET(
 ) {
     try {
         const { id: episodeId, panelId } = await getRouteParams(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
 
         const panel = await prisma.panel.findUnique({
             where: { id: panelId },
@@ -55,6 +58,8 @@ export async function POST(
 ) {
     try {
         const { id: episodeId, panelId } = await getRouteParams(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
         const body = await request.json();
         const { action } = updateActionSemanticSchema.parse(body);
 

@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { getNextPanel } from "@/lib/panels/serverUtils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 export async function GET(
     request: NextRequest,
@@ -10,12 +11,15 @@ export async function GET(
     const { id: episodeId, panelId } = await params;
 
     try {
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
+
         const currentPanel = await prisma.panel.findUnique({
             where: { id: panelId },
-            select: { order: true }
+            select: { order: true, episodeId: true }
         });
 
-        if (!currentPanel) {
+        if (!currentPanel || currentPanel.episodeId !== episodeId) {
             return NextResponse.json({ error: "Current panel not found" }, { status: 404 });
         }
 

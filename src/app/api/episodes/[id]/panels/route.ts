@@ -6,6 +6,7 @@ import { resolveSceneId, shiftPanelOrders } from "@/lib/panels/serverUtils";
 import { resequencePanelOrders } from "@/lib/panels/serverUtils";
 import { copyPanelAttributes } from "@/lib/panels/utils";
 import { z } from "zod";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 const createPanelSchema = z.object({
     sceneId: z.string().optional(),
@@ -22,6 +23,8 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
         const body = await request.json();
 
         const validated = createPanelSchema.parse(body);
@@ -29,8 +32,8 @@ export async function POST(
         // 1. If sourcePanelId provided, load it to copy attributes
         let sourcePanel = null;
         if (validated.sourcePanelId) {
-            sourcePanel = await prisma.panel.findUnique({
-                where: { id: validated.sourcePanelId }
+            sourcePanel = await prisma.panel.findFirst({
+                where: { id: validated.sourcePanelId, episodeId }
             });
         }
 

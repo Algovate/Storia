@@ -11,6 +11,7 @@ import {
     normalizePanelKeyframes,
     serializePanelKeyframes,
 } from "@/lib/panels/keyframes";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 // POST /api/episodes/[id]/panels/[panelId]/end-frame
 // Generate a keyframe using AI. End frame (timeRatio >= 1) is upload-only — not generated.
@@ -21,6 +22,9 @@ export async function POST(
     const { id: episodeId, panelId } = await context.params;
 
     try {
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
+
         const body = await request.json().catch(() => ({}));
         const { timeRatio, timeSec, keyframeId, action } = body;
 
@@ -103,6 +107,9 @@ export async function PUT(
     const { id: episodeId, panelId } = await context.params;
 
     try {
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
+
         const formData = await request.formData();
         const file = formData.get("file") as File;
 

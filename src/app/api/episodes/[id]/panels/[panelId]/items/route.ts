@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, notFoundResponse, errorResponse } from "@/lib/api/utils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 /**
  * GET /api/episodes/[id]/panels/[panelId]/items
@@ -12,6 +13,8 @@ export async function GET(
 ) {
     try {
         const { id: episodeId, panelId } = await params;
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
 
         // Verify panel belongs to episode
         const panel = await prisma.panel.findUnique({
@@ -44,6 +47,8 @@ export async function POST(
 ) {
     try {
         const { id: episodeId, panelId } = await params;
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
         const body = await request.json();
         const { itemIds } = body;
 

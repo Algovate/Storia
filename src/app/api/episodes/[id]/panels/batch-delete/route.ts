@@ -3,6 +3,7 @@ import prisma from "@/lib/infra/db";
 import { getEpisodeId, handleApiError, successResponse, badRequestResponse } from "@/lib/api/utils";
 import { resequencePanelOrders } from "@/lib/panels/serverUtils";
 import { z } from "zod";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 const batchDeleteSchema = z.object({
     panelIds: z.array(z.string()).min(1),
@@ -15,6 +16,8 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
         const body = await request.json();
         const { panelIds } = batchDeleteSchema.parse(body);
 

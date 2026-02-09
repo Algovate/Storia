@@ -10,6 +10,7 @@ import {
 } from "@/lib/api/utils";
 import { resequencePanelOrders } from "@/lib/panels/serverUtils";
 import { panelQuery } from "@/lib/infra/queryBuilders";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 
 
@@ -121,6 +122,8 @@ export async function GET(
 ) {
     try {
         const { id: episodeId, panelId } = await getRouteParams(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
 
         const panel = await prisma.panel.findFirst({
             where: { id: panelId, episodeId },
@@ -266,6 +269,8 @@ export async function PATCH(
 ) {
     try {
         const { id: episodeId, panelId } = await getRouteParams(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
         const body = await request.json();
 
         const validatedData = updatePanelSchema.parse(body);
@@ -300,6 +305,8 @@ export async function DELETE(
 ) {
     try {
         const { id: episodeId, panelId } = await getRouteParams(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
 
         await prisma.panel.deleteMany({
             where: { id: panelId, episodeId },

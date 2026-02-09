@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+    mockRequireEpisodeOwnership: vi.fn(),
     mockPanelFindFirst: vi.fn(),
     mockEpisodeFindUnique: vi.fn(),
     mockAsyncTaskCreate: vi.fn(),
+}));
+
+vi.mock("@/lib/auth/utils", () => ({
+    requireEpisodeOwnership: mocks.mockRequireEpisodeOwnership,
 }));
 
 vi.mock("@/lib/infra/db", () => ({
@@ -25,6 +30,11 @@ import { POST } from "./route";
 describe("POST /api/episodes/[id]/panels/[panelId]/end-frame", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        mocks.mockRequireEpisodeOwnership.mockResolvedValue({
+            id: "user_1",
+            email: "user@example.com",
+            role: "user",
+        });
     });
 
     it("returns 400 when panel does not belong to episode", async () => {

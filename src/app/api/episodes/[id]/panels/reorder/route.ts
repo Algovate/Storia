@@ -3,6 +3,7 @@ import prisma from "@/lib/infra/db";
 import { getEpisodeId, handleApiError, successResponse, badRequestResponse } from "@/lib/api/utils";
 import { resequencePanelOrders } from "@/lib/panels/serverUtils";
 import { z } from "zod";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 const reorderPanelsSchema = z.object({
     panelOrders: z.array(z.object({
@@ -18,6 +19,8 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
         const body = await request.json();
         const { panelOrders } = reorderPanelsSchema.parse(body);
 
