@@ -343,7 +343,10 @@ export async function handleExportTask(task: AsyncTask) {
             }
 
             case "video-assets": {
-                filename = `${safeEpisodeName}_video_assets.zip`;
+                const jsonOnly = Boolean(metadata.jsonOnly);
+                filename = jsonOnly
+                    ? `${safeEpisodeName}_video_assets.json`
+                    : `${safeEpisodeName}_video_assets.zip`;
                 const zipPath = path.join(exportDir, filename);
 
                 // Import dynamically to avoid circular dependencies if any (though unlikely here)
@@ -354,7 +357,7 @@ export async function handleExportTask(task: AsyncTask) {
                     zipPath,
                     {
                         mode: metadata.mode as any,
-                        jsonOnly: metadata.jsonOnly,
+                        jsonOnly,
                         panelIds: metadata.panelIds
                     }
                 );

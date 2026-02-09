@@ -1,6 +1,7 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { AsyncTaskType } from "@prisma/client";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 import {
   buildPanelWhereClause,
   validateExportInput,
@@ -23,6 +24,9 @@ export async function POST(
 ) {
   try {
     const episodeId = await getEpisodeId(params);
+    const authResult = await requireEpisodeOwnership(episodeId);
+    if (authResult instanceof NextResponse) return authResult;
+
     const body = await request.json();
     const { format = "webtoon", width = 1024, height = 1024, panelIds, mode, jsonOnly } = body;
 

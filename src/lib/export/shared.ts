@@ -102,7 +102,9 @@ export function getPublicExportUrl(
     episodeId: string,
     filename: string
 ): string {
-    const publicExportsPath = exportsStoragePath.replace(/^public\/?/, '');
+    const publicExportsPath = exportsStoragePath
+        .replace(/^public\/?/, '')
+        .replace(/\/+$/, '');
     return `/${publicExportsPath}/${episodeId}/${filename}`;
 }
 

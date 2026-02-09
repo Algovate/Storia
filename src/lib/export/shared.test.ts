@@ -36,7 +36,14 @@ vi.mock('@/lib/config/server', () => ({
 describe('buildPanelWhereClause', () => {
     it('should build where clause for webtoon format', () => {
         const where = buildPanelWhereClause('webtoon');
-        expect(where).toEqual({ imageUrl: { not: null } });
+        expect(where).toEqual({
+            OR: [
+                { imageUrl: { not: null } },
+                { videoUrl: { not: null } },
+                { aiVideoUrl: { not: null } },
+                { audioUrl: { not: null } },
+            ],
+        });
     });
 
     it('should build where clause for video-full format', () => {
@@ -64,7 +71,14 @@ describe('buildPanelWhereClause', () => {
         const where = buildPanelWhereClause('webtoon', ['id1', 'id2']);
         expect(where).toEqual({
             AND: [
-                { imageUrl: { not: null } },
+                {
+                    OR: [
+                        { imageUrl: { not: null } },
+                        { videoUrl: { not: null } },
+                        { aiVideoUrl: { not: null } },
+                        { audioUrl: { not: null } },
+                    ],
+                },
                 { id: { in: ['id1', 'id2'] } },
             ],
         });
@@ -72,12 +86,26 @@ describe('buildPanelWhereClause', () => {
 
     it('should not include panelIds filter when empty array', () => {
         const where = buildPanelWhereClause('webtoon', []);
-        expect(where).toEqual({ imageUrl: { not: null } });
+        expect(where).toEqual({
+            OR: [
+                { imageUrl: { not: null } },
+                { videoUrl: { not: null } },
+                { aiVideoUrl: { not: null } },
+                { audioUrl: { not: null } },
+            ],
+        });
     });
 
     it('should not include panelIds filter when null', () => {
         const where = buildPanelWhereClause('webtoon', null);
-        expect(where).toEqual({ imageUrl: { not: null } });
+        expect(where).toEqual({
+            OR: [
+                { imageUrl: { not: null } },
+                { videoUrl: { not: null } },
+                { aiVideoUrl: { not: null } },
+                { audioUrl: { not: null } },
+            ],
+        });
     });
 });
 
