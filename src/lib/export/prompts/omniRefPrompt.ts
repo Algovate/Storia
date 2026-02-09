@@ -127,14 +127,8 @@ function generateCharacterSection(panels: Panel[], characters: Character[]): str
                 }
             }
 
-            // Fallback for prompt if logic fails or no forms logic applies yet (safe default)
-            if (refs.length === 0) {
-                refs.push(`@${baseRefPath}.jpg`);
-            }
-
             const refString = refs.join(", ");
-
-            lines.push(`- **${char.name}** ${refString}`);
+            lines.push(refString ? `- **${char.name}** ${refString}` : `- **${char.name}**`);
         });
         lines.push("");
     }
