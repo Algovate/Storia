@@ -79,25 +79,16 @@ export async function POST(
         const images = {
             faceSheet: df.faceSheetImageUrl,
             threeView: df.threeViewImageUrl,
-            actionPose: df.actionPoseImageUrl,
-            outfitDesign: df.outfitDesignImageUrl,
-            itemDesign: df.itemDesignImageUrl,
         };
 
         const primaryImage =
             df.faceSheetImageUrl ||
-            df.threeViewImageUrl ||
-            df.actionPoseImageUrl ||
-            df.outfitDesignImageUrl ||
-            df.itemDesignImageUrl;
+            df.threeViewImageUrl;
 
         const imageType =
             df.faceSheetImageUrl ? 'faceSheet' :
                 df.threeViewImageUrl ? 'threeView' :
-                    df.actionPoseImageUrl ? 'actionPose' :
-                        df.outfitDesignImageUrl ? 'outfitDesign' :
-                            df.itemDesignImageUrl ? 'itemDesign' :
-                                null;
+                    null;
 
         if (primaryImage) {
             updateData.imageType = imageType;
@@ -132,9 +123,6 @@ export async function POST(
                         isDefault: f.id === episodeCharacter.defaultFormId,
                         faceSheetImageUrl: f.faceSheetImageUrl || null,
                         threeViewImageUrl: f.threeViewImageUrl || null,
-                        actionPoseImageUrl: f.actionPoseImageUrl || null,
-                        outfitDesignImageUrl: f.outfitDesignImageUrl || null,
-                        itemDesignImageUrl: f.itemDesignImageUrl || null,
                         referenceVideoUrl: f.referenceVideoUrl || null,
                     }
                 });

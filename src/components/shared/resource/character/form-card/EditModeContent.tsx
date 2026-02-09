@@ -184,9 +184,6 @@ export function EditModeContent({
                     images={{
                         three_view: form.threeViewImageUrl,
                         sheet: form.faceSheetImageUrl,
-                        item_design: form.itemDesignImageUrl,
-                        action_pose: form.actionPoseImageUrl,
-                        outfit_design: form.outfitDesignImageUrl
                     }}
                     onImagesChange={(newImages) => onImageUpdate(newImages)}
                     readOnly={readOnly}
@@ -228,14 +225,14 @@ export function EditModeContent({
                                     size="sm"
                                     variant="secondary" // Changed from outline to secondary for better visibility
                                     onClick={handleGenerateVideo}
-                                    disabled={isVideoGenerating || !(form.threeViewImageUrl || form.faceSheetImageUrl || form.actionPoseImageUrl || form.outfitDesignImageUrl)}
+                                    disabled={isVideoGenerating || !(form.threeViewImageUrl || form.faceSheetImageUrl)}
                                     className="h-8"
                                 >
                                     {isVideoGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Video className="h-3.5 w-3.5 mr-1.5" />}
                                     生成参考视频
                                 </Button>
                             )}
-                            {(!readOnly && !form.threeViewImageUrl && !form.faceSheetImageUrl && !form.actionPoseImageUrl && !form.outfitDesignImageUrl) && (
+                            {(!readOnly && !form.threeViewImageUrl && !form.faceSheetImageUrl) && (
                                 <p className="text-[10px] text-destructive mt-1">需先上传三视图或面部特写</p>
                             )}
                         </div>

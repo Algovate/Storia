@@ -114,10 +114,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         // We consider the character ready for generation if at least one reference image exists
         const hasReferenceImage = defaultForm && (
             !!defaultForm.faceSheetImageUrl ||
-            !!defaultForm.threeViewImageUrl ||
-            !!defaultForm.itemDesignImageUrl ||
-            !!defaultForm.outfitDesignImageUrl ||
-            !!defaultForm.actionPoseImageUrl
+            !!defaultForm.threeViewImageUrl
         );
 
         if (!mainCharacter || !hasReferenceImage) {
@@ -128,10 +125,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
 
         // Use the first available image as primary for consistency check (prioritizing face/sheet)
         const primaryImageUrl = defaultForm?.faceSheetImageUrl ||
-            defaultForm?.threeViewImageUrl ||
-            defaultForm?.actionPoseImageUrl ||
-            defaultForm?.outfitDesignImageUrl ||
-            defaultForm?.itemDesignImageUrl;
+            defaultForm?.threeViewImageUrl;
 
         if (!primaryImageUrl) {
             // Should not happen given hasReferenceImage check

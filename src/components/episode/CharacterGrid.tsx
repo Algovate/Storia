@@ -118,5 +118,5 @@ export function CharacterGrid({
 function checkHasImage(c: Character) {
     const f = c.defaultForm;
     if (!f) return false;
-    return !!(f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl || f.itemDesignImageUrl);
+    return !!(f.faceSheetImageUrl || f.threeViewImageUrl);
 }

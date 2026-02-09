@@ -190,9 +190,6 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
     const typeToFieldMap: Record<string, string> = {
         sheet: "faceSheetImageUrl",
         three_view: "threeViewImageUrl",
-        item_design: "itemDesignImageUrl",
-        action_pose: "actionPoseImageUrl",
-        outfit_design: "outfitDesignImageUrl",
         facial_expression: "faceSheetImageUrl"
     };
 

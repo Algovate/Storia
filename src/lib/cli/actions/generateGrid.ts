@@ -25,10 +25,7 @@ function determineImageLabel(
         (c) =>
             c.defaultForm && (
                 c.defaultForm.faceSheetImageUrl === url ||
-                c.defaultForm.threeViewImageUrl === url ||
-                c.defaultForm.actionPoseImageUrl === url ||
-                c.defaultForm.outfitDesignImageUrl === url ||
-                c.defaultForm.itemDesignImageUrl === url
+                c.defaultForm.threeViewImageUrl === url
             )
     );
     if (character) {
@@ -159,10 +156,7 @@ export async function generateGridAction(
                     const f = char.defaultForm;
                     const bestImage = f && (
                         f.faceSheetImageUrl ||
-                        f.threeViewImageUrl ||
-                        f.actionPoseImageUrl ||
-                        f.outfitDesignImageUrl ||
-                        f.itemDesignImageUrl
+                        f.threeViewImageUrl
                     );
                     if (bestImage && referenceImageUrls.includes(bestImage)) {
                         characterUrls.add(bestImage);

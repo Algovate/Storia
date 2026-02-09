@@ -56,33 +56,6 @@ export function BaseCharacterImageGallery({
                 createdAt: currentForm.updatedAt
             });
         }
-        if (currentForm.itemDesignImageUrl) {
-            referenceImages.push({
-                id: "item_design",
-                imageUrl: currentForm.itemDesignImageUrl,
-                imageType: "item_design",
-                thumbnailUrl: null,
-                createdAt: currentForm.updatedAt
-            });
-        }
-        if (currentForm.actionPoseImageUrl) {
-            referenceImages.push({
-                id: "action_pose",
-                imageUrl: currentForm.actionPoseImageUrl,
-                imageType: "action_pose",
-                thumbnailUrl: null,
-                createdAt: currentForm.updatedAt
-            });
-        }
-        if (currentForm.outfitDesignImageUrl) {
-            referenceImages.push({
-                id: "outfit_design",
-                imageUrl: currentForm.outfitDesignImageUrl,
-                imageType: "outfit_design",
-                thumbnailUrl: null,
-                createdAt: currentForm.updatedAt
-            });
-        }
     }
 
     if (referenceImages.length === 0 && !currentForm) {
@@ -104,9 +77,6 @@ export function BaseCharacterImageGallery({
         switch (type) {
             case "three_view": return "三视图";
             case "sheet": return "特写";
-            case "item_design": return "物品";
-            case "action_pose": return "动作";
-            case "outfit_design": return "服饰";
             case "main": return "主图";
             default: return type;
         }

@@ -110,7 +110,7 @@ export function useCharacters({
     const handleBatchGenerate = useCallback(async () => {
         const needsGeneration = characters.filter((c) => {
             const f = c.defaultForm;
-            return !f || (!f.faceSheetImageUrl && !f.threeViewImageUrl && !f.itemDesignImageUrl && !f.actionPoseImageUrl && !f.outfitDesignImageUrl);
+            return !f || (!f.faceSheetImageUrl && !f.threeViewImageUrl);
         });
 
         if (needsGeneration.length === 0) {
@@ -177,7 +177,7 @@ export function useCharacters({
         // In new system, "confirm" just means ensuring status is updated if images exist
         const needsConfirm = characters.filter((c) => {
             const f = c.defaultForm;
-            return f && (f.faceSheetImageUrl || f.threeViewImageUrl || f.itemDesignImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl);
+            return f && (f.faceSheetImageUrl || f.threeViewImageUrl);
         });
 
         if (needsConfirm.length === 0) {
@@ -291,7 +291,7 @@ export function useCharacters({
     const checkHasImage = (c: Character) => {
         const f = c.defaultForm;
         if (!f) return false;
-        return !!(f.faceSheetImageUrl || f.threeViewImageUrl || f.itemDesignImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl);
+        return !!(f.faceSheetImageUrl || f.threeViewImageUrl);
     };
 
     const allConfirmed = characters.length > 0 && characters.every(checkHasImage);

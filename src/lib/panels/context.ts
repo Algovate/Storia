@@ -141,9 +141,6 @@ export async function resolveCharacterReferences(
         const imageFieldMap: { field: string | null | undefined; type: string; label: string }[] = [
             { field: form?.threeViewImageUrl, type: "three_view", label: "three-view" },
             { field: form?.faceSheetImageUrl, type: "sheet", label: "face sheet" },
-            { field: form?.itemDesignImageUrl, type: "item_design", label: "items" },
-            { field: form?.actionPoseImageUrl, type: "action_pose", label: "action" },
-            { field: form?.outfitDesignImageUrl, type: "outfit_design", label: "outfit" },
         ];
 
         for (const { field: imageUrl, type, label } of imageFieldMap) {

@@ -184,9 +184,6 @@ export interface BaseCharacterForm {
     // Reference Images
     threeViewImageUrl: string | null;
     faceSheetImageUrl: string | null;
-    itemDesignImageUrl: string | null;
-    actionPoseImageUrl: string | null;
-    outfitDesignImageUrl: string | null;
     referenceVideoUrl?: string | null;
     createdAt: Date;
     updatedAt: Date;
@@ -196,9 +193,6 @@ export interface BaseCharacterForm {
 export type FormReferenceImages = {
     three_view: string | null;
     sheet: string | null;
-    item_design: string | null;
-    action_pose: string | null;
-    outfit_design: string | null;
 };
 
 // Series Character Form - Multiple visual appearances per series character
@@ -344,9 +338,8 @@ export type InspectableItem =
 
 
 // Character form/variant - supports multiple visual appearances per character
-export interface CharacterForm extends BaseCharacterForm {
-    // Legacy relation removed
-}
+// Character form/variant - supports multiple visual appearances per character
+export type CharacterForm = BaseCharacterForm;
 
 export interface GenerationHistory {
     id: string;

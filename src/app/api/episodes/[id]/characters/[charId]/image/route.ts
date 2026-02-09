@@ -115,7 +115,7 @@ export async function POST(
 
         const allConfirmed = allCharacters.every(c => {
             const f = c.defaultForm as any;
-            return f && (f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl || f.itemDesignImageUrl);
+            return f && (f.faceSheetImageUrl || f.threeViewImageUrl);
         });
 
         if (allConfirmed) {

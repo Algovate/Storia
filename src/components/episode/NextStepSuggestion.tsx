@@ -22,9 +22,6 @@ interface NextStepSuggestionProps {
             defaultForm?: {
                 threeViewImageUrl?: string | null;
                 faceSheetImageUrl?: string | null;
-                itemDesignImageUrl?: string | null;
-                actionPoseImageUrl?: string | null;
-                outfitDesignImageUrl?: string | null;
             } | null;
         }>;
         items?: Array<{
@@ -48,7 +45,7 @@ export function NextStepSuggestion({ episodeId, episode }: NextStepSuggestionPro
         const charactersWithConfirmedRefs =
             episode.characters?.filter((c) => {
                 const f = c.defaultForm;
-                return !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl || f.itemDesignImageUrl));
+                return !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl));
             }) || [];
         const hasAllCharacterRefs =
             episode.characters && episode.characters.length > 0

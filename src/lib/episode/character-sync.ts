@@ -44,9 +44,6 @@ export async function syncCharacterFormsFromSeries(
                 images: {
                     faceSheet: form.faceSheetImageUrl || null,
                     threeView: form.threeViewImageUrl || null,
-                    actionPose: form.actionPoseImageUrl || null,
-                    outfitDesign: form.outfitDesignImageUrl || null,
-                    itemDesign: form.itemDesignImageUrl || null
                 }
             };
         });
@@ -84,9 +81,6 @@ export async function syncCharacterFormsFromSeries(
         if (sc.defaultForm) {
             if (sc.defaultForm.faceSheetImageUrl) formImages.faceSheet = sc.defaultForm.faceSheetImageUrl;
             if (sc.defaultForm.threeViewImageUrl) formImages.threeView = sc.defaultForm.threeViewImageUrl;
-            if (sc.defaultForm.actionPoseImageUrl) formImages.actionPose = sc.defaultForm.actionPoseImageUrl;
-            if (sc.defaultForm.outfitDesignImageUrl) formImages.outfitDesign = sc.defaultForm.outfitDesignImageUrl;
-            if (sc.defaultForm.itemDesignImageUrl) formImages.itemDesign = sc.defaultForm.itemDesignImageUrl;
         }
 
         formsData.push({
@@ -122,9 +116,6 @@ export async function syncCharacterFormsFromSeries(
             order: formData.order,
             faceSheetImageUrl: images.faceSheet || null,
             threeViewImageUrl: images.threeView || null,
-            actionPoseImageUrl: images.actionPose || null,
-            outfitDesignImageUrl: images.outfitDesign || null,
-            itemDesignImageUrl: images.itemDesign || null,
         };
 
         const existingForm = formMap.get(formData.name);

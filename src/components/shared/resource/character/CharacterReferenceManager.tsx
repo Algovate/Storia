@@ -3,16 +3,13 @@
 import { useState, useRef } from "react";
 import Image from "next/image";
 import { X, Loader2, Image as ImageIcon, Plus, Eye } from "lucide-react";
-import { Button, Input } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
 
 // Types for the new schema
 export interface ReferenceImages {
     three_view: string | null;
     sheet: string | null;
-    item_design: string | null;
-    action_pose: string | null;
-    outfit_design: string | null;
 }
 
 export interface CharacterReferenceManagerProps {
@@ -35,9 +32,6 @@ export interface CharacterReferenceManagerProps {
 const CATEGORIES = [
     { id: "sheet", label: "面部特写", desc: "正面/侧面大头照 (用于 AI 学习五官)", needsMetadata: false },
     { id: "three_view", label: "三视图", desc: "全身/多角度视图 (用于 AI 学习体态)", needsMetadata: false },
-    { id: "item_design", label: "随身物品", desc: "武器、道具等独立参考图", needsMetadata: true },
-    { id: "action_pose", label: "动作参考", desc: "特定跑跳、战斗姿势", needsMetadata: true },
-    { id: "outfit_design", label: "服饰细节", desc: "服装局部或变体", needsMetadata: false },
 ] as const;
 
 type ImageType = typeof CATEGORIES[number]["id"];
@@ -50,51 +44,22 @@ export function CharacterReferenceManager({
 }: CharacterReferenceManagerProps) {
     const [uploadingType, setUploadingType] = useState<ImageType | null>(null);
     const [deletingType, setDeletingType] = useState<ImageType | null>(null);
-    const [draftFile, setDraftFile] = useState<File | null>(null);
-    const [draftType, setDraftType] = useState<ImageType | null>(null);
-    const [draftMetadata, setDraftMetadata] = useState("");
+    const [pendingType, setPendingType] = useState<ImageType | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     // Get current image URL for a type
     const getImageUrl = (type: ImageType): string | null => images[type];
 
     const handleUploadClick = (type: ImageType) => {
-        const category = CATEGORIES.find(c => c.id === type);
-        if (category?.needsMetadata) {
-            // For types that need metadata, set draft mode
-            setDraftType(type);
-            setTimeout(() => fileInputRef.current?.click(), 0);
-        } else {
-            // Direct upload
-            setDraftType(type);
-            setTimeout(() => fileInputRef.current?.click(), 0);
-        }
+        setPendingType(type);
+        setTimeout(() => fileInputRef.current?.click(), 0);
     };
 
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (!file || !draftType) return;
+        if (!file || !pendingType) return;
         e.target.value = "";
-
-        const category = CATEGORIES.find(c => c.id === draftType);
-        if (category?.needsMetadata) {
-            setDraftFile(file);
-            setDraftMetadata("");
-        } else {
-            // Direct upload without metadata
-            handleUpload(file, draftType);
-        }
-    };
-
-    const handleDraftSubmit = () => {
-        if (!draftFile || !draftType) return;
-        handleUpload(draftFile, draftType);
-    };
-
-    const handleDraftCancel = () => {
-        setDraftFile(null);
-        setDraftType(null);
-        setDraftMetadata("");
+        handleUpload(file, pendingType);
     };
 
     const handleUpload = async (file: File, type: ImageType) => {
@@ -103,10 +68,6 @@ export function CharacterReferenceManager({
         const formData = new FormData();
         formData.append("file", file);
         formData.append("imageType", type);
-        // Note: metadata is currently not used by backend, but present in UI
-        if (draftMetadata) {
-            formData.append("metadata", draftMetadata);
-        }
 
         try {
             const res = await fetch(`${baseApiUrl}/reference-images`, {
@@ -125,7 +86,7 @@ export function CharacterReferenceManager({
                 [type]: imageUrl
             });
 
-            handleDraftCancel();
+            setPendingType(null);
         } catch (error) {
             console.error("Upload failed", error);
         } finally {
@@ -167,39 +128,7 @@ export function CharacterReferenceManager({
                 onChange={handleFileSelect}
             />
 
-            {/* Draft Modal for metadata input */}
-            {draftFile && draftType && (
-                <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-                    <div className="bg-background rounded-lg shadow-xl max-w-sm w-full p-4 space-y-4">
-                        <div className="relative aspect-square rounded-lg overflow-hidden bg-muted">
-                            <Image
-                                src={URL.createObjectURL(draftFile)}
-                                alt="Preview"
-                                fill
-                                className="object-contain"
-                            />
-                        </div>
-                        <Input
-                            placeholder={draftType === "item_design" ? "物品名称..." : "姿势描述..."}
-                            value={draftMetadata}
-                            onChange={e => setDraftMetadata(e.target.value)}
-                            autoFocus
-                            onKeyDown={(e) => e.key === 'Enter' && handleDraftSubmit()}
-                        />
-                        <div className="flex gap-2">
-                            <Button variant="outline" className="flex-1" onClick={handleDraftCancel}>
-                                取消
-                            </Button>
-                            <Button className="flex-1" onClick={handleDraftSubmit} disabled={uploadingType !== null}>
-                                {uploadingType ? <Loader2 className="h-4 w-4 animate-spin" /> : "确认上传"}
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Compact Grid Layout - All 5 slots visible */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 gap-3">
                 {CATEGORIES.map((category) => {
                     const imageUrl = getImageUrl(category.id);
                     const isUploading = uploadingType === category.id;

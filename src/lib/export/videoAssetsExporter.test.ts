@@ -123,8 +123,8 @@ describe("createVideoAssetsZip", () => {
             };
         });
 
-        const module = await import("./videoAssetsExporter");
-        createVideoAssetsZip = module.createVideoAssetsZip;
+        const exporterModule = await import("./videoAssetsExporter");
+        createVideoAssetsZip = exporterModule.createVideoAssetsZip;
     });
 
     it("writes JSON metadata file when jsonOnly is true", async () => {

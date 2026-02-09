@@ -14,9 +14,6 @@ import { requireEpisodeOwnership } from "@/lib/auth/utils";
 const typeToFieldMap: Record<string, string> = {
     three_view: "threeViewImageUrl",
     sheet: "faceSheetImageUrl",
-    item_design: "itemDesignImageUrl",
-    action_pose: "actionPoseImageUrl",
-    outfit_design: "outfitDesignImageUrl",
 };
 
 // POST /api/episodes/[id]/characters/[charId]/forms/[formId]/reference-images
@@ -105,10 +102,7 @@ export async function POST(
             const f = c.defaultForm;
             return f && (
                 f.faceSheetImageUrl ||
-                f.threeViewImageUrl ||
-                f.itemDesignImageUrl ||
-                f.actionPoseImageUrl ||
-                f.outfitDesignImageUrl
+                f.threeViewImageUrl
             );
         });
 

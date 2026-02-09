@@ -169,9 +169,6 @@ export async function prepareVideoGenerationContext(
                 if (!f) return c.seriesCharacter?.imageUrl === characterReferenceUrl;
                 return (f.faceSheetImageUrl === characterReferenceUrl ||
                     f.threeViewImageUrl === characterReferenceUrl ||
-                    f.itemDesignImageUrl === characterReferenceUrl ||
-                    f.actionPoseImageUrl === characterReferenceUrl ||
-                    f.outfitDesignImageUrl === characterReferenceUrl ||
                     c.seriesCharacter?.imageUrl === characterReferenceUrl
                 );
             });
@@ -197,9 +194,6 @@ export async function prepareVideoGenerationContext(
                     // Prioritize face sheet or three view
                     const url = f?.faceSheetImageUrl ||
                         f?.threeViewImageUrl ||
-                        f?.actionPoseImageUrl ||
-                        f?.outfitDesignImageUrl ||
-                        f?.itemDesignImageUrl ||
                         char.seriesCharacter?.imageUrl;
 
                     if (url) {

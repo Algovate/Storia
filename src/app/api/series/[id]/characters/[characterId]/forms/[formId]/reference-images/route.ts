@@ -14,9 +14,6 @@ import { requireSeriesOwnership } from "@/lib/auth/utils";
 const typeToFieldMap: Record<string, string> = {
     three_view: "threeViewImageUrl",
     sheet: "faceSheetImageUrl",
-    item_design: "itemDesignImageUrl",
-    action_pose: "actionPoseImageUrl",
-    outfit_design: "outfitDesignImageUrl",
 };
 
 // POST /api/series/[id]/characters/[characterId]/forms/[formId]/reference-images

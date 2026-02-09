@@ -66,26 +66,17 @@ export async function promoteCharacterToSeries(
         const images = {
             faceSheet: df.faceSheetImageUrl,
             threeView: df.threeViewImageUrl,
-            actionPose: df.actionPoseImageUrl,
-            outfitDesign: df.outfitDesignImageUrl,
-            itemDesign: df.itemDesignImageUrl,
         };
 
         // Determine primary image and type
         const primaryImage =
             df.faceSheetImageUrl ||
-            df.threeViewImageUrl ||
-            df.actionPoseImageUrl ||
-            df.outfitDesignImageUrl ||
-            df.itemDesignImageUrl;
+            df.threeViewImageUrl;
 
         const imageType =
             df.faceSheetImageUrl ? 'faceSheet' :
                 df.threeViewImageUrl ? 'threeView' :
-                    df.actionPoseImageUrl ? 'actionPose' :
-                        df.outfitDesignImageUrl ? 'outfitDesign' :
-                            df.itemDesignImageUrl ? 'itemDesign' :
-                                null;
+                    null;
 
         // Serialize all forms
         const formsData = episodeCharacter.forms.map((f: any) => ({
@@ -98,9 +89,6 @@ export async function promoteCharacterToSeries(
             images: {
                 faceSheet: f.faceSheetImageUrl,
                 threeView: f.threeViewImageUrl,
-                actionPose: f.actionPoseImageUrl,
-                outfitDesign: f.outfitDesignImageUrl,
-                itemDesign: f.itemDesignImageUrl,
             }
         }));
 

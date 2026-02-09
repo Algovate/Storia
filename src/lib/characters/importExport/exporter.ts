@@ -153,9 +153,6 @@ export async function exportSeriesCharacters(
         colors: sc.colors,
         threeViewImageUrl: sc.imageUrl,
         faceSheetImageUrl: null,
-        itemDesignImageUrl: null,
-        actionPoseImageUrl: null,
-        outfitDesignImageUrl: null,
         order: 0,
         createdAt: sc.createdAt,
         updatedAt: sc.updatedAt,
@@ -171,9 +168,6 @@ export async function exportSeriesCharacters(
       colors: sc.colors,
       threeViewImageUrl: sc.imageUrl,
       faceSheetImageUrl: null,
-      itemDesignImageUrl: null,
-      actionPoseImageUrl: null,
-      outfitDesignImageUrl: null,
       order: 0,
       createdAt: sc.createdAt,
       updatedAt: sc.updatedAt,
@@ -243,9 +237,6 @@ async function prepareExportData(
       order: number;
       threeViewImageUrl: string | null;
       faceSheetImageUrl: string | null;
-      itemDesignImageUrl: string | null;
-      actionPoseImageUrl: string | null;
-      outfitDesignImageUrl: string | null;
     }>;
   }>,
   onProgress?: ProgressCallback
@@ -308,9 +299,6 @@ async function prepareExportData(
       const imageTypes = [
         { key: 'three_view', url: form.threeViewImageUrl },
         { key: 'face_sheet', url: form.faceSheetImageUrl },
-        { key: 'item_design', url: form.itemDesignImageUrl },
-        { key: 'action_pose', url: form.actionPoseImageUrl },
-        { key: 'outfit_design', url: form.outfitDesignImageUrl },
       ];
 
       for (const { key, url } of imageTypes) {
@@ -342,9 +330,6 @@ async function prepareExportData(
         referenceImages: {
           threeView: images.has('three_view') ? `three_view${path.extname(images.get('three_view')!)}` : null,
           faceSheet: images.has('face_sheet') ? `face_sheet${path.extname(images.get('face_sheet')!)}` : null,
-          itemDesign: images.has('item_design') ? `item_design${path.extname(images.get('item_design')!)}` : null,
-          actionPose: images.has('action_pose') ? `action_pose${path.extname(images.get('action_pose')!)}` : null,
-          outfitDesign: images.has('outfit_design') ? `outfit_design${path.extname(images.get('outfit_design')!)}` : null,
         },
       };
 

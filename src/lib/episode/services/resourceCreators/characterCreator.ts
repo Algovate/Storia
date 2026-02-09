@@ -162,9 +162,6 @@ async function upsertCharacter(
             // Map images to correct fields (from partial matching or empty)
             faceSheetImageUrl: images.faceSheet || null,
             threeViewImageUrl: images.threeView || null,
-            actionPoseImageUrl: images.actionPose || null,
-            outfitDesignImageUrl: images.outfitDesign || null,
-            itemDesignImageUrl: images.itemDesign || null,
         };
 
         newChar = await tx.character.create({

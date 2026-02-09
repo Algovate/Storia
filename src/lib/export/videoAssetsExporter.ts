@@ -385,12 +385,6 @@ function getCharacterReferenceAssets(episode: EpisodeWithRelations, panel: Panel
                         if (targetForm.faceSheetImageUrl) {
                             assets.push({ url: targetForm.faceSheetImageUrl, path: `${baseRefPath}_face.jpg` });
                         }
-                        if (targetForm.actionPoseImageUrl) {
-                            assets.push({ url: targetForm.actionPoseImageUrl, path: `${baseRefPath}_action.jpg` });
-                        }
-                        if (targetForm.outfitDesignImageUrl) {
-                            assets.push({ url: targetForm.outfitDesignImageUrl, path: `${baseRefPath}_outfit.jpg` });
-                        }
                     }
                 }
             }

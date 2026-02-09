@@ -633,9 +633,6 @@ model SeriesCharacterForm {
   // Reference Images - Direct Storage (One per type)
   threeViewImageUrl    String? // 三视图: Full body multi-angle
   faceSheetImageUrl    String? // 面部特写: Face close-up
-  itemDesignImageUrl   String? // 随身物品: Props/weapons
-  actionPoseImageUrl   String? // 动作参考: Action poses
-  outfitDesignImageUrl String? // 服饰细节: Clothing details
   referenceVideoUrl    String? // 动态参考: Dynamic character reference video
 
   // Form metadata
@@ -710,9 +707,6 @@ model CharacterForm {
   // Reference Images - Direct Storage (One per type)
   threeViewImageUrl    String? // 三视图: Full body multi-angle
   faceSheetImageUrl    String? // 面部特写: Face close-up
-  itemDesignImageUrl   String? // 随身物品: Props/weapons
-  actionPoseImageUrl   String? // 动作参考: Action poses
-  outfitDesignImageUrl String? // 服饰细节: Clothing details
   referenceVideoUrl    String? // 动态参考: Dynamic character reference video
 
   // Form metadata

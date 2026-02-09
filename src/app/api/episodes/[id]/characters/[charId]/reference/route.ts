@@ -142,9 +142,6 @@ export async function POST(
                 const imgs = [];
                 if (f.faceSheetImageUrl) imgs.push({ imageUrl: f.faceSheetImageUrl });
                 if (f.threeViewImageUrl) imgs.push({ imageUrl: f.threeViewImageUrl });
-                if (f.itemDesignImageUrl) imgs.push({ imageUrl: f.itemDesignImageUrl });
-                if (f.outfitDesignImageUrl) imgs.push({ imageUrl: f.outfitDesignImageUrl });
-                if (f.actionPoseImageUrl) imgs.push({ imageUrl: f.actionPoseImageUrl });
                 return imgs;
             };
 
@@ -297,10 +294,7 @@ export async function POST(
                     isMain: character.isMain,
                     hasExistingRef: character.defaultForm && (
                         !!character.defaultForm.faceSheetImageUrl ||
-                        !!character.defaultForm.threeViewImageUrl ||
-                        !!character.defaultForm.itemDesignImageUrl ||
-                        !!character.defaultForm.outfitDesignImageUrl ||
-                        !!character.defaultForm.actionPoseImageUrl
+                        !!character.defaultForm.threeViewImageUrl
                     ),
                     imageGenModel: episode?.series?.imageGenModel || undefined,
                     imageType: "three_view",
@@ -344,10 +338,7 @@ export async function PATCH(
                 const f = c.defaultForm;
                 if (!f) return false;
                 return !!(f.faceSheetImageUrl ||
-                    f.threeViewImageUrl ||
-                    f.itemDesignImageUrl ||
-                    f.actionPoseImageUrl ||
-                    f.outfitDesignImageUrl);
+                    f.threeViewImageUrl);
             });
 
             if (allConfirmed) {
@@ -391,11 +382,14 @@ export async function DELETE(
         const typeToFieldMap: Record<string, string> = {
             sheet: "faceSheetImageUrl",
             three_view: "threeViewImageUrl",
-            item_design: "itemDesignImageUrl",
-            action_pose: "actionPoseImageUrl",
-            outfit_design: "outfitDesignImageUrl",
         };
-        const fieldName = typeToFieldMap[imageId] || "faceSheetImageUrl"; // Fallback?
+        const fieldName = typeToFieldMap[imageId];
+        if (!fieldName) {
+            return new Response(JSON.stringify({ error: `invalid imageId: ${imageId}` }), {
+                status: 400,
+                headers: { "Content-Type": "application/json" },
+            });
+        }
 
         const character = await prisma.character.findUnique({
             where: { id: charId },

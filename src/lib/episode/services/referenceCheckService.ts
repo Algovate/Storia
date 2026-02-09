@@ -17,9 +17,6 @@ function checkCharactersReferenceStatus(
         defaultForm?: {
             faceSheetImageUrl: string | null;
             threeViewImageUrl: string | null;
-            itemDesignImageUrl: string | null;
-            actionPoseImageUrl: string | null;
-            outfitDesignImageUrl: string | null;
         } | null;
     }>
 ): ResourceReferenceStatus {
@@ -32,10 +29,7 @@ function checkCharactersReferenceStatus(
     for (const char of characters) {
         const f = char.defaultForm;
         const hasRef = f && (f.faceSheetImageUrl ||
-            f.threeViewImageUrl ||
-            f.itemDesignImageUrl ||
-            f.actionPoseImageUrl ||
-            f.outfitDesignImageUrl);
+            f.threeViewImageUrl);
 
         if (hasRef) {
             status.withConfirmedRef++;
@@ -201,9 +195,6 @@ export async function checkMainCharacterReference(episodeId: string): Promise<Ma
                     select: {
                         faceSheetImageUrl: true,
                         threeViewImageUrl: true,
-                        actionPoseImageUrl: true,
-                        outfitDesignImageUrl: true,
-                        itemDesignImageUrl: true,
                     }
                 }
             } as any,
@@ -216,10 +207,7 @@ export async function checkMainCharacterReference(episodeId: string): Promise<Ma
         const form = (mainCharacter as any).defaultForm;
         const hasRef = form ? (
             !!form.faceSheetImageUrl ||
-            !!form.threeViewImageUrl ||
-            !!form.actionPoseImageUrl ||
-            !!form.outfitDesignImageUrl ||
-            !!form.itemDesignImageUrl
+            !!form.threeViewImageUrl
         ) : false;
 
         return {

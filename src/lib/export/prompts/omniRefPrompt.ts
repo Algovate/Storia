@@ -28,7 +28,7 @@ function processPanelShotDetails(panel: Panel, index: number): string[] {
     const panelAction = panel.action || "";
     let action = panel.action || panel.imagePrompt || "";
     let cameraInfo = "Static";
-    let dialogue = panel.dialogue || "";
+    const dialogue = panel.dialogue || "";
     let cameraKey = panel.cameraMotion;
 
     if (panel.shotSpecJson) {
@@ -122,8 +122,6 @@ function generateCharacterSection(panels: Panel[], characters: Character[]): str
                 if (targetForm) {
                     if (targetForm.threeViewImageUrl) refs.push(`@${baseRefPath}_threeView.jpg (Three View)`);
                     if (targetForm.faceSheetImageUrl) refs.push(`@${baseRefPath}_face.jpg (Face Close-up)`);
-                    if (targetForm.actionPoseImageUrl) refs.push(`@${baseRefPath}_action.jpg (Action Pose)`);
-                    if (targetForm.outfitDesignImageUrl) refs.push(`@${baseRefPath}_outfit.jpg (Outfit)`);
                 }
             }
 

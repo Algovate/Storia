@@ -24,9 +24,6 @@ export function ViewModeContent({ form, formData }: ViewModeContentProps) {
                 const count = [
                     form.faceSheetImageUrl,
                     form.threeViewImageUrl,
-                    form.itemDesignImageUrl,
-                    form.actionPoseImageUrl,
-                    form.outfitDesignImageUrl
                 ].filter(Boolean).length;
 
                 return count > 0 && (

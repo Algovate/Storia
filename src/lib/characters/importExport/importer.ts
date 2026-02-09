@@ -304,9 +304,6 @@ async function importCharacters(
               order: formData.data.order,
               threeViewImageUrl: uploadedImages.get(`${formData.id}_three_view`) || null,
               faceSheetImageUrl: uploadedImages.get(`${formData.id}_face_sheet`) || null,
-              itemDesignImageUrl: uploadedImages.get(`${formData.id}_item_design`) || null,
-              actionPoseImageUrl: uploadedImages.get(`${formData.id}_action_pose`) || null,
-              outfitDesignImageUrl: uploadedImages.get(`${formData.id}_outfit_design`) || null,
             },
           });
           forms.push(form);
@@ -530,9 +527,6 @@ async function uploadReferenceImages(
     const imageTypes = [
       'three_view',
       'face_sheet',
-      'item_design',
-      'action_pose',
-      'outfit_design',
     ];
 
     for (const imageType of imageTypes) {

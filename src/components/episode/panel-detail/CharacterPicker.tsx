@@ -57,10 +57,7 @@ export function CharacterPicker({ characters, selectedCharacterId, onSelect, mod
                         const f = char.defaultForm;
                         if (!f) return null;
                         return f.faceSheetImageUrl ||
-                            f.threeViewImageUrl ||
-                            f.actionPoseImageUrl ||
-                            f.outfitDesignImageUrl ||
-                            f.itemDesignImageUrl;
+                            f.threeViewImageUrl;
                     };
                     const refImageUrl = getRefImageUrl();
                     const imageUrl = refImageUrl || char.seriesCharacter?.imageUrl;

@@ -14,11 +14,7 @@ export function getCharacterImageUrl(character: Character | SeriesCharacter): st
     // For Character with defaultForm
     if ('defaultForm' in character && character.defaultForm) {
         const form = character.defaultForm;
-        return form.faceSheetImageUrl
-            || form.threeViewImageUrl
-            || form.outfitDesignImageUrl
-            || form.actionPoseImageUrl
-            || form.itemDesignImageUrl
+        return form.faceSheetImageUrl || form.threeViewImageUrl
             || null;
     }
 

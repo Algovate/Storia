@@ -227,7 +227,7 @@ export function PanelListItem({
                         {/* Characters */}
                         {matchedCharacters.length > 0 && matchedCharacters.map(char => {
                             const f = char.defaultForm;
-                            const hasRefImage = !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl || f.itemDesignImageUrl));
+                            const hasRefImage = !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl));
                             const isConfirmed = hasRefImage;
                             return (
                                 <div

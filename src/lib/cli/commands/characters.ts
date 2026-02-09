@@ -55,10 +55,7 @@ export async function runCharactersCommand(episodeId: string, options: Character
                 const f = char.defaultForm;
                 const hasReferenceImage = f && (
                     !!f.faceSheetImageUrl ||
-                    !!f.threeViewImageUrl ||
-                    !!f.actionPoseImageUrl ||
-                    !!f.outfitDesignImageUrl ||
-                    !!f.itemDesignImageUrl
+                    !!f.threeViewImageUrl
                 );
                 return {
                     name: char.name,
@@ -80,10 +77,7 @@ export async function runCharactersCommand(episodeId: string, options: Character
                 const f = char.defaultForm;
                 const hasReferenceImage = f && (
                     !!f.faceSheetImageUrl ||
-                    !!f.threeViewImageUrl ||
-                    !!f.actionPoseImageUrl ||
-                    !!f.outfitDesignImageUrl ||
-                    !!f.itemDesignImageUrl
+                    !!f.threeViewImageUrl
                 );
                 const role = char.isMain ? '★' : ' ';
                 const source = char.seriesCharacterId ? '(Series)' : '(Ep)';

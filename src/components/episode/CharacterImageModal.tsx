@@ -27,9 +27,6 @@ export function CharacterImageModal({
         if (!f) return null;
         return f.faceSheetImageUrl ||
             f.threeViewImageUrl ||
-            f.actionPoseImageUrl ||
-            f.outfitDesignImageUrl ||
-            f.itemDesignImageUrl ||
             null;
     };
 
@@ -87,4 +84,3 @@ export function CharacterImageModal({
         </div>
     );
 }
-

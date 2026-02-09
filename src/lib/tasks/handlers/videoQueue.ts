@@ -304,7 +304,7 @@ async function handleCharacterRefVideoTask(task: {
             throw new Error(genResult.error || "Video generation failed");
         }
 
-        let videoUrl = genResult.assetUrl ? convertToPublicUrl(genResult.assetUrl) : undefined;
+        const videoUrl = genResult.assetUrl ? convertToPublicUrl(genResult.assetUrl) : undefined;
 
         // If async, we update the task with external ID and wait for webhook (or polling)
         // But for simplifiction in this feature, we handle resultUrl if available immediately or assume polling will handle it if asyncGeneration is true.
@@ -527,9 +527,6 @@ export async function handleQueuedVideoTask(task: {
                             // Prioritize face sheet or three view for AI video gen
                             characterReferenceUrl = f.faceSheetImageUrl ||
                                 f.threeViewImageUrl ||
-                                f.actionPoseImageUrl ||
-                                f.outfitDesignImageUrl ||
-                                f.itemDesignImageUrl ||
                                 character.seriesCharacter?.imageUrl || undefined;
 
                             if (characterReferenceUrl) {

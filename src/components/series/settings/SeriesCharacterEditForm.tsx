@@ -173,18 +173,12 @@ export function SeriesCharacterEditForm({
                                                 images={{
                                                     three_view: forms[0].threeViewImageUrl || null,
                                                     sheet: forms[0].faceSheetImageUrl || null,
-                                                    item_design: forms[0].itemDesignImageUrl || null,
-                                                    action_pose: forms[0].actionPoseImageUrl || null,
-                                                    outfit_design: forms[0].outfitDesignImageUrl || null,
                                                 }}
                                                 onImagesChange={(newImages) => {
                                                     const updatedForm = {
                                                         ...forms[0],
                                                         threeViewImageUrl: newImages.three_view,
                                                         faceSheetImageUrl: newImages.sheet,
-                                                        itemDesignImageUrl: newImages.item_design,
-                                                        actionPoseImageUrl: newImages.action_pose,
-                                                        outfitDesignImageUrl: newImages.outfit_design,
                                                     };
                                                     const newForms = [...forms];
                                                     newForms[0] = updatedForm;

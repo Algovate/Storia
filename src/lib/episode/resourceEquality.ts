@@ -14,8 +14,8 @@ export function latestCharacterRefImage(
     const f = char.defaultForm;
     if (!f) return null;
 
-    // Priority: face_sheet > three_view > others
-    const imgUrl = f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl || f.itemDesignImageUrl;
+    // Priority: face_sheet > three_view
+    const imgUrl = f.faceSheetImageUrl || f.threeViewImageUrl;
 
     if (!imgUrl) return null;
     return { id: f.id, imageUrl: imgUrl };

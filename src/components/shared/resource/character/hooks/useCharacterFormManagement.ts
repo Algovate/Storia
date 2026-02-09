@@ -24,9 +24,6 @@ interface FormLike {
     order: number;
     threeViewImageUrl?: string | null;
     faceSheetImageUrl?: string | null;
-    itemDesignImageUrl?: string | null;
-    actionPoseImageUrl?: string | null;
-    outfitDesignImageUrl?: string | null;
     updatedAt?: Date | string;
     [key: string]: any;
 }
@@ -193,9 +190,6 @@ export function useCharacterFormManagement<T extends FormLike>({
             ...f,
             threeViewImageUrl: newImages.three_view,
             faceSheetImageUrl: newImages.sheet,
-            itemDesignImageUrl: newImages.item_design,
-            actionPoseImageUrl: newImages.action_pose,
-            outfitDesignImageUrl: newImages.outfit_design,
             updatedAt: new Date()
         } : f);
         setForms(updatedForms);

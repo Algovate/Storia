@@ -173,9 +173,6 @@ export async function POST(
                             order: index,
                             faceSheetImageUrl: f.images?.faceSheet || null,
                             threeViewImageUrl: f.images?.threeView || null,
-                            actionPoseImageUrl: f.images?.actionPose || null,
-                            outfitDesignImageUrl: f.images?.outfitDesign || null,
-                            itemDesignImageUrl: f.images?.itemDesign || null,
                         })) : [{
                             name: "默认形态",
                             description: "初始形态",
@@ -185,9 +182,6 @@ export async function POST(
                             order: 0,
                             faceSheetImageUrl: images.faceSheet || null,
                             threeViewImageUrl: images.threeView || null,
-                            actionPoseImageUrl: images.actionPose || null,
-                            outfitDesignImageUrl: images.outfitDesign || null,
-                            itemDesignImageUrl: images.itemDesign || null,
                         }]
                     }
                 } as any,

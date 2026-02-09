@@ -191,7 +191,7 @@ export function selectCharacterReferenceImages(
             };
         }
 
-        // --- Multi-Reference Strategy for All 5 Types ---
+        // --- Multi-Reference Strategy for Core Types ---
 
         // 1. Body/Structure (Three-View)
         // Priority: 'three_view' > 'sheet' (if it looks like a sheet/source)
@@ -203,15 +203,6 @@ export function selectCharacterReferenceImages(
         const faceRef = referenceImages.find(img => img.type === "sheet" && !img.label?.includes("three_view"))
             || referenceImages.find(img => img.type === "portrait")
             || referenceImages.find(img => img.type === "sheet"); // Fallback to any sheet
-
-        // 3. Outfit Details (Clothing)
-        const outfitRef = referenceImages.find(img => img.type === "outfit_design");
-
-        // 4. Action/Pose (Motion)
-        const actionRef = referenceImages.find(img => img.type === "action_pose");
-
-        // 5. Item/Prop (Accessories)
-        const itemRef = referenceImages.find(img => img.type === "item_design");
 
         const addedForThisChar = new Set<string>();
 
@@ -235,11 +226,6 @@ export function selectCharacterReferenceImages(
 
         // Face is crucial for identity
         addRef(faceRef, "face");
-
-        // Add auxiliary refs
-        addRef(outfitRef, "outfit");
-        addRef(actionRef, "pose");
-        addRef(itemRef, "prop");
 
         // Fallback: If absolutely nothing found, try ANY image
         if (addedForThisChar.size === 0 && referenceImages.length > 0) {
@@ -273,15 +259,6 @@ export function selectCharacterReferenceImages(
             }
             if (referenceImages.find(i => i.type === "sheet" || i.type === "portrait")) {
                 promptSuffix += `\n   * Face Reference provided: Use for facial features, eye shape/color, and hair details.`;
-            }
-            if (referenceImages.find(i => i.type === "outfit_design")) {
-                promptSuffix += `\n   * Outfit Detail Reference provided: Use for specific clothing textures and design elements.`;
-            }
-            if (referenceImages.find(i => i.type === "action_pose")) {
-                promptSuffix += `\n   * Pose Reference provided: Use as inspiration for the character's dynamic action/pose.`;
-            }
-            if (referenceImages.find(i => i.type === "item_design")) {
-                promptSuffix += `\n   * Item Reference provided: Ensure the character is interacting with or carrying the prop shown.`;
             }
         });
 

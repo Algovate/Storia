@@ -2,14 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/infra/db";
 
 // Reference image types
-type ImageType = 'three_view' | 'face_sheet' | 'item_design' | 'action_pose' | 'outfit_design';
+type ImageType = 'three_view' | 'face_sheet';
 
 const IMAGE_FIELD_MAP: Record<ImageType, string> = {
     three_view: 'threeViewImageUrl',
     face_sheet: 'faceSheetImageUrl',
-    item_design: 'itemDesignImageUrl',
-    action_pose: 'actionPoseImageUrl',
-    outfit_design: 'outfitDesignImageUrl',
 };
 
 /**
@@ -27,7 +24,7 @@ export async function PUT(
         const fieldName = IMAGE_FIELD_MAP[type as ImageType];
         if (!fieldName) {
             return NextResponse.json(
-                { error: `Invalid image type: ${type}. Must be one of: three_view, face_sheet, item_design, action_pose, outfit_design` },
+                { error: `Invalid image type: ${type}. Must be one of: three_view, face_sheet` },
                 { status: 400 }
             );
         }

@@ -59,9 +59,6 @@ export interface CharacterExportData {
 export interface ReferenceImages {
   threeView?: string | null;
   faceSheet?: string | null;
-  itemDesign?: string | null;
-  actionPose?: string | null;
-  outfitDesign?: string | null;
 }
 
 /**

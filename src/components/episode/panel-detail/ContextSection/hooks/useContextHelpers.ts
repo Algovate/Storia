@@ -54,12 +54,9 @@ export function useCharacterInfo(panel: Panel, characters: Character[]): Charact
             const match = characters.find(c => c.name === name);
             const form = match?.defaultForm;
 
-            // Direct field access with priority: Face > ThreeView > Others
+            // Direct field access with priority: Face > ThreeView
             const refImage = form?.faceSheetImageUrl
                 || form?.threeViewImageUrl
-                || form?.outfitDesignImageUrl
-                || form?.actionPoseImageUrl
-                || form?.itemDesignImageUrl
                 || null;
 
             return {

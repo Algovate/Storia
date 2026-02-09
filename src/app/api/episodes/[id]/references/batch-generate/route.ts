@@ -52,7 +52,7 @@ async function getStyleReferenceImages(
         const mainChar = allCharacters.find((c) => c.isMain);
         if (mainChar) {
             const df = mainChar.defaultForm as any;
-            const imageUrl = df ? (df.faceSheetImageUrl || df.threeViewImageUrl || df.actionPoseImageUrl || df.outfitDesignImageUrl) : null;
+            const imageUrl = df ? (df.faceSheetImageUrl || df.threeViewImageUrl) : null;
             if (imageUrl) {
                 styleReferenceImageUrls = [imageUrl];
                 styleRefCharId = mainChar.id;
@@ -110,7 +110,7 @@ async function createCharacterReferenceTasks(
                     isMain: char.isMain,
                     hasExistingRef: (() => {
                         const f = char.defaultForm as any;
-                        return !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl || f.actionPoseImageUrl || f.outfitDesignImageUrl));
+                        return !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl));
                     })(),
                     imageGenModel: episode.series?.imageGenModel || undefined,
                     imageType: "sheet",
