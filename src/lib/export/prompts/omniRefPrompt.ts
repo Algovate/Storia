@@ -8,19 +8,13 @@ export function generateOmniRefPrompt(scene: Scene, panels: Panel[], characters:
     // --- Omni Reference Mode Prompt ---
     // Focus: Maximum Detail, Control, Atmosphere, and Technical Specs
 
-    // 1. Global Scene & Atmosphere
-    lines.push(`### SCENE & ATMOSPHERE`);
-    lines.push(`Environment: ${scene.description || "General setting"}`);
-    // Extract time of day or lighting if possible from description or explicitly add if we had that data
-    lines.push("");
-
-    // 2. Character Roster & Appearance
+    // 1. Character Roster & Appearance
     const charSection = generateCharacterSection(panels, characters);
     if (charSection.length > 0) {
         lines.push(...charSection);
     }
 
-    // 3. Shot-by-Shot Detailed Breakdown
+    // 2. Shot-by-Shot Detailed Breakdown
     lines.push(`### SHOT LIST`);
     panels.forEach((panel, index) => {
         lines.push(...processPanelShotDetails(panel, index));
@@ -31,6 +25,7 @@ export function generateOmniRefPrompt(scene: Scene, panels: Panel[], characters:
 
 function processPanelShotDetails(panel: Panel, index: number): string[] {
     const shotLines: string[] = [];
+    const panelAction = panel.action || "";
     let action = panel.action || panel.imagePrompt || "";
     let cameraInfo = "Static";
     let dialogue = panel.dialogue || "";
@@ -48,6 +43,9 @@ function processPanelShotDetails(panel: Panel, index: number): string[] {
 
     shotLines.push(`#### Shot ${index + 1}`);
     shotLines.push(`- **Visual/Action**: ${action}`);
+    if (panelAction) {
+        shotLines.push(`- **Panel Action**: ${panelAction}`);
+    }
     shotLines.push(`- **Camera Movement**: ${cameraInfo}`);
     if (dialogue) shotLines.push(`- **Key Dialogue**: "${dialogue}"`);
 
@@ -136,12 +134,7 @@ function generateCharacterSection(panels: Panel[], characters: Character[]): str
 
             const refString = refs.join(", ");
 
-            if (char.description) {
-                // EXPLICIT REFERENCE for Omni Mode
-                lines.push(`- **${char.name}** ${refString}: ${char.description}`);
-            } else {
-                lines.push(`- **${char.name}** ${refString}`);
-            }
+            lines.push(`- **${char.name}** ${refString}`);
         });
         lines.push("");
     }
