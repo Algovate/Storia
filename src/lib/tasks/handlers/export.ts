@@ -128,7 +128,14 @@ export async function handleExportTask(task: AsyncTask) {
 
         // Setup export directory
         const { exportsBaseDir, exportDir, exportsStoragePath } = setupExportDirectory(task.episodeId);
+
+        // Cleanup old exports (might delete current exportDir if it's old)
         cleanupOldExports(exportsBaseDir);
+
+        // Ensure exportDir exists (in case cleanup deleted it)
+        if (!fs.existsSync(exportDir)) {
+            fs.mkdirSync(exportDir, { recursive: true });
+        }
 
         emitTaskUpdate({
             taskId: task.id,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Volume2, Zap, Loader2, AlertCircle } from "lucide-react";
 import type { Panel, SoundDesignSpec } from "@/types/episode";
 import { serializeSoundDesignSpec } from "@/lib/audio/soundDesign";

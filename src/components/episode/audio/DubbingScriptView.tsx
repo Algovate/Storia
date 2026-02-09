@@ -15,6 +15,7 @@ import { useToast } from "@/components/ui";
 import { mergePlanWithPanelUpdates } from "@/lib/audio/panelPlanUtils";
 import { MINIMAX_VOICES } from "@/lib/adapters/tts/minimaxVoices";
 import { VoiceInfoBadges } from "./VoiceInfoBadges";
+import { getPanelStartFrame } from "@/lib/panels/keyframes";
 
 interface DubbingScriptViewProps {
     isOpen: boolean;
@@ -33,20 +34,9 @@ interface DubbingScriptViewProps {
 
 // Helper to resolve panel status/image
 const resolvePanelImage = (p: Panel) => {
-    let imgUrl = p.imageUrl;
+    // START FRAME LOGIC UNIFIED
+    const imgUrl = getPanelStartFrame(p);
     const isGen = p.status === 'GENERATING' || p.status === 'PENDING';
-
-    if (!imgUrl && p.keyframes) {
-        const kfs = Array.isArray(p.keyframes)
-            ? p.keyframes
-            : (typeof p.keyframes === 'string' ? JSON.parse(p.keyframes) : []);
-        if (kfs.length > 0 && kfs[0].imageUrl) {
-            imgUrl = kfs[0].imageUrl;
-        }
-    }
-    if (!imgUrl && p.shotTimelineGridImageUrl) {
-        imgUrl = p.shotTimelineGridImageUrl;
-    }
     return { imgUrl, isGen };
 };
 

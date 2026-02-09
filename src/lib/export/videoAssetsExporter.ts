@@ -6,6 +6,7 @@ import { generateOmniRefPrompt } from "@/lib/export/prompts/omniRefPrompt";
 import { downloadFile } from "@/lib/infra/utils/fileUtils";
 import { logger } from "@/lib/infra/logger";
 import { Panel, Scene, Character, SeriesCharacter, EpisodeLocation, SeriesLocation, SceneReferenceImage, Story, CharacterForm } from "@prisma/client";
+import { getPanelEndFrame, getPanelStartFrame } from "@/lib/panels/keyframes";
 
 /**
  * Options for video assets export
@@ -83,7 +84,11 @@ export async function createVideoAssetsZip(
             },
             characters: {
                 include: {
-                    seriesCharacter: true,
+                    seriesCharacter: {
+                        include: {
+                            forms: true
+                        }
+                    },
                     forms: true
                 }
             },
@@ -203,8 +208,13 @@ export async function createVideoAssetsZip(
                     // Omni Reference Logic
                     const assetsFolder = `${panelFolder}/assets`;
 
-                    if (panel.imageUrl) await addAsset(panel.imageUrl, `${assetsFolder}/01_start.jpg`);
-                    if (nextPanel?.imageUrl) await addAsset(nextPanel.imageUrl, `${assetsFolder}/02_end.jpg`);
+                    // 01_start.jpg
+                    const startFrameUrl = getPanelStartFrame(panel);
+                    if (startFrameUrl) await addAsset(startFrameUrl, `${assetsFolder}/01_start.jpg`);
+
+                    // 02_end.jpg
+                    const endFrameUrl = getPanelEndFrame(panel.keyframes, nextPanel?.imageUrl);
+                    if (endFrameUrl) await addAsset(endFrameUrl, `${assetsFolder}/02_end.jpg`);
 
                     // Style/Video Ref (From Scene)
                     if (scene?.referenceImage?.imageUrl) {
@@ -212,22 +222,9 @@ export async function createVideoAssetsZip(
                     }
 
                     // Character Refs
-                    if (panel.charactersOnScreen) {
-                        const charNames = splitCharactersString(panel.charactersOnScreen);
-                        for (const name of charNames) {
-                            const char = episode.characters.find(c => c.name.trim() === name.trim());
-                            if (char && char.seriesCharacter?.imagesJson) {
-                                try {
-                                    const images = JSON.parse(char.seriesCharacter.imagesJson);
-                                    const refUrl = images.avatar || images.threeView || images.faceSheet;
-                                    if (refUrl) {
-                                        await addAsset(refUrl, `${assetsFolder}/04_char_${sanitizeFilename(name)}.jpg`);
-                                    }
-                                } catch (e) {
-                                    // ignore json parse error
-                                }
-                            }
-                        }
+                    const charAssets = getCharacterReferenceAssets(episode, panel, assetsFolder);
+                    for (const asset of charAssets) {
+                        await addAsset(asset.url, asset.path);
                     }
 
                     // Generate Optimized Prompt (Omni Ref)
@@ -305,4 +302,42 @@ function splitCharactersString(chars: string): string[] {
         // clean up potential leftover JSON artifacts if mixed format
         return s.replace(/[\[\]"]/g, '').trim();
     }).filter(Boolean);
+}
+
+function getCharacterReferenceAssets(episode: EpisodeWithRelations, panel: Panel, assetsFolder: string): { url: string; path: string }[] {
+    const assets: { url: string; path: string }[] = [];
+
+    if (panel.charactersOnScreen) {
+        const charNames = splitCharactersString(panel.charactersOnScreen);
+        for (const name of charNames) {
+            const char = episode.characters.find(c => c.name.trim() === name.trim());
+            if (char) {
+                // 1. Try Episode Character Forms (CharacterForm)
+                if (char.forms && char.forms.length > 0) {
+                    let targetForm = char.forms.find(f => f.id === char.defaultFormId);
+                    if (!targetForm) {
+                        targetForm = char.forms.find(f => f.name === 'default') || char.forms[0];
+                    }
+
+                    if (targetForm) {
+                        const baseRefPath = `${assetsFolder}/${sanitizeFilename(name)}`;
+
+                        if (targetForm.threeViewImageUrl) {
+                            assets.push({ url: targetForm.threeViewImageUrl, path: `${baseRefPath}_threeView.jpg` });
+                        }
+                        if (targetForm.faceSheetImageUrl) {
+                            assets.push({ url: targetForm.faceSheetImageUrl, path: `${baseRefPath}_face.jpg` });
+                        }
+                        if (targetForm.actionPoseImageUrl) {
+                            assets.push({ url: targetForm.actionPoseImageUrl, path: `${baseRefPath}_action.jpg` });
+                        }
+                        if (targetForm.outfitDesignImageUrl) {
+                            assets.push({ url: targetForm.outfitDesignImageUrl, path: `${baseRefPath}_outfit.jpg` });
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return assets;
 }

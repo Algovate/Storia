@@ -37,7 +37,7 @@ export function ContextSection({
     onInspectCharacter,
     onInspectItem
 }: ContextSectionProps) {
-    const [expanded, setExpanded] = useState(true); // Default to expanded to show key info
+    const [expanded, setExpanded] = useState(false); // Default to collapsed
     const [showDetails, setShowDetails] = useState(false); // For secondary info
     const [editMode, setEditMode] = useState(false);
 

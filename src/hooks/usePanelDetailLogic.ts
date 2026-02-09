@@ -6,15 +6,11 @@ import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soun
 
 interface UsePanelDetailLogicProps {
     panel: Panel;
-    videoConfig?: {
-        duration: number;
-    };
     onPanelChange: (field: string, value: string, targetPanelId?: string) => void;
 }
 
 export function usePanelDetailLogic({
     panel,
-    videoConfig,
     onPanelChange,
 }: UsePanelDetailLogicProps) {
     // Parse sound design spec

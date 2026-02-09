@@ -106,7 +106,7 @@ export function buildKeyframeSegments(
     const remainingRatio = 1 - prevRatio;
     if (remainingRatio > 0.001) {
         const segmentDuration = Math.max(0.1, remainingRatio * totalDuration);
-        
+
         // 确定最后一个段的 endImageUrl
         // 优先级：1. 显式尾帧（关键帧中 timeRatio >= 1） 2. nextPanelImageUrl 3. finalEndImageUrl
         let endImageUrl: string | undefined;
@@ -131,4 +131,63 @@ export function buildKeyframeSegments(
     }
 
     return segments;
+}
+
+export function getPanelEndFrame(
+    keyframes: string | PanelKeyframe[] | null | undefined,
+    nextPanelImageUrl?: string | null
+): string | null {
+    const frames = parsePanelKeyframes(keyframes);
+    if (frames.length === 0) {
+        return nextPanelImageUrl || null;
+    }
+
+    // 1. Check for explicit end frame (timeRatio >= 0.99)
+    const endFrame = frames.find(f => f.timeRatio >= 0.99 && f.imageUrl);
+    if (endFrame) {
+        return endFrame.imageUrl;
+    }
+
+    // 2. Next Panel Image (if available) - Standard behavior for flow continuity
+    if (nextPanelImageUrl) {
+        return nextPanelImageUrl;
+    }
+
+    // 3. Fallback: Last Keyframe with image
+    // Sort descending by timeRatio just in case
+    frames.sort((a, b) => b.timeRatio - a.timeRatio);
+    const lastValidFrame = frames.find(f => f.imageUrl);
+
+    return lastValidFrame ? lastValidFrame.imageUrl : null;
+}
+
+/**
+ * Determines the best image to showcase mainly as the "Start Frame" of the panel.
+ * Priority: 
+ * 1. panel.imageUrl (Primary)
+ * 2. panel.keyframes[0].imageUrl (First keyframe)
+ * 3. panel.shotTimelineGridImageUrl (Timeline grid)
+ */
+export function getPanelStartFrame(panel: {
+    imageUrl?: string | null;
+    keyframes?: string | PanelKeyframe[] | null;
+    shotTimelineGridImageUrl?: string | null;
+}): string | null {
+    // 1. Direct Image
+    if (panel.imageUrl) return panel.imageUrl;
+
+    // 2. First Keyframe
+    const frames = parsePanelKeyframes(panel.keyframes);
+    if (frames.length > 0) {
+        // parsePanelKeyframes sorts by timeRatio ascending already!
+        // We want the earliest one (start)
+        if (frames[0].imageUrl) return frames[0].imageUrl;
+    }
+
+    // 3. Timeline Grid
+    if (panel.shotTimelineGridImageUrl) {
+        return panel.shotTimelineGridImageUrl;
+    }
+
+    return null;
 }

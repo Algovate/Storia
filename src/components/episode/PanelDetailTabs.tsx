@@ -120,12 +120,7 @@ export function PanelDetailTabs({
     shotTimelinePlan,
     shotTimelineGridImage,
     singleClipMode,
-    // panels,
-    // setPanels,
-    // refreshEpisode,
-    // toast,
-    // setSelectedPanelId,
-    // setSelectedPanelId,
+    // panels, setPanels, etc removed from destructuring as they were commented out
     onInsertPanel,
     onInspectCharacter,
     onInspectItem,
@@ -133,14 +128,7 @@ export function PanelDetailTabs({
     // Hook for split dialog
     // We removed split functionality in favor of Insert
     // Keeping comment to preserve structure if needed later,
-    // const splitDialog = usePanelSplitDialog({
-    //     episodeId,
-    //     panels: panels || [],
-    //     setPanels: setPanels || (() => { }),
-    //     refreshEpisode: refreshEpisode || (async () => { }),
-    //     toast: toast || { success: () => { }, error: () => { } },
-    //     setSelectedPanelId,
-    // });
+    // Hook for split dialog - removed split functionality in favor of Insert
     const { audioEnabled, isLoading } = useAudioSettings();
     const [activeTab, setActiveTab] = useState<"visuals" | "motion" | "audio">("visuals");
     const [showSavedHint, setShowSavedHint] = useState(false);
@@ -165,7 +153,6 @@ export function PanelDetailTabs({
         handleSoundDesignChange,
     } = usePanelDetailLogic({
         panel,
-        videoConfig,
         onPanelChange
     });
 
