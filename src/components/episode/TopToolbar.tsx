@@ -3,6 +3,7 @@
 import { ToolbarStats, ToolbarActions } from "@/components/episode/toolbar";
 import type { Episode, Panel, BatchProgress } from "@/types/episode";
 import type { ExportFormat } from "@/lib/config/constants";
+import type { VideoExportMode } from "@/components/episode/toolbar/VideoAssetsExportModal";
 import { Square, CheckSquare, Scan, List, Grid3x3, ChevronLeft, FileText } from "lucide-react";
 import { getSingleClipModeFromEpisode } from "@/lib/video/utils/videoConfigUtils";
 import { Button } from "@/components/ui/Button";
@@ -33,7 +34,7 @@ interface TopToolbarProps {
     perceptionCompressionEnabled: boolean;
     onPerceptionCompressionChange: (enabled: boolean) => void;
     onDeleteSelected: () => void;
-    onExport: (format: ExportFormat, options?: { panelIds?: string[] }) => Promise<void>;
+    onExport: (format: ExportFormat, options?: { panelIds?: string[], mode?: VideoExportMode, jsonOnly?: boolean }) => Promise<void>;
 
     // View Mode
     viewMode: "focus" | "list" | "card";

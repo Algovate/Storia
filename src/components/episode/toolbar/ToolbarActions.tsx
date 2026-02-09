@@ -1,12 +1,14 @@
 
+import { useState } from "react";
 import { Button, Separator, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui";
 import { BatchGenerateDropdown } from "./BatchGenerateDropdown";
+import { VideoAssetsExportModal, type VideoExportMode } from "./VideoAssetsExportModal";
 import {
     Loader2, Wand2, Image as ImageIcon,
     Video, RotateCcw,
     CheckSquare, Square, Trash2 as TrashIcon,
     Volume2, Mic, Download, ChevronDown, ClipboardList,
-    FileArchive, Globe, Sparkles
+    FileArchive, Globe, Sparkles, Clapperboard
 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import type { BatchProgress, Panel } from "@/types/episode";
@@ -44,7 +46,7 @@ export interface ToolbarActionsProps {
     onPerceptionCompressionChange: (enabled: boolean) => void;
     onRetryRejected: () => void;
     onDeleteSelected: () => void;
-    onExport: (format: ExportFormat, options?: { panelIds?: string[] }) => Promise<void>;
+    onExport: (format: ExportFormat, options?: { panelIds?: string[], mode?: VideoExportMode, jsonOnly?: boolean }) => Promise<void>;
 }
 
 export function ToolbarActions({
@@ -69,6 +71,7 @@ export function ToolbarActions({
     onDeleteSelected,
     onExport,
 }: ToolbarActionsProps) {
+    const [isVideoAssetsModalOpen, setIsVideoAssetsModalOpen] = useState(false);
     const { audioEnabled, isLoading } = useAudioSettings();
     // Use effective audio enabled status to handle loading state
     const effectiveAudioEnabled = getEffectiveAudioEnabled(audioEnabled, isLoading);
@@ -113,6 +116,8 @@ export function ToolbarActions({
                 return FileArchive;
             case 'webtoon':
                 return Globe;
+            case 'video-assets':
+                return Clapperboard;
             default:
                 return Download;
         }
@@ -378,6 +383,11 @@ export function ToolbarActions({
                                         e.stopPropagation();
                                         setTimeout(() => {
                                             // Handle Export logic
+                                            if (format.value === 'video-assets') {
+                                                setIsVideoAssetsModalOpen(true);
+                                                return;
+                                            }
+
                                             if (isBatchMode && selectedPanelIds.size > 0) {
                                                 onExport(format.value, { panelIds: Array.from(selectedPanelIds) });
                                             } else {
@@ -405,6 +415,19 @@ export function ToolbarActions({
                     })}
                 </DropdownMenuContent>
             </DropdownMenu>
+
+            <VideoAssetsExportModal
+                open={isVideoAssetsModalOpen}
+                onOpenChange={setIsVideoAssetsModalOpen}
+                onExport={(mode, jsonOnly) => {
+                    const options = {
+                        panelIds: isBatchMode && selectedPanelIds.size > 0 ? Array.from(selectedPanelIds) : undefined,
+                        mode,
+                        jsonOnly
+                    };
+                    onExport('video-assets', options);
+                }}
+            />
         </div>
     );
 }

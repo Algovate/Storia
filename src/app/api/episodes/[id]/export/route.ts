@@ -24,7 +24,7 @@ export async function POST(
   try {
     const episodeId = await getEpisodeId(params);
     const body = await request.json();
-    const { format = "webtoon", width = 1024, height = 1024, panelIds } = body;
+    const { format = "webtoon", width = 1024, height = 1024, panelIds, mode, jsonOnly } = body;
 
     const exportFormat = format as ExportFormat;
 
@@ -91,6 +91,8 @@ export async function POST(
           height: Number(height),
           panelIds: panelIds || undefined,
           episodeName: episode.name,
+          mode,
+          jsonOnly,
         }),
       },
     });

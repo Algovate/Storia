@@ -16,6 +16,8 @@ export interface ExportTaskMetadata {
     height?: number;
     panelIds?: string[];
     episodeName?: string;
+    mode?: string;
+    jsonOnly?: boolean;
     videoCount?: number;
 }
 
@@ -60,6 +62,11 @@ export function buildPanelWhereClause(
         case "capcut":
             // CapCut needs all panels to establish correct timeline structure,
             // even if they don't have media (they might be covered by audio plan)
+            panelWhere = {};
+            break;
+        case "video-assets":
+            // Video assets export needs panels to generate prompts/references
+            // We include all panels as even text-only panels might need prompts generated
             panelWhere = {};
             break;
         case "png":
@@ -143,6 +150,7 @@ export const SUPPORTED_EXPORT_FORMATS: readonly ExportFormat[] = [
     "png",
     "audio-zip",
     "video-zip",
+    "video-assets",
 ] as const;
 
 export function validateExportInput(

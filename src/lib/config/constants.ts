@@ -110,7 +110,7 @@ export const CAMERA_MOTIONS = [
 ] as const;
 
 // Export format options
-export type ExportFormat = "webtoon" | "capcut" | "video-full" | "png" | "audio-zip" | "video-zip";
+export type ExportFormat = "webtoon" | "capcut" | "video-full" | "png" | "audio-zip" | "video-zip" | "video-assets";
 
 export interface ExportFormatOption {
     value: ExportFormat;
@@ -139,6 +139,12 @@ export const EXPORT_FORMATS: ExportFormatOption[] = [
         label: "Webtoon 预览",
         description: "在线预览 HTML 格式",
         requiresImages: true,
+    },
+    {
+        value: "video-assets",
+        label: "视频生成素材包",
+        description: "导出 Prompt 与参考图 (用于即梦/Kling等)",
+        requiresImages: false,
     },
 ] as const;
 

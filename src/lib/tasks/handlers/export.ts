@@ -335,6 +335,27 @@ export async function handleExportTask(task: AsyncTask) {
                 break;
             }
 
+            case "video-assets": {
+                filename = `${safeEpisodeName}_video_assets.zip`;
+                const zipPath = path.join(exportDir, filename);
+
+                // Import dynamically to avoid circular dependencies if any (though unlikely here)
+                const { createVideoAssetsZip } = await import("@/lib/export/videoAssetsExporter");
+
+                await createVideoAssetsZip(
+                    task.episodeId,
+                    zipPath,
+                    {
+                        mode: metadata.mode as any,
+                        jsonOnly: metadata.jsonOnly,
+                        panelIds: metadata.panelIds
+                    }
+                );
+
+                exportUrl = getPublicExportUrl(exportsStoragePath, task.episodeId, filename);
+                break;
+            }
+
             default:
                 throw new Error(`${ExportErrors.INVALID_FORMAT}: ${format}`);
         }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ExportFormat } from "@/lib/config/constants";
+import type { VideoExportMode } from "@/components/episode/toolbar/VideoAssetsExportModal";
 import type { Panel } from "@/types/episode";
 import { downloadFromUrl } from "@/lib/utils/fileDownload";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
@@ -47,7 +48,7 @@ export function usePanelExport({
     const handleExport = useCallback(
         async (
             format: ExportFormat,
-            options?: { version?: string; width?: number; height?: number; panelIds?: string[] }
+            options?: { version?: string; width?: number; height?: number; panelIds?: string[]; mode?: VideoExportMode; jsonOnly?: boolean }
         ) => {
             if (panels.length === 0) {
                 toastRef.current.error("没有可导出的分镜");
@@ -65,6 +66,8 @@ export function usePanelExport({
                         width: options?.width || 1920,
                         height: options?.height || 1080,
                         panelIds: options?.panelIds,
+                        mode: options?.mode,
+                        jsonOnly: options?.jsonOnly,
                     }),
                 });
 
