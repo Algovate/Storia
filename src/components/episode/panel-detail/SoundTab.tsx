@@ -3,11 +3,10 @@
 import { useState, useEffect } from "react";
 import { Volume2, Zap, Loader2, AlertCircle } from "lucide-react";
 import type { Panel, SoundDesignSpec } from "@/types/episode";
-import type { PanelKeyframe } from "@/types/keyframes";
 import { serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { SoundEffectEditor } from "../SoundEffectEditor";
 
-import { UnifiedTimelineEditor } from "@/components/episode/audio/UnifiedTimelineEditor";
+
 import { Button, Separator } from "@/components/ui";
 import { useSunoGeneration } from "@/hooks/useSunoGeneration";
 import { AudioGuard } from "@/components/common/AudioGuard";
@@ -17,14 +16,6 @@ interface SoundTabProps {
     videoDuration: number;
     onPanelChange: (field: string, value: string) => void;
     soundDesignSpec: SoundDesignSpec;
-    keyframes: PanelKeyframe[];
-    targetDuration?: number;
-    isPlaying?: boolean;
-    onPlayChange?: (playing: boolean) => void;
-    onKeyframesChange?: (frames: PanelKeyframe[]) => void;
-    onAIPlan: () => Promise<void>;
-    isAIPlanLoading: boolean;
-    onOpenImageLightbox?: (url: string, title: string) => void;
 }
 
 export function SoundTab({
@@ -33,14 +24,6 @@ export function SoundTab({
     videoDuration,
     onPanelChange,
     soundDesignSpec,
-    keyframes,
-    targetDuration,
-    isPlaying,
-    onPlayChange,
-    onKeyframesChange,
-    onAIPlan,
-    isAIPlanLoading,
-    onOpenImageLightbox,
 }: SoundTabProps) {
     const [isBatchGenerating, setIsBatchGenerating] = useState(false);
 
@@ -102,35 +85,7 @@ export function SoundTab({
                     </>
                 }
             >
-                <Separator />
 
-                {/* Unified Timeline Editor */}
-                <div className="space-y-2.5">
-                    <div>
-                        <h4 className="text-sm font-medium flex items-center gap-2 mb-2">
-                            <div className="h-1 w-1 rounded-full bg-primary/50" />
-                            时间线编辑器
-                        </h4>
-                        <p className="text-xs text-muted-foreground mb-2.5">
-                            编辑语音轨道、音效和关键帧
-                        </p>
-                    </div>
-                    <UnifiedTimelineEditor
-                        panel={panel as any}
-                        spec={soundDesignSpec}
-                        keyframes={keyframes}
-                        targetDuration={targetDuration}
-                        isPlaying={isPlaying}
-                        onPlayChange={onPlayChange}
-                        onUpdate={handleSoundDesignChange}
-                        onKeyframesChange={onKeyframesChange}
-                        onAIPlan={onAIPlan}
-                        isAIPlanLoading={isAIPlanLoading}
-                        onOpenImageLightbox={onOpenImageLightbox}
-                    />
-                </div>
-
-                <Separator />
 
                 {/* Sound Effects Section */}
                 <div className="space-y-2.5">

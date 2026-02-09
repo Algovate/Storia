@@ -162,10 +162,7 @@ export function PanelDetailTabs({
     // Use custom hook for logic
     const {
         soundDesignSpec,
-        keyframes,
-        isAIPlanLoading,
         handleSoundDesignChange,
-        handleAIPlan
     } = usePanelDetailLogic({
         panel,
         videoConfig,
@@ -319,14 +316,6 @@ export function PanelDetailTabs({
                             videoDuration={videoConfig?.duration || 5}
                             onPanelChange={onPanelChange}
                             soundDesignSpec={soundDesignSpec}
-                            keyframes={keyframes}
-                            targetDuration={videoConfig?.duration}
-                            isPlaying={isPlaying}
-                            onPlayChange={onPlayChange}
-                            onKeyframesChange={onKeyframesChange}
-                            onAIPlan={handleAIPlan}
-                            isAIPlanLoading={isAIPlanLoading}
-                            onOpenImageLightbox={onOpenImageLightbox}
                         />
                     </div>
                 )}
