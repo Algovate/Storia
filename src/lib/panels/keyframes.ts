@@ -46,6 +46,7 @@ export function normalizePanelKeyframes(
                 timeSec,
                 imageUrl: frame.imageUrl,
                 label: frame.label,
+                action: frame.action,
                 note: frame.note,
             };
         })
@@ -91,7 +92,13 @@ export function buildKeyframeSegments(
     let prevImageUrl = startImageUrl;
 
     for (const frame of normalized) {
-        const segmentDuration = Math.max(0.1, (frame.timeRatio - prevRatio) * totalDuration);
+        const segmentDurationRaw = (frame.timeRatio - prevRatio) * totalDuration;
+        if (segmentDurationRaw <= 0) {
+            prevRatio = frame.timeRatio;
+            prevImageUrl = frame.imageUrl;
+            continue;
+        }
+        const segmentDuration = segmentDurationRaw;
         segments.push({
             startRatio: prevRatio,
             endRatio: frame.timeRatio,
@@ -105,7 +112,7 @@ export function buildKeyframeSegments(
 
     const remainingRatio = 1 - prevRatio;
     if (remainingRatio > 0.001) {
-        const segmentDuration = Math.max(0.1, remainingRatio * totalDuration);
+        const segmentDuration = remainingRatio * totalDuration;
 
         // 确定最后一个段的 endImageUrl
         // 优先级：1. 显式尾帧（关键帧中 timeRatio >= 1） 2. nextPanelImageUrl 3. finalEndImageUrl

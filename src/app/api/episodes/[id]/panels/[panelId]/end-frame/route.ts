@@ -25,8 +25,8 @@ export async function POST(
         const { timeRatio, timeSec, keyframeId, action } = body;
 
         // Verify panel exists
-        const panel = await prisma.panel.findUnique({
-            where: { id: panelId },
+        const panel = await prisma.panel.findFirst({
+            where: { id: panelId, episodeId },
         });
 
         if (!panel) {
@@ -100,7 +100,7 @@ export async function PUT(
     request: NextRequest,
     context: { params: Promise<{ id: string; panelId: string }> }
 ) {
-    const { id: _episodeId, panelId } = await context.params;
+    const { id: episodeId, panelId } = await context.params;
 
     try {
         const formData = await request.formData();
@@ -110,7 +110,9 @@ export async function PUT(
             return badRequestResponse("No file provided");
         }
 
-        const panel = await prisma.panel.findUnique({ where: { id: panelId } });
+        const panel = await prisma.panel.findFirst({
+            where: { id: panelId, episodeId },
+        });
         if (!panel) {
             return badRequestResponse("Panel not found");
         }

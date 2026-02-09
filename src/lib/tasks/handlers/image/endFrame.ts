@@ -117,6 +117,7 @@ export async function processEndFrameTask(task: AsyncTask, metadata: Record<stri
         timeRatio: ratio,
         timeSec,
         imageUrl,
+        action: action || undefined,
     };
     if (existingIndex >= 0) {
         nextKeyframes[existingIndex] = { ...nextKeyframes[existingIndex], ...nextFrame };
