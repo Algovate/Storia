@@ -22,6 +22,7 @@ export interface SettingsFormState {
     soraGenerationStyle: string | null;
     globalNegativePrompt: string;
     narratorVoiceId: string;
+    narratorVoiceConfig: VoiceConfig | null;
     enableModelAudio: boolean;
     narrationPreference: "auto" | "low" | "none";
     imageGenModel: string;
@@ -48,6 +49,7 @@ const defaultFormState: SettingsFormState = {
     soraGenerationStyle: "NARRATIVE_CINEMA",
     globalNegativePrompt: "",
     narratorVoiceId: "",
+    narratorVoiceConfig: null,
     enableModelAudio: false,
     narrationPreference: "auto",
     imageGenModel: DEFAULT_IMAGE_MODEL,
@@ -79,6 +81,7 @@ function buildFormStateFromEpisode(data: Episode): SettingsFormState {
         soraGenerationStyle: data.soraGenerationStyle || null,
         globalNegativePrompt: data.globalNegativePrompt || "",
         narratorVoiceId: data.narratorVoiceConfig?.voiceId || "",
+        narratorVoiceConfig: data.narratorVoiceConfig || null,
         enableModelAudio: data.videoGenerationConfig?.enableModelAudio ?? false,
         transitionDuration: data.videoGenerationConfig?.transitionDuration ?? 0.35,
         singleClipMode: getSingleClipMode(data.videoGenerationConfig),
@@ -110,7 +113,7 @@ function buildEpisodeUpdateBody(
     seriesLocks?: Record<string, boolean> | null
 ): Record<string, unknown> {
     const narratorVoiceConfig: VoiceConfig | null = formState.narratorVoiceId
-        ? { voiceId: formState.narratorVoiceId, timbre: "thick", speed: "normal", emotionVariation: false }
+        ? { ...(formState.narratorVoiceConfig ?? {}), voiceId: formState.narratorVoiceId }
         : null;
 
     const body: Record<string, unknown> = {

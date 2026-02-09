@@ -18,7 +18,6 @@ import { SanitizationConfigPanel } from "@/components/common/SanitizationConfigP
 import { DURATION_OPTIONS } from "@/lib/episode/formConfig";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 import { AudioGuard } from "@/components/common/AudioGuard";
-import { useTTSEngine } from "@/hooks/useTTSEngine";
 
 import { SettingsFormState } from "@/hooks/useEpisodeSettings";
 
@@ -52,22 +51,23 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
     const [previewingVoiceId, setPreviewingVoiceId] = useState<string | null>(null);
     const isVideoDisabled = formState.sandiaoMode;
 
-    // Detect current TTS engine from config
-    const { engine: ttsEngine, isLoading: isTTSEngineLoading } = useTTSEngine();
+    // Resolve narrator voice engine from current episode model selection
+    const narratorTtsEngine = useMemo<"minimax" | "volcengine">(
+        () => formState.ttsModel.includes("minimax") ? "minimax" : "volcengine",
+        [formState.ttsModel]
+    );
 
     // Dynamically filter narrator voices based on TTS engine
     const narratorVoices = useMemo(() => {
-        if (!ttsEngine) return [];
-
-        const baseVoices = ttsEngine === "minimax" ? MINIMAX_VOICES : VOLCENGINE_VOICES;
+        const baseVoices = narratorTtsEngine === "minimax" ? MINIMAX_VOICES : VOLCENGINE_VOICES;
 
         return baseVoices.filter(v =>
             v.category === "narrator" ||
-            (ttsEngine === "minimax"
+            (narratorTtsEngine === "minimax"
                 ? ["female-tianmei", "female-shaonv", "female-yujie", "female-chengshu", "Chinese (Mandarin)_Reliable_Executive"].includes(v.id)
                 : ["vc_shenyeboke_emo", "vc_yuanboxiaoshu", "vc_zhixingnvsheng"].includes(v.id))
         );
-    }, [ttsEngine]);
+    }, [narratorTtsEngine]);
 
     const displayedVoices = showAllVoices ? narratorVoices : narratorVoices.slice(0, 4);
     const { detailLevel, setDetailLevel } = useScriptDetailLevel(episode?.id);
@@ -123,8 +123,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                     stylePreset: formState.stylePreset,
                     styleDetail: formState.styleDetail,
                     description: episode?.description || "",
-                    // Use detected TTS engine from config
-                    ttsEngine: ttsEngine || "minimax"
+                    ttsEngine: narratorTtsEngine
                 }),
             });
             if (res.ok) {
@@ -150,17 +149,10 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
     async function handlePreviewVoice(voiceId: string) {
         setPreviewingVoiceId(voiceId);
         try {
-            // Use detected TTS engine, fallback to checking voice registries
-            let voiceEngine = ttsEngine || "minimax";
-            if (!ttsEngine) {
-                const isMinimax = MINIMAX_VOICES.some(v => v.id === voiceId);
-                voiceEngine = isMinimax ? "minimax" : "volcengine";
-            }
-
             const res = await fetch("/api/voice/preview", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ voiceId, ttsEngine: voiceEngine, text: "你好，这是旁白试听效果。" }),
+                body: JSON.stringify({ voiceId, ttsEngine: narratorTtsEngine, text: "你好，这是旁白试听效果。" }),
             });
             if (res.ok) {
                 const blob = await res.blob();
@@ -175,6 +167,10 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
             setPreviewingVoiceId(null);
         }
     }
+
+    const previewVoiceId = formState.narratorVoiceId
+        || narratorVoices[0]?.id
+        || (narratorTtsEngine === "minimax" ? "female-tianmei" : "zh_male_guangbo_base");
 
     return (
         <div className="space-y-4">
@@ -377,11 +373,11 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                         variant="ghost"
                                         size="icon"
                                         className="h-9 w-9 shrink-0 border border-input rounded-xl hover:bg-muted"
-                                        onClick={() => handlePreviewVoice(formState.narratorVoiceId || "zh_male_guangbo_base")} // Fallback preview ID if auto
-                                        disabled={!formState.narratorVoiceId && !narratorVoices.length} // Disable if auto and no voices loaded? Or just let it try?
+                                        onClick={() => handlePreviewVoice(previewVoiceId)}
+                                        disabled={!previewVoiceId}
                                         title="试听"
                                     >
-                                        {previewingVoiceId === (formState.narratorVoiceId || "zh_male_guangbo_base") ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <Play className="h-4 w-4" />}
+                                        {previewingVoiceId === previewVoiceId ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <Play className="h-4 w-4" />}
                                     </Button>
                                 </div>
                             </div>
