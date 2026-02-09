@@ -1,6 +1,4 @@
 import { PrismaClient } from "@prisma/client";
-import * as fs from "node:fs";
-import * as path from "node:path";
 
 const globalForPrisma = globalThis as unknown as {
     prisma: PrismaClient | undefined;
@@ -13,33 +11,31 @@ function resolveSqliteDatasourceUrl(): string | undefined {
     const sqlitePath = rawUrl.slice("file:".length);
     if (!sqlitePath || sqlitePath === ":memory:") return undefined;
 
-    // Already absolute path
-    if (path.isAbsolute(sqlitePath)) {
+    // Already absolute SQLite file URL path
+    if (sqlitePath.startsWith("/")) {
         return rawUrl;
     }
 
-    const candidateBases = [
-        process.cwd(),
-        path.resolve(process.cwd(), ".."),
-        path.resolve(process.cwd(), "../.."),
-        path.resolve(process.cwd(), "../../.."),
-    ];
+    // Resolve relative sqlite path against likely project roots without importing node:fs/path.
+    const baseDirs = Array.from(
+        new Set(
+            [process.env.INIT_CWD, process.env.PWD].filter((value): value is string => Boolean(value))
+        )
+    );
 
-    for (const base of candidateBases) {
-        const candidate = path.resolve(base, sqlitePath);
-        if (fs.existsSync(candidate)) {
-            return `file:${candidate}`;
+    for (const baseDir of baseDirs) {
+        try {
+            const normalizedBase = baseDir.endsWith("/") ? baseDir : `${baseDir}/`;
+            const resolved = new URL(sqlitePath, `file://${normalizedBase}`);
+            if (resolved.protocol === "file:") {
+                return `file:${resolved.pathname}`;
+            }
+        } catch {
+            // Try next baseDir
         }
     }
 
-    // Fallback to cwd-based path and ensure parent directory exists.
-    const fallbackPath = path.resolve(process.cwd(), sqlitePath);
-    const fallbackDir = path.dirname(fallbackPath);
-    if (!fs.existsSync(fallbackDir)) {
-        fs.mkdirSync(fallbackDir, { recursive: true });
-    }
-
-    return `file:${fallbackPath}`;
+    return rawUrl;
 }
 
 const sqliteUrlOverride = resolveSqliteDatasourceUrl();

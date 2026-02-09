@@ -1,4 +1,3 @@
-import { createCanvas } from "canvas";
 import {
   type DialogueConfig,
   type SFXConfig,
@@ -16,8 +15,8 @@ import {
 // Re-export types
 export type { DialogueConfig, SFXConfig } from "./textDrawing";
 
-// Type alias for canvas context
-type CanvasContext = ReturnType<ReturnType<typeof createCanvas>["getContext"]>;
+// Use a lightweight runtime type to avoid importing canvas at module load time.
+type CanvasContext = any;
 
 export interface SubtitleLayerData {
   dialogue?: {
@@ -44,6 +43,7 @@ export async function generateSubtitleLayerPNG(
   dialogue?: DialogueConfig,
   sfx?: SFXConfig
 ): Promise<string> {
+  const { createCanvas } = await import("canvas");
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, width, height);

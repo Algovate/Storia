@@ -7,7 +7,6 @@
 
 import express, { type Request, type Response } from "express";
 import { createServer } from "http";
-import { parse } from "url";
 import path from "path";
 import next from "next";
 import { Server as SocketIOServer } from "socket.io";
@@ -56,8 +55,7 @@ app.prepare().then(async () => {
 
     // Fallback: Next handler for all other requests
     expressApp.all(/(.*)/, (req: Request, res: Response) => {
-        const parsedUrl = parse(req.url!, true);
-        return handle(req, res, parsedUrl);
+        return handle(req, res);
     });
 
     // Create HTTP server

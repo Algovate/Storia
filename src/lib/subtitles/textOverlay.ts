@@ -1,4 +1,3 @@
-import { createCanvas, loadImage } from "canvas";
 import {
   type DialogueConfig,
   type SFXConfig,
@@ -16,8 +15,8 @@ import {
 // Re-export types for backward compatibility
 export type { DialogueConfig, SFXConfig } from "./textDrawing";
 
-// Type alias for canvas context
-type CanvasContext = ReturnType<ReturnType<typeof createCanvas>["getContext"]>;
+// Use a lightweight runtime type to avoid importing canvas at module load time.
+type CanvasContext = any;
 
 /**
  * Apply text overlay (dialogue bubbles and SFX) to an image
@@ -33,6 +32,7 @@ export async function applyTextOverlay(
   }
 
   try {
+    const { createCanvas, loadImage } = await import("canvas");
     const imageBuffer = Buffer.from(imageData, "base64");
     const img = await loadImage(imageBuffer);
     const { width, height } = img;

@@ -6,7 +6,6 @@ import {
     generateSubtitleLayerSVG,
 } from "@/lib/subtitles/layerGenerator";
 import { DialogueConfig, SFXConfig } from "@/lib/subtitles/textDrawing";
-import { loadImage } from "canvas";
 import { loadPublicImageAsBase64 } from "@/lib/image/operations";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -23,6 +22,7 @@ async function getImageDimensions(imageUrl: string): Promise<{ width: number; he
     const imageData = await loadPublicImageAsBase64(imageUrl);
     if (imageData) {
         try {
+            const { loadImage } = await import("canvas");
             const img = await loadImage(Buffer.from(imageData, "base64"));
             return { width: img.width, height: img.height };
         } catch (e) {

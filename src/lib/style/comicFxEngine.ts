@@ -1,7 +1,5 @@
-import { createCanvas, loadImage } from "canvas";
-
-// Type alias for canvas context
-type CanvasContext = ReturnType<ReturnType<typeof createCanvas>["getContext"]>;
+// Use a lightweight runtime type to avoid importing canvas at module load time.
+type CanvasContext = any;
 
 /**
  * Comic FX Types
@@ -30,6 +28,7 @@ export async function applyComicFX(
   }
 
   try {
+    const { createCanvas, loadImage } = await import("canvas");
     // Convert base64 to buffer
     const imageBuffer = Buffer.from(imageData, "base64");
 
@@ -302,4 +301,3 @@ function drawEnergyGlow(
 
   ctx.restore();
 }
-
