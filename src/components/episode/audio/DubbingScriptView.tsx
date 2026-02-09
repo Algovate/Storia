@@ -53,11 +53,6 @@ export function DubbingScriptView({
     onGenerateTrack,
     onViewImage
 }: DubbingScriptViewProps) {
-    // DEBUG: Check narrator config
-    useEffect(() => {
-        console.log("DubbingScriptView: narratorVoiceConfig", narratorVoiceConfig);
-    }, [narratorVoiceConfig]);
-
     const toast = useToast();
     const [editingTrackId, setEditingTrackId] = useState<string | null>(null);
     const [editText, setEditText] = useState("");
@@ -99,13 +94,6 @@ export function DubbingScriptView({
     const tracks = useMemo(() => {
         return mergePlanWithPanelUpdates(audioDirectorPlan, panels);
     }, [audioDirectorPlan, panels]);
-
-    // DEBUG: Log for verification
-    useEffect(() => {
-        if (tracks.some(t => t.audioUrl)) {
-            console.log("DubbingScriptView: Found tracks with audioUrl", tracks.filter(t => t.audioUrl));
-        }
-    }, [tracks]);
 
     // Group tracks by Scene
     const groupedTracks = useMemo(() => {

@@ -71,7 +71,6 @@ export function useSocket({
         if (!socket || !enabled) return;
 
         const handlePanelUpdate = (payload: PanelUpdatePayload) => {
-            console.debug("[useSocket] Panel update received:", payload);
             callbacksRef.current.onPanelUpdate?.(payload);
         };
 
@@ -80,12 +79,10 @@ export function useSocket({
         };
 
         const handleTaskUpdate = (payload: TaskUpdatePayload) => {
-            console.debug("[useSocket] Task update received:", payload);
             callbacksRef.current.onTaskUpdate?.(payload);
         };
 
         const handleTaskComplete = (payload: TaskUpdatePayload) => {
-            console.debug("[useSocket] Task complete received:", payload);
             callbacksRef.current.onTaskComplete?.(payload);
         };
 

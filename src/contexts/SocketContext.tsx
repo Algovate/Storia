@@ -69,8 +69,6 @@ export function SocketProvider({
         setIsConnecting(true);
         setError(null);
 
-        console.debug("[SocketProvider] Initializing connection...");
-
         // Get Socket.io server URL from config (via client-safe utility)
         // Configuration comes from config/app.yaml, following workspace rules
         const socketUrl = getSocketUrl();
@@ -78,7 +76,8 @@ export function SocketProvider({
         const socket: TypedSocket = io(socketUrl, {
             path: "/api/socket",
             addTrailingSlash: false,
-            transports: ["websocket", "polling"],
+            transports: ["polling"],
+            upgrade: false,
             reconnection: true,
             reconnectionAttempts: maxReconnectAttempts,
             reconnectionDelay: 1000,
@@ -88,7 +87,6 @@ export function SocketProvider({
         socketRef.current = socket;
 
         const handleConnect = () => {
-            console.debug("[SocketProvider] Connected to server");
             setIsConnected(true);
             setIsConnecting(false);
             setError(null);
@@ -100,7 +98,6 @@ export function SocketProvider({
         };
 
         const handleDisconnect = (reason: string) => {
-            console.debug("[SocketProvider] Disconnected:", reason);
             setIsConnected(false);
             // Only manually reconnect if server disconnected us (not if we disconnected)
             if (reason === "io server disconnect" && !isManuallyDisconnectedRef.current) {
@@ -108,28 +105,14 @@ export function SocketProvider({
             }
         };
 
-        const handleConnectError = (err: Error) => {
+        const handleConnectError = () => {
             reconnectAttemptsRef.current += 1;
-            const attemptInfo = reconnectAttemptsRef.current < maxReconnectAttempts 
-                ? `(attempt ${reconnectAttemptsRef.current}/${maxReconnectAttempts})`
-                : "(max attempts reached)";
-            
-            // Only log first and last attempts to reduce console noise
-            if (reconnectAttemptsRef.current === 1 || reconnectAttemptsRef.current >= maxReconnectAttempts) {
-                console.debug("[SocketProvider] Connection error:", err.message, attemptInfo);
-            }
-            
             setIsConnecting(true); // Set connecting during retry attempts
             
             // Only show error after max attempts to avoid noise
             if (reconnectAttemptsRef.current >= maxReconnectAttempts) {
                 setIsConnecting(false);
                 setError("WebSocket 连接失败。实时更新功能可能不可用，但应用仍可正常使用。");
-                console.warn("[SocketProvider] Max reconnection attempts reached, stopping reconnection");
-                // Check if we're likely in development (localhost)
-                if (typeof window !== "undefined" && window.location.hostname === "localhost") {
-                    console.info("[SocketProvider] 提示: 在开发环境中，请使用 'npm run dev:ws' 启动带 WebSocket 支持的服务器");
-                }
             } else {
                 setError(null); // Clear error during retry attempts
             }
@@ -158,7 +141,6 @@ export function SocketProvider({
 
         return () => {
             if (socketRef.current) {
-                console.debug("[SocketProvider] Cleaning up connection");
                 isManuallyDisconnectedRef.current = true;
                 socketRef.current.removeAllListeners();
                 
@@ -166,18 +148,16 @@ export function SocketProvider({
                 if (socketRef.current.connected && episodeIdRef.current) {
                     try {
                         socketRef.current.emit(SocketEventType.LEAVE_EPISODE, episodeIdRef.current);
-                    } catch (err) {
+                    } catch {
                         // Ignore errors during cleanup
-                        console.debug("[SocketProvider] Error emitting leave event during cleanup:", err);
                     }
                 }
                 
                 // Safely disconnect - socket.io handles disconnecting even if not connected
                 try {
                     socketRef.current.disconnect();
-                } catch (err) {
+                } catch {
                     // Ignore errors during cleanup (socket might already be closed)
-                    console.debug("[SocketProvider] Error disconnecting during cleanup:", err);
                 }
                 socketRef.current = null;
             }
