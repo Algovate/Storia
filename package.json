@@ -19,6 +19,7 @@
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
+    "check:api-models": "node scripts/check-api-models.mjs",
     "smoke:tasks": "npx tsx scripts/smoke-task-timeout.ts",
     "download-fonts": "npx tsx scripts/download-fonts.ts",
     "download-fonts:cdn": "npx tsx scripts/download-fonts-from-cdn.ts",
