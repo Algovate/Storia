@@ -285,7 +285,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 }),
             });
 
-            if (!res.ok) throw new Error("Generation failed");
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "Generation failed");
+            }
 
             const text = track.text || "配音";
             const textPreview = text.length > 10 ? `${text.slice(0, 10)}...` : text;

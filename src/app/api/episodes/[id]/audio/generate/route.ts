@@ -20,7 +20,7 @@ export async function POST(
         const audioEnabled = await isAudioEnabled();
         if (!audioEnabled) {
             return NextResponse.json(
-                { error: "音频功能已禁用，请联系管理员" },
+                { error: "音频服务暂未开启，请联系管理员启用该功能" },
                 { status: 403 }
             );
         }
