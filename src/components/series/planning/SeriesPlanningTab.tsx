@@ -10,12 +10,13 @@ import { AutoSplitModal } from "./AutoSplitModal";
 import { PlanningToolbar, PlanningViewMode } from "./PlanningToolbar";
 import { FloatingActionBar } from "./FloatingActionBar";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { useToast } from "@/components/ui";
+import { useToast } from "@/components/ui/Toast";
 import { useSeriesOutline } from "@/hooks/useSeriesOutline";
 import { useEpisodeBriefs } from "@/hooks/useEpisodeBriefs";
 import { NovelWorkspace } from "../novel/NovelWorkspace";
 import { StoryArc } from "@/lib/ai/story/types";
 import type { EpisodeBrief } from "@/types/planning";
+import { ResizableSplitLayout } from "@/components/ui/ResizableSplitLayout";
 
 // New Hooks
 import { useResizableSidebar } from "@/hooks/useResizableSidebar";
@@ -28,7 +29,7 @@ interface SeriesPlanningTabProps {
 }
 
 export function SeriesPlanningTab({ seriesId, outline: initialOutline }: SeriesPlanningTabProps) {
-    const toast = useToast();
+    const { success, error } = useToast();
 
     // Data hooks
     const {
@@ -125,9 +126,9 @@ export function SeriesPlanningTab({ seriesId, outline: initialOutline }: SeriesP
     const handleSaveOutline = async () => {
         const result = await saveOutline();
         if (result.success) {
-            toast.success("大纲已保存");
+            success("大纲已保存");
         } else if (result.message) {
-            toast.error(result.message);
+            error(result.message);
         }
     };
 
@@ -186,6 +187,40 @@ export function SeriesPlanningTab({ seriesId, outline: initialOutline }: SeriesP
         );
     }
 
+    const outlineSidebar = (
+        <div className="p-6 h-full">
+            <SeriesOutlineForm
+                outline={outline}
+                onChange={updateOutline}
+                isSaving={isOutlineSaving}
+                onClose={() => setIsOutlineVisible(false)}
+            />
+        </div>
+    );
+
+    const mainContent = viewMode === "board" ? (
+        <div className="h-full">
+            <PlanningKanbanBoard
+                briefs={briefs}
+                arcs={arcs}
+                onAddBrief={(arcId) => addBrief({ arcId })}
+                onEditBrief={handleEditBrief}
+                onDeleteBrief={handleDeleteClick}
+                onCreateEpisode={handleCreateEpisode}
+                onExpandToStory={handleExpandToStory}
+                onReorder={handleReorder}
+            />
+        </div>
+    ) : (
+        <NovelWorkspace
+            seriesId={seriesId}
+            initialChapters={chapters}
+            initialArcs={arcs}
+            onEpisodesGenerated={refreshBriefs}
+            onChapterParsed={refreshOutline}
+        />
+    );
+
     return (
         <div className="flex flex-col h-[calc(100vh-140px)] -m-6 lg:-m-10">
             {/* Toolbar */}
@@ -201,60 +236,13 @@ export function SeriesPlanningTab({ seriesId, outline: initialOutline }: SeriesP
             />
 
             {/* Main Content Area - Resizable Split Layout */}
-            <div className="flex-1 flex overflow-hidden relative">
-                {/* Left Panel: Outline (Collapsible) */}
-                <div
-                    className={`border-r bg-muted/10 flex flex-col transition-all duration-300 ease-in-out relative z-10 ${isOutlineVisible ? "" : "w-0 opacity-0 overflow-hidden"}`}
-                    style={{ width: isOutlineVisible ? sidebarWidth : 0 }}
-                >
-                    <div className="absolute inset-0 overflow-y-auto custom-scrollbar">
-                        <div className="p-6 h-full">
-                            <SeriesOutlineForm
-                                outline={outline}
-                                onChange={updateOutline}
-                                isSaving={isOutlineSaving}
-                                onClose={() => setIsOutlineVisible(false)}
-                            />
-                        </div>
-                    </div>
-                </div>
-
-                {/* Drag Handle */}
-                {isOutlineVisible && (
-                    <div
-                        className={`w-1 hover:w-1.5 cursor-col-resize bg-border hover:bg-primary/50 transition-colors z-20 -ml-0.5 relative flex flex-col justify-center items-center group`}
-                        onMouseDown={startResizing}
-                    >
-                        <div className="h-8 w-1 rounded-full bg-border group-hover:bg-primary transition-colors" />
-                    </div>
-                )}
-
-                {/* Right Panel: Content */}
-                <div className="flex-1 overflow-y-auto bg-background p-6 custom-scrollbar min-w-[300px]">
-                    {viewMode === "board" ? (
-                        <div className="h-full">
-                            <PlanningKanbanBoard
-                                briefs={briefs}
-                                arcs={arcs}
-                                onAddBrief={(arcId) => addBrief({ arcId })}
-                                onEditBrief={handleEditBrief}
-                                onDeleteBrief={handleDeleteClick}
-                                onCreateEpisode={handleCreateEpisode}
-                                onExpandToStory={handleExpandToStory}
-                                onReorder={handleReorder}
-                            />
-                        </div>
-                    ) : (
-                        <NovelWorkspace
-                            seriesId={seriesId}
-                            initialChapters={chapters}
-                            initialArcs={arcs}
-                            onEpisodesGenerated={refreshBriefs}
-                            onChapterParsed={refreshOutline}
-                        />
-                    )}
-                </div>
-            </div>
+            <ResizableSplitLayout
+                sidebar={outlineSidebar}
+                content={mainContent}
+                sidebarWidth={sidebarWidth}
+                isSidebarVisible={isOutlineVisible}
+                onResizeStart={startResizing}
+            />
 
             {/* Modals */}
             <EpisodeBriefEditModal
