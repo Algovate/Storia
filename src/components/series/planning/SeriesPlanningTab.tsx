@@ -50,6 +50,7 @@ export function SeriesPlanningTab({ seriesId, outline: initialOutline }: SeriesP
         isSaving: isOutlineSaving,
         updateOutline,
         saveOutline,
+        refreshOutline
     } = useSeriesOutline({ seriesId });
 
     // View state
@@ -106,6 +107,19 @@ export function SeriesPlanningTab({ seriesId, outline: initialOutline }: SeriesP
             return [];
         }
     }, [outline.parsedArcs]);
+
+    const chapters = useMemo<any[]>(() => {
+        if (!outline.parsedChapters) return [];
+        try {
+            const parsed = typeof outline.parsedChapters === 'string'
+                ? JSON.parse(outline.parsedChapters)
+                : outline.parsedChapters;
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            console.error("Failed to parse chapters", e);
+            return [];
+        }
+    }, [outline.parsedChapters]);
 
     // Handlers
     const handleSaveOutline = async () => {
@@ -233,9 +247,10 @@ export function SeriesPlanningTab({ seriesId, outline: initialOutline }: SeriesP
                     ) : (
                         <NovelWorkspace
                             seriesId={seriesId}
-                            initialChapters={outline?.parsedChapters ? JSON.parse(outline.parsedChapters as string) : []}
-                            initialArcs={outline?.parsedArcs ? JSON.parse(outline.parsedArcs as string) : []}
+                            initialChapters={chapters}
+                            initialArcs={arcs}
                             onEpisodesGenerated={refreshBriefs}
+                            onChapterParsed={refreshOutline}
                         />
                     )}
                 </div>

@@ -6,9 +6,10 @@ interface UseNovelDataProps {
     seriesId: string;
     initialChapters?: ParsedChapter[];
     initialArcs?: StoryArc[];
+    onChapterParsed?: () => void;
 }
 
-export function useNovelData({ seriesId, initialChapters = [], initialArcs = [] }: UseNovelDataProps) {
+export function useNovelData({ seriesId, initialChapters = [], initialArcs = [], onChapterParsed }: UseNovelDataProps) {
     const { success, error } = useToast();
     const [chapters, setChapters] = useState<ParsedChapter[]>(initialChapters);
     const [arcs, setArcs] = useState<StoryArc[]>(initialArcs);
@@ -19,6 +20,10 @@ export function useNovelData({ seriesId, initialChapters = [], initialArcs = [] 
 
     // Sync with props
     useEffect(() => {
+        // Only update if standard "initial" logic implies we should sync
+        // But since initialChapters changes ref often, we must rely on parent memoization
+        // or checking deep equality (too expensive).
+        // For now, trusting parent to memoize.
         setChapters(initialChapters);
     }, [initialChapters]);
 
@@ -46,6 +51,10 @@ export function useNovelData({ seriesId, initialChapters = [], initialArcs = [] 
             const data = await response.json();
             setChapters(data.chapters);
             success(`小说解析成功。识别到 ${data.chapterCount} 个章节。`);
+
+            // Notify parent to refresh
+            onChapterParsed?.();
+
         } catch (err) {
             error("解析小说文件失败");
             console.error(err);
