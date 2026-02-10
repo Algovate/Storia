@@ -33,6 +33,8 @@ export interface EpisodeBrief {
     splitSource?: string | null;
     splitMethod?: 'ai' | 'manual' | 'hybrid' | null;
     splitConfidence?: number | null;
+    arcId?: string | null;
+    sourceChapterIds?: string | null;
 
     // Additional fields for compatibility
     createdAt?: string;
@@ -47,7 +49,10 @@ export interface SeriesOutlineFormState {
     logline: string;
     genre: string;
     targetLength?: number;
-    rawOutline: string;
+    rawOutline?: string;
+    parsedChapters?: string | null; // JSON string
+    parsedArcs?: string | null; // JSON string
+    sourceMaterialId?: string | null;
 }
 
 /** 自动分集请求 */

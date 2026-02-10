@@ -204,3 +204,57 @@ export interface AnalyzedItem {
     /** Reference to series item if applicable */
     seriesItemRef?: string | null;
 }
+
+/**
+ * Novel Chapter structure
+ */
+export interface ParsedChapter {
+    id: string;
+    title: string;
+    content: string; // The subset of text for this chapter
+    wordCount: number;
+    startLine: number; // Line number in original file (1-based)
+    endLine: number;
+}
+
+/**
+ * Story Arc structure (for high-level planning)
+ */
+export interface StoryArc {
+    id: string;
+    name: string; // e.g., "The Beginning", "The Tournament"
+    description: string;
+    chapterIds: string[]; // IDs of chapters included in this arc
+    suggestedEpisodes: number; // AI estimated number of episodes
+    status: 'planned' | 'processing' | 'completed';
+}
+
+/**
+ * Story Engine Redesign Types
+ */
+
+export interface StoryKnowledgeBase {
+    seriesSummary: string;
+    characters: AnalyzedCharacter[];
+    worldRules: WorldRule[];
+    chapterSummaries: Record<string, ChapterAnalysis>;
+    updatedAt: string;
+}
+
+export interface WorldRule {
+    name: string;
+    description: string;
+    category: 'magic' | 'technology' | 'society' | 'geography' | 'history' | 'other';
+}
+
+export interface ChapterAnalysis {
+    id: string; // Chapter ID
+    title: string;
+    summary: string; // Detailed summary (300-500 words)
+    charactersPresent: string[]; // Names of characters in this chapter
+    keyEvents: string[]; // List of major plot points
+    locations: string[]; // Locations visited
+    timeframe?: string; // e.g., "Day 1", "Year 2024"
+    pacing?: 'slow' | 'moderate' | 'fast';
+    mood?: string;
+}

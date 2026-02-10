@@ -8,6 +8,7 @@ import type { EpisodeBrief } from "@/types/planning";
 interface EpisodeBriefGridProps {
     briefs: EpisodeBrief[];
     seriesId: string;
+    arcMap?: Record<string, string>;
     onAddBrief: () => void;
     onEditBrief: (brief: EpisodeBrief) => void;
     onDeleteBrief: (id: string) => void;
@@ -19,6 +20,7 @@ interface EpisodeBriefGridProps {
 export function EpisodeBriefGrid({
     briefs,
     seriesId,
+    arcMap,
     onAddBrief,
     onEditBrief,
     onDeleteBrief,
@@ -74,6 +76,7 @@ export function EpisodeBriefGrid({
                     <EpisodeBriefCard
                         key={brief.id}
                         brief={brief}
+                        arcName={brief.arcId && arcMap ? arcMap[brief.arcId] : undefined}
                         onEdit={onEditBrief}
                         onDelete={onDeleteBrief}
                         onCreateEpisode={!brief.episodeId ? () => onCreateEpisode(brief) : undefined}

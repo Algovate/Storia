@@ -1,25 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Loader2 } from "lucide-react";
 import { SeriesOutlineForm } from "./SeriesOutlineForm";
-import { EpisodeBriefGrid } from "./EpisodeBriefGrid";
+import { PlanningKanbanBoard } from "./board/PlanningKanbanBoard";
 import { EpisodeBriefEditModal } from "./EpisodeBriefEditModal";
 import { StoryPreviewDialog } from "./StoryPreviewDialog";
 import { AutoSplitModal } from "./AutoSplitModal";
-import { PlanningToolbar } from "./PlanningToolbar";
+import { PlanningToolbar, PlanningViewMode } from "./PlanningToolbar";
 import { FloatingActionBar } from "./FloatingActionBar";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui";
 import { useSeriesOutline } from "@/hooks/useSeriesOutline";
 import { useEpisodeBriefs } from "@/hooks/useEpisodeBriefs";
+import { NovelWorkspace } from "../novel/NovelWorkspace";
+import { StoryArc } from "@/lib/ai/story/types";
 import type { EpisodeBrief } from "@/types/planning";
+
+// New Hooks
+import { useResizableSidebar } from "@/hooks/useResizableSidebar";
+import { useStoryGeneration } from "@/hooks/useStoryGeneration";
+import { usePlanningActions } from "@/hooks/usePlanningActions";
 
 interface SeriesPlanningTabProps {
     seriesId: string;
+    outline?: any; // Optional initial data
 }
 
-export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
+export function SeriesPlanningTab({ seriesId, outline: initialOutline }: SeriesPlanningTabProps) {
     const toast = useToast();
 
     // Data hooks
@@ -46,37 +54,10 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
 
     // View state
     const [isOutlineVisible, setIsOutlineVisible] = useState(true);
-    const [sidebarWidth, setSidebarWidth] = useState(450);
-    const [isResizing, setIsResizing] = useState(false);
+    const [viewMode, setViewMode] = useState<PlanningViewMode>("board");
 
-    // Resize handlers
-    const startResizing = (e: React.MouseEvent) => {
-        setIsResizing(true);
-        e.preventDefault();
-
-        const startX = e.clientX;
-        const startWidth = sidebarWidth;
-
-        const onMouseMove = (e: MouseEvent) => {
-            const newWidth = startWidth + (e.clientX - startX);
-            // Clamp width between 300px and 800px (or 60% of screen)
-            const maxWidth = Math.min(800, window.innerWidth * 0.6);
-            setSidebarWidth(Math.max(300, Math.min(newWidth, maxWidth)));
-        };
-
-        const onMouseUp = () => {
-            setIsResizing(false);
-            document.removeEventListener('mousemove', onMouseMove);
-            document.removeEventListener('mouseup', onMouseUp);
-            document.body.style.cursor = 'default';
-            document.body.style.userSelect = 'auto';
-        };
-
-        document.addEventListener('mousemove', onMouseMove);
-        document.addEventListener('mouseup', onMouseUp);
-        document.body.style.cursor = 'col-resize';
-        document.body.style.userSelect = 'none';
-    };
+    // Extracted Resize Logic
+    const { sidebarWidth, startResizing } = useResizableSidebar(450);
 
     // Modal state
     const [isAutoSplitOpen, setIsAutoSplitOpen] = useState(false);
@@ -84,17 +65,49 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
     const [briefToDelete, setBriefToDelete] = useState<string | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
 
-    // Story expansion state
-    const [expandingBrief, setExpandingBrief] = useState<EpisodeBrief | null>(null);
-    const [isExpanding, setIsExpanding] = useState(false);
-    const [expandedStory, setExpandedStory] = useState<{
-        rawText: string;
-        wordCount: number;
-        estimatedDuration: number;
-    } | null>(null);
+    // Extracted Story Generation Logic
+    const {
+        expandingBrief,
+        isExpanding,
+        expandedStory,
+        handleExpandToStory,
+        handleAcceptStory,
+        handleRegenerateStory,
+        handleCloseStoryPreview
+    } = useStoryGeneration({
+        createEpisodeFromBrief,
+        expandBriefToStory,
+        updateEpisodeStory,
+        refreshBriefs
+    });
+
+    // Extracted Planning Actions Logic
+    const {
+        isPlanningArcs,
+        handleSmartGenerate
+    } = usePlanningActions({
+        seriesId,
+        viewMode,
+        outline,
+        saveOutline,
+        onOpenAutoSplit: () => setIsAutoSplitOpen(true)
+    });
+
+    // Computed state
+    const arcs = useMemo<StoryArc[]>(() => {
+        if (!outline.parsedArcs) return [];
+        try {
+            const parsed = typeof outline.parsedArcs === 'string'
+                ? JSON.parse(outline.parsedArcs)
+                : outline.parsedArcs;
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            console.error("Failed to parse arcs", e);
+            return [];
+        }
+    }, [outline.parsedArcs]);
 
     // Handlers
-    // ... existing handlers ...
     const handleSaveOutline = async () => {
         const result = await saveOutline();
         if (result.success) {
@@ -117,7 +130,14 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
         setIsAutoSplitOpen(false);
     };
 
-    const handleReorder = async (briefIds: string[]) => {
+    const handleReorder = async (updatedBriefs: EpisodeBrief[]) => {
+        const briefIds = updatedBriefs.map(b => b.id);
+        const changedArcBriefs = updatedBriefs.filter(nb => {
+            const old = briefs.find(ob => ob.id === nb.id);
+            return old && old.arcId !== nb.arcId;
+        });
+
+        await Promise.all(changedArcBriefs.map(b => updateBrief(b.id, { arcId: b.arcId || null })));
         await reorderBriefs(briefIds);
     };
 
@@ -142,92 +162,6 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
         }
     };
 
-    const handleExpandToStory = async (brief: EpisodeBrief) => {
-        setExpandingBrief(brief);
-        setExpandedStory(null);
-        setIsExpanding(true);
-
-        try {
-            const result = await expandBriefToStory(brief.id);
-
-            if (result.success && result.rawText) {
-                setExpandedStory({
-                    rawText: result.rawText,
-                    wordCount: result.wordCount || 0,
-                    estimatedDuration: result.estimatedDuration || 0,
-                });
-            } else {
-                setExpandingBrief(null);
-            }
-        } catch (error) {
-            console.error("Failed to expand story:", error);
-            setExpandingBrief(null);
-        } finally {
-            setIsExpanding(false);
-        }
-    };
-
-    const handleAcceptStory = async (rawText: string, analysis?: any) => {
-        if (!expandingBrief) return;
-
-        try {
-            // Check if episode already exists for this brief
-            let episodeId = expandingBrief.episodeId;
-
-            // Only create episode if it doesn't exist
-            if (!episodeId) {
-                const newId = await createEpisodeFromBrief(expandingBrief.id);
-                if (newId) {
-                    episodeId = newId;
-                }
-            }
-
-            if (episodeId && typeof episodeId === 'string') {
-                // Save the story to the episode via API
-                // Use a unique ID for the loading toast
-                // Force cast to any because TS build seems to complain about 'loading' missing despite it being in Toast.tsx
-                const loadingToastId = (toast as any).loading("正在保存剧本内容...");
-
-                try {
-                    const success = await updateEpisodeStory(episodeId, rawText, analysis);
-
-                    // Dismiss loading toast
-                    toast.dismiss(loadingToastId);
-
-                    if (success) {
-                        toast.success("剧集已创建，剧本已保存");
-                        handleCloseStoryPreview();
-                        refreshBriefs();
-                    }
-                } catch (error) {
-                    toast.dismiss(loadingToastId);
-                    throw error;
-                }
-            } else {
-                toast.error("创建剧集失败");
-            }
-        } catch (error) {
-            console.error("Failed to create/update episode:", error);
-            // Error handling is partly done in hooks, but ensure toast is dismissed if we manually caught it
-            toast.dismiss();
-            // Since we might have dismissed specific ID above, generic dismiss clears all? 
-            // ToastContext dismiss(id?) -> if id optional.
-            // But let's rely on hooking catching 'updateEpisodeStory' returning false
-        }
-    };
-
-    const handleRegenerateStory = () => {
-        if (expandingBrief) {
-            handleExpandToStory(expandingBrief);
-        }
-    };
-
-    const handleCloseStoryPreview = () => {
-        setExpandingBrief(null);
-        setExpandedStory(null);
-        setIsExpanding(false);
-    };
-
     const isLoading = isBriefsLoading || isOutlineLoading;
 
     if (isLoading) {
@@ -243,58 +177,67 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
             {/* Toolbar */}
             <PlanningToolbar
                 onSave={handleSaveOutline}
-                isSaving={isOutlineSaving}
-                onAutoSplit={() => setIsAutoSplitOpen(true)}
-                onAddBrief={addBrief}
+                isSaving={isOutlineSaving || isPlanningArcs}
+                onAutoSplit={handleSmartGenerate}
+                onAddBrief={() => addBrief()}
                 isOutlineVisible={isOutlineVisible}
                 onToggleOutline={() => setIsOutlineVisible(!isOutlineVisible)}
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
             />
 
             {/* Main Content Area - Resizable Split Layout */}
             <div className="flex-1 flex overflow-hidden relative">
                 {/* Left Panel: Outline (Collapsible) */}
-                {isOutlineVisible && (
-                    <>
-                        <div
-                            className="shrink-0 border-r bg-muted/10 flex flex-col transition-[width] duration-0 ease-linear relative z-10"
-                            style={{ width: sidebarWidth }}
-                        >
-                            <div className="absolute inset-0 overflow-y-auto custom-scrollbar">
-                                <div className="p-6 h-full">
-                                    <SeriesOutlineForm
-                                        outline={outline}
-                                        onChange={updateOutline}
-                                        isSaving={isOutlineSaving}
-                                        onClose={() => setIsOutlineVisible(false)}
-                                    />
-                                </div>
-                            </div>
+                <div
+                    className={`border-r bg-muted/10 flex flex-col transition-all duration-300 ease-in-out relative z-10 ${isOutlineVisible ? "" : "w-0 opacity-0 overflow-hidden"}`}
+                    style={{ width: isOutlineVisible ? sidebarWidth : 0 }}
+                >
+                    <div className="absolute inset-0 overflow-y-auto custom-scrollbar">
+                        <div className="p-6 h-full">
+                            <SeriesOutlineForm
+                                outline={outline}
+                                onChange={updateOutline}
+                                isSaving={isOutlineSaving}
+                                onClose={() => setIsOutlineVisible(false)}
+                            />
                         </div>
+                    </div>
+                </div>
 
-                        {/* Drag Handle */}
-                        <div
-                            className={`w-1 hover:w-1.5 cursor-col-resize bg-border hover:bg-primary/50 transition-colors z-20 -ml-0.5 relative flex flex-col justify-center items-center group`}
-                            onMouseDown={startResizing}
-                        >
-                            <div className="h-8 w-1 rounded-full bg-border group-hover:bg-primary transition-colors" />
-                        </div>
-                    </>
+                {/* Drag Handle */}
+                {isOutlineVisible && (
+                    <div
+                        className={`w-1 hover:w-1.5 cursor-col-resize bg-border hover:bg-primary/50 transition-colors z-20 -ml-0.5 relative flex flex-col justify-center items-center group`}
+                        onMouseDown={startResizing}
+                    >
+                        <div className="h-8 w-1 rounded-full bg-border group-hover:bg-primary transition-colors" />
+                    </div>
                 )}
 
-                {/* Right Panel: Episode Grid (Always Visible) */}
+                {/* Right Panel: Content */}
                 <div className="flex-1 overflow-y-auto bg-background p-6 custom-scrollbar min-w-[300px]">
-                    <div className="max-w-[1600px] mx-auto">
-                        <EpisodeBriefGrid
-                            briefs={briefs}
+                    {viewMode === "board" ? (
+                        <div className="h-full">
+                            <PlanningKanbanBoard
+                                briefs={briefs}
+                                arcs={arcs}
+                                onAddBrief={(arcId) => addBrief({ arcId })}
+                                onEditBrief={handleEditBrief}
+                                onDeleteBrief={handleDeleteClick}
+                                onCreateEpisode={handleCreateEpisode}
+                                onExpandToStory={handleExpandToStory}
+                                onReorder={handleReorder}
+                            />
+                        </div>
+                    ) : (
+                        <NovelWorkspace
                             seriesId={seriesId}
-                            onAddBrief={addBrief}
-                            onEditBrief={handleEditBrief}
-                            onDeleteBrief={handleDeleteClick}
-                            onReorder={handleReorder}
-                            onCreateEpisode={handleCreateEpisode}
-                            onExpandToStory={handleExpandToStory}
+                            initialChapters={outline?.parsedChapters ? JSON.parse(outline.parsedChapters as string) : []}
+                            initialArcs={outline?.parsedArcs ? JSON.parse(outline.parsedArcs as string) : []}
+                            onEpisodesGenerated={refreshBriefs}
                         />
-                    </div>
+                    )}
                 </div>
             </div>
 
@@ -338,7 +281,7 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
 
             {/* Mobile FAB */}
             <FloatingActionBar
-                onAddBrief={addBrief}
+                onAddBrief={() => addBrief()}
                 onAutoSplit={() => setIsAutoSplitOpen(true)}
             />
         </div>

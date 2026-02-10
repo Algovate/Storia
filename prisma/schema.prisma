@@ -340,6 +340,11 @@ model SeriesOutline {
   targetLength Int? // 目标集数
   rawOutline   String? // 大纲原文
   parsedArcs   String? // JSON: 解析后的故事弧线
+  storyBible   String? // JSON: Series Bible / Knowledge Base (Story Engine Redesign) - Force Sync
+
+  // Novel Support
+  sourceMaterialId String? // 关联上传的文件
+  parsedChapters   String? // JSON: 识别到的章节列表 [{id, title, wordCount, startLine, endLine}]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -370,6 +375,11 @@ model EpisodeBrief {
   splitSource     String? // 原始文本来源标识
   splitMethod     String? // "ai" | "manual" | "hybrid"
   splitConfidence Float? // AI 分集置信度 (0-1)
+
+  // Novel Support
+  sourceChapterIds String? // JSON: 覆盖的章节 ID 列表 ["ch1", "ch2"]
+  sourceTextRange  String? // JSON: 具体文本范围 { startLine, endLine }
+  arcId            String? // 归属的故事弧
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

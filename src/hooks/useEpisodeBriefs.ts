@@ -40,7 +40,7 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
         fetchBriefs();
     }, [fetchBriefs]);
 
-    const addBrief = useCallback(async (): Promise<boolean> => {
+    const addBrief = useCallback(async (options?: { arcId?: string }): Promise<boolean> => {
         const nextEpisode = briefs.length > 0
             ? Math.max(...briefs.map(b => b.episodeNumber)) + 1
             : 1;
@@ -59,6 +59,7 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
                     outlineId: outlineResult.data.id,
                     episodeNumber: nextEpisode,
                     synopsis: "新分集草稿",
+                    arcId: options?.arcId
                 }
             );
 

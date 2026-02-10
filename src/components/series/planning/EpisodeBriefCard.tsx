@@ -6,10 +6,13 @@ import type { EpisodeBrief } from "@/types/planning";
 
 interface EpisodeBriefCardProps {
     brief: EpisodeBrief;
+    arcName?: string;
     onEdit: (brief: EpisodeBrief) => void;
     onDelete: (id: string) => void;
     onCreateEpisode?: () => void;
     onExpandToStory?: () => void;
+    className?: string;
+    style?: React.CSSProperties;
 }
 
 const STATUS_STYLES: Record<string, { bg: string; badge: string; label: string }> = {
@@ -32,10 +35,13 @@ const STATUS_STYLES: Record<string, { bg: string; badge: string; label: string }
 
 export function EpisodeBriefCard({
     brief,
+    arcName,
     onEdit,
     onDelete,
     onCreateEpisode,
     onExpandToStory,
+    className,
+    style,
 }: EpisodeBriefCardProps) {
     const statusStyle = STATUS_STYLES[brief.status] || STATUS_STYLES.draft;
     const hasEpisode = !!brief.episodeId;
@@ -47,7 +53,8 @@ export function EpisodeBriefCard({
     return (
         <div
             onClick={handleCardClick}
-            className={`group relative p-4 rounded-xl border transition-all cursor-pointer ${statusStyle.bg} hover:border-primary/50 hover:shadow-sm`}
+            style={style}
+            className={`group relative p-4 rounded-xl border transition-all cursor-pointer ${statusStyle.bg} hover:border-primary/50 hover:shadow-sm ${className || ""}`}
         >
             {/* Drag Handle (for future DnD) - Only visual for now */}
             <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-50 transition-opacity cursor-grab">
@@ -91,6 +98,13 @@ export function EpisodeBriefCard({
                             <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20 flex items-center gap-0.5">
                                 <Link2 className="h-2.5 w-2.5" />
                                 已关联
+                            </span>
+                        )}
+
+                        {arcName && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 border border-amber-500/20 flex items-center gap-0.5">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" /><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" /><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" /></svg>
+                                {arcName}
                             </span>
                         )}
                     </div>

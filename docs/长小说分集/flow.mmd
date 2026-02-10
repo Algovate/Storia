@@ -1,0 +1,7 @@
+graph TD
+    A["小说原文导入"] -->|预处理| B["结构化文本 (Chapters)"]
+    B -->|AI 全局分析| C["系列大纲 (Series Outline)"]
+    C -->|AI 规划| D["故事弧划分 (Story Arcs)"]
+    D -->|逐个 Arc 处理| E["分集规划 (Episode Briefs)"]
+    E -->|人工确认/调整| F["生成剧集 (Episodes)"]
+    F -->|绑定| G["原文关联 (Source Mapping)"]

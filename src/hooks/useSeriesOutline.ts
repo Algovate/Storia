@@ -15,6 +15,9 @@ const DEFAULT_OUTLINE: SeriesOutlineFormState = {
     genre: "",
     targetLength: undefined,
     rawOutline: "",
+    parsedChapters: null,
+    parsedArcs: null,
+    sourceMaterialId: null,
 };
 
 export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
@@ -30,6 +33,9 @@ export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
                 genre?: string | null;
                 targetLength?: number | null;
                 rawOutline?: string | null;
+                parsedChapters?: string | null;
+                parsedArcs?: string | null;
+                sourceMaterialId?: string | null;
             }>(`/api/series/${seriesId}/outline`);
 
             if (result.success && result.data && result.data.id) {
@@ -40,6 +46,9 @@ export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
                     genre: data.genre || "",
                     targetLength: data.targetLength ?? undefined,
                     rawOutline: data.rawOutline || "",
+                    parsedChapters: data.parsedChapters || null,
+                    parsedArcs: data.parsedArcs || null,
+                    sourceMaterialId: data.sourceMaterialId || null,
                 });
             }
         } catch (error) {
@@ -74,6 +83,9 @@ export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
                 genre?: string | null;
                 targetLength?: number | null;
                 rawOutline?: string | null;
+                parsedChapters?: string | null;
+                parsedArcs?: string | null;
+                sourceMaterialId?: string | null;
             }>(`/api/series/${seriesId}/outline`, outline);
 
             if (result.success && result.data) {
@@ -84,6 +96,9 @@ export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
                     genre: updated.genre || "",
                     targetLength: updated.targetLength ?? undefined,
                     rawOutline: updated.rawOutline || "",
+                    parsedChapters: updated.parsedChapters || null,
+                    parsedArcs: updated.parsedArcs || null,
+                    sourceMaterialId: updated.sourceMaterialId || null,
                 });
                 return { success: true };
             } else {

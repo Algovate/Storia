@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Check, Loader2, PanelLeftClose } from "lucide-react";
+import { ChevronDown, ChevronUp, Check, Loader2, PanelLeftClose, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui";
 import { SeriesOutlineFormState } from "@/types/planning";
 
@@ -124,7 +124,15 @@ export function SeriesOutlineForm({ outline, onChange, isSaving, onClose }: Seri
             {/* Raw Outline - Main Focus */}
             <div className="space-y-2 flex-col flex flex-1 min-h-0">
                 <label className="text-sm font-medium flex justify-between shrink-0">
-                    全剧大纲
+                    <div className="flex items-center gap-2">
+                        全剧大纲
+                        {outline.sourceMaterialId && (
+                            <span className="text-xs font-normal px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-200/50 flex items-center gap-1" title="AI 分集将优先使用此处的大纲内容">
+                                <BookOpen className="w-3 h-3" />
+                                已关联原著: {outline.sourceMaterialId}
+                            </span>
+                        )}
+                    </div>
                     <span className="text-xs text-muted-foreground font-normal">
                         {outline.rawOutline?.length || 0} 字
                     </span>
