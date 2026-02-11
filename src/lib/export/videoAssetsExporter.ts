@@ -2,7 +2,7 @@ import archiver, { type Archiver } from "archiver";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import prisma from "@/lib/infra/db";
-import { generateOmniRefPrompt } from "@/lib/export/prompts/omniRefPrompt";
+import { generateOmniRefPrompt, EpisodeContext } from "@/lib/export/prompts/omniRefPrompt";
 import { downloadFile } from "@/lib/infra/utils/fileUtils";
 import { logger } from "@/lib/infra/logger";
 import { Panel, Scene, Character, SeriesCharacter, EpisodeLocation, SeriesLocation, SceneReferenceImage, Story, CharacterForm } from "@prisma/client";
@@ -155,8 +155,21 @@ export async function createVideoAssetsZip(
             assets.push({ slot: "character_ref", url: asset.url, zipPath: asset.path });
         }
 
+        // Build episode-level visual style context for the prompt
+        const episodeCtx: EpisodeContext = {
+            stylePreset: (episode as any).stylePreset ?? null,
+            styleDetail: (episode as any).styleDetail ?? null,
+            colorPalette: (episode as any).colorPalette ?? null,
+            lightingStyle: (episode as any).lightingStyle ?? null,
+            textureStyle: (episode as any).textureStyle ?? null,
+            cinematicStyle: (episode as any).cinematicStyle ?? null,
+            toneGuideline: (episode as any).toneGuideline ?? null,
+            negativePrompt: (episode as any).globalNegativePrompt ?? null,
+            representationType: (episode as any).representationType ?? null,
+        };
+
         const prompt = scene
-            ? generateOmniRefPrompt(scene, [panel], episode.characters)
+            ? generateOmniRefPrompt(scene, [panel], episode.characters, episodeCtx)
             : panel.imagePrompt || panel.action || "";
 
         return {
