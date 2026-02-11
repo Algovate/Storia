@@ -79,9 +79,10 @@ export function useNovelData({ seriesId, initialChapters = [], initialArcs = [],
             setStoryBible(data.knowledgeBase);
             success("深度分析完成！已生成角色和世界观设定。");
 
-        } catch (err) {
-            error("深度分析过程中发生错误");
-            console.error(err);
+        } catch (err: any) {
+            console.error("Analysis error details:", err);
+            const errorMessage = err.message || "未知错误";
+            error(`深度分析遇到问题: ${errorMessage}。请重试，或联系管理员。`);
         } finally {
             setIsAnalyzing(false);
         }

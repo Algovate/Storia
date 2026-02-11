@@ -234,7 +234,7 @@ export interface StoryArc {
  */
 
 export interface StoryKnowledgeBase {
-    seriesSummary: string;
+    seriesSummary: string | { logline: string; synopsis: string };
     characters: AnalyzedCharacter[];
     worldRules: WorldRule[];
     chapterSummaries: Record<string, ChapterAnalysis>;

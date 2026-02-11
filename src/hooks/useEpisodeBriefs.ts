@@ -49,7 +49,7 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
             // First, ensure outline exists
             const outlineResult = await apiGet<{ id?: string }>(`/api/series/${seriesId}/outline`);
             if (!outlineResult.success || !outlineResult.data?.id) {
-                toastRef.current.error("请先保存系列大纲");
+                toastRef.current.error("无法创建分集：请先在左侧完成并保存‘系列大纲’");
                 return false;
             }
 

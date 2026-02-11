@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
     Button, useToast
 } from "@/components/ui";
+import { cn } from "@/lib/infra/utils";
 
 // Core Layout
 import { SeriesHeader } from "@/components/series/SeriesHeader";
@@ -18,7 +19,7 @@ import { SeriesBiblePanel } from "@/components/series/settings/SeriesBiblePanel"
 import { SeriesCharacterLibrary } from "@/components/series/settings/SeriesCharacterLibrary";
 import { SeriesLocationLibrary } from "@/components/series/settings/SeriesLocationLibrary";
 import { SeriesItemLibrary } from "@/components/series/settings/SeriesItemLibrary";
-import { SeriesEpisodesView } from "@/components/series/planning/SeriesEpisodesView";
+import { PlanningWorkflowWrapper } from "@/components/series/planning/PlanningWorkflowWrapper";
 import { SeriesSettingsGroup } from "@/components/series/settings/groups/SeriesSettingsGroup";
 
 // Icons
@@ -169,8 +170,14 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                     onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
                 />
 
-                <main className="flex-1 overflow-y-auto min-w-0 bg-background relative flex flex-col">
-                    <div className="flex-1 w-full max-w-[1920px] mx-auto p-6 lg:px-8 space-y-6 pb-20">
+                <main className={cn(
+                    "flex-1 min-w-0 bg-background relative flex flex-col",
+                    currentView === "episodes" ? "overflow-hidden" : "overflow-y-auto"
+                )}>
+                    <div className={cn(
+                        "flex-1 w-full mx-auto helping-container",
+                        currentView === "episodes" ? "h-full p-0" : "max-w-[1920px] p-6 lg:px-8 space-y-6 pb-20"
+                    )}>
 
                         {/* Dashboard */}
                         {currentView === "dashboard" && (
@@ -250,7 +257,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                         {/* Episodes Management (Merged Outline & List) - previously 'outline' & 'episodes' */}
                         {currentView === "episodes" && (
                             <div className="h-full flex flex-col">
-                                <SeriesEpisodesView seriesId={seriesId} />
+                                <PlanningWorkflowWrapper seriesId={seriesId} />
                             </div>
                         )}
 

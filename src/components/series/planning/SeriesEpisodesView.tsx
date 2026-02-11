@@ -49,9 +49,6 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
     const {
         outline,
         isLoading: isOutlineLoading,
-        isSaving: isOutlineSaving,
-        updateOutline,
-        saveOutline,
         refreshOutline
     } = useSeriesOutline({ seriesId });
 
@@ -136,26 +133,15 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
         refreshBriefs
     });
 
-    // Extracted Planning Actions Logic
     const {
         isPlanningArcs,
         handlePlanArcs
     } = usePlanningActions({
         seriesId,
-        outline,
-        saveOutline
+        outline
     });
 
     // Handlers
-    const handleSaveOutline = async () => {
-        const result = await saveOutline();
-        if (result.success) {
-            success("大纲已保存");
-        } else if (result.message) {
-            error(result.message);
-        }
-    };
-
     const handleEditBrief = (brief: EpisodeBrief) => {
         setModalState(prev => ({ ...prev, editingBrief: brief }));
     };
@@ -268,8 +254,6 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
         <div className="flex flex-col h-[calc(100vh-140px)] -m-6 lg:-m-10">
             {/* Toolbar */}
             <PlanningToolbar
-                onSave={handleSaveOutline}
-                isSaving={isOutlineSaving || isPlanningArcs}
                 onAddBrief={() => addBrief()}
                 isSidebarVisible={isSidebarVisible}
                 onToggleSidebar={() => setIsSidebarVisible(!isSidebarVisible)}

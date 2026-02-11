@@ -1,11 +1,9 @@
-import { Save, Wand2, Eye, EyeOff, Loader2, LayoutGrid, BookOpen, List } from "lucide-react";
+import { Eye, EyeOff, LayoutGrid, List } from "lucide-react";
 import { Button } from "@/components/ui";
 
 export type PlanningViewMode = "board" | "list";
 
 export interface PlanningToolbarProps {
-    onSave: () => void;
-    isSaving: boolean;
     onAddBrief: () => void;
     isSidebarVisible: boolean;
     onToggleSidebar: () => void;
@@ -14,8 +12,6 @@ export interface PlanningToolbarProps {
 }
 
 export function PlanningToolbar({
-    onSave,
-    isSaving,
     onAddBrief,
     isSidebarVisible,
     onToggleSidebar,
@@ -69,26 +65,9 @@ export function PlanningToolbar({
                 </Button>
             </div>
 
-            {/* Right: Actions */}
+            {/* Right: Placeholder for future actions */}
             <div className="flex items-center gap-2">
-                <Button
-                    size="sm"
-                    onClick={onSave}
-                    disabled={isSaving}
-                    className="min-w-[100px]"
-                >
-                    {isSaving ? (
-                        <>
-                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                            保存
-                        </>
-                    ) : (
-                        <>
-                            <Save className="h-4 w-4 mr-2" />
-                            保存
-                        </>
-                    )}
-                </Button>
+                {/* Actions can be added here in the future */}
             </div>
         </div>
     );

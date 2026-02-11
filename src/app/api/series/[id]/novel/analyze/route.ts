@@ -40,20 +40,30 @@ export async function POST(
         const analyzer = new StoryAnalyzer();
         const analyses: Record<string, ChapterAnalysis> = {};
 
-        // 3. Batch Process (Sequential for now to avoid rate limits, or limited concurrency)
-        // For MVP, we'll analyze the first 5 chapters + every 5th chapter to save tokens/time
-        // Or specific logic. For full deep analysis, we should do all.
-        // Let's do a smart subset: First 3, Last 1, and 5 random others for the "Bible", 
-        // BUT the user wants deep analysis. Let's try to do up to 10 chapters.
-        // If more, we might need a background job.
+        // 3. Smart Batch Process (Optimized for performance and cost)
+        // Strategy: First 5 chapters + Last 3 chapters + Every 10th chapter in between
+        // Filter: Skip chapters with < 100 characters (likely author notes/placeholders)
 
-        // For this implementation, let's analyze ALL chapters but sequentially.
-        // Warning: This might take a long time.
-        // Optimization: Analyze in batches of 3.
+        const SAMPLE_STEP = 10;
+        const MIN_CHARS = 100;
 
-        const BATCH_SIZE = 3;
-        for (let i = 0; i < chapters.length; i += BATCH_SIZE) {
-            const batch = chapters.slice(i, i + BATCH_SIZE);
+        const chaptersToAnalyze = chapters.filter((ch, index) => {
+            // Always keep first 5
+            if (index < 5) return true;
+            // Always keep last 3
+            if (index >= chapters.length - 3) return true;
+            // Keep every Nth chapter
+            if (index % SAMPLE_STEP === 0) return true;
+            return false;
+        }).filter(ch => ch.content.length > MIN_CHARS);
+
+        console.log(`Deep Analysis: Selected ${chaptersToAnalyze.length} / ${chapters.length} chapters for analysis.`);
+
+        const BATCH_SIZE = 5; // Increased batch size slightly since we have fewer total calls
+        for (let i = 0; i < chaptersToAnalyze.length; i += BATCH_SIZE) {
+            const batch = chaptersToAnalyze.slice(i, i + BATCH_SIZE);
+            console.log(`Processing batch ${Math.floor(i / BATCH_SIZE) + 1} / ${Math.ceil(chaptersToAnalyze.length / BATCH_SIZE)}...`);
+
             const results = await Promise.all(
                 batch.map(ch => analyzer.analyzeChapter(ch))
             );
@@ -87,14 +97,55 @@ export async function POST(
         // DECISION: I will add `storyBible` column to `SeriesOutline` model.
 
         // 5. Save to Database
+        // 5. Save to Database (SeriesOutline)
         await prisma.seriesOutline.update({
             where: { seriesId },
             data: {
                 // @ts-ignore - Prisma client might be stale
                 storyBible: JSON.stringify(knowledgeBase),
-                // Update parsedArcs or other fields if needed, but not required yet
             }
         });
+
+        // 6. Sync to SeriesBible (for View Details panel)
+        try {
+            // Helper to get rule content by category
+            const getRules = (category: string) =>
+                knowledgeBase.worldRules
+                    .filter(r => r.category === category)
+                    .map(r => `[${r.name}]\n${r.description}`)
+                    .join('\n\n');
+
+            // Handle series summary being string or object
+            const summaryText = typeof knowledgeBase.seriesSummary === 'string'
+                ? knowledgeBase.seriesSummary
+                : knowledgeBase.seriesSummary.synopsis;
+
+            await prisma.seriesBible.upsert({
+                where: { seriesId },
+                create: {
+                    seriesId,
+                    worldSetting: getRules('other') || summaryText.slice(0, 500),
+                    magicSystem: getRules('magic'),
+                    socialRules: getRules('society'),
+                    geography: getRules('geography'),
+                    timePeriod: getRules('history'),
+                    centralTheme: typeof knowledgeBase.seriesSummary === 'object' ? knowledgeBase.seriesSummary.logline : null,
+                    // Narrator rules and tone spectrum are usually not extracted by current prompts, but we can leave them null
+                },
+                update: {
+                    worldSetting: getRules('other') || summaryText.slice(0, 500),
+                    magicSystem: getRules('magic'),
+                    socialRules: getRules('society'),
+                    geography: getRules('geography'),
+                    timePeriod: getRules('history'),
+                    centralTheme: typeof knowledgeBase.seriesSummary === 'object' ? knowledgeBase.seriesSummary.logline : null,
+                }
+            });
+            console.log("Synced analysis to SeriesBible");
+        } catch (syncError) {
+            console.error("Failed to sync to SeriesBible:", syncError);
+            // Non-blocking error
+        }
 
         return NextResponse.json({
             success: true,

@@ -115,8 +115,8 @@ export function SourceMaterialPanel({
                     )}
 
                     {/* Chapter List */}
-                    <div className="flex-1 border rounded-lg bg-card overflow-hidden flex flex-col shadow-sm">
-                        <div className="p-3 border-b bg-muted/30 flex justify-between items-center">
+                    <div className="flex-1 border rounded-lg bg-card overflow-hidden flex flex-col shadow-sm h-full min-h-0">
+                        <div className="p-3 border-b bg-muted/30 flex justify-between items-center shrink-0">
                             <span className="text-xs font-medium text-muted-foreground flex items-center gap-2">
                                 <FileText className="w-3.5 h-3.5" />
                                 章节列表
@@ -125,8 +125,10 @@ export function SourceMaterialPanel({
                                 {chapters.length} 章
                             </Badge>
                         </div>
-                        <div className="flex-1 overflow-hidden">
-                            <ChapterList chapters={chapters} />
+                        <div className="flex-1 overflow-hidden relative">
+                            <div className="absolute inset-0">
+                                <ChapterList chapters={chapters} />
+                            </div>
                         </div>
                     </div>
                 </div>

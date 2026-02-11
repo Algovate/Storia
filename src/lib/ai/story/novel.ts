@@ -9,10 +9,21 @@ import { ParsedChapter } from "./types";
  * - 卷x Title
  */
 const CHAPTER_PATTERNS = [
-    /^第[0-9一二三四五六七八九十百千]+[章卷回]\s+.*$/i,
+    // Matches "第xx章" followed by ANYTHING (even directly attached text)
+    // This is aggressive but necessary for poorly formatted txts
+    /^第[0-9一二三四五六七八九十百千]+[章卷回].*$/i,
+    // Matches "Chapter xx" followed by ANYTHING
     /^Chapter\s+\d+.*$/i,
+    // Matches "xx." followed by title
     /^\d+\.\s+.*$/,
-    /^卷[0-9一二三四五六七八九十百千]+\s+.*$/i
+    // Matches "卷xx"
+    /^卷[0-9一二三四五六七八九十百千]+.*$/i,
+    // Matches simple number followed by title commonly found in txts like "1 Title"
+    /^\d+\s+.*$/,
+    // Matches "Chapter One" etc
+    /^Chapter\s+[a-zA-Z]+.*$/i,
+    // Matches "Part X"
+    /^Part\s+[0-9IVX]+.*$/i
 ];
 
 /**
@@ -228,9 +239,15 @@ export async function planEpisodesForArc(
     // 2. Build Context Header with Story Bible info
     let worldContext = "";
     if (storyBible) {
+        const summaryContent = typeof storyBible.seriesSummary === 'string'
+            ? storyBible.seriesSummary.slice(0, 500)
+            : (storyBible.seriesSummary && typeof storyBible.seriesSummary === 'object'
+                ? `${storyBible.seriesSummary.logline || ''}\n${storyBible.seriesSummary.synopsis || ''}`.slice(0, 500)
+                : '');
+
         worldContext = `
 [World Context:
-Summary: ${storyBible.seriesSummary?.slice(0, 300)}...
+Summary: ${summaryContent}...
 Key Characters: ${storyBible.characters?.slice(0, 5).map(c => c.name).join(", ")}
 ]
 `;

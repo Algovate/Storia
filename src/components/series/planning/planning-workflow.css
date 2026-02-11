@@ -1,0 +1,23 @@
+/* Planning Workflow Custom Animations */
+
+@keyframes pulse-slow {
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.7;
+  }
+}
+
+/* Apply to current step indicator */
+.animate-pulse-slow {
+  animation: pulse-slow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Smooth transitions for all interactive elements */
+.transition-planning {
+  transition: all 0.2s ease-in-out;
+}

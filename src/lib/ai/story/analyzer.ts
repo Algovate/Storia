@@ -19,31 +19,31 @@ export class StoryAnalyzer {
         const content = chapter.content.slice(0, 15000);
 
         const prompt = `
-You are an expert literary analyst specializing in Chinese web novels.
-Analyze the following chapter content and extract key information.
+你是一位精通中国网络小说的文学分析专家。
+请分析以下章节内容并提取关键信息。
 
-Chapter Title: ${chapter.title}
-Content:
+章节标题: ${chapter.title}
+内容:
 ${content}
 
-Instructions:
-1. Summarize the chapter in detail (300-500 words), focusing on plot progression, character development, and key reveals.
-2. List all characters present in this chapter.
-3. List major plot points (key events).
-4. Identify locations visited.
-5. Determine the pacing (slow, moderate, fast) and mood.
+指令:
+1. 详细总结本章内容（300-500字），重点关注情节推进、角色发展和关键信息揭示。
+2. 列出本章出现的所有角色。
+3. 列出主要情节及其关键事件。
+4. 识别出现的地点。
+5. 确定节奏（slow/moderate/fast）和氛围。
 
-Output JSON format:
+输出 JSON 格式（请务必使用中文填写内容，key 保持英文）:
 {
-  "summary": "Detailed summary...",
-  "charactersPresent": ["Name 1", "Name 2"],
-  "keyEvents": ["Event 1", "Event 2"],
-  "locations": ["Location 1"],
-  "timeframe": "e.g. Day 2 afternoon",
+  "summary": "详细的中文章节总结...",
+  "charactersPresent": ["角色名1", "角色名2"],
+  "keyEvents": ["事件1", "事件2"],
+  "locations": ["地点1"],
+  "timeframe": "例如：第二天下午",
   "pacing": "moderate",
-  "mood": "Tense"
+  "mood": "紧张"
 }
-RETURN ONLY JSON.
+只返回 JSON。
 `;
 
         try {
@@ -56,8 +56,39 @@ RETURN ONLY JSON.
                 },
             });
 
-            const text = response.text || "{}";
-            const result = JSON.parse(text);
+            let text = response.text || "";
+
+            if (!text || text === "{}") {
+                console.warn(`No text in response for chapter ${chapter.title} (possibly safety block).`);
+            }
+
+            // Clean up markdown code blocks if present
+            text = text.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+
+            console.log(`Analyzing chapter ${chapter.title} - AI Response length: ${text.length}`);
+
+            let result;
+            try {
+                result = JSON.parse(text);
+            } catch (e) {
+                console.error(`JSON Parse Error for chapter ${chapter.title}. Raw text:`, text);
+                // Do not throw
+            }
+
+            if (!result) {
+                const isSafety = text.includes("Safety") || text.includes("SAFETY");
+                return {
+                    id: chapter.id,
+                    title: chapter.title,
+                    summary: isSafety ? "Skipped: Content blocked by AI safety filter." : "Analysis failed.",
+                    charactersPresent: [],
+                    keyEvents: [],
+                    locations: [],
+                    timeframe: "Unknown",
+                    pacing: undefined,
+                    mood: "Unknown"
+                };
+            }
 
             return {
                 id: chapter.id,
@@ -106,26 +137,26 @@ RETURN ONLY JSON.
             .join('\n\n');
 
         const kbPrompt = `
-You are a series bible creator. Based on the following chapter summaries, create a comprehensive "Series Bible".
+你是一位系列小说设定集（Series Bible）的创作者。基于以下章节摘要，创建一个全面的“系列设定集”。
 
-Chapter Summaries:
+章节摘要:
 ${allSummaries.slice(0, 50000)} 
-(Truncated if too long)
+(如果太长已截断)
 
-Instructions:
-1. Write a Series Summary (Logline + Synopsis).
-2. Extract detailed Character Profiles for major characters found in the summaries.
-   - Infer details like gender, age, role, personality from the plot events.
-3. Extract World Rules (Magic system, technology, hierarchy, etc.).
+指令:
+1. 撰写系列概要（Logline + 故事大纲）。
+2. 提取摘要中发现的主要角色的详细档案。
+   - 根据情节事件推断性别、年龄、角色定位、性格等细节。
+3. 提取世界观规则（魔法系统、科技、等级制度等）。
 
-Output JSON:
+输出 JSON（请务必使用中文填写内容，key 保持英文）:
 {
   "seriesSummary": "...",
   "characters": [
-    { "name": "...", "description": "...", "role": "Protagonist", "features": "..." }
+    { "name": "...", "description": "...", "role": "主角", "features": "..." }
   ],
   "worldRules": [
-    { "name": "Cultivation System", "description": "...", "category": "magic" }
+    { "name": "修炼体系", "description": "...", "category": "magic" }
   ]
 }
 `;
@@ -140,8 +171,17 @@ Output JSON:
                 },
             });
 
-            const text = response.text || "{}";
-            const result = JSON.parse(text);
+            let text = response.text || "{}";
+            // Clean up markdown code blocks if present
+            text = text.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+
+            let result;
+            try {
+                result = JSON.parse(text);
+            } catch (e) {
+                console.error("JSON Parse Error for Knowledge Base. Raw text:", text);
+                throw e;
+            }
 
             // Map result to strong types
             const characters: AnalyzedCharacter[] = (result.characters || []).map((c: any) => ({

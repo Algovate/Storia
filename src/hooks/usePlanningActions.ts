@@ -1,20 +1,21 @@
 import { useState } from 'react';
+import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
 import type { SeriesOutlineFormState } from "@/types/planning";
 
 interface UsePlanningActionsProps {
     seriesId: string;
     outline: SeriesOutlineFormState;
-    saveOutline: () => Promise<{ success: boolean; message?: string }>;
 }
 
 export function usePlanningActions({
     seriesId,
-    outline,
-    saveOutline
+    outline
 }: UsePlanningActionsProps) {
+    const router = useRouter();
     const { success, error } = useToast();
     const [isPlanningArcs, setIsPlanningArcs] = useState(false);
+    const [isPlanningEpisodes, setIsPlanningEpisodes] = useState(false);
 
     const handlePlanArcs = async () => {
         // Validation: Check if chapters exist
@@ -34,26 +35,47 @@ export function usePlanningActions({
 
             const data = await response.json();
 
-            // Refresh outline to propagate changes to NovelWorkspace
-            await saveOutline();
-
             success(`AI 规划完成，已创建 ${data.arcCount} 个剧情篇章`);
 
-            // Force update or reload to ensure fresh data
-            window.location.reload();
+            // Force update to ensure fresh data (arc planning auto-saves via API)
+            // Force update to ensure fresh data (arc planning auto-saves via API)
+            // router.refresh() in finally block handles this
 
         } catch (err) {
             error("规划篇章失败");
             console.error(err);
         } finally {
             setIsPlanningArcs(false);
+            router.refresh();
+        }
+    };
+
+    const handlePlanEpisodes = async (arcId: string) => {
+        setIsPlanningEpisodes(true);
+        try {
+            const response = await fetch(`/api/series/${seriesId}/arcs/${arcId}/plan-episodes`, {
+                method: "POST"
+            });
+
+            if (!response.ok) throw new Error("规划分集失败");
+
+            const data = await response.json();
+
+            success(`AI 规划完成，已创建 ${data.briefCount || 0} 个分集概要`);
+
+        } catch (err) {
+            error("规划分集失败");
+            console.error(err);
+            throw err;
+        } finally {
+            setIsPlanningEpisodes(false);
         }
     };
 
     return {
         isPlanningArcs,
-        handlePlanArcs
+        isPlanningEpisodes,
+        handlePlanArcs,
+        handlePlanEpisodes,
     };
 }
-
-
