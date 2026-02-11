@@ -5,6 +5,14 @@ import type { Panel } from "@/types/episode";
 import { useVideoModelCapabilities } from "@/hooks/useVideoModelCapabilities";
 import { useActiveModels } from "@/hooks/useActiveModels";
 import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
+import { useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { Settings2, Volume2, VolumeX } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/Label";
+import { VideoGenerationAdvancedDialog } from "../video/VideoGenerationAdvancedDialog";
+import type { Character, EpisodeItem, EpisodeLocation } from "@/types/episode";
+import { cn } from "@/lib/infra/utils";
 
 // Sub-components
 import { ActionSection } from "./sections/ActionSection";
@@ -45,6 +53,11 @@ interface MotionTabProps {
     onGridDryRun?: () => Promise<void>;
     shotTimelinePlan?: any;
     shotTimelineGridImage?: string | null;
+    onGenerateVideo?: (model: string) => Promise<void>;
+    characters?: Character[];
+    items?: EpisodeItem[];
+    locations?: EpisodeLocation[];
+    isGenerating?: boolean;
 }
 
 export function MotionTab({
@@ -64,7 +77,13 @@ export function MotionTab({
     onGridDryRun,
     shotTimelinePlan,
     shotTimelineGridImage,
+    onGenerateVideo,
+    characters,
+    items,
+    locations,
+    isGenerating,
 }: MotionTabProps) {
+    const [isAdvancedDialogOpen, setIsAdvancedDialogOpen] = useState(false);
 
     // Get full model capabilities - use panel's custom model if set, otherwise episode default
     const effectiveVideoModel = panel.videoModel || videoModel;
@@ -119,6 +138,47 @@ export function MotionTab({
                         onTargetDurationChange={handleTargetDurationChange}
                         singleClipMode={singleClipMode}
                     />
+
+                    {/* Model Audio Toggle (Conditional) */}
+                    {modelCapabilities?.supportsAudio && (
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                                const currentSpec = panel.soundDesignSpec || {};
+                                onPanelUpdate?.({
+                                    soundDesignSpec: {
+                                        ...currentSpec,
+                                        enableModelAudio: !(panel.soundDesignSpec?.enableModelAudio)
+                                    }
+                                });
+                            }}
+                            className={cn(
+                                "h-8 px-2 gap-1.5 transition-all ml-1",
+                                panel.soundDesignSpec?.enableModelAudio
+                                    ? "bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/20"
+                                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                            )}
+                            title="启用音效生成 (Enable Audio Generation)"
+                        >
+                            {panel.soundDesignSpec?.enableModelAudio ? (
+                                <Volume2 className="h-3.5 w-3.5" />
+                            ) : (
+                                <VolumeX className="h-3.5 w-3.5" />
+                            )}
+                            <span className="text-[10px] font-medium">音效</span>
+                        </Button>
+                    )}
+
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6 ml-auto"
+                        onClick={() => setIsAdvancedDialogOpen(true)}
+                        title="高级生成设置"
+                    >
+                        <Settings2 className="h-3.5 w-3.5" />
+                    </Button>
                 </div>
             )}
             {/* Visual Reference Section - Handles start frame, end frame, and grid */}
@@ -157,6 +217,41 @@ export function MotionTab({
             <VideoEffectsSection
                 videoConfig={videoConfig}
                 onVideoConfigChange={onVideoConfigChange}
+            />
+
+            <VideoGenerationAdvancedDialog
+                isOpen={isAdvancedDialogOpen}
+                onClose={() => setIsAdvancedDialogOpen(false)}
+                panel={panel}
+                episodeId={episodeId}
+                onGenerate={async (model) => {
+                    if (onGenerateVideo) {
+                        await onGenerateVideo(model);
+                    }
+                }}
+                onUpdatePanel={async (updates) => {
+                    if (onPanelUpdate) {
+                        await onPanelUpdate(updates);
+                    }
+                }}
+                characters={characters || []}
+                items={items || []}
+                locations={locations || []}
+                isGenerating={isGenerating}
+                videoModel={effectiveVideoModel}
+                // Grid Props
+                onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
+                isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
+                shotTimelineGridImage={shotTimelineGridImage}
+                // Timeline Props
+                shotTimelinePlan={shotTimelinePlan}
+                onPlanChange={(newPlan) => {
+                    if (onPanelUpdate) {
+                        onPanelUpdate({
+                            shotTimelinePlanJson: newPlan ? JSON.stringify(newPlan) : null,
+                        });
+                    }
+                }}
             />
         </div>
     );

@@ -912,6 +912,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     onStartFrameChange={handleStartFrameChange}
                                                     isAnalyzingVideo={isAnalyzingVideo}
                                                     onKeyframesChange={handleKeyframesChange}
+                                                    onGenerateVideo={(model) => handleGenerateVideo(model, selectedPanel!)}
+                                                    isGeneratingVideo={isGenerating}
+                                                    locations={locations.locations}
                                                     onOpenImageLightbox={(url, title) => {
                                                         setLightboxImage({ src: url, alt: title, title });
                                                     }}

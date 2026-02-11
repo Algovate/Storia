@@ -499,6 +499,7 @@ export interface Panel {
     videoUrl?: string | null;
     aiVideoUrl?: string | null;
     narration?: string | null;
+    characterReferenceUrl?: string | null; // Video URL for character motion reference
 
     // Video Director Config (AI-assisted)
     videoDuration?: number | null;    // Actual duration of the generated video file

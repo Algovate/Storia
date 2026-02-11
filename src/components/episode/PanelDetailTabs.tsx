@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/infra/utils";
 import { Video, Info, Volume2, Loader2, Image, Scissors } from "lucide-react";
-import type { Panel, Character, SeriesItem, EpisodeItem } from "@/types/episode";
+import type { Panel, Character, SeriesItem, EpisodeItem, EpisodeLocation } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 
 
@@ -29,6 +29,7 @@ interface PanelDetailTabsProps {
     characters?: Character[]; // For sound design
     seriesItems?: SeriesItem[];
     episodeItems?: EpisodeItem[];
+    locations?: EpisodeLocation[]; // Added
     storySummary?: string | null; // Story summary for context
     // Edit
     onPanelChange: (field: string, value: string, targetPanelId?: string) => void;
@@ -66,6 +67,8 @@ interface PanelDetailTabsProps {
     currentTotalDuration?: number;
     recommendedTotalDuration?: number | null;
     targetDuration?: number | null;
+    onGenerateVideo?: (model: string) => Promise<void>; // Added
+    isGeneratingVideo?: boolean; // Added
     // Playback state
     isPlaying?: boolean;
     onPlayChange?: (playing: boolean) => void;
@@ -92,6 +95,7 @@ export function PanelDetailTabs({
     episodeImageModel,
     seriesItems = [],
     episodeItems = [],
+    locations = [], // Added
     storySummary,
 
     onPanelChange,
@@ -112,6 +116,8 @@ export function PanelDetailTabs({
     currentTotalDuration,
     recommendedTotalDuration,
     targetDuration,
+    onGenerateVideo, // Added
+    isGeneratingVideo, // Added
     isPlaying,
     onPlayChange,
     onGenerateShotTimelineGrid,
@@ -291,6 +297,11 @@ export function PanelDetailTabs({
                             onGridDryRun={onGridDryRun}
                             shotTimelinePlan={shotTimelinePlan}
                             shotTimelineGridImage={shotTimelineGridImage}
+                            onGenerateVideo={onGenerateVideo}
+                            characters={characters}
+                            items={episodeItems}
+                            locations={locations}
+                            isGenerating={isGeneratingVideo}
                         />
                     </div>
                 )}

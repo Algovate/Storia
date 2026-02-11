@@ -11,12 +11,14 @@ interface CompactSelectOption {
 }
 
 interface CompactSelectProps {
-    label: string;
+    label?: string;
     value: string;
     options: CompactSelectOption[];
     onChange: (value: string) => void;
     disabled?: boolean;
     badge?: string;
+    className?: string; // For the trigger button
+    optionsClassName?: string; // For the dropdown container
 }
 
 export function CompactSelect({
@@ -26,6 +28,8 @@ export function CompactSelect({
     onChange,
     disabled,
     badge,
+    className,
+    optionsClassName,
 }: CompactSelectProps) {
     const [isOpen, setIsOpen] = useState(false);
     const selected = options.find(o => o.value === value);
@@ -50,13 +54,11 @@ export function CompactSelect({
                 type="button"
                 onClick={() => !disabled && setIsOpen(!isOpen)}
                 disabled={disabled}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-sm transition-all ${
-                    disabled
-                        ? "bg-muted/60 text-muted-foreground cursor-not-allowed border-transparent"
-                        : `bg-card hover:bg-muted/40 border-border shadow-sm hover:shadow-md ${
-                              isOpen ? "ring-1 ring-primary/20 border-primary/60" : ""
-                          }`
-                }`}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-sm transition-all ${disabled
+                    ? "bg-muted/60 text-muted-foreground cursor-not-allowed border-transparent"
+                    : `bg-card hover:bg-muted/40 border-border shadow-sm hover:shadow-md ${isOpen ? "ring-1 ring-primary/20 border-primary/60" : ""
+                    }`
+                    } ${className || ""}`}
             >
                 <div className="flex items-center gap-2">
                     <span className="truncate">{selected?.label || "选择..."}</span>
@@ -77,7 +79,7 @@ export function CompactSelect({
                         onClick={() => setIsOpen(false)}
                         aria-hidden="true"
                     />
-                    <div className="absolute z-50 mt-2 w-full bg-popover border border-border rounded-2xl shadow-xl ring-1 ring-black/5 max-h-60 overflow-auto py-1">
+                    <div className={`absolute z-50 mt-2 w-full bg-popover border border-border rounded-2xl shadow-xl ring-1 ring-black/5 max-h-60 overflow-auto py-1 ${optionsClassName || ""}`}>
                         {options.map(option => (
                             <button
                                 type="button"
@@ -86,9 +88,8 @@ export function CompactSelect({
                                     onChange(option.value);
                                     setIsOpen(false);
                                 }}
-                                className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 text-sm text-left transition-colors ${
-                                    value === option.value ? "bg-primary/5" : "hover:bg-muted/60"
-                                }`}
+                                className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 text-sm text-left transition-colors ${value === option.value ? "bg-primary/5" : "hover:bg-muted/60"
+                                    }`}
                             >
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2">
