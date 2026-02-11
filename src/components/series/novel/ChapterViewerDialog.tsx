@@ -349,15 +349,15 @@ export function ChapterViewerDialog({
                                         </div>
 
                                         {activeChapterSummary ? (
-                                            <div className="space-y-8">
+                                            <div className="space-y-6">
                                                 {/* Summary */}
                                                 <div>
                                                     <div className="flex items-center gap-2 mb-3">
-                                                        <FileText className="w-5 h-5 text-blue-600" />
-                                                        <h3 className="text-lg font-semibold text-foreground">章节摘要</h3>
+                                                        <FileText className="w-4 h-4 text-primary" />
+                                                        <h3 className="text-sm font-semibold text-foreground">章节摘要</h3>
                                                     </div>
-                                                    <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg p-5">
-                                                        <p className="text-foreground/90 leading-relaxed whitespace-pre-wrap">
+                                                    <div className="bg-muted/30 border rounded-lg p-4">
+                                                        <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
                                                             {activeChapterSummary.summary}
                                                         </p>
                                                     </div>
@@ -367,19 +367,19 @@ export function ChapterViewerDialog({
                                                 {activeChapterSummary.keyEvents?.length > 0 && (
                                                     <div>
                                                         <div className="flex items-center gap-2 mb-3">
-                                                            <Zap className="w-5 h-5 text-amber-600" />
-                                                            <h3 className="text-lg font-semibold text-foreground">关键事件</h3>
+                                                            <Zap className="w-4 h-4 text-primary" />
+                                                            <h3 className="text-sm font-semibold text-foreground">关键事件</h3>
                                                         </div>
                                                         <div className="space-y-2">
                                                             {activeChapterSummary.keyEvents.map((event, idx) => (
                                                                 <div
                                                                     key={idx}
-                                                                    className="flex items-start gap-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4"
+                                                                    className="flex items-start gap-3 bg-muted/30 border rounded-lg p-3"
                                                                 >
-                                                                    <div className="flex-shrink-0 w-6 h-6 rounded-full bg-amber-600 text-white flex items-center justify-center text-xs font-bold">
+                                                                    <div className="flex-shrink-0 w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-medium">
                                                                         {idx + 1}
                                                                     </div>
-                                                                    <p className="text-foreground/90 leading-relaxed flex-1">
+                                                                    <p className="text-sm text-foreground/90 leading-relaxed flex-1">
                                                                         {event}
                                                                     </p>
                                                                 </div>
@@ -388,76 +388,81 @@ export function ChapterViewerDialog({
                                                     </div>
                                                 )}
 
-                                                {/* Characters Present */}
-                                                {activeChapterSummary.charactersPresent?.length > 0 && (
-                                                    <div>
-                                                        <div className="flex items-center gap-2 mb-3">
-                                                            <Users className="w-5 h-5 text-purple-600" />
-                                                            <h3 className="text-lg font-semibold text-foreground">本章角色</h3>
-                                                        </div>
-                                                        <div className="flex flex-wrap gap-2">
-                                                            {activeChapterSummary.charactersPresent.map((char, idx) => (
-                                                                <Badge
-                                                                    key={idx}
-                                                                    variant="outline"
-                                                                    className="px-3 py-1.5 bg-purple-50 dark:bg-purple-950/20 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800"
-                                                                >
-                                                                    {char}
-                                                                </Badge>
-                                                            ))}
-                                                        </div>
-                                                    </div>
-                                                )}
-
-                                                {/* Locations */}
-                                                {activeChapterSummary.locations?.length > 0 && (
-                                                    <div>
-                                                        <div className="flex items-center gap-2 mb-3">
-                                                            <MapPin className="w-5 h-5 text-green-600" />
-                                                            <h3 className="text-lg font-semibold text-foreground">场景地点</h3>
-                                                        </div>
-                                                        <div className="flex flex-wrap gap-2">
-                                                            {activeChapterSummary.locations.map((loc, idx) => (
-                                                                <Badge
-                                                                    key={idx}
-                                                                    variant="outline"
-                                                                    className="px-3 py-1.5 bg-green-50 dark:bg-green-950/20 text-green-700 dark:text-green-300 border-green-200 dark:border-green-800"
-                                                                >
-                                                                    {loc}
-                                                                </Badge>
-                                                            ))}
-                                                        </div>
-                                                    </div>
-                                                )}
-
-                                                {/* Metadata */}
-                                                <div className="grid grid-cols-3 gap-4">
-                                                    {activeChapterSummary.timeframe && (
-                                                        <div className="bg-muted/50 rounded-lg p-4 text-center">
-                                                            <div className="text-xs text-muted-foreground mb-1">时间线</div>
-                                                            <div className="font-medium text-foreground">
-                                                                {activeChapterSummary.timeframe}
+                                                {/* Characters and Locations */}
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                    {/* Characters Present */}
+                                                    {activeChapterSummary.charactersPresent?.length > 0 && (
+                                                        <div>
+                                                            <div className="flex items-center gap-2 mb-3">
+                                                                <Users className="w-4 h-4 text-primary" />
+                                                                <h3 className="text-sm font-semibold text-foreground">本章角色</h3>
+                                                            </div>
+                                                            <div className="flex flex-wrap gap-2">
+                                                                {activeChapterSummary.charactersPresent.map((char, idx) => (
+                                                                    <Badge
+                                                                        key={idx}
+                                                                        variant="secondary"
+                                                                        className="text-xs"
+                                                                    >
+                                                                        {char}
+                                                                    </Badge>
+                                                                ))}
                                                             </div>
                                                         </div>
                                                     )}
-                                                    {activeChapterSummary.pacing && (
-                                                        <div className="bg-muted/50 rounded-lg p-4 text-center">
-                                                            <div className="text-xs text-muted-foreground mb-1">节奏</div>
-                                                            <div className="font-medium text-foreground">
-                                                                {activeChapterSummary.pacing === 'slow' ? '缓慢' :
-                                                                    activeChapterSummary.pacing === 'moderate' ? '适中' : '快速'}
+
+                                                    {/* Locations */}
+                                                    {activeChapterSummary.locations?.length > 0 && (
+                                                        <div>
+                                                            <div className="flex items-center gap-2 mb-3">
+                                                                <MapPin className="w-4 h-4 text-primary" />
+                                                                <h3 className="text-sm font-semibold text-foreground">场景地点</h3>
                                                             </div>
-                                                        </div>
-                                                    )}
-                                                    {activeChapterSummary.mood && (
-                                                        <div className="bg-muted/50 rounded-lg p-4 text-center">
-                                                            <div className="text-xs text-muted-foreground mb-1">情绪</div>
-                                                            <div className="font-medium text-foreground">
-                                                                {activeChapterSummary.mood}
+                                                            <div className="flex flex-wrap gap-2">
+                                                                {activeChapterSummary.locations.map((loc, idx) => (
+                                                                    <Badge
+                                                                        key={idx}
+                                                                        variant="secondary"
+                                                                        className="text-xs"
+                                                                    >
+                                                                        {loc}
+                                                                    </Badge>
+                                                                ))}
                                                             </div>
                                                         </div>
                                                     )}
                                                 </div>
+
+                                                {/* Metadata */}
+                                                {(activeChapterSummary.timeframe || activeChapterSummary.pacing || activeChapterSummary.mood) && (
+                                                    <div className="grid grid-cols-3 gap-3">
+                                                        {activeChapterSummary.timeframe && (
+                                                            <div className="bg-muted/50 rounded-lg p-3 border">
+                                                                <div className="text-xs text-muted-foreground mb-1">时间线</div>
+                                                                <div className="text-sm font-medium text-foreground">
+                                                                    {activeChapterSummary.timeframe}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                        {activeChapterSummary.pacing && (
+                                                            <div className="bg-muted/50 rounded-lg p-3 border">
+                                                                <div className="text-xs text-muted-foreground mb-1">节奏</div>
+                                                                <div className="text-sm font-medium text-foreground">
+                                                                    {activeChapterSummary.pacing === 'slow' ? '缓慢' :
+                                                                        activeChapterSummary.pacing === 'moderate' ? '适中' : '快速'}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                        {activeChapterSummary.mood && (
+                                                            <div className="bg-muted/50 rounded-lg p-3 border">
+                                                                <div className="text-xs text-muted-foreground mb-1">情绪</div>
+                                                                <div className="text-sm font-medium text-foreground">
+                                                                    {activeChapterSummary.mood}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
                                             </div>
                                         ) : (
                                             <div className="text-center py-12">
