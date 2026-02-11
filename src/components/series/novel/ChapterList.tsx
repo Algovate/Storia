@@ -4,9 +4,10 @@ import { Badge } from "@/components/ui/Badge";
 
 interface ChapterListProps {
     chapters: ParsedChapter[];
+    onChapterClick?: (chapterId: string) => void;
 }
 
-export function ChapterList({ chapters }: ChapterListProps) {
+export function ChapterList({ chapters, onChapterClick }: ChapterListProps) {
     if (chapters.length === 0) {
         return (
             <div className="p-8 text-center text-sm text-muted-foreground">
@@ -22,6 +23,7 @@ export function ChapterList({ chapters }: ChapterListProps) {
                     <div
                         key={chapter.id}
                         className="p-3 hover:bg-muted/50 transition-colors cursor-pointer text-sm"
+                        onClick={() => onChapterClick?.(chapter.id)}
                     >
                         <div className="flex items-center justify-between mb-1">
                             <span className="font-medium truncate pr-2">{chapter.title}</span>

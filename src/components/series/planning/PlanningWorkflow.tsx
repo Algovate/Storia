@@ -269,6 +269,7 @@ export function PlanningWorkflow({
                     open={showReader}
                     onOpenChange={setShowReader}
                     chapters={chapters}
+                    storyBible={storyBible}
                 />
             )}
 

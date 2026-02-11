@@ -6,6 +6,7 @@ import { ParsedChapter } from "@/lib/ai/story/types";
 import { ChapterList } from "./ChapterList";
 import { NovelUploadZone } from "./NovelUploadZone";
 import { StoryBibleCard } from "./StoryBibleCard";
+import { ChapterViewerDialog } from "./ChapterViewerDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface SourceMaterialPanelProps {
@@ -35,6 +36,13 @@ export function SourceMaterialPanel({
     hideStoryBible = false
 }: SourceMaterialPanelProps) {
     const [showClearDialog, setShowClearDialog] = useState(false);
+    const [showChapterViewer, setShowChapterViewer] = useState(false);
+    const [selectedChapterId, setSelectedChapterId] = useState<string>();
+
+    const handleChapterClick = (chapterId: string) => {
+        setSelectedChapterId(chapterId);
+        setShowChapterViewer(true);
+    };
 
     const handleDownload = () => {
         if (chapters.length === 0) return;
@@ -127,11 +135,25 @@ export function SourceMaterialPanel({
                         </div>
                         <div className="flex-1 overflow-hidden relative">
                             <div className="absolute inset-0">
-                                <ChapterList chapters={chapters} />
+                                <ChapterList
+                                    chapters={chapters}
+                                    onChapterClick={handleChapterClick}
+                                />
                             </div>
                         </div>
                     </div>
                 </div>
+            )}
+
+            {/* Chapter Reader Dialog */}
+            {chapters.length > 0 && (
+                <ChapterViewerDialog
+                    open={showChapterViewer}
+                    onOpenChange={setShowChapterViewer}
+                    chapters={chapters}
+                    initialChapterId={selectedChapterId}
+                    storyBible={storyBible}
+                />
             )}
         </div>
     );
