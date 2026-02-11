@@ -23,7 +23,8 @@ export function NovelWorkspace({ seriesId, initialChapters = [], initialArcs = [
         parseFile,
         isAnalyzing,
         analyzeNovel,
-        storyBible
+        storyBible,
+        clearNovel
     } = useNovelData({ seriesId, initialChapters, initialArcs, onChapterParsed });
 
     return (
@@ -36,6 +37,7 @@ export function NovelWorkspace({ seriesId, initialChapters = [], initialArcs = [
                 storyBible={storyBible}
                 isAnalyzing={isAnalyzing}
                 onAnalyze={analyzeNovel}
+                onClear={clearNovel}
             />
 
             {/* Right: Arc Planner / Episode Planning */}

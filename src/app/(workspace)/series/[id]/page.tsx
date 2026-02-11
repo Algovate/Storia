@@ -18,8 +18,7 @@ import { SeriesBiblePanel } from "@/components/series/settings/SeriesBiblePanel"
 import { SeriesCharacterLibrary } from "@/components/series/settings/SeriesCharacterLibrary";
 import { SeriesLocationLibrary } from "@/components/series/settings/SeriesLocationLibrary";
 import { SeriesItemLibrary } from "@/components/series/settings/SeriesItemLibrary";
-import { SeriesPlanningTab } from "@/components/series/planning/SeriesPlanningTab";
-import { PlotThreadPanel } from "@/components/series/settings/PlotThreadPanel";
+import { SeriesEpisodesView } from "@/components/series/planning/SeriesEpisodesView";
 import { SeriesSettingsGroup } from "@/components/series/settings/groups/SeriesSettingsGroup";
 
 // Icons
@@ -33,7 +32,6 @@ import {
 
 import { useSeriesData } from "@/hooks/useSeriesData";
 import { useSeriesResources } from "@/hooks/useSeriesResources";
-import { useSeriesPlotThreads } from "@/hooks/useSeriesPlotThreads";
 
 interface SeriesPageProps {
     params: Promise<{ id: string }>;
@@ -71,15 +69,15 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         DeleteResourceDialog,
     } = useSeriesResources({ seriesId, onRefresh: refreshSeries });
 
-    const {
-        plotThreads,
-        isCreating: isCreatingThread,
-        isUpdatingId: isUpdatingThreadId,
-        isDeletingId: isDeletingThreadId,
-        createThread,
-        updateThread,
-        deleteThread,
-    } = useSeriesPlotThreads({ seriesId });
+    // const {
+    //     plotThreads,
+    //     isCreating: isCreatingThread,
+    //     isUpdatingId: isUpdatingThreadId,
+    //     isDeletingId: isDeletingThreadId,
+    //     createThread,
+    //     updateThread,
+    //     deleteThread,
+    // } = useSeriesPlotThreads({ seriesId }); // Removed hook call
 
     const [deleteDialogState, setDeleteDialogState] = useState<{
         isOpen: boolean;
@@ -249,44 +247,14 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                             </>
                         )}
 
-                        {/* Story Planning Group */}
-                        {currentView === "outline" && (
-                            <div className="h-full flex flex-col">
-                                {/* PlanningTab handles its own layout/header mostly */}
-                                <SeriesPlanningTab seriesId={seriesId} />
-                            </div>
-                        )}
-
-                        {currentView === "plots" && (
-                            <div className="max-w-5xl mx-auto">
-                                <SeriesViewHeader
-                                    title="剧情线"
-                                    icon={<GitBranch className="h-6 w-6" />}
-                                    description="规划并追踪多条剧情线的发展脉络"
-                                />
-                                <PlotThreadPanel
-                                    threads={plotThreads}
-                                    onCreateThread={createThread}
-                                    onUpdateThread={updateThread}
-                                    onDeleteThread={deleteThread}
-                                    isCreating={isCreatingThread}
-                                    isUpdating={isUpdatingThreadId}
-                                    isDeleting={isDeletingThreadId}
-                                />
-                            </div>
-                        )}
-
-                        {/* Production Group */}
+                        {/* Episodes Management (Merged Outline & List) - previously 'outline' & 'episodes' */}
                         {currentView === "episodes" && (
-                            <div className="flex items-center justify-center h-96 border-2 border-dashed rounded-xl">
-                                <div className="text-center space-y-2">
-                                    <Film className="h-10 w-10 text-muted-foreground mx-auto" />
-                                    <h3 className="text-lg font-medium">分集列表</h3>
-                                    <p className="text-muted-foreground">功能开发中...</p>
-                                    <Button variant="outline" onClick={() => setCurrentView("dashboard")}>返回工作台</Button>
-                                </div>
+                            <div className="h-full flex flex-col">
+                                <SeriesEpisodesView seriesId={seriesId} />
                             </div>
                         )}
+
+                        {/* 'episodes' view handled above */}
 
                         {/* Settings */}
                         {currentView === "settings" && (

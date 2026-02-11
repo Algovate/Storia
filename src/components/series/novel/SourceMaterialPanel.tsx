@@ -1,10 +1,12 @@
-import { BookOpen, FileText, Download } from "lucide-react";
+import { useState } from "react";
+import { BookOpen, FileText, Download, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ParsedChapter } from "@/lib/ai/story/types";
 import { ChapterList } from "./ChapterList";
 import { NovelUploadZone } from "./NovelUploadZone";
 import { StoryBibleCard } from "./StoryBibleCard";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface SourceMaterialPanelProps {
     seriesId: string;
@@ -15,6 +17,9 @@ interface SourceMaterialPanelProps {
     storyBible: any;
     isAnalyzing: boolean;
     onAnalyze: () => Promise<void>;
+    onClear?: () => Promise<void>;
+    className?: string; // New prop for styling
+    hideStoryBible?: boolean; // New prop to control internal StoryBible rendering
 }
 
 export function SourceMaterialPanel({
@@ -24,8 +29,13 @@ export function SourceMaterialPanel({
     onFileUpload,
     storyBible,
     isAnalyzing,
-    onAnalyze
+    onAnalyze,
+    onClear,
+    className,
+    hideStoryBible = false
 }: SourceMaterialPanelProps) {
+    const [showClearDialog, setShowClearDialog] = useState(false);
+
     const handleDownload = () => {
         if (chapters.length === 0) return;
 
@@ -43,18 +53,50 @@ export function SourceMaterialPanel({
         URL.revokeObjectURL(url);
     };
 
+    const handleConfirmClear = async () => {
+        if (onClear) {
+            await onClear();
+        }
+        setShowClearDialog(false);
+    };
+
     return (
-        <div className="w-1/3 flex flex-col gap-4">
+        <div className={`flex flex-col gap-4 ${className || "w-full"}`}>
             <div className="flex items-center justify-between px-1">
                 <div className="flex items-center gap-2">
                     <BookOpen className="w-4 h-4 text-primary" />
                     <h3 className="font-semibold text-foreground">原著内容</h3>
                 </div>
-                {chapters.length > 0 && (
-                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={handleDownload} title="下载原著">
-                        <Download className="w-4 h-4" />
-                    </Button>
-                )}
+                <div className="flex items-center gap-1">
+                    {chapters.length > 0 && onClear && (
+                        <>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+                                title="清除并重新上传"
+                                onClick={() => setShowClearDialog(true)}
+                            >
+                                <Trash2 className="w-4 h-4" />
+                            </Button>
+
+                            <ConfirmDialog
+                                open={showClearDialog}
+                                onClose={() => setShowClearDialog(false)}
+                                onConfirm={handleConfirmClear}
+                                title="确定要清除小说内容吗？"
+                                message="此操作将清除已解析的章节和原著内容，以便您重新上传。但已生成的剧集和故事大纲不会被删除。"
+                                confirmText="清除内容"
+                                variant="destructive"
+                            />
+                        </>
+                    )}
+                    {chapters.length > 0 && (
+                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={handleDownload} title="下载原著">
+                            <Download className="w-4 h-4" />
+                        </Button>
+                    )}
+                </div>
             </div>
 
             {chapters.length === 0 ? (
@@ -64,11 +106,13 @@ export function SourceMaterialPanel({
                 />
             ) : (
                 <div className="flex-1 flex flex-col gap-4 overflow-hidden">
-                    <StoryBibleCard
-                        storyBible={storyBible}
-                        isAnalyzing={isAnalyzing}
-                        onAnalyze={onAnalyze}
-                    />
+                    {!hideStoryBible && (
+                        <StoryBibleCard
+                            storyBible={storyBible}
+                            isAnalyzing={isAnalyzing}
+                            onAnalyze={onAnalyze}
+                        />
+                    )}
 
                     {/* Chapter List */}
                     <div className="flex-1 border rounded-lg bg-card overflow-hidden flex flex-col shadow-sm">

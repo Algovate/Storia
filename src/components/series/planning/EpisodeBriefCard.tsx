@@ -33,6 +33,12 @@ const STATUS_STYLES: Record<string, { bg: string; badge: string; label: string }
     },
 };
 
+const EPISODE_STATUS_STYLES: Record<string, { badge: string; label: string }> = {
+    GENERATING: { badge: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20", label: "制作中" },
+    READY: { badge: "bg-green-500/10 text-green-600 border-green-500/20", label: "已完成" },
+    DRAFT: { badge: "bg-gray-500/10 text-gray-600 border-gray-500/20", label: "制作草稿" },
+};
+
 export function EpisodeBriefCard({
     brief,
     arcName,
@@ -45,6 +51,8 @@ export function EpisodeBriefCard({
 }: EpisodeBriefCardProps) {
     const statusStyle = STATUS_STYLES[brief.status] || STATUS_STYLES.draft;
     const hasEpisode = !!brief.episodeId;
+    const linkedEpisode = brief.linkedEpisode;
+    const episodeStatusStyle = linkedEpisode?.status ? EPISODE_STATUS_STYLES[linkedEpisode.status] : null;
 
     const handleCardClick = () => {
         onEdit(brief);
@@ -94,10 +102,10 @@ export function EpisodeBriefCard({
                             </span>
                         )}
 
-                        {hasEpisode && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20 flex items-center gap-0.5">
+                        {linkedEpisode && episodeStatusStyle && (
+                            <span className={`text-[10px] px-2 py-0.5 rounded-full border flex items-center gap-0.5 ${episodeStatusStyle.badge}`}>
                                 <Link2 className="h-2.5 w-2.5" />
-                                已关联
+                                {episodeStatusStyle.label}
                             </span>
                         )}
 

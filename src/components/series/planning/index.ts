@@ -1,4 +1,4 @@
-export { SeriesPlanningTab } from "./SeriesPlanningTab";
+export { SeriesEpisodesView } from "./SeriesEpisodesView";
 export { SeriesOutlineForm } from "./SeriesOutlineForm";
 export { EpisodeBriefGrid } from "./EpisodeBriefGrid";
 export { EpisodeBriefCard } from "./EpisodeBriefCard";

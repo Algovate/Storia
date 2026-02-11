@@ -7,10 +7,9 @@ import clsx from "clsx";
 
 interface FloatingActionBarProps {
     onAddBrief: () => void;
-    onAutoSplit: () => void;
 }
 
-export function FloatingActionBar({ onAddBrief, onAutoSplit }: FloatingActionBarProps) {
+export function FloatingActionBar({ onAddBrief }: FloatingActionBarProps) {
     const [isExpanded, setIsExpanded] = useState(false);
 
     return (
@@ -18,17 +17,6 @@ export function FloatingActionBar({ onAddBrief, onAutoSplit }: FloatingActionBar
             {/* Expanded Actions */}
             {isExpanded && (
                 <div className="absolute bottom-16 right-0 flex flex-col gap-2 mb-2 animate-in slide-in-from-bottom-4 duration-200">
-                    <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                            onAutoSplit();
-                            setIsExpanded(false);
-                        }}
-                        className="shadow-lg whitespace-nowrap"
-                    >
-                        ✨ AI 智能分集
-                    </Button>
                     <Button
                         size="sm"
                         onClick={() => {

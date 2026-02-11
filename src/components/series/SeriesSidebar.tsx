@@ -22,8 +22,6 @@ import { Button } from "@/components/ui/Button";
 export type SeriesView =
     | "dashboard"
     | "bible"
-    | "outline"
-    | "plots"
     | "characters"
     | "locations"
     | "items"
@@ -63,18 +61,12 @@ const NAV_GROUPS: NavGroup[] = [
         ]
     },
     {
-        title: "剧情策划",
+        title: "剧情策划 & 制片",
         items: [
-            { id: "outline", label: "大纲规划", icon: FileText },
-            { id: "plots", label: "剧情线", icon: GitBranch },
+            { id: "episodes", label: "分集管理", icon: Film },
         ]
     },
-    {
-        title: "制片中心",
-        items: [
-            { id: "episodes", label: "分集列表", icon: Film },
-        ]
-    },
+
     {
         title: "配置",
         items: [

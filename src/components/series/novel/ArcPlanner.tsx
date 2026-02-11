@@ -18,9 +18,20 @@ interface ArcPlannerProps {
     onEpisodesGenerated?: () => void;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     storyBible?: any;
+    className?: string; // New prop
+    compact?: boolean; // New prop
 }
 
-export function ArcPlanner({ seriesId, chapters, initialArcs, onArcsUpdated, onEpisodesGenerated, storyBible }: ArcPlannerProps) {
+export function ArcPlanner({
+    seriesId,
+    chapters,
+    initialArcs,
+    onArcsUpdated,
+    onEpisodesGenerated,
+    storyBible,
+    className,
+    compact = false
+}: ArcPlannerProps) {
     const { success } = useToast();
 
     const {
@@ -40,28 +51,32 @@ export function ArcPlanner({ seriesId, chapters, initialArcs, onArcsUpdated, onE
     });
 
     return (
-        <div className="h-full flex flex-col gap-4">
-            <div className="flex justify-between items-center">
-                <div>
-                    <h4 className="font-medium">剧情篇章 ({arcs.length})</h4>
-                    <p className="text-sm text-muted-foreground">宏观剧情规划</p>
-                </div>
-                <div className="flex gap-2">
-                    {storyBible && (
-                        <Button variant="outline" onClick={() => {
-                            // Simple alert for now, or open a modal in future
-                            success("已加载世界观设定，正在开发详情视图...");
-                            console.log(storyBible);
-                        }}>
-                            查看设定集
-                        </Button>
-                    )}
-                </div>
-            </div>
+        <div className={`h-full flex flex-col gap-4 ${className || ""}`}>
+            {!compact && (
+                <>
+                    <div className="flex justify-between items-center">
+                        <div>
+                            <h4 className="font-medium">剧情篇章 ({arcs.length})</h4>
+                            <p className="text-sm text-muted-foreground">宏观剧情规划</p>
+                        </div>
+                        <div className="flex gap-2">
+                            {storyBible && (
+                                <Button variant="outline" onClick={() => {
+                                    // Simple alert for now, or open a modal in future
+                                    success("已加载世界观设定，正在开发详情视图...");
+                                    console.log(storyBible);
+                                }}>
+                                    查看设定集
+                                </Button>
+                            )}
+                        </div>
+                    </div>
 
-            <WorldviewPreview storyBible={storyBible} />
+                    <WorldviewPreview storyBible={storyBible} />
+                </>
+            )}
 
-            <ScrollArea className="flex-1 -mx-4 px-4">
+            <ScrollArea className={`flex-1 ${compact ? "pr-2" : "-mx-4 px-4"}`}>
                 <div className="space-y-4 pb-4">
                     {arcs.map((arc) => (
                         <ArcCard

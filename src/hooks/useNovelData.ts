@@ -87,6 +87,25 @@ export function useNovelData({ seriesId, initialChapters = [], initialArcs = [],
         }
     };
 
+    // Clear Novel Data
+    const clearNovel = async () => {
+        try {
+            const response = await fetch(`/api/series/${seriesId}/novel/clear`, {
+                method: "POST"
+            });
+
+            if (!response.ok) throw new Error("清除小说数据失败");
+
+            setChapters([]);
+            // setArcs([]); // Optional: clear arcs if needed, but keeping for now as per plan
+            success("小说数据已清除");
+
+        } catch (err) {
+            error("清除过程中发生错误");
+            console.error(err);
+        }
+    };
+
     return {
         chapters,
         setChapters,
@@ -97,6 +116,7 @@ export function useNovelData({ seriesId, initialChapters = [], initialArcs = [],
         isAnalyzing,
         analyzeNovel,
         storyBible,
-        setStoryBible
+        setStoryBible,
+        clearNovel
     };
 }

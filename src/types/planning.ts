@@ -19,6 +19,11 @@ export interface EpisodeBrief {
     seriesId: string;
     outlineId: string;
     episodeId?: string | null;
+    linkedEpisode?: {
+        id: string;
+        status: string;
+        thumbnailUrl?: string | null;
+    } | null;
     episodeNumber: number;
     title?: string | null;
     synopsis: string;

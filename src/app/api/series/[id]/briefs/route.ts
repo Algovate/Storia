@@ -28,7 +28,26 @@ export async function GET(
             orderBy: { episodeNumber: "asc" },
         });
 
-        return successResponse(briefs);
+        // Fetch linked episodes info
+        const episodeIds = briefs
+            .map(b => b.episodeId)
+            .filter((id): id is string => !!id);
+
+        const episodes = episodeIds.length > 0
+            ? await prisma.episode.findMany({
+                where: { id: { in: episodeIds } },
+                select: { id: true, status: true, thumbnailUrl: true }
+            })
+            : [];
+
+        const episodeMap = new Map(episodes.map(e => [e.id, e]));
+
+        const briefsWithEpisode = briefs.map(brief => ({
+            ...brief,
+            linkedEpisode: brief.episodeId ? episodeMap.get(brief.episodeId) || null : null
+        }));
+
+        return successResponse(briefsWithEpisode);
     } catch (error) {
         return handleApiError(error, "fetch episode briefs");
     }

@@ -1,12 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, Calendar, GitBranch, FileText } from "lucide-react";
+import { BookOpen, Calendar, FileText } from "lucide-react";
 import { SeriesBiblePanel } from "../SeriesBiblePanel";
-import { SeriesPlanningTab } from "../../planning/SeriesPlanningTab";
-import { PlotThreadPanel } from "../PlotThreadPanel";
+import { SeriesEpisodesView } from "../../planning/SeriesEpisodesView";
 import { TimelinePanel } from "../TimelinePanel";
-import { useSeriesPlotThreads } from "@/hooks/useSeriesPlotThreads";
 
 interface SeriesStoryEngineProps {
     seriesId: string;
@@ -15,22 +13,11 @@ interface SeriesStoryEngineProps {
 const TABS = [
     { id: "bible", label: "世界圣经", icon: BookOpen },
     { id: "outline", label: "大纲规划", icon: FileText },
-    { id: "plots", label: "剧情线", icon: GitBranch },
     { id: "timeline", label: "时间轴", icon: Calendar },
 ];
 
 export function SeriesStoryEngine({ seriesId }: SeriesStoryEngineProps) {
     const [activeTab, setActiveTab] = useState("bible");
-
-    const {
-        plotThreads,
-        isCreating: isCreatingThread,
-        isUpdatingId: isUpdatingThreadId,
-        isDeletingId: isDeletingThreadId,
-        createThread,
-        updateThread,
-        deleteThread,
-    } = useSeriesPlotThreads({ seriesId });
 
     return (
         <div className="space-y-6">
@@ -52,8 +39,8 @@ export function SeriesStoryEngine({ seriesId }: SeriesStoryEngineProps) {
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id)}
                             className={`flex items-center gap-2 px-6 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${isActive
-                                    ? "border-primary text-primary"
-                                    : "border-transparent text-muted-foreground hover:text-foreground hover:border-slate-300"
+                                ? "border-primary text-primary"
+                                : "border-transparent text-muted-foreground hover:text-foreground hover:border-slate-300"
                                 }`}
                         >
                             <Icon className="h-4 w-4" />
@@ -66,18 +53,7 @@ export function SeriesStoryEngine({ seriesId }: SeriesStoryEngineProps) {
             {/* Content Area */}
             <div className="min-h-[500px]">
                 {activeTab === "bible" && <SeriesBiblePanel seriesId={seriesId} />}
-                {activeTab === "outline" && <SeriesPlanningTab seriesId={seriesId} />}
-                {activeTab === "plots" && (
-                    <PlotThreadPanel
-                        threads={plotThreads}
-                        onCreateThread={createThread}
-                        onUpdateThread={updateThread}
-                        onDeleteThread={deleteThread}
-                        isCreating={isCreatingThread}
-                        isUpdating={isUpdatingThreadId}
-                        isDeleting={isDeletingThreadId}
-                    />
-                )}
+                {activeTab === "outline" && <SeriesEpisodesView seriesId={seriesId} />}
                 {activeTab === "timeline" && <TimelinePanel seriesId={seriesId} />}
             </div>
         </div>

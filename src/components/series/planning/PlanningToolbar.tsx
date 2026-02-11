@@ -1,17 +1,14 @@
-"use client";
-
-import { Save, Wand2, Eye, EyeOff, Loader2, LayoutGrid, BookOpen } from "lucide-react";
+import { Save, Wand2, Eye, EyeOff, Loader2, LayoutGrid, BookOpen, List } from "lucide-react";
 import { Button } from "@/components/ui";
 
-export type PlanningViewMode = "board" | "novel";
+export type PlanningViewMode = "board" | "list";
 
-interface PlanningToolbarProps {
+export interface PlanningToolbarProps {
     onSave: () => void;
     isSaving: boolean;
-    onAutoSplit: () => void;
     onAddBrief: () => void;
-    isOutlineVisible: boolean;
-    onToggleOutline: () => void;
+    isSidebarVisible: boolean;
+    onToggleSidebar: () => void;
     viewMode: PlanningViewMode;
     onViewModeChange: (mode: PlanningViewMode) => void;
 }
@@ -19,86 +16,61 @@ interface PlanningToolbarProps {
 export function PlanningToolbar({
     onSave,
     isSaving,
-    onAutoSplit,
     onAddBrief,
-    isOutlineVisible,
-    onToggleOutline,
+    isSidebarVisible,
+    onToggleSidebar,
     viewMode,
-    onViewModeChange,
+    onViewModeChange
 }: PlanningToolbarProps) {
     return (
         <div className="sticky top-0 z-10 w-full h-14 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 flex items-center justify-between px-4">
-            {/* Left: Outline Toggle */}
+            {/* Left: Sidebar Toggle */}
             <div className="flex items-center gap-3">
                 <Button
                     variant="ghost"
                     size="sm"
-                    onClick={onToggleOutline}
-                    title={isOutlineVisible ? "隐藏大纲" : "显示大纲"}
+                    onClick={onToggleSidebar}
+                    title={isSidebarVisible ? "隐藏上下文侧边栏" : "显示上下文侧边栏"}
                     className="flex text-muted-foreground"
                 >
-                    {isOutlineVisible ? (
+                    {isSidebarVisible ? (
                         <>
                             <EyeOff className="h-4 w-4 mr-2" />
-                            <span className="hidden lg:inline">隐藏大纲</span>
+                            <span className="hidden lg:inline">隐藏侧栏</span>
                         </>
                     ) : (
                         <>
                             <Eye className="h-4 w-4 mr-2" />
-                            <span className="hidden lg:inline">显示大纲</span>
+                            <span className="hidden lg:inline">显示侧栏</span>
                         </>
                     )}
                 </Button>
             </div>
 
-            {/* Center: View Switcher */}
-            <div className="flex bg-muted/50 p-1 rounded-lg">
-                <button
+            {/* Center: View Toggle */}
+            <div className="flex items-center bg-muted/50 p-1 rounded-lg">
+                <Button
+                    variant={viewMode === "board" ? "default" : "ghost"}
+                    size="sm"
+                    className="h-7 px-3 text-xs"
                     onClick={() => onViewModeChange("board")}
-                    className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition-all ${viewMode === "board"
-                        ? "bg-background text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                        }`}
                 >
-                    <LayoutGrid className="h-3.5 w-3.5" />
+                    <LayoutGrid className="h-3.5 w-3.5 mr-1.5" />
                     看板
-                </button>
-                <button
-                    onClick={() => onViewModeChange("novel")}
-                    className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md transition-all ${viewMode === "novel"
-                        ? "bg-background text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                        }`}
+                </Button>
+                <Button
+                    variant={viewMode === "list" ? "default" : "ghost"}
+                    size="sm"
+                    className="h-7 px-3 text-xs"
+                    onClick={() => onViewModeChange("list")}
                 >
-                    <BookOpen className="h-3.5 w-3.5" />
-                    小说
-                </button>
+                    <List className="h-3.5 w-3.5 mr-1.5" />
+                    列表
+                </Button>
             </div>
 
             {/* Right: Actions */}
             <div className="flex items-center gap-2">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={onAutoSplit}
-                    className="hidden md:flex bg-purple-500/5 text-purple-600 border-purple-200 hover:bg-purple-500/10"
-                    title={viewMode === "board" ? "根据左侧【全剧大纲】进行智能分集" : "根据【原著小说】内容规划篇章"}
-                >
-                    {viewMode === "board" ? (
-                        <>
-                            <Wand2 className="h-3.5 w-3.5 mr-2" />
-                            AI 智能分集
-                        </>
-                    ) : (
-                        <>
-                            <Wand2 className="h-3.5 w-3.5 mr-2" />
-                            AI 规划篇章
-                        </>
-                    )}
-                </Button>
-
-                <div className="h-4 w-px bg-border mx-2 hidden md:block" />
-
                 <Button
                     size="sm"
                     onClick={onSave}
