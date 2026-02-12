@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { BookOpen, FileText, Download, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { BookOpen, Clock3, Download, FileText, Search, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { ParsedChapter } from "@/lib/ai/story/types";
 import { ChapterList } from "./ChapterList";
 import { NovelUploadZone } from "./NovelUploadZone";
@@ -15,7 +16,6 @@ interface SourceMaterialPanelProps {
     isUploading: boolean;
     uploadStatus?: string;
     onFileUpload: (file: File) => Promise<void>;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     storyBible: any;
     isAnalyzing: boolean;
     analysisStatus?: string;
@@ -42,6 +42,24 @@ export function SourceMaterialPanel({
     const [showClearDialog, setShowClearDialog] = useState(false);
     const [showChapterViewer, setShowChapterViewer] = useState(false);
     const [selectedChapterId, setSelectedChapterId] = useState<string>();
+    const [searchKeyword, setSearchKeyword] = useState("");
+
+    const totalWordCount = useMemo(
+        () => chapters.reduce((sum, chapter) => sum + (chapter.wordCount || 0), 0),
+        [chapters]
+    );
+    const estimatedReadingMinutes = useMemo(
+        () => Math.max(1, Math.round(totalWordCount / 450)),
+        [totalWordCount]
+    );
+    const filteredChapters = useMemo(() => {
+        const keyword = searchKeyword.trim().toLowerCase();
+        if (!keyword) return chapters;
+        return chapters.filter((chapter) => {
+            const searchableText = `${chapter.title} ${chapter.content}`.toLowerCase();
+            return searchableText.includes(keyword);
+        });
+    }, [chapters, searchKeyword]);
 
     const handleChapterClick = (chapterId: string) => {
         setSelectedChapterId(chapterId);
@@ -73,83 +91,140 @@ export function SourceMaterialPanel({
     };
 
     return (
-        <div className={`flex flex-col gap-4 ${className || "w-full"}`}>
-            <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2">
-                    <BookOpen className="w-4 h-4 text-primary" />
-                    <h3 className="font-semibold text-foreground">原著内容</h3>
-                </div>
-                <div className="flex items-center gap-1">
-                    {chapters.length > 0 && onClear && (
-                        <>
+        <div className={`flex h-full flex-col gap-4 ${className || "w-full"}`}>
+            <div className="rounded-2xl border bg-gradient-to-r from-primary/5 via-background to-emerald-500/5 p-4 lg:p-5">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                            <BookOpen className="h-5 w-5 text-primary" />
+                            <h3 className="text-lg font-semibold text-foreground">原著内容工作台</h3>
+                        </div>
+                        <p className="text-sm leading-6 text-muted-foreground">
+                            上传、检索并审阅章节内容，确保后续分集规划和系列圣经分析有完整语料基础。
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Badge variant="outline" className="h-6 px-2 text-xs leading-6">
+                                章节 {chapters.length} 章
+                            </Badge>
+                            <Badge variant="outline" className="h-6 px-2 text-xs leading-6">
+                                约 {totalWordCount.toLocaleString("zh-CN")} 字
+                            </Badge>
+                            <Badge variant="outline" className="h-6 px-2 text-xs leading-6">
+                                <Clock3 className="mr-1 h-3.5 w-3.5" />
+                                预计通读 {estimatedReadingMinutes} 分钟
+                            </Badge>
+                            {isAnalyzing && (
+                                <Badge className="h-6 px-2 text-xs leading-6">
+                                    深度分析中
+                                </Badge>
+                            )}
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-2 self-start">
+                        {chapters.length > 0 && (
+                            <Button type="button" variant="outline" size="sm" onClick={handleDownload} title="下载原著">
+                                <Download className="mr-2 h-4 w-4" />
+                                下载文本
+                            </Button>
+                        )}
+                        {chapters.length > 0 && onClear && (
                             <Button
-                                variant="ghost"
+                                type="button"
+                                variant="outline"
                                 size="sm"
-                                className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+                                className="text-muted-foreground hover:text-destructive"
                                 title="清除并重新上传"
                                 onClick={() => setShowClearDialog(true)}
                             >
-                                <Trash2 className="w-4 h-4" />
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                清除重传
                             </Button>
-
-                            <ConfirmDialog
-                                open={showClearDialog}
-                                onClose={() => setShowClearDialog(false)}
-                                onConfirm={handleConfirmClear}
-                                title="确定要清除小说内容吗？"
-                                message="此操作将清除已解析的章节和原著内容，以便您重新上传。但已生成的剧集和故事大纲不会被删除。"
-                                confirmText="清除内容"
-                                variant="destructive"
-                            />
-                        </>
-                    )}
-                    {chapters.length > 0 && (
-                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={handleDownload} title="下载原著">
-                            <Download className="w-4 h-4" />
-                        </Button>
-                    )}
+                        )}
+                    </div>
                 </div>
             </div>
 
             {chapters.length === 0 ? (
-                <NovelUploadZone
-                    isUploading={isUploading}
-                    uploadStatus={uploadStatus}
-                    onFileUpload={onFileUpload}
-                />
+                <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
+                    <NovelUploadZone
+                        isUploading={isUploading}
+                        uploadStatus={uploadStatus}
+                        onFileUpload={onFileUpload}
+                    />
+                    <div className="rounded-xl border bg-card p-4">
+                        <h4 className="mb-2 text-sm font-semibold text-foreground">上传建议</h4>
+                        <ul className="space-y-2 text-sm leading-6 text-muted-foreground">
+                            <li>优先上传章节边界清晰的 `txt`/`md` 文件。</li>
+                            <li>建议先清洗目录、广告或版权声明，减少噪声。</li>
+                            <li>上传完成后执行“系列圣经”分析，再进入分集规划。</li>
+                        </ul>
+                    </div>
+                </div>
             ) : (
-                <div className="flex-1 flex flex-col gap-4 overflow-hidden">
-                    {!hideStoryBible && (
-                        <StoryBibleCard
-                            storyBible={storyBible}
-                            isAnalyzing={isAnalyzing}
-                            analysisStatus={analysisStatus}
-                            onAnalyze={onAnalyze}
-                        />
-                    )}
-
-                    {/* Chapter List */}
-                    <div className="flex-1 border rounded-lg bg-card overflow-hidden flex flex-col shadow-sm h-full min-h-0">
-                        <div className="p-3 border-b bg-muted/30 flex justify-between items-center shrink-0">
-                            <span className="text-xs font-medium text-muted-foreground flex items-center gap-2">
-                                <FileText className="w-3.5 h-3.5" />
+                <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,2.4fr)_minmax(320px,1fr)]">
+                    <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card shadow-sm">
+                        <div className="flex items-center justify-between border-b bg-muted/20 p-3">
+                            <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+                                <FileText className="h-4 w-4 text-primary" />
                                 章节列表
                             </span>
-                            <Badge variant="outline" className="text-[10px] py-0 h-5">
-                                {chapters.length} 章
+                            <Badge variant="outline" className="h-6 px-2 text-xs leading-6">
+                                {filteredChapters.length}/{chapters.length} 章
                             </Badge>
                         </div>
-                        <div className="flex-1 overflow-hidden relative">
-                            <div className="absolute inset-0">
-                                <ChapterList
-                                    chapters={chapters}
-                                    onChapterClick={handleChapterClick}
+                        <div className="border-b p-3">
+                            <div className="relative">
+                                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                <Input
+                                    value={searchKeyword}
+                                    onChange={(event) => setSearchKeyword(event.target.value)}
+                                    placeholder="搜索章节标题或正文关键词"
+                                    className="pl-10"
                                 />
+                            </div>
+                        </div>
+                        <div className="min-h-0 flex-1">
+                            <ChapterList
+                                chapters={filteredChapters}
+                                onChapterClick={handleChapterClick}
+                            />
+                        </div>
+                    </div>
+
+                    <div className="space-y-4">
+                        {!hideStoryBible && (
+                            <StoryBibleCard
+                                storyBible={storyBible}
+                                isAnalyzing={isAnalyzing}
+                                analysisStatus={analysisStatus}
+                                onAnalyze={onAnalyze}
+                            />
+                        )}
+                        <div className="rounded-xl border bg-card p-4">
+                            <h4 className="mb-2 text-sm font-semibold text-foreground">当前解析状态</h4>
+                            <div className="space-y-2 text-sm leading-6 text-muted-foreground">
+                                <p>已加载 {chapters.length} 个章节，可点击章节进入全文阅读。</p>
+                                <p>检索后仅影响当前视图，不会修改原始章节数据。</p>
+                                {analysisStatus && (
+                                    <p className="rounded-md bg-muted/40 px-2 py-1 text-xs leading-6">
+                                        分析进度：{analysisStatus}
+                                    </p>
+                                )}
                             </div>
                         </div>
                     </div>
                 </div>
             )}
+
+            <ConfirmDialog
+                open={showClearDialog}
+                onClose={() => setShowClearDialog(false)}
+                onConfirm={handleConfirmClear}
+                title="确定要清除小说内容吗？"
+                message="此操作将清除已解析的章节和原著内容，以便您重新上传。但已生成的剧集和故事大纲不会被删除。"
+                confirmText="清除内容"
+                variant="destructive"
+            />
 
             {/* Chapter Reader Dialog */}
             {chapters.length > 0 && (

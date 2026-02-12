@@ -120,7 +120,7 @@ export function EpisodeBriefCard({
             </div>
 
             {/* Synopsis */}
-            <p className="text-sm text-muted-foreground line-clamp-3 leading-relaxed mb-4">
+            <p className="text-sm text-muted-foreground line-clamp-none whitespace-normal break-words leading-relaxed mb-4">
                 {brief.synopsis}
             </p>
 

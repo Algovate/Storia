@@ -72,9 +72,9 @@ export function EpisodeListPanel({
                 />
                 <div className="border rounded-lg p-4 flex flex-col justify-center items-center bg-muted/10">
                     <div className="text-2xl font-bold text-muted-foreground">{pendingBriefsCount}</div>
-                    <div className="text-xs text-muted-foreground">待制作 Briefs</div>
+                    <div className="text-[13px] leading-6 text-muted-foreground">待制作 Briefs</div>
                     {pendingBriefsCount > 0 && (
-                        <Button variant="link" size="sm" className="h-auto p-0 mt-1" onClick={onBackToPlanning}>
+                        <Button type="button" variant="link" size="sm" className="h-auto p-0 mt-1" onClick={onBackToPlanning}>
                             去制作
                         </Button>
                     )}
@@ -91,22 +91,22 @@ export function EpisodeListPanel({
             </div>
 
             {/* Episodes List */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
                 {episodes.map((episode) => (
                     <div
                         key={episode.id}
-                        className="group flex flex-col justify-between p-5 bg-card border rounded-xl hover:shadow-md hover:border-primary/50 transition-all gap-4"
+                        className="group flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 transition-all hover:border-primary/50 hover:shadow-md"
                     >
                         <div className="flex items-start gap-4">
                             <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
                                 <Film className="w-6 h-6" />
                             </div>
-                            <div className="space-y-1 min-w-0">
-                                <h4 className="font-semibold text-lg text-foreground flex items-center gap-2 flex-wrap">
-                                    <span className="truncate">{episode.title}</span>
+                            <div className="min-w-0 space-y-1">
+                                <h4 className="flex flex-wrap items-center gap-2 text-lg font-semibold leading-7 text-foreground">
+                                    <span className="break-words">{episode.title}</span>
                                     <StatusBadge status={episode.status} />
                                 </h4>
-                                <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+                                <div className="flex flex-col gap-1 text-[13px] leading-6 text-muted-foreground">
                                     <span className="flex items-center gap-1">
                                         <Calendar className="w-3.5 h-3.5" />
                                         {new Date(episode.createdAt).toLocaleDateString('zh-CN')}
@@ -117,11 +117,11 @@ export function EpisodeListPanel({
                         </div>
 
                         <div className="flex items-center gap-2 pt-2 border-t mt-2">
-                            <Button size="sm" variant="default" className="flex-1" onClick={() => onViewEpisode?.(episode.id)}>
+                            <Button type="button" size="sm" variant="default" className="flex-1" onClick={() => onViewEpisode?.(episode.id)}>
                                 <Eye className="w-4 h-4 mr-2" />
                                 打开工作台
                             </Button>
-                            <Button size="icon" variant="ghost" onClick={() => window.open(`/episodes/${episode.id}`, '_blank')}>
+                            <Button type="button" size="icon" variant="ghost" onClick={() => window.open(`/episodes/${episode.id}`, '_blank')}>
                                 <ExternalLink className="w-4 h-4" />
                             </Button>
                         </div>
@@ -137,7 +137,7 @@ function SummaryCard({ label, count, icon: Icon, className }: { label: string, c
         <div className={cn("border rounded-lg p-4 flex items-center justify-between", className)}>
             <div>
                 <div className="text-2xl font-bold">{count}</div>
-                <div className="text-xs font-medium opacity-80">{label}</div>
+                <div className="text-[13px] leading-6 font-medium opacity-80">{label}</div>
             </div>
             <div className="h-8 w-8 rounded-full bg-white/50 flex items-center justify-center">
                 <Icon className="w-4 h-4 opacity-70" />
@@ -148,13 +148,13 @@ function SummaryCard({ label, count, icon: Icon, className }: { label: string, c
 
 function StatusBadge({ status }: { status: string }) {
     if (status === 'completed' || status === 'DONE') {
-        return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">已完成</Badge>;
+        return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 text-[13px] leading-6">已完成</Badge>;
     }
     if (status === 'in_progress' || status === 'GENERATING' || status === 'VERIFYING') {
-        return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">制作中</Badge>;
+        return <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-[13px] leading-6">制作中</Badge>;
     }
     if (status === 'draft' || status === 'INIT' || status === 'STORY_READY') {
-        return <Badge variant="outline" className="text-muted-foreground">草稿</Badge>;
+        return <Badge variant="outline" className="text-muted-foreground text-[13px] leading-6">草稿</Badge>;
     }
-    return <Badge variant="outline">{status}</Badge>;
+    return <Badge variant="outline" className="text-[13px] leading-6">{status}</Badge>;
 }
