@@ -6,16 +6,18 @@
  * Adapts UI based on video model capabilities.
  */
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import type { VideoModelCapabilities } from "@/lib/modelCapabilities/types";
-import { parsePanelKeyframes } from "@/lib/panels/keyframes";
-import { canGenerateGrid } from "@/lib/modelCapabilities/gridSupport";
 import { ReferenceFrameCard } from "./ReferenceFrameCard";
-import type { ReferenceFrameData, FrameActionHandlers, FrameLoadingState } from "./types";
-import { Switch, Button } from "@/components/ui";
+import type { ReferenceFrameData } from "./types";
+import { Switch } from "@/components/ui";
 import { ArtifactHistoryDialog } from "@/components/artifacts";
+import { useLinkedEndFrame } from "./useLinkedEndFrame";
+import { useFrameActions } from "./useFrameActions";
+import { useReferenceFrames } from "./useReferenceFrames";
+import { useEndFrameData } from "./useEndFrameData";
 
 interface VisualReferenceSectionProps {
     panel: Panel;
@@ -43,49 +45,6 @@ interface VisualReferenceSectionProps {
     onGridDryRun?: () => Promise<void>;
 }
 
-// Custom hook for managing linked end frame logic
-function useLinkedEndFrame(
-    panel: Panel,
-    episodeId: string,
-    endFrameUrl: string | null,
-    supportsEndFrame: boolean
-) {
-    const [linkedEndFrame, setLinkedEndFrame] = useState<{ imageUrl: string | null; isGrid: boolean } | null>(null);
-
-    useEffect(() => {
-        const fetchLinkedFrame = async () => {
-            if (panel.autoLinkEndFrame !== true || endFrameUrl || !supportsEndFrame) {
-                setLinkedEndFrame(null);
-                return;
-            }
-
-            try {
-                const res = await fetch(`/api/episodes/${episodeId}/panels/${panel.id}/next`);
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data.nextPanel) {
-                        const url = data.nextPanel.shotTimelineGridImageUrl || data.nextPanel.imageUrl;
-                        const isGrid = !!data.nextPanel.shotTimelineGridImageUrl;
-                        if (url) {
-                            setLinkedEndFrame({ imageUrl: url, isGrid });
-                        } else {
-                            setLinkedEndFrame(null);
-                        }
-                    } else {
-                        setLinkedEndFrame(null);
-                    }
-                }
-            } catch (e) {
-                console.error("Failed to fetch linked end frame", e);
-            }
-        };
-
-        fetchLinkedFrame();
-    }, [panel.autoLinkEndFrame, panel.id, episodeId, endFrameUrl, supportsEndFrame]);
-
-    return linkedEndFrame;
-}
-
 export function VisualReferenceSection({
     panel,
     episodeId,
@@ -98,91 +57,41 @@ export function VisualReferenceSection({
     onPanelChange,
     onGridDryRun,
 }: VisualReferenceSectionProps) {
-    // Loading states
-    const [isUploadingStartFrame, setIsUploadingStartFrame] = useState(false);
-    const [isGeneratingStartFrame, setIsGeneratingStartFrame] = useState(false);
-    const [isUploadingEndFrame, setIsUploadingEndFrame] = useState(false);
-    const [isGeneratingEndFrame, setIsGeneratingEndFrame] = useState(false);
-
     // History dialog state
     const [showHistory, setShowHistory] = useState(false);
     const [historyType, setHistoryType] = useState<"PANEL_IMAGE" | "GRID_IMAGE">("GRID_IMAGE");
 
-    // Extract model capabilities
-    const supportsStartFrame = modelCapabilities?.supportsStartFrame ?? true;
-    const supportsEndFrame = modelCapabilities?.supportsEndFrame ?? true;
-    const canShowGrid = useMemo(() =>
-        canGenerateGrid(modelCapabilities) || !!onGenerateShotTimelineGrid,
-        [modelCapabilities, onGenerateShotTimelineGrid]
-    );
+    // 1. Hooks for logic aggregation
+    const { getHandlers, getLoadingState } = useFrameActions({
+        episodeId,
+        panel,
+        onStartFrameChange,
+        onGenerateShotTimelineGrid,
+        onOpenImageLightbox,
+        onGridDryRun,
+        isGeneratingShotTimelineGrid,
+    });
 
-    // Find end frame from keyframes
-    const endFrameUrl = useMemo(() => {
-        if (!panel.keyframes) return null;
-        try {
-            const keyframes = parsePanelKeyframes(panel.keyframes);
-            if (keyframes.length === 0) return null;
+    // 2. Get end frame data
+    const { endFrameUrl, supportsEndFrame } = useEndFrameData({
+        panel,
+        modelCapabilities,
+    });
 
-            const endFrameCandidate = keyframes.find(kf => kf.timeRatio >= 1.0)
-                || keyframes[keyframes.length - 1];
-
-            return endFrameCandidate?.imageUrl || null;
-        } catch {
-            return null;
-        }
-    }, [panel.keyframes]);
-
-    // Grid image URL (ensure it's string | null, not undefined)
-    const gridImageUrl = shotTimelineGridImage || panel.shotTimelineGridImageUrl || null;
-
-    // Use custom hook for linked end frame
+    // 3. Get linked end frame
     const linkedEndFrame = useLinkedEndFrame(panel, episodeId, endFrameUrl, supportsEndFrame);
 
-    // Build frame data
-    const frames: ReferenceFrameData[] = useMemo(() => {
-        // Logic to determine effective end frame
-        const isAutoLinked = panel.autoLinkEndFrame === true && !endFrameUrl && !!linkedEndFrame?.imageUrl;
-        const effectiveEndFrameUrl = endFrameUrl || (isAutoLinked ? linkedEndFrame?.imageUrl : null);
-
-        return [
-            {
-                type: 'start',
-                imageUrl: panel.imageUrl,
-                label: '起始帧',
-                status: panel.imageUrl ? (supportsStartFrame ? 'active' : 'disabled') : 'inactive',
-                isSupported: supportsStartFrame,
-                canUpload: supportsStartFrame && !!onStartFrameChange,
-                canGenerate: supportsStartFrame,
-                canRemove: supportsStartFrame && !!panel.imageUrl && !!onStartFrameChange,
-            },
-            {
-                type: 'end',
-                imageUrl: effectiveEndFrameUrl,
-                label: isAutoLinked ? (linkedEndFrame?.isGrid ? '尾帧 (Linked Grid)' : '尾帧 (Linked)') : '尾帧',
-                status: effectiveEndFrameUrl ? (supportsEndFrame ? 'active' : 'disabled') : 'inactive',
-                isSupported: supportsEndFrame,
-                canUpload: supportsEndFrame,
-                canGenerate: false, // 尾帧不支持生成，仅支持上传；主要用于与后续分镜链接
-                canRemove: false, // End frame is managed through keyframes
-            },
-            {
-                type: 'grid',
-                imageUrl: gridImageUrl,
-                label: 'Grid',
-                status: gridImageUrl ? 'active' : 'inactive',
-                isSupported: canShowGrid,
-                canUpload: false, // Grid is always generated, never uploaded
-                canGenerate: canShowGrid && !!onGenerateShotTimelineGrid,
-                canRemove: false,
-            },
-        ]
-    }, [panel.imageUrl, endFrameUrl, gridImageUrl, supportsStartFrame, supportsEndFrame, canShowGrid, onStartFrameChange, onGenerateShotTimelineGrid, linkedEndFrame, panel.autoLinkEndFrame]);
-
-    // Check if section has any content
-    const hasContent = useMemo(() =>
-        frames.some(f => f.imageUrl || f.isSupported),
-        [frames]
-    );
+    // 4. Build frames list
+    const { frames, hasContent } = useReferenceFrames({
+        panel,
+        modelCapabilities,
+        onStartFrameChange,
+        onGenerateShotTimelineGrid,
+        shotTimelineGridImage,
+        linkedEndFrame,
+        endFrameUrl,
+        supportsEndFrame,
+    });
 
     // Expansion state
     const [isExpanded, setIsExpanded] = useState(hasContent);
@@ -193,154 +102,7 @@ export function VisualReferenceSection({
         }
     }, [hasContent]);
 
-    // Upload handlers
-    const handleStartFrameUpload = async (file: File) => {
-        if (!onStartFrameChange) return;
-
-        setIsUploadingStartFrame(true);
-        try {
-            const arrayBuffer = await file.arrayBuffer();
-            const base64Data = Buffer.from(arrayBuffer).toString("base64");
-
-            const response = await fetch(`/api/episodes/${episodeId}/panels/${panel.id}/image`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    imageData: base64Data,
-                    mimeType: file.type
-                }),
-            });
-
-            if (!response.ok) throw new Error("Upload failed");
-
-            const data = await response.json();
-            if (data.imageUrl) {
-                onStartFrameChange(data.imageUrl);
-            }
-        } catch (error) {
-            console.error("Failed to upload start frame:", error);
-        } finally {
-            setIsUploadingStartFrame(false);
-        }
-    };
-
-    const handleEndFrameUpload = async (file: File) => {
-        setIsUploadingEndFrame(true);
-        try {
-            const formData = new FormData();
-            formData.append("file", file);
-
-            const response = await fetch(`/api/episodes/${episodeId}/panels/${panel.id}/end-frame`, {
-                method: "PUT",
-                body: formData,
-            });
-
-            if (!response.ok) throw new Error("Upload failed");
-
-            // End frame is stored in keyframes, need to refresh
-            window.location.reload();
-        } catch (error) {
-            console.error("Failed to upload end frame:", error);
-        } finally {
-            setIsUploadingEndFrame(false);
-        }
-    };
-
-    // Generation handlers
-    const handleGenerateStartFrame = async () => {
-        setIsGeneratingStartFrame(true);
-        try {
-            const response = await fetch(`/api/episodes/${episodeId}/panels/generate`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ panelId: panel.id }),
-            });
-
-            if (!response.ok) throw new Error("Generation failed");
-            // Image will be updated via socket/refetch
-        } catch (error) {
-            console.error("Failed to generate start frame:", error);
-        } finally {
-            setIsGeneratingStartFrame(false);
-        }
-    };
-
-    const handleGenerateEndFrame = async () => {
-        setIsGeneratingEndFrame(true);
-        try {
-            const response = await fetch(`/api/episodes/${episodeId}/panels/${panel.id}/end-frame`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ timeRatio: 1.0 }),
-            });
-
-            if (!response.ok) throw new Error("Generation failed");
-            // End frame will be updated via socket/refetch
-        } catch (error) {
-            console.error("Failed to generate end frame:", error);
-        } finally {
-            setIsGeneratingEndFrame(false);
-        }
-    };
-
-    const handleGenerateGrid = async () => {
-        if (!onGenerateShotTimelineGrid) return;
-        await onGenerateShotTimelineGrid({
-            regeneratePlan: false,
-            saveToPanel: true
-        });
-    };
-
-    // Build handlers for each frame type
-    const getHandlers = (frameType: 'start' | 'end' | 'grid'): FrameActionHandlers => {
-        const handlers: FrameActionHandlers = {
-            onPreview: onOpenImageLightbox,
-        };
-
-        if (frameType === 'start') {
-            handlers.onUpload = handleStartFrameUpload;
-            handlers.onGenerate = handleGenerateStartFrame;
-            handlers.onRemove = onStartFrameChange ? () => onStartFrameChange(null) : undefined;
-            handlers.onHistory = () => {
-                setHistoryType("PANEL_IMAGE");
-                setShowHistory(true);
-            };
-        } else if (frameType === 'end') {
-            handlers.onUpload = handleEndFrameUpload;
-            handlers.onGenerate = handleGenerateEndFrame;
-        } else if (frameType === 'grid') {
-            handlers.onGenerate = handleGenerateGrid;
-            handlers.onHistory = () => {
-                setHistoryType("GRID_IMAGE");
-                setShowHistory(true);
-            };
-            handlers.onDryRun = onGridDryRun;
-        }
-
-        return handlers;
-    };
-
-    // Build loading states for each frame type
-    const getLoadingState = (frameType: 'start' | 'end' | 'grid'): FrameLoadingState => {
-        if (frameType === 'start') {
-            return {
-                isUploading: isUploadingStartFrame,
-                isGenerating: isGeneratingStartFrame,
-            };
-        } else if (frameType === 'end') {
-            return {
-                isUploading: isUploadingEndFrame,
-                isGenerating: isGeneratingEndFrame,
-            };
-        } else {
-            return {
-                isUploading: false,
-                isGenerating: isGeneratingShotTimelineGrid,
-            };
-        }
-    };
-
-    // Status indicators for header
+    // Status icons helper
     const getStatusIcon = (frame: ReferenceFrameData) => {
         if (!frame.isSupported) return { icon: '-', color: 'text-muted-foreground/50' };
         if (frame.imageUrl) return { icon: '✓', color: 'text-emerald-500' };
@@ -388,7 +150,7 @@ export function VisualReferenceSection({
                             <div key={frame.type} className="flex flex-col gap-2">
                                 <ReferenceFrameCard
                                     frame={frame}
-                                    handlers={getHandlers(frame.type)}
+                                    handlers={getHandlers(frame.type, setHistoryType, setShowHistory)}
                                     loadingState={getLoadingState(frame.type)}
                                 />
 
@@ -412,8 +174,6 @@ export function VisualReferenceSection({
                                 )}
                             </div>
                         ))}
-
-
                     </div>
 
                     <ArtifactHistoryDialog

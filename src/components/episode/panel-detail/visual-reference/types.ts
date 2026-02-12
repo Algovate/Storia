@@ -13,6 +13,7 @@ export interface ReferenceFrameData {
     type: ReferenceFrameType;
     imageUrl: string | null;
     label: string;
+    emptyLabel?: string;
     status: FrameStatus;
     isSupported: boolean;
     canUpload: boolean;
