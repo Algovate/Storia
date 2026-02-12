@@ -148,16 +148,26 @@ ${allSummaries.slice(0, 50000)}
 2. 提取摘要中发现的主要角色的详细档案。
    - 根据情节事件推断性别、年龄、角色定位、性格等细节。
 3. 提取世界观规则（魔法系统、科技、等级制度等）。
+4. 分析核心主题（Central Theme）和反复出现的母题（Thematic Motifs）。
+5. 定义叙事规则（Narrative Rules）和基调光谱（Tone Spectrum）。
 
 输出 JSON（请务必使用中文填写内容，key 保持英文）:
 {
-  "seriesSummary": "...",
+  "seriesSummary": { "logline": "一句话梗概", "synopsis": "详细大纲" },
   "characters": [
     { "name": "...", "description": "...", "role": "主角", "features": "..." }
   ],
   "worldRules": [
     { "name": "修炼体系", "description": "...", "category": "magic" }
-  ]
+  ],
+  "themes": {
+    "central": "核心主题（如：爱与牺牲）",
+    "motifs": ["母题1（如：镜子）", "母题2（如：雨）"]
+  },
+  "narrative": {
+    "rules": "叙事规则（如：第三人称限制视角，多线叙事...）",
+    "tone": "基调光谱（如：从轻松日常到沉重命运...）"
+  }
 }
 `;
 
@@ -206,6 +216,8 @@ ${allSummaries.slice(0, 50000)}
                 seriesSummary: result.seriesSummary || "",
                 characters,
                 worldRules,
+                themes: result.themes || { central: "", motifs: [] },
+                narrative: result.narrative || { rules: "", tone: "" },
                 chapterSummaries: analyses,
                 updatedAt: new Date().toISOString()
             };

@@ -29,14 +29,14 @@ export function StoryBibleCard({ storyBible, isAnalyzing, onAnalyze }: StoryBibl
                             <Sparkles className="w-5 h-5" />
                         </div>
                         <div>
-                            <h4 className="font-semibold text-foreground">世界观设定</h4>
-                            <p className="text-xs text-muted-foreground">AI 深度分析</p>
+                            <h4 className="font-semibold text-foreground">系列圣经 (Series Bible)</h4>
+                            <p className="text-xs text-muted-foreground">AI 深度分析：世界观、主题与叙事规则</p>
                         </div>
                     </div>
                     {storyBible && (
                         <Badge variant="secondary" className="bg-violet-500/10 text-violet-300 border-violet-500/20">
                             <CheckCircle2 className="w-3 h-3 mr-1" />
-                            已完成
+                            已生成
                         </Badge>
                     )}
                 </div>
@@ -47,12 +47,23 @@ export function StoryBibleCard({ storyBible, isAnalyzing, onAnalyze }: StoryBibl
                         size="sm"
                         className="w-full border-violet-500/20 hover:bg-violet-500/10 hover:text-violet-300 transition-colors"
                         onClick={() => {
-                            success("设定集详情页开发中，请查看控制台");
-                            console.log(storyBible);
+                            if (storyBible) {
+                                // If we have a callback or navigation, use it. 
+                                // But currently it just logs. 
+                                // The real view is in the Blueprint tab or opened via valid handler.
+                                // For now, let's keep the valid handler if passed, or just log.
+                                // Wait, the original code had `success(...)` and `console.log`.
+                                // Let's keep it simple for now or improve it if I knew where to navigate.
+                                // Actually, `SourceMaterialPanel` passes `onAnalyze` but doesn't handle "View".
+                                // The "View" is in `SeriesOutlinePanel`.
+                                // Here in `SourceMaterialPanel`, this card is just for status/generation.
+                                // Let's keep the logging for now but update text.
+                                console.log(storyBible);
+                            }
                         }}
                     >
                         <BookOpen className="w-4 h-4 mr-2" />
-                        查看设定集
+                        已生成 (请在“大纲”页查看详情)
                     </Button>
                 ) : (
                     <Button
@@ -69,7 +80,7 @@ export function StoryBibleCard({ storyBible, isAnalyzing, onAnalyze }: StoryBibl
                         ) : (
                             <>
                                 <Brain className="w-4 h-4 mr-2" />
-                                生成世界观设定
+                                生成系列圣经
                             </>
                         )}
                     </Button>

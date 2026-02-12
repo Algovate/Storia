@@ -129,8 +129,10 @@ export async function POST(
                     socialRules: getRules('society'),
                     geography: getRules('geography'),
                     timePeriod: getRules('history'),
-                    centralTheme: typeof knowledgeBase.seriesSummary === 'object' ? knowledgeBase.seriesSummary.logline : null,
-                    // Narrator rules and tone spectrum are usually not extracted by current prompts, but we can leave them null
+                    centralTheme: knowledgeBase.themes?.central || (typeof knowledgeBase.seriesSummary === 'object' ? knowledgeBase.seriesSummary.logline : null),
+                    thematicMotifs: knowledgeBase.themes?.motifs?.join('\n') || null,
+                    narrativeRules: knowledgeBase.narrative?.rules || null,
+                    toneSpectrum: knowledgeBase.narrative?.tone || null,
                 },
                 update: {
                     worldSetting: getRules('other') || summaryText.slice(0, 500),
@@ -138,7 +140,10 @@ export async function POST(
                     socialRules: getRules('society'),
                     geography: getRules('geography'),
                     timePeriod: getRules('history'),
-                    centralTheme: typeof knowledgeBase.seriesSummary === 'object' ? knowledgeBase.seriesSummary.logline : null,
+                    centralTheme: knowledgeBase.themes?.central || (typeof knowledgeBase.seriesSummary === 'object' ? knowledgeBase.seriesSummary.logline : null),
+                    thematicMotifs: knowledgeBase.themes?.motifs?.join('\n') || null,
+                    narrativeRules: knowledgeBase.narrative?.rules || null,
+                    toneSpectrum: knowledgeBase.narrative?.tone || null,
                 }
             });
             console.log("Synced analysis to SeriesBible");

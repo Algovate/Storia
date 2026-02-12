@@ -1,11 +1,6 @@
-/**
- * Integration wrapper for the new PlanningWorkflow UI
- * This component bridges the new UI with existing data hooks
- */
 "use client";
 
 import { useMemo, useState } from 'react';
-import { PlanningWorkflow } from './PlanningWorkflow';
 import { NovelUploadDialog } from './NovelUploadDialog';
 import { ParsedChapter, StoryArc, StoryKnowledgeBase } from '@/lib/ai/story/types';
 import { useSeriesOutline } from '@/hooks/useSeriesOutline';
@@ -15,12 +10,21 @@ import { useEpisodeBriefs } from '@/hooks/useEpisodeBriefs';
 import { useToast } from '@/components/ui/Toast';
 import { Loader2 } from 'lucide-react';
 import { EpisodeBrief } from '@/types/planning';
+import { SeriesView } from '../SeriesSidebar';
 
-interface PlanningWorkflowWrapperProps {
+// Panels
+import { SourceMaterialPanel } from "../novel/SourceMaterialPanel";
+import { SeriesOutlinePanel } from "./SeriesOutlinePanel";
+import { EpisodePlanningPanel } from "./EpisodePlanningPanel";
+import { EpisodeListPanel } from "./EpisodeListPanel";
+
+interface SeriesProductionContainerProps {
     seriesId: string;
+    view: SeriesView;
+    onViewChange?: (view: SeriesView) => void;
 }
 
-export function PlanningWorkflowWrapper({ seriesId }: PlanningWorkflowWrapperProps) {
+export function SeriesProductionContainer({ seriesId, view, onViewChange }: SeriesProductionContainerProps) {
     const { success, error: showError } = useToast();
     const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
 
@@ -81,6 +85,7 @@ export function PlanningWorkflowWrapper({ seriesId }: PlanningWorkflowWrapperPro
         parseFile,
         analyzeNovel,
         isAnalyzing,
+        clearNovel,
     } = useNovelData({
         seriesId,
         initialChapters,
@@ -109,7 +114,6 @@ export function PlanningWorkflowWrapper({ seriesId }: PlanningWorkflowWrapperPro
     });
 
     // Get episodes from briefs that have been created
-    // IMPORTANT: This must be before any conditional returns to maintain hook order
     const episodes = useMemo(() => {
         return briefs
             .filter(brief => brief.episodeId)
@@ -121,18 +125,6 @@ export function PlanningWorkflowWrapper({ seriesId }: PlanningWorkflowWrapperPro
                 createdAt: brief.createdAt || new Date().toISOString(),
             }));
     }, [briefs, seriesId]);
-
-    // Show loading state
-    if (isOutlineLoading) {
-        return (
-            <div className="h-full w-full flex items-center justify-center">
-                <div className="flex flex-col items-center gap-4">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                    <p className="text-muted-foreground">正在加载规划数据...</p>
-                </div>
-            </div>
-        );
-    }
 
     // Handlers
     const handleUploadNovel = () => {
@@ -179,6 +171,7 @@ export function PlanningWorkflowWrapper({ seriesId }: PlanningWorkflowWrapperPro
         try {
             await handlePlanEpisodes(arcId);
             success('分集规划完成');
+            if (onViewChange) onViewChange("planning");
         } catch (error) {
             console.error('Episode planning failed:', error);
             showError('分集规划失败，请重试');
@@ -187,7 +180,6 @@ export function PlanningWorkflowWrapper({ seriesId }: PlanningWorkflowWrapperPro
     };
 
     const handleEditBrief = async (brief: EpisodeBrief) => {
-        // This would open an edit modal in a full implementation
         console.log('Edit brief:', brief);
     };
 
@@ -215,14 +207,27 @@ export function PlanningWorkflowWrapper({ seriesId }: PlanningWorkflowWrapperPro
         try {
             await Promise.all(briefIds.map(id => createEpisodeFromBrief(id)));
             success(`成功创建 ${briefIds.length} 个剧集`);
+            if (onViewChange) onViewChange("production");
         } catch (error) {
             console.error('Bulk create failed:', error);
             showError('批量创建失败，请重试');
         }
     };
 
+    // Show loading state
+    if (isOutlineLoading) {
+        return (
+            <div className="h-full w-full flex items-center justify-center">
+                <div className="flex flex-col items-center gap-4">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <p className="text-muted-foreground">正在加载规划数据...</p>
+                </div>
+            </div>
+        );
+    }
+
     return (
-        <>
+        <div className="h-full flex flex-col">
             <NovelUploadDialog
                 open={uploadDialogOpen}
                 onOpenChange={setUploadDialogOpen}
@@ -230,22 +235,57 @@ export function PlanningWorkflowWrapper({ seriesId }: PlanningWorkflowWrapperPro
                 onFileUpload={handleFileUpload}
             />
 
-            <PlanningWorkflow
-                seriesId={seriesId}
-                chapters={chapters}
-                storyBible={storyBible || initialStoryBible}
-                arcs={arcs}
-                briefs={briefs}
-                episodes={episodes}
-                onUploadNovel={handleUploadNovel}
-                onStartAnalysis={handleStartAnalysis}
-                onPlanArcs={handlePlanArcsWrapper}
-                onPlanEpisodes={handlePlanEpisodesWrapper}
-                onEditBrief={handleEditBrief}
-                onDeleteBrief={handleDeleteBrief}
-                onCreateEpisode={handleCreateEpisode}
-                onBulkCreateEpisodes={handleBulkCreateEpisodes}
-            />
-        </>
+            <div className="flex-1 overflow-y-auto">
+                <div className={view === "source" ? "h-full" : "max-w-5xl mx-auto py-6"}>
+                    {view === "source" && (
+                        <SourceMaterialPanel
+                            seriesId={seriesId}
+                            chapters={chapters}
+                            isUploading={false}
+                            onFileUpload={handleFileUpload}
+                            storyBible={storyBible || initialStoryBible}
+                            isAnalyzing={false}
+                            onAnalyze={handleStartAnalysis}
+                            onClear={clearNovel}
+                            className="h-full p-6"
+                        />
+                    )}
+
+                    {view === "blueprint" && (
+                        <SeriesOutlinePanel
+                            seriesId={seriesId}
+                            storyBible={storyBible || initialStoryBible}
+                            arcs={arcs}
+                            onPlanArcs={handlePlanArcsWrapper}
+                        />
+                    )}
+
+                    {view === "planning" && (
+                        <EpisodePlanningPanel
+                            seriesId={seriesId}
+                            arcs={arcs}
+                            briefs={briefs}
+                            onPlanEpisodes={handlePlanEpisodesWrapper}
+                            onEditBrief={handleEditBrief}
+                            onDeleteBrief={handleDeleteBrief}
+                            onCreateEpisode={handleCreateEpisode}
+                            onBulkCreate={handleBulkCreateEpisodes}
+                        />
+                    )}
+
+                    {view === "production" && (
+                        <EpisodeListPanel
+                            episodes={episodes}
+                            briefs={briefs}
+                            onViewEpisode={(episodeId) => {
+                                console.log('View episode:', episodeId);
+                                window.open(`/episodes/${episodeId}`, '_blank');
+                            }}
+                            onBackToPlanning={() => onViewChange && onViewChange("planning")}
+                        />
+                    )}
+                </div>
+            </div>
+        </div>
     );
 }

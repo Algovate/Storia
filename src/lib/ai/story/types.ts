@@ -237,6 +237,14 @@ export interface StoryKnowledgeBase {
     seriesSummary: string | { logline: string; synopsis: string };
     characters: AnalyzedCharacter[];
     worldRules: WorldRule[];
+    themes?: {
+        central: string;
+        motifs: string[]; // List of recurring motifs
+    };
+    narrative?: {
+        rules: string; // POV, structure, etc.
+        tone: string; // Tone spectrum description
+    };
     chapterSummaries: Record<string, ChapterAnalysis>;
     updatedAt: string;
 }

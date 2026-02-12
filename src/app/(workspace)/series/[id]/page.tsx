@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, use, useMemo } from "react";
+import { useState, use, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
     Button, useToast
@@ -15,11 +15,11 @@ import { DeleteSeriesDialog } from "@/components/series/DeleteSeriesDialog";
 
 // Panels (Direct Imports)
 import { SeriesDashboard } from "@/components/series/settings/groups/SeriesDashboard";
-import { SeriesBiblePanel } from "@/components/series/settings/SeriesBiblePanel";
+import { SeriesBiblePanel, SeriesBiblePanelHandle } from "@/components/series/settings/SeriesBiblePanel";
 import { SeriesCharacterLibrary } from "@/components/series/settings/SeriesCharacterLibrary";
 import { SeriesLocationLibrary } from "@/components/series/settings/SeriesLocationLibrary";
 import { SeriesItemLibrary } from "@/components/series/settings/SeriesItemLibrary";
-import { PlanningWorkflowWrapper } from "@/components/series/planning/PlanningWorkflowWrapper";
+import { SeriesProductionContainer } from "@/components/series/planning/SeriesProductionContainer";
 import { SeriesSettingsGroup } from "@/components/series/settings/groups/SeriesSettingsGroup";
 
 // Icons
@@ -55,6 +55,8 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         refreshSeries,
         deleteSeries,
     } = useSeriesData({ seriesId });
+    const [isBibleDirty, setIsBibleDirty] = useState(false);
+    const biblePanelRef = useRef<SeriesBiblePanelHandle>(null);
 
     // Resource Hooks (Lifted from sub-components)
     const {
@@ -172,11 +174,11 @@ export default function SeriesPage({ params }: SeriesPageProps) {
 
                 <main className={cn(
                     "flex-1 min-w-0 bg-background relative flex flex-col",
-                    currentView === "episodes" ? "overflow-hidden" : "overflow-y-auto"
+                    ["source", "blueprint", "planning", "production"].includes(currentView) ? "overflow-hidden" : "overflow-y-auto"
                 )}>
                     <div className={cn(
                         "flex-1 w-full mx-auto helping-container",
-                        currentView === "episodes" ? "h-full p-0" : "max-w-[1920px] p-6 lg:px-8 space-y-6 pb-20"
+                        ["source", "blueprint", "planning", "production"].includes(currentView) ? "h-full p-0" : "max-w-[1920px] p-6 lg:px-8 space-y-6 pb-20"
                     )}>
 
                         {/* Dashboard */}
@@ -192,14 +194,47 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                         )}
 
                         {/* World Building Group */}
-                        {currentView === "bible" && (
-                            <div className="max-w-4xl mx-auto">
+                        {(currentView === "bible-world" || currentView === "bible-theme" || currentView === "bible-rules") && (
+                            <div className="w-full h-full flex flex-col gap-6">
                                 <SeriesViewHeader
-                                    title="世界圣经"
-                                    icon={<BookOpen className="h-6 w-6" />}
-                                    description="定义世界观、核心主题与叙事规则"
+                                    title={
+                                        currentView === "bible-world" ? "世界观设定" :
+                                            currentView === "bible-theme" ? "核心主题" :
+                                                "叙事规则"
+                                    }
+                                    icon={
+                                        currentView === "bible-world" ? <MapPin className="h-6 w-6" /> :
+                                            currentView === "bible-theme" ? <BookOpen className="h-6 w-6" /> :
+                                                <FileText className="h-6 w-6" />
+                                    }
+                                    description={
+                                        currentView === "bible-world" ? "定义世界的故事背景、地理与社会规则" :
+                                            currentView === "bible-theme" ? "定义故事探讨的母题与象征" :
+                                                "定义故事的叙事视角与基调光谱"
+                                    }
+                                    actions={
+                                        isBibleDirty && (
+                                            <Button
+                                                size="sm"
+                                                onClick={() => biblePanelRef.current?.save()}
+                                                className="animate-in fade-in zoom-in duration-300"
+                                            >
+                                                <Save className="h-4 w-4 mr-2" />
+                                                保存修改
+                                            </Button>
+                                        )
+                                    }
                                 />
-                                <SeriesBiblePanel seriesId={seriesId} />
+                                <SeriesBiblePanel
+                                    ref={biblePanelRef}
+                                    seriesId={seriesId}
+                                    defaultTab={
+                                        currentView === "bible-theme" ? "theme" :
+                                            currentView === "bible-rules" ? "rules" :
+                                                "world"
+                                    }
+                                    onDirty={setIsBibleDirty}
+                                />
                             </div>
                         )}
 
@@ -254,14 +289,14 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                             </>
                         )}
 
-                        {/* Episodes Management (Merged Outline & List) - previously 'outline' & 'episodes' */}
-                        {currentView === "episodes" && (
-                            <div className="h-full flex flex-col">
-                                <PlanningWorkflowWrapper seriesId={seriesId} />
-                            </div>
+                        {/* Production Group: Source, Blueprint, Planning, Production */}
+                        {(currentView === "source" || currentView === "blueprint" || currentView === "planning" || currentView === "production") && (
+                            <SeriesProductionContainer
+                                seriesId={seriesId}
+                                view={currentView}
+                                onViewChange={setCurrentView}
+                            />
                         )}
-
-                        {/* 'episodes' view handled above */}
 
                         {/* Settings */}
                         {currentView === "settings" && (

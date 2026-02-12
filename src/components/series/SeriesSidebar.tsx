@@ -5,6 +5,7 @@ import {
     LayoutDashboard,
     BookOpen,
     Users,
+    Map,
     MapPin,
     Package,
     FileText,
@@ -21,11 +22,16 @@ import { Button } from "@/components/ui/Button";
 
 export type SeriesView =
     | "dashboard"
-    | "bible"
+    | "bible-world"
+    | "bible-theme"
+    | "bible-rules"
     | "characters"
     | "locations"
     | "items"
-    | "episodes"
+    | "source"
+    | "blueprint"
+    | "planning"
+    | "production"
     | "settings";
 
 interface SeriesSidebarProps {
@@ -52,9 +58,16 @@ const NAV_GROUPS: NavGroup[] = [
         ]
     },
     {
-        title: "世界观构建",
+        title: "系列圣经 (Series Bible)",
         items: [
-            { id: "bible", label: "世界圣经", icon: BookOpen },
+            { id: "bible-world", label: "世界观设定", icon: MapPin }, // Icon reused, can be Globe or similar if available
+            { id: "bible-theme", label: "核心主题", icon: BookOpen },
+            { id: "bible-rules", label: "叙事规则", icon: FileText },
+        ]
+    },
+    {
+        title: "资源库",
+        items: [
             { id: "characters", label: "角色库", icon: Users },
             { id: "locations", label: "地点库", icon: MapPin },
             { id: "items", label: "物品库", icon: Package },
@@ -63,7 +76,10 @@ const NAV_GROUPS: NavGroup[] = [
     {
         title: "剧情策划 & 制片",
         items: [
-            { id: "episodes", label: "分集管理", icon: Film },
+            { id: "source", label: "原著内容", icon: FileText },
+            { id: "blueprint", label: "剧本大纲", icon: Map }, // Icon to be updated if needed, MapPin reused or other
+            { id: "planning", label: "分集策划", icon: GitBranch },
+            { id: "production", label: "剧集制作", icon: Film },
         ]
     },
 
