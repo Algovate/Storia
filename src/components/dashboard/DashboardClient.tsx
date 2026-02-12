@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { CalendarDays, Layout, Layers, Plus, Sparkles } from "lucide-react";
+import { Layout, Plus } from "lucide-react";
 import { Button } from "@/components/ui";
 import { PageContainer } from "@/components/layout";
 import { EpisodeToolbar } from "@/components/episode/EpisodeToolbar";
@@ -60,9 +60,6 @@ export function DashboardClient({ data }: DashboardClientProps) {
             : "没有找到匹配的剧集";
     }, [episodes.length]);
 
-    const latestEpisode = episodes[0];
-    const inProgressCount = stats.inProgressCount;
-
     return (
         <main className="relative overflow-hidden">
             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(14,165,233,0.16),_transparent_55%)]" />
@@ -70,71 +67,7 @@ export function DashboardClient({ data }: DashboardClientProps) {
             <div className="pointer-events-none absolute -right-40 top-10 h-80 w-80 rounded-full bg-[radial-gradient(circle,_rgba(16,185,129,0.16),_transparent_70%)] blur-3xl" />
 
             <PageContainer maxWidth="full" className="relative space-y-6 py-6">
-                <section className="space-y-4">
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-                        <div className="max-w-2xl space-y-4">
-                            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-                                <Sparkles className="h-4 w-4" />
-                                工作台 · 生产总览
-                            </div>
-                            <div className="space-y-2">
-                                <h1 className="text-2xl font-semibold tracking-tight font-serif">
-                                    今天继续推进你的故事宇宙
-                                </h1>
-                                <p className="text-muted-foreground">
-                                    聚焦最重要的剧集、待处理任务和关键指标，让创作节奏始终可控。
-                                </p>
-                            </div>
-                            <div className="flex flex-wrap gap-3">
-                                <Link href="/episodes/new">
-                                    <Button className="gap-2 shadow-lg shadow-primary/20">
-                                        <Plus className="h-4 w-4" />
-                                        新建剧集
-                                    </Button>
-                                </Link>
-                                {latestEpisode && (
-                                    <Link href={`/episodes/${latestEpisode.id}?redirect=true`}>
-                                        <Button variant="outline" className="gap-2">
-                                            <Layout className="h-4 w-4" />
-                                            继续上次创作
-                                        </Button>
-                                    </Link>
-                                )}
-                            </div>
-                        </div>
-
-                        <div className="grid w-full max-w-xl gap-4 sm:grid-cols-2">
-                            <div className="rounded-2xl border bg-card/70 p-4 shadow-sm">
-                                <div className="flex items-center justify-between">
-                                    <div>
-                                        <p className="text-xs text-muted-foreground">待推进剧集</p>
-                                        <p className="text-2xl font-semibold mt-2">{inProgressCount}</p>
-                                    </div>
-                                    <div className="h-10 w-10 rounded-2xl bg-primary/10 flex items-center justify-center text-primary">
-                                        <CalendarDays className="h-5 w-5" />
-                                    </div>
-                                </div>
-                                <p className="text-xs text-muted-foreground mt-3">
-                                    选择一个进行中的项目，继续完成镜头与音画生成。
-                                </p>
-                            </div>
-                            <div className="rounded-2xl border bg-card/70 p-4 shadow-sm">
-                                <div className="flex items-center justify-between">
-                                    <div>
-                                        <p className="text-xs text-muted-foreground">已配置系列</p>
-                                        <p className="text-2xl font-semibold mt-2">{series.length}</p>
-                                    </div>
-                                    <div className="h-10 w-10 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
-                                        <Layers className="h-5 w-5" />
-                                    </div>
-                                </div>
-                                <p className="text-xs text-muted-foreground mt-3">
-                                    建议每个系列都保持稳定的视觉与角色设定模板。
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
+                <section>
                     <SimpleStats stats={stats} seriesCount={series.length} />
                 </section>
 

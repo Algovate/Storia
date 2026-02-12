@@ -5,12 +5,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import type { Episode } from "@/types/episode";
-import { Card } from "@/components/ui";
+import { Badge, Card } from "@/components/ui";
 import { EpisodeStatusBadge } from "./EpisodeStatusBadge";
 import { RepresentationTypeBadge } from "./ComicModeBadge";
 import { DeleteEpisodeButton } from "./DeleteEpisodeButton";
 import { formatRelativeTime } from "@/lib/infra/utils";
-import { BookOpen, Clock, FileText, Users, ImageIcon } from "lucide-react";
+import { BookOpen, Clock, FileText, ImageIcon, Layers, Users } from "lucide-react";
 
 interface EpisodeListCardProps {
     episode: Episode;
@@ -70,10 +70,23 @@ export function EpisodeListCard({ episode, panelCount, characterCount, sceneCoun
                                         </h3>
                                         <EpisodeStatusBadge status={episode.status} size="sm" showLabel={true} />
                                         <RepresentationTypeBadge representationType={episode.representationType} size="sm" />
+                                        <Badge
+                                            variant={episode.series ? "success" : "outline"}
+                                            className={episode.series ? "h-5 gap-1 px-2 text-[10px]" : "h-5 gap-1 px-2 text-[10px] text-muted-foreground"}
+                                        >
+                                            <Layers className="h-3 w-3" />
+                                            {episode.series ? "系列剧集" : "独立剧集"}
+                                        </Badge>
                                     </div>
                                     {episode.description && (
                                         <p className="text-sm text-muted-foreground line-clamp-1">
                                             {episode.description}
+                                        </p>
+                                    )}
+                                    {episode.series && (
+                                        <p className="text-xs text-primary mt-1 line-clamp-1">
+                                            系列：{episode.series.name}
+                                            {episode.episodeNumber ? ` · E${episode.episodeNumber}` : ""}
                                         </p>
                                     )}
                                 </div>

@@ -5,11 +5,11 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import type { Episode } from "@/types/episode";
 import type { RepresentationType } from "@/lib/style/profiles";
-import { Card, CardHeader, CardTitle, CardDescription, CardFooter, RelativeTime } from "@/components/ui";
+import { Badge, Card, CardHeader, CardTitle, CardDescription, CardFooter, RelativeTime } from "@/components/ui";
 import { EpisodeStatusBadge } from "./EpisodeStatusBadge";
 import { RepresentationTypeBadge } from "./ComicModeBadge";
 import { DeleteEpisodeButton } from "./DeleteEpisodeButton";
-import { BookOpen, Clock, ImageIcon, Users, Film, Link2 } from "lucide-react";
+import { BookOpen, Clock, Film, ImageIcon, Layers, Link2, Users } from "lucide-react";
 
 interface EpisodeCardProps {
     episode: Episode;
@@ -212,6 +212,13 @@ function EpisodeBadges({ representationType, series, episodeNumber }: EpisodeBad
     return (
         <div className="flex items-center gap-2 flex-wrap">
             <RepresentationTypeBadge representationType={representationType} size="sm" />
+            <Badge
+                variant={series ? "success" : "outline"}
+                className={series ? "h-5 gap-1 px-2 text-[10px]" : "h-5 gap-1 px-2 text-[10px] text-muted-foreground"}
+            >
+                <Layers className="h-3 w-3" />
+                {series ? "系列剧集" : "独立剧集"}
+            </Badge>
             {series && (
                 <span className="inline-flex items-center gap-1 text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded-full max-w-[60%]">
                     <Link2 className="h-3 w-3 shrink-0" />
