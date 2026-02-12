@@ -32,14 +32,15 @@ export function Header({
 }: HeaderProps) {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const pathname = usePathname();
+    const shouldShowNewEpisodeButton = showNewEpisode && pathname !== "/" && !pathname.startsWith("/series");
 
     const leftContent = (
         <Branding variant="full" />
     );
 
     const defaultNavItems: NavItem[] = [
-        { label: "工作台", href: "/" },
-        { label: "系列管理", href: "/series" },
+        { label: "剧集", href: "/" },
+        { label: "系列", href: "/series" },
     ];
 
     const currentNavItems = navItems || defaultNavItems;
@@ -80,7 +81,7 @@ export function Header({
                 rightContent
             ) : (
                 <>
-                    {showNewEpisode && pathname !== "/" && (
+                    {shouldShowNewEpisodeButton && (
                         <Link href="/episodes/new">
                             <Button size="sm" className="hidden sm:flex">
                                 <Plus className="mr-2 h-4 w-4" />
@@ -142,7 +143,7 @@ export function Header({
                         </Link>
                     ))}
 
-                    {!rightContent && showNewEpisode && pathname !== "/" && (
+                    {!rightContent && shouldShowNewEpisodeButton && (
                         <Link href="/episodes/new" className="block mt-2">
                             <Button variant="outline" className="w-full justify-start">
                                 <Plus className="mr-2 h-4 w-4" />
@@ -167,4 +168,3 @@ export function Header({
         </>
     );
 }
-

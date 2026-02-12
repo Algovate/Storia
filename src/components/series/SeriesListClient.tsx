@@ -269,16 +269,17 @@ export function SeriesListClient({
 
   return (
     <>
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {statusCards.map((item) => (
           <div
             key={item.label}
-            className="rounded-2xl border bg-card p-4 shadow-sm"
+            className="relative overflow-hidden rounded-2xl border bg-card/60 p-4 transition-all duration-300 hover:border-primary/30 hover:bg-card/80"
           >
-            <div className="flex items-start justify-between gap-3">
+            <div className="absolute -right-6 -top-6 h-20 w-20 rounded-full bg-primary/10 blur-2xl" />
+            <div className="relative flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs text-muted-foreground">{item.label}</p>
-                <p className="mt-2 text-2xl font-semibold font-serif">
+                <p className="mt-2 text-2xl font-semibold font-serif leading-none">
                   {item.value}
                 </p>
               </div>
@@ -293,29 +294,42 @@ export function SeriesListClient({
         ))}
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,0.55fr)]">
-        <div className="rounded-3xl border bg-card p-6 shadow-sm space-y-5">
+      <div className="space-y-3 is-entry-animate">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <div className="rounded-xl bg-primary/10 p-2 text-primary">
+              <Layers className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold">系列总览</h2>
+              <p className="text-xs text-muted-foreground">查看系列状态、资产分布与关键入口</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-background px-3 py-1 text-xs text-muted-foreground">
+              <ListFilter className="h-3.5 w-3.5" />共 {seriesCount} 个系列
+            </div>
+            {!hideCreateAction && (
+              <Button
+                size="sm"
+                onClick={() => setIsCreateDialogOpen(true)}
+                className="gap-2 shadow-sm"
+              >
+                <Plus className="h-4 w-4" />
+                新建系列
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <section className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,0.55fr)]">
+        <div className="rounded-2xl border bg-card/70 p-6 shadow-sm space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4">
             <div>
-              <h3 className="text-lg font-semibold">系列运营面板</h3>
+              <h3 className="text-lg font-semibold">系列列表</h3>
               <p className="text-xs text-muted-foreground">
                 桌面模式下以表格管理全系列，便于横向比较与批量决策
               </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-background px-3 py-1 text-xs text-muted-foreground">
-                <ListFilter className="h-3.5 w-3.5" />共 {seriesCount} 个系列
-              </div>
-              {!hideCreateAction && (
-                <Button
-                  size="sm"
-                  onClick={() => setIsCreateDialogOpen(true)}
-                  className="gap-2"
-                >
-                  <Plus className="h-4 w-4" />
-                  新建
-                </Button>
-              )}
             </div>
           </div>
 
@@ -353,7 +367,7 @@ export function SeriesListClient({
         </div>
 
         <div className="space-y-4">
-          <div className="rounded-3xl border bg-card p-6 shadow-sm space-y-4">
+          <div className="rounded-2xl border bg-card/70 p-6 shadow-sm space-y-4">
             <h3 className="text-lg font-semibold">最新动态</h3>
             {mostRecentSeries ? (
               <div className="space-y-4">
@@ -395,7 +409,8 @@ export function SeriesListClient({
           </div>
 
         </div>
-      </section>
+        </section>
+      </div>
 
       <CreateSeriesDialog
         isOpen={isCreateDialogOpen}
