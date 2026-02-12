@@ -16,7 +16,6 @@ interface ArcPlannerProps {
     initialArcs: StoryArc[];
     onArcsUpdated: (arcs: StoryArc[]) => void;
     onEpisodesGenerated?: () => void;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     storyBible?: any;
     className?: string; // New prop
     compact?: boolean; // New prop
@@ -62,9 +61,7 @@ export function ArcPlanner({
                         <div className="flex gap-2">
                             {storyBible && (
                                 <Button variant="outline" onClick={() => {
-                                    // Simple alert for now, or open a modal in future
-                                    success("已加载世界观设定，正在开发详情视图...");
-                                    console.log(storyBible);
+                                    success("已加载系列圣经，可在“系列圣经”页面查看完整详情");
                                 }}>
                                     查看设定集
                                 </Button>

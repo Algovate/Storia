@@ -14,9 +14,10 @@ interface StoryBibleCardProps {
     isAnalyzing: boolean;
     analysisStatus?: string;
     onAnalyze: () => void;
+    onViewDetails?: () => void;
 }
 
-export function StoryBibleCard({ storyBible, isAnalyzing, analysisStatus, onAnalyze }: StoryBibleCardProps) {
+export function StoryBibleCard({ storyBible, isAnalyzing, analysisStatus, onAnalyze, onViewDetails }: StoryBibleCardProps) {
     return (
         <Card className="border-violet-500/20 bg-gradient-to-br from-violet-500/10 via-background to-background shadow-sm">
             <CardContent className="p-4">
@@ -43,7 +44,7 @@ export function StoryBibleCard({ storyBible, isAnalyzing, analysisStatus, onAnal
                         variant="outline"
                         size="sm"
                         className="w-full border-violet-500/20 hover:bg-violet-500/10 hover:text-violet-300 transition-colors"
-                        onClick={() => storyBible && console.log(storyBible)}
+                        onClick={onViewDetails}
                     >
                         <BookOpen className="w-4 h-4 mr-2" />
                         已生成 (请在“大纲”页查看详情)

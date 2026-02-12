@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { ProgressStepper, WorkflowStep } from './ProgressStepper';
 import { ContextSidebar } from './ContextSidebar';
 import {
@@ -11,6 +12,7 @@ import {
 import { ChapterViewerDialog } from '../novel/ChapterViewerDialog';
 import { SeriesBiblePanel } from '../settings/SeriesBiblePanel';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
+import { useToast } from '@/components/ui';
 import { ParsedChapter, StoryArc, StoryKnowledgeBase } from '@/lib/ai/story/types';
 import { EpisodeBrief } from '@/types/planning';
 
@@ -55,6 +57,8 @@ export function PlanningWorkflow({
     onCreateEpisode,
     onBulkCreateEpisodes,
 }: PlanningWorkflowProps) {
+    const router = useRouter();
+    const toast = useToast();
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [analysisProgress, setAnalysisProgress] = useState(0);
     const [selectedArcId, setSelectedArcId] = useState<string>();
@@ -227,10 +231,10 @@ export function PlanningWorkflow({
                             <ArcPlanningStep
                                 arcs={arcs}
                                 onPlanArcs={onPlanArcs}
-                                onCreateArc={() => console.log('创建篇章')}
+                                onCreateArc={() => toast.info('请在大纲页创建篇章，或使用自动规划')}
                                 onPlanEpisodes={(arcId) => {
                                     setSelectedArcId(arcId);
-                                    console.log('规划分集：', arcId);
+                                    handleStepClick(3);
                                 }}
                             />
                         )}
@@ -255,8 +259,8 @@ export function PlanningWorkflow({
                             <EpisodeCreationStep
                                 episodes={episodes}
                                 briefs={briefs}
-                                onViewEpisode={(episodeId) => console.log('查看剧集：', episodeId)}
-                                onBackToBriefs={() => console.log('返回分集规划')}
+                                onViewEpisode={(episodeId) => router.push(`/episodes/${episodeId}`)}
+                                onBackToBriefs={() => handleStepClick(3)}
                             />
                         )}
                     </div>

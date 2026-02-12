@@ -22,6 +22,7 @@ interface EpisodePlanningPanelProps {
     onDeleteBrief?: (briefId: string) => void;
     onCreateEpisode?: (brief: EpisodeBrief) => void;
     onBulkCreate?: (briefIds: string[]) => void;
+    onAddBrief?: () => void;
 }
 
 export function EpisodePlanningPanel({
@@ -33,6 +34,7 @@ export function EpisodePlanningPanel({
     onDeleteBrief,
     onCreateEpisode,
     onBulkCreate,
+    onAddBrief,
 }: EpisodePlanningPanelProps) {
     const [selectedArcFilter, setSelectedArcFilter] = useState<string | 'all'>('all');
 
@@ -90,7 +92,7 @@ export function EpisodePlanningPanel({
                     </DropdownMenu>
                 </div>
 
-                <Button type="button" variant="outline" size="sm" className="w-full md:w-auto">
+                <Button type="button" variant="outline" size="sm" className="w-full md:w-auto" onClick={onAddBrief}>
                     <Plus className="w-4 h-4 mr-2" />
                     手动添加分集
                 </Button>

@@ -207,7 +207,7 @@ export function EpisodePlanningStep({
                                     <Button
                                         size="sm"
                                         variant="outline"
-                                        onClick={() => {/* Navigate to episode */ }}
+                                        onClick={() => brief.episodeId && window.open(`/episodes/${brief.episodeId}`, '_blank')}
                                     >
                                         查看剧集
                                     </Button>

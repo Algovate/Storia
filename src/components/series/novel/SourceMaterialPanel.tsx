@@ -20,6 +20,7 @@ interface SourceMaterialPanelProps {
     isAnalyzing: boolean;
     analysisStatus?: string;
     onAnalyze: () => Promise<void>;
+    onViewStoryBible?: () => void;
     onClear?: () => Promise<void>;
     className?: string; // New prop for styling
     hideStoryBible?: boolean; // New prop to control internal StoryBible rendering
@@ -35,6 +36,7 @@ export function SourceMaterialPanel({
     isAnalyzing,
     analysisStatus,
     onAnalyze,
+    onViewStoryBible,
     onClear,
     className,
     hideStoryBible = false
@@ -198,6 +200,7 @@ export function SourceMaterialPanel({
                                 isAnalyzing={isAnalyzing}
                                 analysisStatus={analysisStatus}
                                 onAnalyze={onAnalyze}
+                                onViewDetails={onViewStoryBible}
                             />
                         )}
                         <div className="rounded-xl border bg-card p-4">

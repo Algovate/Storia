@@ -43,6 +43,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
     const router = useRouter();
     const [currentView, setCurrentView] = useState<SeriesView>("dashboard");
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+    const [isSavingBible, setIsSavingBible] = useState(false);
     const toast = useToast();
 
     const {
@@ -217,11 +218,24 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                         isBibleDirty && (
                                             <Button
                                                 size="sm"
-                                                onClick={() => biblePanelRef.current?.save()}
+                                                onClick={async () => {
+                                                    if (!biblePanelRef.current || isSavingBible) return;
+                                                    setIsSavingBible(true);
+                                                    try {
+                                                        await biblePanelRef.current.save();
+                                                    } finally {
+                                                        setIsSavingBible(false);
+                                                    }
+                                                }}
+                                                disabled={isSavingBible}
                                                 className="animate-in fade-in zoom-in duration-300"
                                             >
-                                                <Save className="h-4 w-4 mr-2" />
-                                                保存修改
+                                                {isSavingBible ? (
+                                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                                ) : (
+                                                    <Save className="h-4 w-4 mr-2" />
+                                                )}
+                                                {isSavingBible ? "保存中..." : "保存修改"}
                                             </Button>
                                         )
                                     }

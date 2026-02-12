@@ -65,8 +65,7 @@ export function SeriesProductionContainer({ seriesId, view, onViewChange }: Seri
     }, [outline?.parsedChapters]);
 
     const initialStoryBible = useMemo<StoryKnowledgeBase | undefined>(() => {
-        // @ts-ignore - storyBible field may not be in TypeScript types yet
-        const rawStoryBible = (outline as any)?.storyBible;
+        const rawStoryBible = (outline as { storyBible?: unknown } | null)?.storyBible;
         if (!rawStoryBible) return undefined;
         try {
             const parsed = typeof rawStoryBible === 'string'
@@ -102,6 +101,7 @@ export function SeriesProductionContainer({ seriesId, view, onViewChange }: Seri
     const {
         briefs,
         isLoading: isBriefsLoading,
+        addBrief,
         updateBrief,
         deleteBrief,
         createEpisodeFromBrief,
@@ -164,10 +164,10 @@ export function SeriesProductionContainer({ seriesId, view, onViewChange }: Seri
         try {
             await handlePlanArcs();
             await refreshOutline();
-            success('Arc 规划完成');
+            success('篇章规划完成');
         } catch (error) {
             console.error('Arc planning failed:', error);
-            showError('Arc 规划失败，请重试');
+            showError('篇章规划失败，请重试');
             throw error;
         }
     };
@@ -202,7 +202,7 @@ export function SeriesProductionContainer({ seriesId, view, onViewChange }: Seri
     const handleDeleteBrief = async (briefId: string) => {
         try {
             await deleteBrief(briefId);
-            success('Brief 已删除');
+            success('分集概要已删除');
         } catch (error) {
             console.error('Delete failed:', error);
             showError('删除失败，请重试');
@@ -216,6 +216,13 @@ export function SeriesProductionContainer({ seriesId, view, onViewChange }: Seri
         } catch (error) {
             console.error('Create episode failed:', error);
             showError('创建剧集失败，请重试');
+        }
+    };
+
+    const handleAddBrief = async () => {
+        const created = await addBrief();
+        if (created) {
+            success('已添加新分集');
         }
     };
 
@@ -264,6 +271,7 @@ export function SeriesProductionContainer({ seriesId, view, onViewChange }: Seri
                             isAnalyzing={isAnalyzing}
                             analysisStatus={analysisStatus}
                             onAnalyze={handleStartAnalysis}
+                            onViewStoryBible={() => onViewChange?.("blueprint")}
                             onClear={clearNovel}
                             className="h-full p-6"
                         />
@@ -289,6 +297,7 @@ export function SeriesProductionContainer({ seriesId, view, onViewChange }: Seri
                                 onDeleteBrief={handleDeleteBrief}
                                 onCreateEpisode={handleCreateEpisode}
                                 onBulkCreate={handleBulkCreateEpisodes}
+                                onAddBrief={handleAddBrief}
                             />
                             <EditBriefDialog
                                 brief={editingBrief}
