@@ -107,7 +107,7 @@ export function useButtonStates({
             return { disabled: false };
         })();
 
-        // Batch operations (audio/video/sfx)
+        // Batch operations (audio/video)
         const batch: ButtonState = (() => {
             if (globalReason) return { disabled: true, reason: globalReason };
             if (batchSelectionRequired) return { disabled: true, reason: "批量模式：请先选择分镜" };

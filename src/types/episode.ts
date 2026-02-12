@@ -410,9 +410,6 @@ export interface SoundDesignSpec {
         volume?: number;            // 旁白音量（0-1，用于与BGM平衡）
     };
 
-    // 音效触发点
-    soundEffects?: SoundEffectTrigger[];
-
     // BGM 规划
     bgm?: BGMPlan;
 
@@ -426,14 +423,7 @@ export interface SoundDesignSpec {
 
 // SpeechTrack type moved to audioDirectorPlan.ts to avoid circular dependency issues with AudioDirectorPlan additions
 
-export interface SoundEffectTrigger {
-    type: string;              // 音效类型 (e.g., impact, explosion)
-    trackId?: string;          // Specific track ID from library
-    triggerTime: number;       // 触发时间（秒，相对于Panel开始）
-    intensity?: 'low' | 'medium' | 'high';
-    volume?: number;           // 0.0 to 1.0
-    description?: string;      // 音效描述
-}
+
 
 export interface BGMPlan {
     // Execution fields
@@ -490,7 +480,6 @@ export interface Panel {
     // Action Comic Mode fields (optional)
     actionSemantic?: string | null; // JSON string
     fxConfig?: string | null; // JSON string
-    sfxConfig?: string | null; // JSON string
 
 
     // Audio/Video Generation

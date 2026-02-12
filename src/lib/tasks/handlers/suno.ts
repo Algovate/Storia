@@ -3,7 +3,7 @@ import { emitTaskUpdate, emitTaskComplete } from "@/lib/ws";
 import { SunoAdapter } from "@/lib/adapters/music/sunoAdapter";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { AsyncTaskType } from "@prisma/client";
-import { SoundEffectTrigger } from "@/types/episode";
+import { SoundDesignSpec, BGMPlan } from "@/types/episode";
 import path from "path";
 import fs from "fs";
 
@@ -52,60 +52,9 @@ function getSunoStatusMap() {
  */
 function getSunoAudioFilename(taskType: AsyncTaskType, externalId: string): string {
     const prefix = taskType === AsyncTaskType.BGM_GENERATION ? BGM_PREFIX : SFX_PREFIX;
-    return `${prefix}${externalId}${AUDIO_EXTENSION}`;
+    return `${prefix}${externalId}${AUDIO_EXTENSION} `;
 }
 
-/**
- * Update SFX trackId in soundEffects array
- */
-function updateSFXTrackId(
-    soundEffects: SoundEffectTrigger[],
-    metadata: string | null,
-    trackId: string
-): void {
-    let parsedMetadata: { type?: string; triggerTime?: number } = {};
-    if (metadata) {
-        try {
-            parsedMetadata = JSON.parse(metadata) as { type?: string; triggerTime?: number };
-        } catch {
-            parsedMetadata = {};
-        }
-    }
-    const sfxType = parsedMetadata.type;
-    const triggerTime = parsedMetadata.triggerTime;
-
-    if (typeof triggerTime === "number") {
-        const matchingByTime = soundEffects.find(
-            (s: SoundEffectTrigger) =>
-                !s.trackId && Math.abs(s.triggerTime - triggerTime) < 0.01
-        );
-        if (matchingByTime) {
-            matchingByTime.trackId = trackId;
-            return;
-        }
-    }
-
-    if (sfxType) {
-        // Try to find SFX matching the type that doesn't have a trackId yet
-        const matchingSfx = soundEffects.find(
-            (s: SoundEffectTrigger) => s.type === sfxType && !s.trackId
-        );
-        if (matchingSfx) {
-            matchingSfx.trackId = trackId;
-            return;
-        }
-    }
-
-    // Fallback: update the first one without trackId
-    const sfxWithoutTrackId = soundEffects.find((s: SoundEffectTrigger) => !s.trackId);
-    if (sfxWithoutTrackId) {
-        sfxWithoutTrackId.trackId = trackId;
-    }
-}
-
-/**
- * Download Suno audio and update panel's soundDesignSpec
- */
 /**
  * Download Suno audio to local storage
  */
@@ -124,12 +73,12 @@ async function downloadAudioToLocal(
     // Download if not exists
     if (!fs.existsSync(localPath)) {
         await suno.downloadAudio(audioUrl, localPath);
-        console.log(`[TaskPoll] Downloaded audio: ${filename} -> ${localPath}`);
+        console.log(`[TaskPoll] Downloaded audio: ${filename} -> ${localPath} `);
     } else {
         console.log(`[TaskPoll] Audio already exists: ${filename}, skipping download`);
     }
 
-    return `/${MUSIC_DIR}/${filename}`;
+    return `/ ${MUSIC_DIR}/${filename}`;
 }
 
 /**
@@ -199,8 +148,6 @@ async function handleSunoSuccess(
 
                 if (task.type === AsyncTaskType.BGM_GENERATION && spec?.bgm) {
                     spec.bgm.trackId = trackId;
-                } else if (task.type === AsyncTaskType.SFX_GENERATION && spec?.soundEffects) {
-                    updateSFXTrackId(spec.soundEffects, task.metadata, trackId);
                 }
 
                 // Update panel with new soundDesignSpec

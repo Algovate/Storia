@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Volume2, Zap, Loader2, AlertCircle } from "lucide-react";
 import type { Panel, SoundDesignSpec } from "@/types/episode";
 import { serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
-import { SoundEffectEditor } from "../SoundEffectEditor";
+
 
 
 import { Button, Separator } from "@/components/ui";
@@ -40,7 +40,7 @@ export function SoundTab({
     const handleAutoGenerate = async () => {
         setIsBatchGenerating(true);
         try {
-            await generateForPanel(panel.id, { generateBGM: true, generateSFX: true });
+            await generateForPanel(panel.id, { generateBGM: true });
         } catch (err) {
             console.error("Failed to generate audio for panel:", err);
         }
@@ -88,15 +88,16 @@ export function SoundTab({
 
 
                 {/* Sound Effects Section */}
+                {/* Sound Effects Section Removed */}
                 <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
                         <div>
                             <h4 className="text-sm font-medium flex items-center gap-2">
                                 <div className="h-1 w-1 rounded-full bg-primary/50" />
-                                音效设计
+                                配乐设计
                             </h4>
                             <p className="text-xs text-muted-foreground mt-0.5">
-                                为分镜添加音效和背景音乐
+                                为分镜添加背景音乐
                             </p>
                         </div>
                         <Button
@@ -105,7 +106,7 @@ export function SoundTab({
                             size="sm"
                             variant="outline"
                             className="h-6.5 px-2 text-[11px] gap-1.5"
-                            title="自动分析画面内容并生成音效"
+                            title="自动分析画面内容并生成配乐"
                         >
                             {isBatchGenerating || isSunoGenerating ? (
                                 <>
@@ -120,18 +121,6 @@ export function SoundTab({
                             )}
                         </Button>
                     </div>
-                    <SoundEffectEditor
-                        soundEffects={soundDesignSpec.soundEffects || []}
-                        videoDuration={videoDuration}
-                        onChange={(effects) => {
-                            handleSoundDesignChange({
-                                ...soundDesignSpec,
-                                soundEffects: effects,
-                            });
-                        }}
-                        panelId={panel.id}
-                        episodeId={panel.episodeId}
-                    />
                 </div>
 
                 <Separator />

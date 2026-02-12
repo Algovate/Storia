@@ -40,7 +40,7 @@ export interface ToolbarActionsProps {
     // Handlers
     onToggleBatchMode: () => void;
     onSelectAll: () => void;
-    handleBatchGenerate: (type: 'image' | 'audio' | 'video' | 'sfx', mode: 'fill' | 'force') => void;
+    handleBatchGenerate: (type: 'image' | 'audio' | 'video', mode: 'fill' | 'force') => void;
     onSmartVideoAdjust: (scope?: "all" | "video" | "audio") => void;
     perceptionCompressionEnabled: boolean;
     onPerceptionCompressionChange: (enabled: boolean) => void;
@@ -200,21 +200,7 @@ export function ToolbarActions({
                                 onGenerate={handleBatchGenerate}
                             />
                         </AudioGuard>
-                        {/* SFX - Only show when audio is enabled */}
-                        <AudioGuard>
-                            <BatchGenerateDropdown
-                                type="sfx"
-                                icon={Volume2}
-                                label="批量生成音效"
-                                fillLabel="生成音效"
-                                forceLabel={isBatchMode && selectedPanelIds.size > 0 ? `重新生成已选 (${selectedPanelIds.size})` : "重新生成全部"}
-                                disabled={buttonStates.batch.disabled}
-                                reason={buttonStates.batch.reason}
-                                isLoading={isBatchOperating && batchProgress.type === "音效"}
-                                className={toolbarIconButtonClass}
-                                onGenerate={handleBatchGenerate}
-                            />
-                        </AudioGuard>
+
                         {/* Video */}
                         <BatchGenerateDropdown
                             type="video"

@@ -1,4 +1,4 @@
-import { BGM_LIBRARY, SFX_LIBRARY } from "@/lib/audio/bgm/library";
+import { BGM_LIBRARY } from "@/lib/audio/bgm/library";
 import type { SoundDesignSpec } from "@/types/episode";
 
 /**
@@ -39,44 +39,7 @@ export function handleBgmChange(
     return spec;
 }
 
-/**
- * Check if a sound effect is selected
- */
-export function isSfxSelected(sfxId: string, spec: SoundDesignSpec): boolean {
-    return spec.soundEffects?.some(s => s.trackId === sfxId) ?? false;
-}
 
-/**
- * Handle SFX toggle and return updated spec
- */
-export function handleSfxToggle(
-    sfxId: string,
-    currentSpec: SoundDesignSpec
-): SoundDesignSpec {
-    const spec = {
-        ...currentSpec,
-        soundEffects: [...(currentSpec.soundEffects || [])]
-    };
-
-    const isSelected = isSfxSelected(sfxId, currentSpec);
-
-    if (isSelected) {
-        // Remove SFX
-        spec.soundEffects = spec.soundEffects?.filter(s => s.trackId !== sfxId);
-    } else {
-        // Add SFX
-        const sfx = SFX_LIBRARY.find(s => s.id === sfxId);
-        if (!spec.soundEffects) spec.soundEffects = [];
-        spec.soundEffects.push({
-            type: sfx?.category || 'ambient',
-            trackId: sfxId,
-            triggerTime: 0,
-            volume: 0.8
-        });
-    }
-
-    return spec;
-}
 
 /**
  * Serialize sound design spec to JSON string

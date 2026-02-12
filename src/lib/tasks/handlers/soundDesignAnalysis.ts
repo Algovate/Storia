@@ -94,10 +94,7 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
             suggested: SoundDesignSpec
         ): SoundDesignSpec => {
             // Merge sound effects: keep existing, add new suggestions that don't conflict
-            const existingEffectTypes = new Set(existing?.soundEffects?.map(e => e.type) || []);
-            const newEffects = suggested.soundEffects?.filter(
-                (effect) => !existingEffectTypes.has(effect.type)
-            ) || [];
+
 
             return {
                 ...suggested,
@@ -105,11 +102,6 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
                 voiceLine: existing?.voiceLine || suggested.voiceLine,
                 // Preserve existing narration if manually set
                 narration: existing?.narration || suggested.narration,
-                // Merge sound effects
-                soundEffects: [
-                    ...(existing?.soundEffects || []),
-                    ...newEffects,
-                ],
                 // Use existing BGM if set, otherwise use inferred
                 bgm: existing?.bgm || suggested.bgm,
             };

@@ -309,67 +309,12 @@ export function useBatchOperations({
         });
     }, []);
 
-    // 4. SFX Generation
-    const generateSfx = useCallback(async (targetPanels: Panel[]) => {
-        let successCount = 0;
-        try {
-            // Call sound-design/generate endpoint
-            const res = await fetch(`/api/episodes/${episodeId}/sound-design/generate`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    panelIds: targetPanels.map(p => p.id),
-                    generateBGM: false,
-                    generateSFX: true,
-                }),
-            });
 
-            if (res.ok) {
-                const data = await res.json();
-
-                if (data.tasks && Array.isArray(data.tasks)) {
-                    interface SfxBatchTask { id: string; panelId: string; }
-                    const promises = data.tasks.map(async (task: SfxBatchTask) => {
-                        try {
-                            const result = await waitForTask(task.id);
-                            // SFX/BGM update might be complex (SoundDesignSpec), 
-                            // we might usually rely on socket update, but here we can at least wait for completion.
-                            // Since SFX/BGM might not update a single URL field on Panel, re-fetching or sync might be needed?
-                            // Actually, the SoundDesignSpec is stored on Panel. 
-                            // Let's assume for now we just wait for success.
-                            if (result.status === "SUCCEEDED") successCount++;
-                        } finally {
-                            setBatchProgress(prev => ({ ...prev, current: prev.current + 1 }));
-                        }
-                    });
-                    await Promise.all(promises);
-                    if (successCount === data.tasks.length) {
-                        toastRef.current.success(`全部 ${successCount} 个分镜音效生成完成`);
-                    } else if (successCount > 0) {
-                        toastRef.current.warning(`音效生成完成：成功 ${successCount}/${data.tasks.length} 个分镜`);
-                    } else {
-                        toastRef.current.error(`音效生成全部失败（${data.tasks.length} 个分镜）`);
-                    }
-
-                } else {
-                    if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
-                    toastRef.current.success(`已提交 ${data.tasks?.length || 0} 个分镜的音效生成任务`);
-                }
-
-            } else {
-                const errorData = await res.json().catch(() => ({ error: "批量生成音效失败" }));
-                toastRef.current.error(errorData.error || "批量生成音效失败");
-            }
-        } catch (error) {
-            console.error("Failed to batch generate sfx:", error);
-            toastRef.current.error("批量生成音效时出现错误");
-        }
-    }, [episodeId, setTaskLastUpdate, waitForTask]);
 
 
     // --- Main Entry Point ---
 
-    const handleBatchGenerate = useCallback(async (type: 'image' | 'audio' | 'video' | 'sfx', mode: 'fill' | 'force') => {
+    const handleBatchGenerate = useCallback(async (type: 'image' | 'audio' | 'video', mode: 'fill' | 'force') => {
         let targetPanels: Panel[] = [];
 
         // Base scope
@@ -404,17 +349,14 @@ export function useBatchOperations({
                     targetPanels = videoCandidates;
                 }
                 break;
-            case 'sfx':
-                const sfxCandidates = scope.filter(p => p.imageUrl);
-                targetPanels = sfxCandidates;
-                break;
+
         }
 
         const typeNames: Record<string, string> = {
             image: "图片",
             audio: "配音",
             video: "视频",
-            sfx: "音效"
+
         };
 
         if (targetPanels.length === 0) {
@@ -442,16 +384,14 @@ export function useBatchOperations({
             case 'audio':
                 await generateAudio(targetPanels, mode);
                 break;
-            case 'sfx':
-                await generateSfx(targetPanels);
-                break;
+
         }
 
         // Cleanup
         setIsBatchOperating(false);
         setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
 
-    }, [isBatchMode, selectedPanelIds, panels, generateImages, generateVideos, generateAudio, generateSfx]);
+    }, [isBatchMode, selectedPanelIds, panels, generateImages, generateVideos, generateAudio]);
 
     return {
         // State
@@ -468,11 +408,11 @@ export function useBatchOperations({
         toggleBatchMode,
         toggleSelectAll,
         handleBatchGenerate,
-        generateBgmAndSfx: async (targetPanelIds: Set<string>, options: { bgm: boolean; sfx: boolean } = { bgm: true, sfx: true }) => {
+        generateBgm: async (targetPanelIds: Set<string>) => {
             const targetPanels = panels.filter(p => targetPanelIds.has(p.id));
             if (targetPanels.length === 0) return;
 
-            const typeLabel = options.bgm && options.sfx ? "配乐与音效" : options.bgm ? "配乐" : "音效";
+            const typeLabel = "配乐";
 
             setIsBatchOperating(true);
             setBatchProgress({ current: 0, total: targetPanels.length, type: typeLabel, currentPanelOrder: 0 });
@@ -484,8 +424,7 @@ export function useBatchOperations({
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         panelIds: targetPanels.map(p => p.id),
-                        generateBGM: options.bgm,
-                        generateSFX: options.sfx,
+                        generateBGM: true,
                     }),
                 });
 
@@ -501,16 +440,16 @@ export function useBatchOperations({
                             }
                         });
                         await Promise.all(promises);
-                        toastRef.current.success(`配乐与音效生成完成`);
+                        toastRef.current.success(`配乐生成完成`);
                     } else {
                         if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
-                        toastRef.current.success(`已提交配乐与音效生成任务`);
+                        toastRef.current.success(`已提交配乐生成任务`);
                     }
                 } else {
                     throw new Error("生成失败");
                 }
             } catch (error) {
-                console.error("Failed to generate BGM+SFX:", error);
+                console.error("Failed to generate BGM:", error);
                 toastRef.current.error("生成失败");
             } finally {
                 setIsBatchOperating(false);

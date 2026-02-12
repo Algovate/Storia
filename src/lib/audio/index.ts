@@ -20,45 +20,4 @@ export * from './directorPlan';
 export * from './sunoPromptBuilder';
 export * from './sunoSoundDesignGenerator';
 
-// SFX Categories and Types
-export {
-    SFX_CATEGORIES,
-    type SFXCategory,
-    type SFXSubcategory,
-    type EnhancedSoundEffect,
-    getCategoryKeys,
-    getCategoryInfo,
-    getSubcategoryLabels,
-    matchesCategorySearch,
-} from './sfxCategories';
 
-// Enhanced SFX Library
-export {
-    ENHANCED_SFX_LIBRARY,
-    getAllSFX,
-    getEnhancedSfxById,
-    getSfxByCategory,
-    getSfxBySubcategory,
-    searchSFX,
-    getEnhancedDefaultSFXByType,
-    getSfxGroupedByCategory,
-    getLoopableSFX,
-    getSfxByIntensity,
-} from './sfxLibrary';
-
-// SFX Runtime
-export * from './sfxLibraryRuntime';
-
-// SFX Resolver
-export {
-    resolveSFXPath,
-    sfxFileExists,
-    getSfxFilePath,
-} from './sfxResolver';
-
-// SFX Utilities
-export {
-    calculateSFXVolume,
-    getTriggerTime,
-    parseSoundDesignSpec,
-} from './sfxUtils';

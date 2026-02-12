@@ -1,9 +1,8 @@
 import path from "path";
 import fs from "fs";
 import ffmpeg from "fluent-ffmpeg";
-import { PanelData, EpisodeBGMConfig, SoundDesignSpec, SoundEffectTrigger } from "@/types/episode";
-import { resolveSFXPath } from "./sfxResolver";
-import { calculateSFXVolume, getTriggerTime, parseSoundDesignSpec } from "./sfxUtils";
+import { PanelData, EpisodeBGMConfig, SoundDesignSpec } from "@/types/episode";
+import { parseSoundDesignSpec } from "./soundDesign";
 
 /**
  * Constants for audio mixing
@@ -23,7 +22,7 @@ interface FilterState {
     filterComplex: string[];
     voiceStreams: string[];
     bgmStreams: string[];
-    sfxStreams: string[];
+
     inputIndex: number;
 }
 
@@ -89,20 +88,6 @@ function resolveSmartAudioPath(type: 'bgm' | 'sfx', trackId: string): string | n
     if (fs.existsSync(libPath)) {
         console.log(`[AudioMix] Found ${type.toUpperCase()} (Library): ${path.basename(libPath)}`);
         return libPath;
-    }
-
-    // 3. Try Legacy formats (SFX only)
-    if (type === 'sfx') {
-        const legacyPrefixes = ['impact_', 'ambient_', 'foley_'];
-        for (const lp of legacyPrefixes) {
-            if (trackId.startsWith(lp)) {
-                const legacyPath = path.join(musicDir, `sfx_${trackId.replace(lp, '')}.mp3`);
-                if (fs.existsSync(legacyPath)) {
-                    console.log(`[AudioMix] Found SFX (Legacy): ${path.basename(legacyPath)}`);
-                    return legacyPath;
-                }
-            }
-        }
     }
 
     console.warn(`[AudioMix] ${type.toUpperCase()} file not found for trackId: ${trackId}`);
@@ -188,13 +173,7 @@ function buildMixGraph(state: FilterState): string[] {
         }
     }
 
-    // C. SFX Master
-    if (state.sfxStreams.length > 0) {
-        state.filterComplex.push(
-            `${state.sfxStreams.join('')}amix=inputs=${state.sfxStreams.length}:duration=first:dropout_transition=0[sfx_master]`
-        );
-        finalMixInputs.push(`[sfx_master]`);
-    }
+
 
     // D. Final Output
     // D. Final Output & Normalization
@@ -273,39 +252,7 @@ function addPanelBGM(
     state.bgmStreams.push(`[bgm${idx}]`);
 }
 
-/**
- * Add sound effects to the audio state
- */
-function addSoundEffects(
-    state: FilterState,
-    sfxList: SoundEffectTrigger[] | undefined,
-    currentTime: number
-) {
-    if (!sfxList || !Array.isArray(sfxList)) return;
 
-    for (const sfx of sfxList) {
-        const triggerTime = getTriggerTime(sfx);
-        const sfxPath = resolveSFXPath(sfx.trackId, sfx.type || 'impact');
-
-        if (!sfxPath) {
-            console.warn(`[AudioMix] SFX not found: type=${sfx.type}, trackId=${sfx.trackId || 'none'}`);
-            continue;
-        }
-
-        state.inputs.push(sfxPath);
-        const idx = state.inputIndex++;
-        const startTime = currentTime + triggerTime;
-        const delayMs = Math.round(startTime * 1000);
-        const baseVol = calculateSFXVolume(sfx);
-        const config = getAudioConfig().mix;
-        const vol = baseVol * config.sfx_volume;
-
-        state.filterComplex.push(
-            `[${idx}:a]adelay=${delayMs}|${delayMs},volume=${vol}[sfx${idx}]`
-        );
-        state.sfxStreams.push(`[sfx${idx}]`);
-    }
-}
 
 /**
  * Process a single panel's audio (Voice, BGM override, SFX)
@@ -325,8 +272,7 @@ function processPanelAudio(
     // 2. Panel BGM
     addPanelBGM(state, spec, currentTime, episodeBGMUrl);
 
-    // 3. SFX
-    addSoundEffects(state, spec.soundEffects, currentTime);
+
 }
 
 /**
@@ -349,7 +295,7 @@ export async function generateMixedAudioTrack(
         filterComplex: [],
         voiceStreams: [],
         bgmStreams: [],
-        sfxStreams: [],
+
         inputIndex: 0
     };
 

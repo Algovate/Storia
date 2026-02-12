@@ -1,89 +1,60 @@
-import { NextRequest } from "next/server";
-import { getRouteParams, handleApiError, successResponse, badRequestResponse, notFoundResponse } from "@/lib/api/utils";
-import { generateFromSoundDesignSpec, generateBatchFromEpisode } from "@/lib/audio/sunoSoundDesignGenerator";
-import prisma from "@/lib/infra/db";
-import { Panel, Scene, Episode } from "@prisma/client";
+import { NextRequest, NextResponse } from "next/server";
+import { isAudioEnabled } from "@/lib/config/server";
+import { generateBatchFromEpisode } from "@/lib/audio/sunoSoundDesignGenerator";
 import { z } from "zod";
 
-const generateSoundDesignSchema = z.object({
+const requestSchema = z.object({
     panelId: z.string().optional(),
-    panelIds: z.array(z.string()).optional(), // Support batch selection
-    generateBGM: z.boolean().optional().default(true),
-    generateSFX: z.boolean().optional().default(true), // SFX generation as fallback when library doesn't have the sound effect
+    generateBGM: z.boolean().default(true),
 });
 
-// Helper: Fetch panel with required relations for sound design generation
-async function fetchPanelForSoundDesign(panelId: string) {
-    return await prisma.panel.findUnique({
-        where: { id: panelId },
-        include: {
-            scene: {
-                select: {
-                    mood: true,
-                },
-            },
-            episode: true,
-        },
-    });
-}
-
-// POST /api/episodes/[id]/sound-design/generate
 export async function POST(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const { id: episodeId } = await getRouteParams(params);
-        const body = await request.json();
-        const { panelId, panelIds, generateBGM, generateSFX } = generateSoundDesignSchema.parse(body);
-
-        const apiKey = process.env.SUNO_API_KEY;
-        if (!apiKey) {
-            return badRequestResponse("Suno API key not configured");
-        }
-
-        // If panelId is provided, generate for that panel only
-        if (panelId) {
-            const panel = await fetchPanelForSoundDesign(panelId);
-
-            if (!panel) {
-                return notFoundResponse("Panel");
-            }
-
-            // Check if panel belongs to this episode
-            if (panel.episodeId !== episodeId) {
-                return badRequestResponse("Panel does not belong to this episode");
-            }
-
-            const result = await generateFromSoundDesignSpec(
-                panel as Panel & { scene?: Scene | null; episode: Episode },
-                panel.soundDesignSpec,
-                apiKey
+        // Check if audio features are enabled
+        const audioEnabled = await isAudioEnabled();
+        if (!audioEnabled) {
+            return NextResponse.json(
+                { error: "Audio service disabled" },
+                { status: 403 }
             );
-
-            return successResponse({
-                tasks: result.tasks,
-                bgmCount: result.bgmCount,
-                sfxCount: result.sfxCount,
-                message: `Generated ${result.bgmCount} BGM and ${result.sfxCount} SFX tasks`,
-            });
         }
 
-        // Otherwise, generate for all panels in the episode (or filtered list)
-        const result = await generateBatchFromEpisode(episodeId, apiKey, {
-            generateBGM,
-            generateSFX,
-            panelIds,
-        });
+        const resolvedParams = await params;
+        const episodeId = resolvedParams.id;
+        const body = await request.json();
+        const { panelId, generateBGM } = requestSchema.parse(body);
 
-        return successResponse({
-            tasks: result.tasks,
-            bgmCount: result.bgmCount,
-            sfxCount: result.sfxCount,
-            message: `Generated ${result.bgmCount} BGM and ${result.sfxCount} SFX tasks for episode`,
+        // TODO: Get API Key securely
+        const apiKey = process.env.SUNO_API_KEY || "";
+        if (!apiKey) {
+            return NextResponse.json(
+                { error: "Suno API Key not configured" },
+                { status: 500 }
+            );
+        }
+
+        const result = await generateBatchFromEpisode(
+            episodeId,
+            apiKey,
+            {
+                generateBGM,
+                panelIds: panelId ? [panelId] : undefined,
+            }
+        );
+
+        return NextResponse.json({
+            success: true,
+            data: result,
         });
 
     } catch (error) {
-        return handleApiError(error, "generate sound design");
+        console.error("[Sound Design API] Error:", error);
+        return NextResponse.json(
+            { error: error instanceof Error ? error.message : "Failed to generate sound design" },
+            { status: 500 }
+        );
     }
 }

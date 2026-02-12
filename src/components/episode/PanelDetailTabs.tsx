@@ -170,7 +170,7 @@ export function PanelDetailTabs({
     const hasSfx = (() => {
         try {
             if (!soundDesignSpec) return false;
-            return (soundDesignSpec.bgm?.trackId && soundDesignSpec.bgm.action === 'start') || soundDesignSpec.soundEffects?.some((s: any) => s.trackId);
+            return (soundDesignSpec.bgm?.trackId && soundDesignSpec.bgm.action === 'start');
         } catch {
             return false;
         }
@@ -181,7 +181,7 @@ export function PanelDetailTabs({
         { id: "visuals", label: "视觉", icon: Image, isReady: hasImage },
         { id: "motion", label: "动态", icon: Video, isReady: hasVideo },
         // Only show sound tab when audio is enabled (and not loading)
-        ...(isLoading ? [] : (audioEnabled ? [{ id: "audio" as const, label: "声音", icon: Volume2, isReady: hasAudio || hasSfx }] : [])),
+        ...(isLoading ? [] : (audioEnabled ? [{ id: "audio" as const, label: "声音", icon: Volume2, isReady: !!(hasAudio || hasSfx) }] : [])),
     ];
 
     // If audio is disabled and we're on the sound tab, switch to script

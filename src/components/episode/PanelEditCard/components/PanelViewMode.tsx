@@ -66,9 +66,6 @@ export function PanelViewMode({ panel }: PanelViewModeProps) {
                                         const track = BGM_LIBRARY.find(t => t.id === spec.bgm?.trackId);
                                         if (track) parts.push(`♫ ${track.name}`);
                                     }
-                                    if (spec.soundEffects?.length) {
-                                        parts.push(`${spec.soundEffects.length} SFX`);
-                                    }
                                     return parts.join(' • ') || "";
                                 } catch { return ""; }
                             })()}

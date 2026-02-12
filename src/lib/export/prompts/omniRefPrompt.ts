@@ -322,11 +322,7 @@ function generateShotBlock(
         shotLines.push(`**音效**: ${soundLine}`);
     }
 
-    // --- Text Overlays (sfxConfig) ---
-    const textParams = generateTextOverlayLine(panel);
-    if (textParams) {
-        shotLines.push(`**字幕/文字**: ${textParams}`);
-    }
+
 
     // --- Transition to next (with descriptive detail) ---
     const transitionLine = generateTransitionLine(panel);
@@ -498,14 +494,7 @@ function generateSoundDesignLine(panel: Panel): string | null {
             if (bgm) parts.push(`配乐：${bgm}`);
         }
 
-        if (spec.soundEffects && Array.isArray(spec.soundEffects)) {
-            const sfxDescs = spec.soundEffects
-                .map((sfx: any) => sfx.description || sfx.type || sfx.name)
-                .filter(Boolean);
-            if (sfxDescs.length > 0) {
-                parts.push(`音效：${sfxDescs.join('、')}`);
-            }
-        }
+
 
         if (spec.voiceLine) {
             parts.push(`旁白/台词：${spec.voiceLine}`);
@@ -517,33 +506,7 @@ function generateSoundDesignLine(panel: Panel): string | null {
     }
 }
 
-// =============================================================================
-// Text Overlay — Parse sfxConfig JSON (often used for text layers)
-// =============================================================================
 
-function generateTextOverlayLine(panel: Panel): string | null {
-    const sfxStr = (panel as any).sfxConfig;
-    if (!sfxStr) return null;
-
-    try {
-        const config = JSON.parse(sfxStr);
-        // Structure: { text, style, position }
-        if (config.text) {
-            const parts: string[] = [config.text];
-            if (config.position) {
-                // e.g. "center", "bottom-left", or coordinates
-                parts.unshift(`[${config.position}]`);
-            }
-            if (config.style) {
-                parts.push(`(${config.style})`);
-            }
-            return parts.join(' ');
-        }
-        return null;
-    } catch {
-        return null;
-    }
-}
 
 // =============================================================================
 // Speaker-Attributed Dialogue

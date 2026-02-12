@@ -9,7 +9,7 @@ export * from './story';
 export * from './thumbnail';
 export * from './export';
 export * from './actionSemantic';
-export * from './sfxLibrary';
+
 export * from './audioDirectorApply';
 export * from './seriesSync';
 export * from './characterSnapshot';

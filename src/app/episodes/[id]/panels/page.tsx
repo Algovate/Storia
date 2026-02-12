@@ -354,7 +354,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         setIsBatchMode,
         isBatchOperating,
         handleBatchGenerate,
-        generateBgmAndSfx,
+        generateBgm,
         handleTaskUpdate: onBatchTaskUpdate, // For WebSocket-based task completion
         generateSpeech,
         getSpeakablePanels,
@@ -415,7 +415,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         setTaskLastUpdate,
         toast,
         applyVideoConfigs: handleApplyVideoConfigs,
-        generateBgmAndSfx,
+        generateBgm,
         generateSpeech,
         getSpeakablePanels,
     });

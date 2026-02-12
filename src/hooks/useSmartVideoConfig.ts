@@ -38,7 +38,7 @@ export interface VideoDirectorConfig {
     volumeBalance?: {
         voiceVolume: number;
         bgmVolume: number;
-        sfxVolume: number;
+
     };
     bgmMood: string;
     soundDesign?: SoundDesignSpec;
@@ -200,7 +200,7 @@ export function useSmartVideoConfig({
                 {
                     panelIds: segmentStartPanelIds,
                     generateBGM: true,
-                    generateSFX: false,
+
                 }
             );
 

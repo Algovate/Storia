@@ -33,7 +33,6 @@ export interface VideoDirectorConfig {
     volumeBalance?: {
         voiceVolume: number;
         bgmVolume: number;
-        sfxVolume: number;
     };
     soundDesign?: SoundDesignSpec;
     bgmNarrationAdjustment?: {

@@ -60,17 +60,13 @@ export function mergeSoundDesignSpecs(
     suggested: SoundDesignSpec
 ): SoundDesignSpec {
     // Merge sound effects: keep existing, add new suggestions that don't conflict
-    const existingEffectTypes = new Set(existing?.soundEffects?.map((e) => e.type) || []);
-    const newEffects =
-        suggested.soundEffects?.filter((effect) => !existingEffectTypes.has(effect.type)) || [];
+
 
     return {
         ...suggested,
         // Preserve existing voiceLine if manually set
         voiceLine: existing?.voiceLine || suggested.voiceLine,
 
-        // Merge sound effects
-        soundEffects: [...(existing?.soundEffects || []), ...newEffects],
         // Use existing BGM if set, otherwise use inferred
         bgm: existing?.bgm || suggested.bgm,
     };

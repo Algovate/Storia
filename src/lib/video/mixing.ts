@@ -1,9 +1,8 @@
 import prisma from "@/lib/infra/db";
 import { mixAudioWithVideo, convertToPublicUrl } from "@/lib/video";
 import path from "path";
-import { resolveSFXPath } from "../audio/sfxResolver";
-import { calculateSFXVolume, getTriggerTime, parseSoundDesignSpec } from "../audio/sfxUtils";
-import type { SoundEffectTrigger } from "@/types/episode";
+import { parseSoundDesignSpec } from "../audio/soundDesign";
+import type { BGMPlan } from "@/types/episode";
 import { logger } from "@/lib/infra/logger"; // Import logger
 import { getStorageVideoPath } from "@/lib/config/server";
 
@@ -61,25 +60,6 @@ export async function mixVideoForPanel(
             }
         }
 
-        // Add SFX - using new resolver (completely library-based)
-        if (soundDesignSpec?.soundEffects) {
-            soundDesignSpec.soundEffects.forEach((sfx: SoundEffectTrigger) => {
-                const triggerTime = getTriggerTime(sfx);
-                const sfxPath = resolveSFXPath(sfx.trackId, sfx.type || 'impact');
-
-                if (!sfxPath) {
-                    logger.warn(`[VideoMixing] SFX not found: type=${sfx.type || 'unknown'}, trackId=${sfx.trackId || 'none'}`);
-                    return;
-                }
-
-                audioLayers.push({
-                    url: sfxPath,
-                    startTime: triggerTime,
-                    volume: calculateSFXVolume(sfx)
-                });
-            });
-        }
-
         if (audioLayers.length === 0) {
             logger.info(`[VideoMixing] No audio layers to mix, returning raw video.`);
             return convertToPublicUrl(rawVideoUrl);
@@ -97,7 +77,7 @@ export async function mixVideoForPanel(
             outputDir
         );
 
-        logger.info(`[VideoMixing] Successfully mixed video: ${mixedVideoUrl}`);
+        logger.info(`[VideoMixing] Successfully mixed video: ${mixedVideoUrl} `);
         return mixedVideoUrl;
 
     } catch (error) {

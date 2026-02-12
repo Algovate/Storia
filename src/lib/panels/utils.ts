@@ -100,30 +100,7 @@ export function formatEmotionLabel(value?: string | null): string | null {
 /**
  * Check if a panel has sound effects in its sound design spec
  */
-function hasSoundEffects(soundDesignSpec: string | object | null | undefined): boolean {
-    if (!soundDesignSpec) return false;
 
-    if (typeof soundDesignSpec === "string") {
-        const trimmed = soundDesignSpec.trim();
-        if (!trimmed) return false;
-
-        try {
-            const spec = JSON.parse(trimmed) as { soundEffects?: unknown[] };
-            return spec && typeof spec === "object" && Array.isArray(spec.soundEffects) && spec.soundEffects.length > 0;
-        } catch {
-            // If parsing fails but string is non-empty, assume it has content
-            return true;
-        }
-    }
-
-    // It's already an object
-    if (typeof soundDesignSpec === "object") {
-        const spec = soundDesignSpec as { soundEffects?: unknown[] };
-        return Array.isArray(spec.soundEffects) && spec.soundEffects.length > 0;
-    }
-
-    return false;
-}
 
 /**
  * Calculate panel statistics
@@ -155,17 +132,14 @@ export function calculatePanelStatistics(panels: Panel[]): {
             panelsWithVideo++;
         }
 
-        // Count panels with sound effects
-        if (hasSoundEffects(panel.soundDesignSpec)) {
-            panelsWithSfx++;
-        }
+
     }
 
     return {
         generatedCount,
         panelsWithAudio,
         panelsWithVideo,
-        panelsWithSfx,
+        panelsWithSfx: 0,
     };
 }
 
@@ -220,7 +194,7 @@ export function serializePanelForSave(panel: Panel): Partial<PrismaPanel> {
 
     // Serialize complex objects to JSON strings
     const jsonFields: Array<keyof Panel> = [
-        "characterConstraints", "promptConstraints", "fxConfig", "sfxConfig", "shotSpecJson",
+        "characterConstraints", "promptConstraints", "fxConfig", "shotSpecJson",
     ];
 
     for (const field of jsonFields) {
@@ -362,7 +336,6 @@ export function copyPanelAttributes(
     // Copy action semantic and FX config
     if (sourcePanel.actionSemantic !== undefined) copied.actionSemantic = sourcePanel.actionSemantic;
     if (sourcePanel.fxConfig !== undefined) copied.fxConfig = sourcePanel.fxConfig;
-    if (sourcePanel.sfxConfig !== undefined) copied.sfxConfig = sourcePanel.sfxConfig;
 
     // Copy motion prompt and negative prompt
     if (sourcePanel.motionPrompt !== undefined) copied.motionPrompt = sourcePanel.motionPrompt;

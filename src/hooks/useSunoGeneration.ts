@@ -5,7 +5,7 @@ import { apiPost } from "@/lib/utils/apiClient";
 
 export interface GenerationTask {
     id: string;
-    type: 'BGM' | 'SFX';
+    type: 'BGM';
     panelId: string;
     status: 'submitted' | 'processing' | 'complete' | 'error';
     trackId?: string;
@@ -15,7 +15,7 @@ export interface GenerationTask {
 export interface GenerationResult {
     tasks: GenerationTask[];
     bgmCount: number;
-    sfxCount: number;
+
     message?: string;
 }
 
@@ -27,7 +27,7 @@ export interface UseSunoGenerationOptions {
 
 export interface GenerationOptions {
     generateBGM?: boolean;
-    generateSFX?: boolean;
+
 }
 
 /**
@@ -35,13 +35,12 @@ export interface GenerationOptions {
  */
 async function makeGenerationRequest(
     episodeId: string,
-    body: { panelId?: string; generateBGM?: boolean; generateSFX?: boolean }
+    body: { panelId?: string; generateBGM?: boolean }
 ): Promise<GenerationResult> {
     const result = await apiPost<GenerationResult>(
         `/api/episodes/${episodeId}/sound-design/generate`,
         {
             generateBGM: body.generateBGM ?? true,
-            generateSFX: body.generateSFX ?? true,
             ...(body.panelId && { panelId: body.panelId }),
         }
     );
@@ -58,14 +57,14 @@ export function useSunoGeneration({ episodeId, onSuccess, onError }: UseSunoGene
     const [error, setError] = useState<string | null>(null);
 
     const handleGeneration = useCallback(async (
-        body: { panelId?: string; generateBGM?: boolean; generateSFX?: boolean }
+        body: { panelId?: string; generateBGM?: boolean }
     ) => {
         setIsGenerating(true);
         setError(null);
 
         try {
             const result = await makeGenerationRequest(episodeId, body);
-            
+
             if (onSuccess) {
                 onSuccess(result);
             }

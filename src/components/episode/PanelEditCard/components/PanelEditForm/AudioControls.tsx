@@ -1,12 +1,10 @@
 import { Badge } from "@/components/ui";
 import { Music } from "lucide-react";
-import { BGM_LIBRARY, SFX_LIBRARY } from "@/lib/audio/bgm/library";
+import { BGM_LIBRARY } from "@/lib/audio/bgm/library";
 import type { SoundDesignSpec } from "@/types/episode";
 import {
     getBgmSelectValue,
     handleBgmChange,
-    isSfxSelected,
-    handleSfxToggle,
     serializeSoundSpec
 } from "@/lib/audio/audioControlUtils";
 
@@ -47,29 +45,7 @@ export function AudioControls({
                 </select>
             </div>
 
-            {/* SFX Selector */}
-            <div>
-                <span className="text-[10px] uppercase text-muted-foreground tracking-wider mb-1 block">Sound Effects</span>
-                <div className="flex flex-wrap gap-1.5">
-                    {SFX_LIBRARY.map(sfx => {
-                        const isSelected = isSfxSelected(sfx.id, currentSpec);
 
-                        return (
-                            <Badge
-                                key={sfx.id}
-                                variant={isSelected ? "default" : "outline"}
-                                className="cursor-pointer hover:bg-primary/20"
-                                onClick={() => {
-                                    const newSpec = handleSfxToggle(sfx.id, currentSpec);
-                                    onSpecChange(serializeSoundSpec(newSpec));
-                                }}
-                            >
-                                {sfx.name}
-                            </Badge>
-                        );
-                    })}
-                </div>
-            </div>
         </div>
     );
 }

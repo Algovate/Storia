@@ -111,21 +111,7 @@ export async function processEpisodeTasks(episodeId: string): Promise<TaskPollRe
                 });
             }
         },
-        {
-            type: [AsyncTaskType.SFX_SYNC, AsyncTaskType.SFX_CLEAN],
-            staleCutoff: getStaleCutoff(20),
-            take: 1,
-            handler: async (tasks) => {
-                const { handleSfxSyncTask, handleSfxCleanTask } = await import("@/lib/tasks/handlers/sfxLibrary");
-                for (const task of tasks) {
-                    if (task.type === AsyncTaskType.SFX_SYNC) {
-                        await processTasks([task], handleSfxSyncTask);
-                    } else {
-                        await processTasks([task], handleSfxCleanTask);
-                    }
-                }
-            }
-        },
+
         {
             type: AsyncTaskType.AUDIO_DIRECTOR_APPLY,
             staleCutoff: getStaleCutoff(5),

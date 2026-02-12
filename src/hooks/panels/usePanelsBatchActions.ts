@@ -10,7 +10,7 @@ interface UsePanelsBatchActionsOptions {
     setTaskLastUpdate: (value: number) => void;
     toast: { success: (msg: string) => void; error: (msg: string) => void; warning: (msg: string) => void };
     applyVideoConfigs: (selectedIds: Set<string>) => Promise<void>;
-    generateBgmAndSfx: (selectedIds: Set<string>, options: { bgm: boolean; sfx: boolean }) => Promise<void>;
+    generateBgm: (selectedIds: Set<string>) => Promise<void>;
     generateSpeech: (targetPanels: Panel[], mode: "fill" | "force") => Promise<void>;
     getSpeakablePanels: (targetPanels: Panel[]) => Panel[];
 }
@@ -24,7 +24,7 @@ export function usePanelsBatchActions({
     setTaskLastUpdate,
     toast,
     applyVideoConfigs,
-    generateBgmAndSfx,
+    generateBgm,
     generateSpeech,
     getSpeakablePanels,
 }: UsePanelsBatchActionsOptions) {
@@ -72,8 +72,8 @@ export function usePanelsBatchActions({
     ) => {
         await applyVideoConfigs(selectedIds);
 
-        if (options?.bgm || options?.sfx) {
-            await generateBgmAndSfx(selectedIds, options);
+        if (options?.bgm) {
+            await generateBgm(selectedIds);
         }
 
         if (options?.speech) {
@@ -83,7 +83,7 @@ export function usePanelsBatchActions({
                 await generateSpeech(speakablePanels, "fill");
             }
         }
-    }, [applyVideoConfigs, generateBgmAndSfx, generateSpeech, getSpeakablePanels, panels]);
+    }, [applyVideoConfigs, generateBgm, generateSpeech, getSpeakablePanels, panels]);
 
     return {
         handleBatchEnhanceDetails,

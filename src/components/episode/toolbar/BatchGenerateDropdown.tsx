@@ -4,7 +4,7 @@ import { LucideIcon, Loader2, RotateCcw } from "lucide-react";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
 
-export type BatchGenType = 'image' | 'audio' | 'video' | 'sfx';
+export type BatchGenType = 'image' | 'audio' | 'video';
 export type BatchGenMode = 'fill' | 'force';
 
 interface BatchGenerateDropdownProps {

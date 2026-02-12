@@ -4,9 +4,9 @@
  */
 
 import { SunoAdapter } from "@/lib/adapters/music/sunoAdapter";
-import { buildBGMPrompt, buildSFXPrompt, extractEpisodeAudioStyle } from "@/lib/audio/sunoPromptBuilder";
+import { buildBGMPrompt, extractEpisodeAudioStyle } from "@/lib/audio/sunoPromptBuilder";
 import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
-import { SoundEffectTrigger, SoundDesignSpec } from "@/types/episode";
+import { SoundDesignSpec } from "@/types/episode";
 import { Episode, Panel, Scene, AsyncTaskType, Prisma } from "@prisma/client";
 import prisma from "@/lib/infra/db";
 import crypto from "crypto";
@@ -21,7 +21,7 @@ const AUDIO_EXTENSION = '.mp3';
 async function logAudioAudit(
     episodeId: string,
     panelId: string,
-    type: "BGM" | "SFX",
+    type: "BGM",
     action: string,
     prompt: string,
     output: any,
@@ -55,7 +55,7 @@ async function logAudioAudit(
 
 export interface GenerationTask {
     id: string;
-    type: 'BGM' | 'SFX';
+    type: 'BGM';
     panelId: string;
     status: 'submitted' | 'processing' | 'complete' | 'error';
     trackId?: string;
@@ -65,7 +65,6 @@ export interface GenerationTask {
 export interface GenerationResult {
     tasks: GenerationTask[];
     bgmCount: number;
-    sfxCount: number;
 }
 
 // Constants
@@ -82,8 +81,8 @@ function computeContentHash(content: string): string {
 /**
  * Helper: Check if audio file exists in cache
  */
-function checkCache(hash: string, type: 'BGM' | 'SFX'): boolean {
-    const prefix = type === 'BGM' ? BGM_PREFIX : SFX_PREFIX;
+function checkCache(hash: string, type: 'BGM'): boolean {
+    const prefix = BGM_PREFIX;
     const filename = `${prefix}${hash}${AUDIO_EXTENSION}`;
     const filePath = path.join(process.cwd(), 'public', MUSIC_DIR, filename);
     return fs.existsSync(filePath);
@@ -125,7 +124,7 @@ async function createSunoTask(
 async function generateAudioAndCreateTasks(
     suno: SunoAdapter,
     panel: Panel,
-    taskType: 'BGM' | 'SFX',
+    taskType: 'BGM',
     prompt: string,
     metadata: Record<string, unknown>
 ): Promise<GenerationTask[]> {
@@ -148,14 +147,14 @@ async function generateAudioAndCreateTasks(
     if (checkCache(contentHash, taskType)) {
         console.log(`[SunoGenerator] Cache hit for ${taskType} (hash: ${contentHash})`);
 
-        const prefix = taskType === 'BGM' ? BGM_PREFIX : SFX_PREFIX;
+        const prefix = BGM_PREFIX;
         const filename = `${prefix}${contentHash}${AUDIO_EXTENSION}`;
         const resultUrl = `/${MUSIC_DIR}/${filename}`;
 
         const taskId = await createSunoTask(
             panel.id,
             panel.episodeId,
-            taskType === 'BGM' ? AsyncTaskType.BGM_GENERATION : AsyncTaskType.SFX_GENERATION,
+            AsyncTaskType.BGM_GENERATION,
             `cache-${contentHash}`, // Fake ID for cached items
             { ...metadata, contentHash, cached: true },
             'SUCCEEDED',
@@ -198,7 +197,7 @@ async function generateAudioAndCreateTasks(
             const taskId = await createSunoTask(
                 panel.id,
                 panel.episodeId,
-                taskType === 'BGM' ? AsyncTaskType.BGM_GENERATION : AsyncTaskType.SFX_GENERATION,
+                AsyncTaskType.BGM_GENERATION,
                 result.id,
                 { ...metadata, contentHash } // Pass hash to allow storage to rename it
             );
@@ -261,7 +260,7 @@ export async function generateFromSoundDesignSpec(
 ): Promise<GenerationResult> {
     const spec = parseSoundDesignSpec(soundDesignSpec);
     if (!spec) {
-        return { tasks: [], bgmCount: 0, sfxCount: 0 };
+        return { tasks: [], bgmCount: 0 };
     }
 
     const suno = new SunoAdapter(apiKey);
@@ -289,37 +288,9 @@ export async function generateFromSoundDesignSpec(
 
     }
 
-    // Generate SFX for each sound effect without trackId (as fallback when library doesn't have it)
-    if (spec.soundEffects && Array.isArray(spec.soundEffects)) {
-        for (const sfx of spec.soundEffects) {
-            // If trackId exists (library file), skip generation.
-            // If neither type nor description exists, we can't generate anything, so skip.
-            if (sfx.trackId || (!sfx.type && !sfx.description)) continue;
-
-            const trigger: SoundEffectTrigger = sfx;
-            const prompt = buildSFXPrompt(trigger, episodeStyle);
-            const sfxTasks = await generateAudioAndCreateTasks(
-                suno,
-                panel,
-                'SFX',
-                prompt,
-                {
-                    prompt,
-                    type: trigger.type,
-                    intensity: trigger.intensity,
-                    triggerTime: trigger.triggerTime,
-                    episodeStyle,
-                }
-            );
-            tasks.push(...sfxTasks);
-
-        }
-    }
-
     return {
         tasks,
         bgmCount: tasks.filter(t => t.type === 'BGM').length,
-        sfxCount: tasks.filter(t => t.type === 'SFX').length,
     };
 }
 
@@ -329,20 +300,14 @@ export async function generateFromSoundDesignSpec(
  */
 function needsAudioGeneration(
     spec: ReturnType<typeof parseSoundDesignSpec>,
-    options: { generateBGM?: boolean; generateSFX?: boolean }
-): { needsBGM: boolean; needsSFX: boolean } {
+    options: { generateBGM?: boolean }
+): { needsBGM: boolean } {
     const needsBGM = options.generateBGM !== false &&
         !!spec?.bgm &&
         spec.bgm.action === 'start' &&
         !spec.bgm.trackId;
 
-    // SFX generation as fallback when trackId is missing (library doesn't have it)
-    const needsSFX = options.generateSFX !== false &&
-        !!spec?.soundEffects &&
-        Array.isArray(spec.soundEffects) &&
-        spec.soundEffects.some(sfx => !sfx.trackId);
-
-    return { needsBGM, needsSFX };
+    return { needsBGM };
 }
 
 /**
@@ -353,11 +318,10 @@ export async function generateBatchFromEpisode(
     apiKey: string,
     options?: {
         generateBGM?: boolean;
-        generateSFX?: boolean; // SFX generation as fallback when library doesn't have the sound effect
         panelIds?: string[];
     }
 ): Promise<GenerationResult> {
-    const opts = { generateBGM: true, generateSFX: true, ...options };
+    const opts = { generateBGM: true, ...options };
 
     // Build query
     const whereClause: Prisma.PanelWhereInput = { episodeId };
@@ -386,10 +350,10 @@ export async function generateBatchFromEpisode(
         const spec = parseSoundDesignSpec(panel.soundDesignSpec);
         if (!spec) return [];
 
-        const { needsBGM, needsSFX } = needsAudioGeneration(spec, opts);
+        const { needsBGM } = needsAudioGeneration(spec, opts);
 
         // Only generate if needed
-        if (needsBGM || needsSFX) {
+        if (needsBGM) {
             const result = await generateFromSoundDesignSpec(
                 panel as Panel & { scene?: Scene | null; episode: Episode },
                 spec,
@@ -407,6 +371,5 @@ export async function generateBatchFromEpisode(
     return {
         tasks: allTasks,
         bgmCount: allTasks.filter(t => t.type === 'BGM').length,
-        sfxCount: allTasks.filter(t => t.type === 'SFX').length,
     };
 }

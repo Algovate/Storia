@@ -3,7 +3,7 @@
  * Builds final video director configurations from AI recommendations and analysis results
  */
 
-import type { SoundDesignSpec, SoundEffectTrigger, BGMPlan, VoiceConfig } from "@/types/episode";
+import type { SoundDesignSpec, BGMPlan, VoiceConfig } from "@/types/episode";
 import { isValidBGMMood, getBPMRangeForMood, type BGMMood } from "@/lib/audio/soundDesign";
 import type { VisualVideoParams, VisualAudioParams } from "./visualParameterAnalysis";
 import type { PanelEnrichment } from "./panelEnricher";
@@ -14,7 +14,6 @@ import {
     validateRhythmTag,
     validateDuration,
     validateBGMMood,
-    validateSoundEffect,
 } from "./videoConfigBuilder";
 
 export interface VideoDirectorConfig {
@@ -40,7 +39,6 @@ export interface VideoDirectorConfig {
     volumeBalance?: {
         voiceVolume: number;
         bgmVolume: number;
-        sfxVolume: number;
     };
     soundDesign?: SoundDesignSpec;
     bgmNarrationAdjustment?: {
@@ -93,7 +91,6 @@ export interface AIConfig {
     volumeBalance?: {
         voiceVolume: number;
         bgmVolume: number;
-        sfxVolume: number;
     };
     soundDesign?: {
         voiceLine?: {
@@ -101,12 +98,6 @@ export interface AIConfig {
             voiceConfig?: VoiceConfig;
             emotionOverride?: string;
         };
-        soundEffects?: Array<{
-            type: string;
-            triggerTime: number;
-            intensity?: "low" | "medium" | "high";
-            description?: string;
-        }>;
         bgm?: {
             mood: string;
             bpmRange?: [number, number];
@@ -268,22 +259,6 @@ export function buildVideoDirectorConfig(
                 voiceConfig: config.soundDesign?.voiceLine?.voiceConfig || finalConfig.voiceConfig,
                 emotionOverride: config.soundDesign?.voiceLine?.emotionOverride || panel.emotion || undefined,
             };
-        }
-
-        // Sound Effects (from AI or visual analysis)
-        const aiSoundEffects = config.soundDesign?.soundEffects;
-        const visualSoundEffects = visualAudioResult?.soundEffects;
-        const enrichmentSoundEffects = visualEnrichment?.audio?.sfx;
-        const soundEffectsToUse = aiSoundEffects || visualSoundEffects || enrichmentSoundEffects;
-
-        if (soundEffectsToUse && Array.isArray(soundEffectsToUse)) {
-            const validSoundEffects: SoundEffectTrigger[] = soundEffectsToUse
-                .map(sfx => validateSoundEffect(sfx, finalConfig.duration))
-                .filter((sfx): sfx is SoundEffectTrigger => sfx !== null);
-
-            if (validSoundEffects.length > 0) {
-                soundDesign.soundEffects = validSoundEffects;
-            }
         }
 
         // BGM Plan

@@ -1,0 +1,49 @@
+
+> storia@0.1.0 typecheck
+> tsc --noEmit
+
+src/app/api/episodes/[id]/video/analyze/aiAnalysis.ts(111,21): error TS2345: Argument of type '{ order: number; duration?: number | undefined; cameraMotion?: string | undefined; cameraAngle?: string | null | undefined; transitionType?: string | undefined; rhythmTag?: string | null | undefined; ... 7 more ...; reasoning: string; }' is not assignable to parameter of type 'AIConfig'.
+  Types of property 'volumeBalance' are incompatible.
+    Type '{ voiceVolume: number; bgmVolume: number; } | undefined' is not assignable to type '{ voiceVolume: number; bgmVolume: number; sfxVolume: number; } | undefined'.
+      Property 'sfxVolume' is missing in type '{ voiceVolume: number; bgmVolume: number; }' but required in type '{ voiceVolume: number; bgmVolume: number; sfxVolume: number; }'.
+src/app/episodes/[id]/panels/page.tsx(357,9): error TS2339: Property 'generateBgmAndSfx' does not exist on type '{ selectedPanelIds: Set<string>; setSelectedPanelIds: Dispatch<SetStateAction<Set<string>>>; isBatchMode: boolean; setIsBatchMode: Dispatch<SetStateAction<boolean>>; ... 10 more ...; generateSpeech: (targetPanels: Panel[], mode: "fill" | "force") => Promise<...>; }'.
+src/app/episodes/[id]/panels/page.tsx(418,9): error TS2353: Object literal may only specify known properties, and 'generateBgmAndSfx' does not exist in type 'UsePanelsBatchActionsOptions'.
+src/app/episodes/[id]/panels/page.tsx(629,29): error TS2322: Type '(type: "image" | "audio" | "video", mode: "fill" | "force") => Promise<void>' is not assignable to type '(type: "image" | "video" | "audio" | "sfx", mode: "fill" | "force") => void'.
+  Types of parameters 'type' and 'type' are incompatible.
+    Type '"image" | "video" | "audio" | "sfx"' is not assignable to type '"image" | "video" | "audio"'.
+      Type '"sfx"' is not assignable to type '"image" | "video" | "audio"'.
+src/components/episode/PanelDetailTabs.tsx(173,112): error TS2339: Property 'soundEffects' does not exist on type 'SoundDesignSpec'.
+src/components/episode/PanelEditCard/components/PanelViewMode.tsx(69,46): error TS2339: Property 'soundEffects' does not exist on type 'SoundDesignSpec'.
+src/components/episode/PanelEditCard/components/PanelViewMode.tsx(70,60): error TS2339: Property 'soundEffects' does not exist on type 'SoundDesignSpec'.
+src/components/episode/smart-config/AudioPlanSection.tsx(7,38): error TS2307: Cannot find module '@/lib/audio/sfxUtils' or its corresponding type declarations.
+src/components/episode/sound/index.ts(5,34): error TS2307: Cannot find module './SFXPreviewPlayer' or its corresponding type declarations.
+src/components/episode/sound/index.ts(6,28): error TS2307: Cannot find module './SFXBrowser' or its corresponding type declarations.
+src/components/episode/sound/index.ts(7,31): error TS2307: Cannot find module './SFXEffectCard' or its corresponding type declarations.
+src/lib/ai/configBuilder.ts(6,32): error TS2305: Module '"@/types/episode"' has no exported member 'SoundEffectTrigger'.
+src/lib/ai/configBuilder.ts(17,5): error TS2305: Module '"./videoConfigBuilder"' has no exported member 'validateSoundEffect'.
+src/lib/ai/configBuilder.ts(285,29): error TS2339: Property 'soundEffects' does not exist on type 'SoundDesignSpec'.
+src/lib/audio/audioControlUtils.ts(46,17): error TS2339: Property 'soundEffects' does not exist on type 'SoundDesignSpec'.
+src/lib/audio/audioControlUtils.ts(46,36): error TS7006: Parameter 's' implicitly has an 'any' type.
+src/lib/audio/audioControlUtils.ts(58,40): error TS2339: Property 'soundEffects' does not exist on type 'SoundDesignSpec'.
+src/lib/audio/soundDesignAnalysis.ts(63,51): error TS2339: Property 'soundEffects' does not exist on type 'SoundDesignSpec'.
+src/lib/audio/soundDesignAnalysis.ts(63,70): error TS7006: Parameter 'e' implicitly has an 'any' type.
+src/lib/audio/soundDesignAnalysis.ts(65,19): error TS2339: Property 'soundEffects' does not exist on type 'SoundDesignSpec'.
+src/lib/audio/soundDesignAnalysis.ts(65,41): error TS7006: Parameter 'effect' implicitly has an 'any' type.
+src/lib/audio/soundDesignAnalysis.ts(73,9): error TS2353: Object literal may only specify known properties, and 'soundEffects' does not exist in type 'SoundDesignSpec'.
+src/lib/audio/soundDesignAnalysis.ts(73,38): error TS2339: Property 'soundEffects' does not exist on type 'SoundDesignSpec'.
+src/lib/audio/sunoPromptBuilder.ts(6,19): error TS2305: Module '"@/types/episode"' has no exported member 'SoundEffectTrigger'.
+src/lib/panels/utils.ts(223,66): error TS2820: Type '"sfxConfig"' is not assignable to type 'keyof Panel'. Did you mean '"fxConfig"'?
+src/lib/panels/utils.ts(365,21): error TS2551: Property 'sfxConfig' does not exist on type '{ id: string; createdAt: Date; updatedAt: Date; status: PanelStatus; videoModel: string | null; imageGenModel: string | null; editingBuffer: number | null; ... 54 more ...; selectedAiVideoGenerationId: string | null; } | Panel'. Did you mean 'fxConfig'?
+  Property 'sfxConfig' does not exist on type 'Panel'.
+src/lib/panels/utils.ts(365,77): error TS2551: Property 'sfxConfig' does not exist on type '{ id: string; createdAt: Date; updatedAt: Date; status: PanelStatus; videoModel: string | null; imageGenModel: string | null; editingBuffer: number | null; ... 54 more ...; selectedAiVideoGenerationId: string | null; } | Panel'. Did you mean 'fxConfig'?
+  Property 'sfxConfig' does not exist on type 'Panel'.
+src/lib/tasks/handlers/audio.ts(312,57): error TS2339: Property 'sfxCount' does not exist on type 'GenerationResult'.
+src/lib/tasks/handlers/audio.ts(313,67): error TS2339: Property 'sfxCount' does not exist on type 'GenerationResult'.
+src/lib/tasks/handlers/index.ts(12,15): error TS2307: Cannot find module './sfxLibrary' or its corresponding type declarations.
+src/lib/tasks/handlers/soundDesignAnalysis.ts(97,59): error TS2339: Property 'soundEffects' does not exist on type 'SoundDesignSpec'.
+src/lib/tasks/handlers/soundDesignAnalysis.ts(97,77): error TS7006: Parameter 'e' implicitly has an 'any' type.
+src/lib/tasks/handlers/soundDesignAnalysis.ts(98,42): error TS2339: Property 'soundEffects' does not exist on type 'SoundDesignSpec'.
+src/lib/tasks/handlers/soundDesignAnalysis.ts(99,18): error TS7006: Parameter 'effect' implicitly has an 'any' type.
+src/lib/tasks/handlers/soundDesignAnalysis.ts(109,17): error TS2353: Object literal may only specify known properties, and 'soundEffects' does not exist in type 'SoundDesignSpec'.
+src/lib/tasks/handlers/soundDesignAnalysis.ts(110,35): error TS2339: Property 'soundEffects' does not exist on type 'SoundDesignSpec'.
+src/lib/tasks/poller.ts(119,80): error TS2307: Cannot find module '@/lib/tasks/handlers/sfxLibrary' or its corresponding type declarations.

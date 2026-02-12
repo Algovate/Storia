@@ -3,7 +3,7 @@
  * Implements sound design system according to PRD-0.5
  */
 
-import { Character, VoiceConfig, SoundDesignSpec, SoundEffectTrigger, BGMPlan } from "@/types/episode";
+import { Character, VoiceConfig, SoundDesignSpec, BGMPlan } from "@/types/episode";
 import { getVoiceNameForCharacter } from "@/lib/voice/recommendation";
 import { recommendVoiceParameters } from "@/lib/voice/parameterRecommendation";
 import { recommendNarrationVoiceConfig } from "@/lib/voice/narrationRecommendation";
@@ -14,32 +14,7 @@ import type { Prisma } from "@prisma/client";
 import type { TTSEngine } from "@/hooks/useTTSEngine";
 import { getDefaultVoiceForEngine } from '@/lib/adapters/tts/engineUtils'; // Client-safe utils
 
-// ============================================================================
-// Sound Effect Types
-// ============================================================================
 
-export const SOUND_EFFECT_TYPES = [
-    'impact',
-    'explosion',
-    'whoosh',
-    'swoosh',
-    'thud',
-    'crash',
-    'bang',
-    'pop',
-    'click',
-    'footstep',
-    'door',
-    'glass',
-    'metal',
-    'splash',
-    'wind',
-    'fire',
-    'water',
-    'electric',
-] as const;
-
-export type SoundEffectType = typeof SOUND_EFFECT_TYPES[number];
 
 // ============================================================================
 // BGM Configuration
@@ -334,135 +309,7 @@ export function determineVoiceConfig(
     };
 }
 
-// ============================================================================
-// Sound Effect Utilities
-// ============================================================================
 
-// ============================================================================
-// Sound Effect Inference Patterns
-// ============================================================================
-
-interface SoundEffectPattern {
-    pattern: RegExp;
-    type: SoundEffectType;
-    triggerRatio: number; // 0.0 to 1.0
-    intensity: "low" | "medium" | "high";
-    description: string;
-}
-
-const SOUND_EFFECT_PATTERNS: SoundEffectPattern[] = [
-    {
-        pattern: /attack|hit|punch|strike|impact|crash/,
-        type: "impact",
-        triggerRatio: 0.3,
-        intensity: "high",
-        description: "Impact sound from action",
-    },
-    {
-        pattern: /explosion|blast|boom|explode/,
-        type: "explosion",
-        triggerRatio: 0.5,
-        intensity: "high",
-        description: "Explosion sound",
-    },
-    {
-        pattern: /run|walk|move|step/,
-        type: "footstep",
-        triggerRatio: 0.2,
-        intensity: "medium",
-        description: "Footstep sound",
-    },
-    {
-        pattern: /door|open|close|slam/,
-        type: "door",
-        triggerRatio: 0.4,
-        intensity: "medium",
-        description: "Door sound",
-    },
-];
-
-/**
- * Parse action semantic JSON safely
- */
-function parseActionSemantic(actionSemantic: string | null | undefined): { fx_profile?: string; intensity?: string } | null {
-    if (!actionSemantic) return null;
-    try {
-        return JSON.parse(actionSemantic) as { fx_profile?: string; intensity?: string };
-    } catch {
-        return null;
-    }
-}
-
-/**
- * Infer sound effect triggers from panel action and actionSemantic
- * Returns suggested sound effects with trigger times
- */
-export function inferSoundEffects(
-    action: string,
-    actionSemantic?: string | null,
-    videoDuration: number = 5.0
-): SoundEffectTrigger[] {
-    const triggers: SoundEffectTrigger[] = [];
-    const actionLower = action.toLowerCase();
-    const semantic = parseActionSemantic(actionSemantic);
-
-    // Match patterns
-    for (const pattern of SOUND_EFFECT_PATTERNS) {
-        if (pattern.pattern.test(actionLower)) {
-            // Skip if we already have this type
-            if (triggers.some(t => t.type === pattern.type)) continue;
-
-            triggers.push({
-                type: pattern.type,
-                triggerTime: videoDuration * pattern.triggerRatio,
-                intensity: pattern.intensity,
-                description: pattern.description,
-            });
-        }
-    }
-
-    // Use actionSemantic if available
-    if (semantic?.fx_profile) {
-        const fxProfile = semantic.fx_profile.toLowerCase();
-        if (fxProfile.includes("impact") && !triggers.some(t => t.type === "impact")) {
-            triggers.push({
-                type: "impact",
-                triggerTime: videoDuration * 0.3,
-                intensity: semantic.intensity === "high" ? "high" : "medium",
-            });
-        }
-    }
-
-    return triggers;
-}
-
-/**
- * Check if a sound effect type is valid
- */
-export function isValidSoundEffectType(type: string): type is SoundEffectType {
-    return SOUND_EFFECT_TYPES.includes(type as SoundEffectType);
-}
-
-/**
- * Validate sound effect trigger
- */
-export function validateSoundEffectTrigger(
-    trigger: SoundEffectTrigger,
-    videoDuration: number
-): { valid: boolean; error?: string } {
-    if (!isValidSoundEffectType(trigger.type)) {
-        return { valid: false, error: `Invalid sound effect type: ${trigger.type}` };
-    }
-
-    if (trigger.triggerTime < 0 || trigger.triggerTime > videoDuration) {
-        return {
-            valid: false,
-            error: `Trigger time ${trigger.triggerTime} is out of range [0, ${videoDuration}]`,
-        };
-    }
-
-    return { valid: true };
-}
 
 // ============================================================================
 // BGM Utilities
@@ -624,15 +471,7 @@ export function getBgmMoodFromPanel(panel: { soundDesignSpec?: string | SoundDes
     return spec?.bgm?.mood || null;
 }
 
-/**
- * Get sound effects from panel's soundDesignSpec
- * Returns empty array if not found (no fallback to deprecated fields)
- * Accepts both string (from DB) and parsed object (from API)
- */
-export function getSoundEffectsFromPanel(panel: { soundDesignSpec?: string | SoundDesignSpec | null }): SoundEffectTrigger[] {
-    const spec = parseSoundDesignSpec(panel.soundDesignSpec);
-    return spec?.soundEffects || [];
-}
+
 
 // ============================================================================
 // Sound Design Spec Utilities
@@ -731,11 +570,7 @@ export function createDefaultSoundDesignSpec(
         };
     }
 
-    // Infer sound effects
-    const soundEffects = inferSoundEffects(panel.action, panel.actionSemantic, duration);
-    if (soundEffects.length > 0) {
-        spec.soundEffects = soundEffects;
-    }
+
 
     spec.speechTracks = planSpeechTimeline(
         { ...panel, soundDesignSpec: spec }, // Pass spec so it sees narration config we just added

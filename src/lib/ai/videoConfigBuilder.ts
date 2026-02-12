@@ -3,8 +3,8 @@
  * Utilities for building and validating video director configurations
  */
 
-import type { SoundDesignSpec, SoundEffectTrigger, VoiceConfig } from "@/types/episode";
-import { isValidBGMMood, SOUND_EFFECT_TYPES, type BGMMood, type SoundEffectType } from "@/lib/audio/soundDesign";
+import type { SoundDesignSpec, VoiceConfig } from "@/types/episode";
+import { isValidBGMMood, type BGMMood } from "@/lib/audio/soundDesign";
 import { parseAIResponse, isValidEnum, clamp } from "./aiResponseParser";
 import { CAMERA_MOTIONS, TRANSITION_TYPES } from "@/lib/config/constants";
 
@@ -13,7 +13,7 @@ const VALID_CAMERA_MOTIONS = CAMERA_MOTIONS.map(m => m.value);
 const VALID_CAMERA_ANGLES = ["eye-level", "high-angle", "low-angle", "dutch", "bird-eye", "worm-eye"] as const;
 const VALID_TRANSITION_TYPES = TRANSITION_TYPES.map(t => t.value);
 const VALID_RHYTHM_TAGS = ["slow", "normal", "fast", "dramatic", "pause"] as const;
-const VALID_SFX_INTENSITIES = ["low", "medium", "high"] as const;
+
 
 /**
  * Validate and normalize camera motion
@@ -69,26 +69,7 @@ export function validateBGMMood(value: unknown, fallback: BGMMood = "calm"): BGM
 /**
  * Validate and normalize sound effect
  */
-export function validateSoundEffect(
-    sfx: unknown,
-    maxDuration: number
-): SoundEffectTrigger | null {
-    if (typeof sfx !== 'object' || sfx === null) return null;
 
-    const obj = sfx as Record<string, unknown>;
-    if (!('type' in obj) || !('triggerTime' in obj)) return null;
-    if (typeof obj.triggerTime !== 'number') return null;
-    if (!SOUND_EFFECT_TYPES.includes(obj.type as SoundEffectType)) return null;
-
-    return {
-        type: obj.type as SoundEffectType,
-        triggerTime: clamp(obj.triggerTime, 0, maxDuration),
-        intensity: isValidEnum(obj.intensity, VALID_SFX_INTENSITIES)
-            ? obj.intensity
-            : "medium",
-        description: typeof obj.description === 'string' ? obj.description : undefined,
-    };
-}
 
 /**
  * Build default video config
@@ -152,7 +133,6 @@ export function parseAIBatchConfigs(text: string): Array<{
     volumeBalance?: {
         voiceVolume: number;
         bgmVolume: number;
-        sfxVolume: number;
     };
     soundDesign?: {
         voiceLine?: {
@@ -160,12 +140,7 @@ export function parseAIBatchConfigs(text: string): Array<{
             voiceConfig?: VoiceConfig;
             emotionOverride?: string;
         };
-        soundEffects?: Array<{
-            type: string;
-            triggerTime: number;
-            intensity?: "low" | "medium" | "high";
-            description?: string;
-        }>;
+
         bgm?: {
             mood: string;
             bpmRange?: [number, number];
@@ -186,7 +161,7 @@ export function parseAIBatchConfigs(text: string): Array<{
         fadeInAfterNarration?: boolean;
     };
     reasoning: string;
-    sfxSuggestions?: string[];
+
 }> {
     type BatchConfig = {
         order: number;
@@ -210,7 +185,6 @@ export function parseAIBatchConfigs(text: string): Array<{
         volumeBalance?: {
             voiceVolume: number;
             bgmVolume: number;
-            sfxVolume: number;
         };
         soundDesign?: {
             voiceLine?: {
@@ -218,12 +192,7 @@ export function parseAIBatchConfigs(text: string): Array<{
                 voiceConfig?: VoiceConfig;
                 emotionOverride?: string;
             };
-            soundEffects?: Array<{
-                type: string;
-                triggerTime: number;
-                intensity?: "low" | "medium" | "high";
-                description?: string;
-            }>;
+
             bgm?: {
                 mood: string;
                 bpmRange?: [number, number];
@@ -244,7 +213,7 @@ export function parseAIBatchConfigs(text: string): Array<{
             fadeInAfterNarration?: boolean;
         };
         reasoning: string;
-        sfxSuggestions?: string[];
+
     };
 
     return parseAIResponse<BatchConfig[]>(

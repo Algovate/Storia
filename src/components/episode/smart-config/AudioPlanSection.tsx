@@ -4,7 +4,7 @@ import { Button } from "@/components/ui";
 import { Loader2, Music } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import type { AudioDirectorSegment } from "@/types/audioDirectorPlan";
-import { parseSoundDesignSpec } from "@/lib/audio/sfxUtils";
+import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { useBGMPreview } from "./hooks/useBGMPreview";
 import { BGMPreviewButton } from "./components/BGMPreviewButton";
 

@@ -23,7 +23,7 @@ function parseTaskMetadata(metadata?: string | null): {
     const batchMeta = parseBatchMetadata(metadata);
     const parsed = metadata ? (() => {
         try {
-            return JSON.parse(metadata) as { skipExisting?: boolean; generateSfx?: boolean; trackIds?: string[]; forceRegenerate?: boolean };
+            return JSON.parse(metadata) as { skipExisting?: boolean; trackIds?: string[]; forceRegenerate?: boolean };
         } catch {
             return {};
         }
@@ -32,7 +32,6 @@ function parseTaskMetadata(metadata?: string | null): {
     return {
         ...batchMeta,
         skipExisting: parsed.skipExisting,
-        generateSfx: parsed.generateSfx,
         trackIds: parsed.trackIds,
         forceRegenerate: parsed.forceRegenerate,
     };
@@ -66,7 +65,7 @@ export async function handleAudioTaskExecution(task: {
     const batchId = metadata.batchId || null;
     const batchTotal = metadata.total || 0;
     // Default to false to separate Speech and SFX generation
-    const shouldGenerateSfx = !!metadata.generateSfx;
+
 
     if (task.status === "PENDING") {
         await prisma.asyncTask.update({
@@ -299,23 +298,7 @@ export async function handleAudioTaskExecution(task: {
             }
         }
 
-        // --- SFX Generation (Shared) ---
-        const apiKey = process.env.SUNO_API_KEY;
-        if (apiKey && shouldGenerateSfx) {
-            // ... existing sfx logic ...
-            try {
-                const sfxResult = await generateFromSoundDesignSpec(
-                    panel,
-                    panel.soundDesignSpec,
-                    apiKey
-                );
-                if (sfxResult.bgmCount > 0 || sfxResult.sfxCount > 0) {
-                    console.log(`[BatchAudio] Created ${sfxResult.sfxCount} SFX and ${sfxResult.bgmCount} BGM tasks`);
-                }
-            } catch (error) {
-                console.error(`[BatchAudio] SFX error:`, error);
-            }
-        }
+
 
         // --- Save Updates ---
         const updateData: Record<string, unknown> = {
