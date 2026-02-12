@@ -15,8 +15,10 @@ interface PlanningContextSidebarProps {
     storyBible: any;
     // Actions from useNovelData
     isUploading: boolean;
+    uploadStatus?: string;
     onFileUpload: (file: File) => Promise<void>;
     isAnalyzing: boolean;
+    analysisStatus?: string;
     onAnalyze: () => Promise<void>;
     onClear?: () => Promise<void>;
     // Actions from useArcPlanning (passed via parent or direct?)
@@ -34,8 +36,10 @@ export function PlanningContextSidebar({
     arcs,
     storyBible,
     isUploading,
+    uploadStatus,
     onFileUpload,
     isAnalyzing,
+    analysisStatus,
     onAnalyze,
     onClear,
     onArcsUpdated,
@@ -75,9 +79,11 @@ export function PlanningContextSidebar({
                         seriesId={seriesId}
                         chapters={chapters}
                         isUploading={isUploading}
+                        uploadStatus={uploadStatus}
                         onFileUpload={onFileUpload}
                         storyBible={storyBible}
                         isAnalyzing={isAnalyzing}
+                        analysisStatus={analysisStatus}
                         onAnalyze={onAnalyze}
                         onClear={onClear}
                         hideStoryBible={true}
@@ -118,6 +124,7 @@ export function PlanningContextSidebar({
                     <StoryBibleCard
                         storyBible={storyBible}
                         isAnalyzing={isAnalyzing}
+                        analysisStatus={analysisStatus}
                         onAnalyze={onAnalyze}
                     />
                 </CollapsibleSection>

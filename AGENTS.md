@@ -62,6 +62,7 @@ This repository powers **Storia** — an AI-first storytelling studio built on N
 - Components rely on `shadcn/ui` primitives and Tailwind; keep design consistent with existing palettes (use tokens like `bg-primary`, `text-muted-foreground`).
 - Buttons require `type` props (`type="button"`) when not submitting forms to avoid unexpected behaviour.
 - When adding new UI, prefer purposeful layouts and avoid generic components that look like clones of others; variability is encouraged, but keep themes cohesive per section.
+- **Desktop Optimization**: Prioritize desktop experience. Utilize full screen width (avoid small separate containers). Use dense information display (grids, columns) rather than mobile-first layouts on large screens. Dialogs and panels should be spacious (e.g., max-w-4xl for complex forms).
 
 ### Config & Environment
 - Follow `.cursorrules`: limit env vars to sensitive secrets only; put configurable logic in `config/*.yaml` and load via `src/lib/config/server`. Do not hardcode feature flags via `.env` files.

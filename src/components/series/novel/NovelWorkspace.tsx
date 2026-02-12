@@ -20,8 +20,10 @@ export function NovelWorkspace({ seriesId, initialChapters = [], initialArcs = [
         arcs,
         setArcs,
         isUploading,
+        uploadStatus,
         parseFile,
         isAnalyzing,
+        analysisStatus,
         analyzeNovel,
         storyBible,
         clearNovel
@@ -33,9 +35,11 @@ export function NovelWorkspace({ seriesId, initialChapters = [], initialArcs = [
                 seriesId={seriesId}
                 chapters={chapters}
                 isUploading={isUploading}
+                uploadStatus={uploadStatus}
                 onFileUpload={parseFile}
                 storyBible={storyBible}
                 isAnalyzing={isAnalyzing}
+                analysisStatus={analysisStatus}
                 onAnalyze={analyzeNovel}
                 onClear={clearNovel}
             />

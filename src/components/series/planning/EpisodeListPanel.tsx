@@ -49,7 +49,7 @@ export function EpisodeListPanel({
     }
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 p-6">
             {/* Summary Header */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <SummaryCard
@@ -91,37 +91,37 @@ export function EpisodeListPanel({
             </div>
 
             {/* Episodes List */}
-            <div className="grid gap-3">
+            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
                 {episodes.map((episode) => (
                     <div
                         key={episode.id}
-                        className="group flex items-center justify-between p-4 bg-card border rounded-lg hover:shadow-sm hover:border-primary/50 transition-all"
+                        className="group flex flex-col justify-between p-5 bg-card border rounded-xl hover:shadow-md hover:border-primary/50 transition-all gap-4"
                     >
-                        <div className="flex items-center gap-4">
-                            <div className="h-10 w-10 rounded bg-muted flex items-center justify-center text-muted-foreground">
-                                <Film className="w-5 h-5" />
+                        <div className="flex items-start gap-4">
+                            <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                                <Film className="w-6 h-6" />
                             </div>
-                            <div>
-                                <h4 className="font-medium text-foreground flex items-center gap-2">
-                                    {episode.title}
+                            <div className="space-y-1 min-w-0">
+                                <h4 className="font-semibold text-lg text-foreground flex items-center gap-2 flex-wrap">
+                                    <span className="truncate">{episode.title}</span>
                                     <StatusBadge status={episode.status} />
                                 </h4>
-                                <div className="flex items-center gap-4 text-xs text-muted-foreground mt-1">
+                                <div className="flex flex-col gap-1 text-xs text-muted-foreground">
                                     <span className="flex items-center gap-1">
-                                        <Calendar className="w-3 h-3" />
+                                        <Calendar className="w-3.5 h-3.5" />
                                         {new Date(episode.createdAt).toLocaleDateString('zh-CN')}
                                     </span>
-                                    <span>ID: {episode.id.slice(0, 8)}...</span>
+                                    <span className="font-mono opacity-70">ID: {episode.id.slice(0, 8)}</span>
                                 </div>
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-3">
-                            <Button size="sm" variant="default" onClick={() => onViewEpisode?.(episode.id)}>
+                        <div className="flex items-center gap-2 pt-2 border-t mt-2">
+                            <Button size="sm" variant="default" className="flex-1" onClick={() => onViewEpisode?.(episode.id)}>
                                 <Eye className="w-4 h-4 mr-2" />
                                 打开工作台
                             </Button>
-                            <Button size="sm" variant="ghost" onClick={() => window.open(`/episodes/${episode.id}`, '_blank')}>
+                            <Button size="icon" variant="ghost" onClick={() => window.open(`/episodes/${episode.id}`, '_blank')}>
                                 <ExternalLink className="w-4 h-4" />
                             </Button>
                         </div>

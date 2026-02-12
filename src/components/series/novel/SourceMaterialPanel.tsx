@@ -13,10 +13,12 @@ interface SourceMaterialPanelProps {
     seriesId: string;
     chapters: ParsedChapter[];
     isUploading: boolean;
+    uploadStatus?: string;
     onFileUpload: (file: File) => Promise<void>;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     storyBible: any;
     isAnalyzing: boolean;
+    analysisStatus?: string;
     onAnalyze: () => Promise<void>;
     onClear?: () => Promise<void>;
     className?: string; // New prop for styling
@@ -27,9 +29,11 @@ export function SourceMaterialPanel({
     seriesId,
     chapters,
     isUploading,
+    uploadStatus,
     onFileUpload,
     storyBible,
     isAnalyzing,
+    analysisStatus,
     onAnalyze,
     onClear,
     className,
@@ -110,6 +114,7 @@ export function SourceMaterialPanel({
             {chapters.length === 0 ? (
                 <NovelUploadZone
                     isUploading={isUploading}
+                    uploadStatus={uploadStatus}
                     onFileUpload={onFileUpload}
                 />
             ) : (
@@ -118,6 +123,7 @@ export function SourceMaterialPanel({
                         <StoryBibleCard
                             storyBible={storyBible}
                             isAnalyzing={isAnalyzing}
+                            analysisStatus={analysisStatus}
                             onAnalyze={onAnalyze}
                         />
                     )}

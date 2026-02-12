@@ -5,10 +5,11 @@ import { useToast } from "@/components/ui/Toast";
 
 interface NovelUploadZoneProps {
     isUploading: boolean;
+    uploadStatus?: string;
     onFileUpload: (file: File) => void;
 }
 
-export function NovelUploadZone({ isUploading, onFileUpload }: NovelUploadZoneProps) {
+export function NovelUploadZone({ isUploading, uploadStatus, onFileUpload }: NovelUploadZoneProps) {
     const { error } = useToast();
     const [isDragActive, setIsDragActive] = useState(false);
 
@@ -71,11 +72,15 @@ export function NovelUploadZone({ isUploading, onFileUpload }: NovelUploadZonePr
                 )}
             </div>
             <h4 className="text-lg font-medium mb-2">
-                {isUploading ? "正在解析..." : "上传小说文件"}
+                {uploadStatus || (isUploading ? "正在处理..." : "上传小说文件")}
             </h4>
             <p className="text-sm text-muted-foreground max-w-[200px]">
-                支持 .txt 或 .md 格式<br />
-                AI 将自动识别章节结构
+                {!isUploading && (
+                    <>
+                        支持 .txt 或 .md 格式<br />
+                        AI 将自动识别章节结构
+                    </>
+                )}
             </p>
         </div>
     );

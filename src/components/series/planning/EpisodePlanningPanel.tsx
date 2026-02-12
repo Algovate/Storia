@@ -62,7 +62,7 @@ export function EpisodePlanningPanel({
     }
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 p-6">
             {/* Toolbar */}
             <div className="flex justify-between items-center pb-4 border-b">
                 <div className="flex items-center gap-4">
@@ -141,7 +141,7 @@ export function EpisodePlanningPanel({
 
                             {/* Briefs Grid/List */}
                             {arcBriefs.length > 0 ? (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6">
                                     {arcBriefs.map((brief) => (
                                         <BriefCard
                                             key={brief.id}

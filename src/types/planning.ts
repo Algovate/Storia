@@ -58,6 +58,7 @@ export interface SeriesOutlineFormState {
     parsedChapters?: string | null; // JSON string
     parsedArcs?: string | null; // JSON string
     sourceMaterialId?: string | null;
+    storyBible?: string | null; // JSON string - Series Bible / Knowledge Base
 }
 
 /** 自动分集请求 */

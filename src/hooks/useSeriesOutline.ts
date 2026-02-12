@@ -18,6 +18,7 @@ const DEFAULT_OUTLINE: SeriesOutlineFormState = {
     parsedChapters: null,
     parsedArcs: null,
     sourceMaterialId: null,
+    storyBible: null,
 };
 
 export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
@@ -36,6 +37,7 @@ export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
                 parsedChapters?: string | null;
                 parsedArcs?: string | null;
                 sourceMaterialId?: string | null;
+                storyBible?: string | null;
             }>(`/api/series/${seriesId}/outline`);
 
             if (result.success && result.data && result.data.id) {
@@ -49,6 +51,7 @@ export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
                     parsedChapters: data.parsedChapters || null,
                     parsedArcs: data.parsedArcs || null,
                     sourceMaterialId: data.sourceMaterialId || null,
+                    storyBible: data.storyBible || null,
                 });
             }
         } catch (error) {
@@ -86,6 +89,7 @@ export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
                 parsedChapters?: string | null;
                 parsedArcs?: string | null;
                 sourceMaterialId?: string | null;
+                storyBible?: string | null;
             }>(`/api/series/${seriesId}/outline`, outline);
 
             if (result.success && result.data) {
@@ -99,6 +103,7 @@ export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
                     parsedChapters: updated.parsedChapters || null,
                     parsedArcs: updated.parsedArcs || null,
                     sourceMaterialId: updated.sourceMaterialId || null,
+                    storyBible: updated.storyBible || null,
                 });
                 return { success: true };
             } else {

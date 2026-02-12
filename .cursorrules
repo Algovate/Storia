@@ -5,3 +5,6 @@
 - **Sensitive Data Only**: Environment variables (`.env`) should be strictly reserved for sensitive credentials (API keys, secrets, database URLs).
 - **Use Config Files**: Use structured configuration files (e.g., `config/ai.yaml`, `config/app.yaml`) for logic, model names, timeouts, and behavioral settings.
 - **Server-Side Loading**: Configuration files should typically be loaded server-side using the unified loader (`src/lib/config/server.ts`).
+
+## UI Design
+- **Desktop Optimization**: Prioritize desktop experience. Utilize full screen width (avoid small separate containers). Use dense information display (grids, columns) rather than mobile-first layouts on large screens. Dialogs and panels should be spacious (e.g., max-w-4xl for complex forms).

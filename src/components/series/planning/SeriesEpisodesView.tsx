@@ -86,8 +86,10 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
         arcs,
         setArcs, // Key: We need to update arcs from sidebar
         isUploading,
+        uploadStatus,
         parseFile,
         isAnalyzing,
+        analysisStatus,
         analyzeNovel,
         storyBible,
         clearNovel
@@ -211,8 +213,10 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
             arcs={arcs}
             storyBible={storyBible}
             isUploading={isUploading}
+            uploadStatus={uploadStatus}
             onFileUpload={parseFile}
             isAnalyzing={isAnalyzing}
+            analysisStatus={analysisStatus}
             onAnalyze={analyzeNovel}
             onClear={clearNovel}
             onArcsUpdated={setArcs}

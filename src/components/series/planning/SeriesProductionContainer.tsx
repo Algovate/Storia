@@ -17,6 +17,7 @@ import { SourceMaterialPanel } from "../novel/SourceMaterialPanel";
 import { SeriesOutlinePanel } from "./SeriesOutlinePanel";
 import { EpisodePlanningPanel } from "./EpisodePlanningPanel";
 import { EpisodeListPanel } from "./EpisodeListPanel";
+import { EditBriefDialog } from "./EditBriefDialog";
 
 interface SeriesProductionContainerProps {
     seriesId: string;
@@ -27,6 +28,7 @@ interface SeriesProductionContainerProps {
 export function SeriesProductionContainer({ seriesId, view, onViewChange }: SeriesProductionContainerProps) {
     const { success, error: showError } = useToast();
     const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+    const [editingBrief, setEditingBrief] = useState<EpisodeBrief | null>(null);
 
     // Fetch outline data
     const {
@@ -82,9 +84,12 @@ export function SeriesProductionContainer({ seriesId, view, onViewChange }: Seri
         chapters,
         arcs,
         storyBible,
+        isUploading,
+        uploadStatus,
         parseFile,
-        analyzeNovel,
         isAnalyzing,
+        analysisStatus,
+        analyzeNovel,
         clearNovel,
     } = useNovelData({
         seriesId,
@@ -179,8 +184,19 @@ export function SeriesProductionContainer({ seriesId, view, onViewChange }: Seri
         }
     };
 
-    const handleEditBrief = async (brief: EpisodeBrief) => {
-        console.log('Edit brief:', brief);
+    const handleEditBrief = (brief: EpisodeBrief) => {
+        setEditingBrief(brief);
+    };
+
+    const handleSaveBrief = async (id: string, data: Partial<EpisodeBrief>) => {
+        try {
+            await updateBrief(id, data);
+            // Dialog closes automatically via onOpenChange when editingBrief is cleared or onSave logic completes
+        } catch (error) {
+            console.error('Update failed:', error);
+            showError('更新失败，请重试');
+            throw error;
+        }
     };
 
     const handleDeleteBrief = async (briefId: string) => {
@@ -236,15 +252,17 @@ export function SeriesProductionContainer({ seriesId, view, onViewChange }: Seri
             />
 
             <div className="flex-1 overflow-y-auto">
-                <div className={view === "source" ? "h-full" : "max-w-5xl mx-auto py-6"}>
+                <div className="h-full">
                     {view === "source" && (
                         <SourceMaterialPanel
                             seriesId={seriesId}
                             chapters={chapters}
-                            isUploading={false}
+                            isUploading={isUploading}
+                            uploadStatus={uploadStatus}
                             onFileUpload={handleFileUpload}
                             storyBible={storyBible || initialStoryBible}
-                            isAnalyzing={false}
+                            isAnalyzing={isAnalyzing}
+                            analysisStatus={analysisStatus}
                             onAnalyze={handleStartAnalysis}
                             onClear={clearNovel}
                             className="h-full p-6"
@@ -261,16 +279,24 @@ export function SeriesProductionContainer({ seriesId, view, onViewChange }: Seri
                     )}
 
                     {view === "planning" && (
-                        <EpisodePlanningPanel
-                            seriesId={seriesId}
-                            arcs={arcs}
-                            briefs={briefs}
-                            onPlanEpisodes={handlePlanEpisodesWrapper}
-                            onEditBrief={handleEditBrief}
-                            onDeleteBrief={handleDeleteBrief}
-                            onCreateEpisode={handleCreateEpisode}
-                            onBulkCreate={handleBulkCreateEpisodes}
-                        />
+                        <>
+                            <EpisodePlanningPanel
+                                seriesId={seriesId}
+                                arcs={arcs}
+                                briefs={briefs}
+                                onPlanEpisodes={handlePlanEpisodesWrapper}
+                                onEditBrief={handleEditBrief}
+                                onDeleteBrief={handleDeleteBrief}
+                                onCreateEpisode={handleCreateEpisode}
+                                onBulkCreate={handleBulkCreateEpisodes}
+                            />
+                            <EditBriefDialog
+                                brief={editingBrief}
+                                open={!!editingBrief}
+                                onOpenChange={(open) => !open && setEditingBrief(null)}
+                                onSave={handleSaveBrief}
+                            />
+                        </>
                     )}
 
                     {view === "production" && (

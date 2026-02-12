@@ -14,10 +14,11 @@ interface StoryBibleCardProps {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     storyBible: any;
     isAnalyzing: boolean;
+    analysisStatus?: string;
     onAnalyze: () => void;
 }
 
-export function StoryBibleCard({ storyBible, isAnalyzing, onAnalyze }: StoryBibleCardProps) {
+export function StoryBibleCard({ storyBible, isAnalyzing, analysisStatus, onAnalyze }: StoryBibleCardProps) {
     const { success } = useToast();
 
     return (
@@ -75,7 +76,7 @@ export function StoryBibleCard({ storyBible, isAnalyzing, onAnalyze }: StoryBibl
                         {isAnalyzing ? (
                             <>
                                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                正在研读中...
+                                {analysisStatus || "正在研读中..."}
                             </>
                         ) : (
                             <>
