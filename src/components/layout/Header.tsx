@@ -40,7 +40,6 @@ export function Header({
     const defaultNavItems: NavItem[] = [
         { label: "工作台", href: "/" },
         { label: "系列管理", href: "/series" },
-        { label: "素材库", href: "/library/sfx" },
     ];
 
     const currentNavItems = navItems || defaultNavItems;
@@ -168,5 +167,4 @@ export function Header({
         </>
     );
 }
-
 
