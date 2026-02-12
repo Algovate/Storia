@@ -116,6 +116,204 @@ ${content}
     }
 
     /**
+     * Batch analyze multiple chapters in a single API call
+     * Reduces API calls significantly while maintaining quality
+     * @param chapters Array of chapters to analyze (recommended 2-5 chapters per batch)
+     * @returns Array of analysis results with error tracking
+     */
+    async analyzeChaptersBatch(
+        chapters: ParsedChapter[]
+    ): Promise<Array<{ chapterId: string; analysis: ChapterAnalysis; error?: string }>> {
+        // Edge case: 1-2 chapters - not worth batching overhead
+        if (chapters.length <= 2) {
+            return await Promise.all(
+                chapters.map(async ch => ({
+                    chapterId: ch.id,
+                    analysis: await this.analyzeChapter(ch)
+                }))
+            );
+        }
+
+        const prompt = this.buildBatchAnalysisPrompt(chapters);
+
+        try {
+            const response = await genAI.models.generateContent({
+                model: this.model,
+                contents: [{ parts: [{ text: prompt }] }],
+                config: {
+                    responseMimeType: "application/json",
+                    safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
+                },
+            });
+
+            const text = this.cleanJsonResponse(response.text || "[]");
+            console.log(`Batch analysis response length: ${text.length}`);
+
+            const rawResults = JSON.parse(text) as any[];
+            return this.validateAndMapBatchResults(chapters, rawResults);
+
+        } catch (error) {
+            console.error("Batch analysis failed:", error);
+            return await this.handleBatchAnalysisFailure(chapters);
+        }
+    }
+
+    // ============================================================================
+    // Private Helper Methods
+    // ============================================================================
+
+    /**
+     * Clean JSON response by removing markdown code blocks
+     */
+    private cleanJsonResponse(text: string): string {
+        return text.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+    }
+
+    /**
+     * Create empty analysis for failed chapter
+     */
+    private createEmptyAnalysis(
+        chapter: ParsedChapter,
+        errorMsg: string
+    ): { chapterId: string; analysis: ChapterAnalysis; error: string } {
+        return {
+            chapterId: chapter.id,
+            analysis: {
+                id: chapter.id,
+                title: chapter.title,
+                summary: errorMsg,
+                charactersPresent: [],
+                keyEvents: [],
+                locations: []
+            },
+            error: errorMsg
+        };
+    }
+
+    /**
+     * Build prompt for batch chapter analysis
+     */
+    private buildBatchAnalysisPrompt(chapters: ParsedChapter[]): string {
+        const chaptersContext = chapters.map((ch, idx) => {
+            const content = ch.content.slice(0, 10000);
+            return `
+=== 章节 ${idx + 1} ===
+ID: ${ch.id}
+标题: ${ch.title}
+内容:
+${content}
+${content.length >= 10000 ? '...(内容已截断)' : ''}
+`;
+        }).join('\n\n');
+
+        return `
+你是一位精通中国网络小说的文学分析专家。
+请分析以下 ${chapters.length} 个章节，为每个章节提取关键信息。
+
+${chaptersContext}
+
+指令：
+对每个章节，分析并提取：
+1. 详细总结本章内容（300-500字），重点关注情节推进、角色发展和关键信息揭示。
+2. 列出本章出现的所有角色。
+3. 列出主要情节及其关键事件。
+4. 识别出现的地点。
+5. 确定节奏（slow/moderate/fast）和氛围。
+
+输出 JSON 数组格式（请务必使用中文填写内容，key 保持英文）：
+[
+  {
+    "chapterId": "第一个章节的ID（必须完全匹配）",
+    "summary": "详细的中文章节总结...",
+    "charactersPresent": ["角色名1", "角色名2"],
+    "keyEvents": ["事件1", "事件2"],
+    "locations": ["地点1"],
+    "timeframe": "例如：第二天下午",
+    "pacing": "moderate",
+    "mood": "紧张"
+  }
+]
+
+重要要求：
+- 必须返回所有 ${chapters.length} 个章节的分析结果
+- chapterId 必须严格匹配我提供的ID（${chapters.map(c => c.id).join(', ')}）
+- 数组顺序必须与章节顺序一致
+- 只返回JSON数组，不要其他内容
+`;
+    }
+
+    /**
+     * Validate and map batch results to chapter analyses
+     */
+    private validateAndMapBatchResults(
+        chapters: ParsedChapter[],
+        rawResults: any[]
+    ): Array<{ chapterId: string; analysis: ChapterAnalysis; error?: string }> {
+        console.log(`Batch analysis response: ${rawResults.length} results received`);
+
+        const results = chapters.map(chapter => {
+            const raw = rawResults.find(r => r.chapterId === chapter.id);
+
+            if (!raw) {
+                console.warn(`Missing analysis for chapter ${chapter.id} in batch result`);
+                return this.createEmptyAnalysis(chapter, "Missing from batch result");
+            }
+
+            return {
+                chapterId: chapter.id,
+                analysis: {
+                    id: chapter.id,
+                    title: chapter.title,
+                    summary: raw.summary || "",
+                    charactersPresent: raw.charactersPresent || [],
+                    keyEvents: raw.keyEvents || [],
+                    locations: raw.locations || [],
+                    timeframe: raw.timeframe,
+                    pacing: raw.pacing,
+                    mood: raw.mood
+                },
+                error: undefined as string | undefined
+            };
+        });
+
+        // Log incomplete results
+        const errorCount = results.filter(r => r.error).length;
+        if (errorCount > 0) {
+            console.warn(`Batch analysis incomplete: ${errorCount}/${chapters.length} chapters missing`);
+        }
+
+        return results;
+    }
+
+    /**
+     * Handle batch analysis failure with individual fallback
+     */
+    private async handleBatchAnalysisFailure(
+        chapters: ParsedChapter[]
+    ): Promise<Array<{ chapterId: string; analysis: ChapterAnalysis; error?: string }>> {
+        console.log(`Falling back to individual chapter analysis for ${chapters.length} chapters...`);
+
+        try {
+            const results = await Promise.all(
+                chapters.map(async ch => ({
+                    chapterId: ch.id,
+                    analysis: await this.analyzeChapter(ch),
+                    error: "Batch failed, used individual fallback"
+                }))
+            );
+            return results;
+        } catch (fallbackError) {
+            console.error("Individual fallback also failed:", fallbackError);
+
+            // Last resort: return empty analyses
+            return chapters.map(ch =>
+                this.createEmptyAnalysis(ch, "All analysis attempts failed")
+            );
+        }
+    }
+
+
+    /**
      * Build the initial knowledge base from a set of analyzed chapters
      * This aggregates character info and world rules
      */

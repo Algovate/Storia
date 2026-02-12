@@ -59,18 +59,65 @@ export async function POST(
 
         console.log(`Deep Analysis: Selected ${chaptersToAnalyze.length} / ${chapters.length} chapters for analysis.`);
 
-        const BATCH_SIZE = 5; // Increased batch size slightly since we have fewer total calls
+        // Use batch analysis to reduce API calls
+        const BATCH_SIZE = 5;
+        const totalBatches = Math.ceil(chaptersToAnalyze.length / BATCH_SIZE);
+
+        console.log(`Batch Analysis: Processing ${chaptersToAnalyze.length} chapters in ${totalBatches} batches (batch size: ${BATCH_SIZE})...`);
+
         for (let i = 0; i < chaptersToAnalyze.length; i += BATCH_SIZE) {
             const batch = chaptersToAnalyze.slice(i, i + BATCH_SIZE);
-            console.log(`Processing batch ${Math.floor(i / BATCH_SIZE) + 1} / ${Math.ceil(chaptersToAnalyze.length / BATCH_SIZE)}...`);
+            const batchNum = Math.floor(i / BATCH_SIZE) + 1;
 
-            const results = await Promise.all(
-                batch.map(ch => analyzer.analyzeChapter(ch))
-            );
+            console.log(`Processing batch ${batchNum}/${totalBatches} (${batch.length} chapters)...`);
 
-            results.forEach(res => {
-                analyses[res.id] = res;
-            });
+            try {
+                // Use batch analysis method
+                const batchResults = await analyzer.analyzeChaptersBatch(batch);
+
+                // Track success/error counts
+                let successCount = 0;
+                let errorCount = 0;
+
+                batchResults.forEach(res => {
+                    analyses[res.chapterId] = res.analysis;
+                    if (res.error) {
+                        errorCount++;
+                        console.warn(`Chapter ${res.chapterId} had issue: ${res.error}`);
+                    } else {
+                        successCount++;
+                    }
+                });
+
+                console.log(`Batch ${batchNum} completed: ${successCount} success, ${errorCount} with issues`);
+
+            } catch (error) {
+                console.error(`Batch ${batchNum} completely failed:`, error);
+
+                // Fallback to individual processing (already handled by analyzeChaptersBatch, but extra safety)
+                console.log(`Emergency fallback for batch ${batchNum}...`);
+                for (const chapter of batch) {
+                    try {
+                        const analysis = await analyzer.analyzeChapter(chapter);
+                        analyses[chapter.id] = analysis;
+                    } catch (chError) {
+                        console.error(`Individual chapter ${chapter.id} also failed:`, chError);
+                        analyses[chapter.id] = {
+                            id: chapter.id,
+                            title: chapter.title,
+                            summary: "分析失败",
+                            charactersPresent: [],
+                            keyEvents: [],
+                            locations: []
+                        };
+                    }
+                }
+            }
+
+            // Rate limit protection: 1 second delay between batches
+            if (i + BATCH_SIZE < chaptersToAnalyze.length) {
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            }
         }
 
         // 4. Build Knowledge Base
