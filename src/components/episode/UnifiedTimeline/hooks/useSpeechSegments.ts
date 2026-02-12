@@ -1,6 +1,5 @@
 import { useMemo } from "react";
-import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
-import type { Panel } from "@/types/episode";
+import type { AudioDirectorPlan, Panel } from "@/types/episode";
 import type { SpeechSegmentMeta } from "../types";
 import type { PanelTimeline } from "./usePanelTimelines";
 import { mergePlanWithPanelUpdates } from "@/lib/audio/panelPlanUtils";

@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/Badge";
 import { Mic } from "lucide-react";
 import { MINIMAX_VOICES, DEFAULT_MINIMAX_VOICE } from "@/lib/adapters/tts/minimaxVoices";
+import { VOLCENGINE_VOICES } from "@/lib/adapters/tts/volcengineVoices";
 import type { VoiceConfig } from "@/types/episode";
 
 interface VoiceInfoBadgesProps {
@@ -19,7 +20,8 @@ export function VoiceInfoBadges({ voiceConfig, className }: VoiceInfoBadgesProps
         lookupId = DEFAULT_MINIMAX_VOICE;
     }
 
-    const voiceInfo = MINIMAX_VOICES.find(v => v.id === lookupId);
+    // Check both registries
+    const voiceInfo = MINIMAX_VOICES.find(v => v.id === lookupId) || VOLCENGINE_VOICES.find(v => v.id === lookupId || v.voiceType === lookupId);
     const voiceDisplayName = voiceInfo?.name || (voiceId === 'default' ? '默认' : (voiceId.includes('_') ? voiceId.split('_').pop() : voiceId.slice(0, 4))) || '';
 
     // Helper for param labels
@@ -47,8 +49,8 @@ export function VoiceInfoBadges({ voiceConfig, className }: VoiceInfoBadgesProps
                 </Badge>
             )}
             {emotionVariation !== undefined && (
-                <span className="text-[9px] text-muted-foreground/40 ml-0.5" title="Emotion Variation">
-                    {emotionVariation ? '✨' : 'Lines'}
+                <span className="text-[9px] text-muted-foreground/40 ml-0.5" title="情感变化">
+                    {emotionVariation ? '✨' : '平稳'}
                 </span>
             )}
         </div>

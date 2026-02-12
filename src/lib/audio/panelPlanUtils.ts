@@ -1,5 +1,4 @@
-import type { AudioDirectorPlan, SpeechTrack } from "@/types/audioDirectorPlan";
-import type { Panel } from "@/types/episode";
+import type { AudioDirectorPlan, SpeechTrack, Panel } from "@/types/episode";
 
 /**
  * Merges the global AudioDirectorPlan speech tracks with local panel updates.

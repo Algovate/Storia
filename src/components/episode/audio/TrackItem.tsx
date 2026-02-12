@@ -86,8 +86,9 @@ export function TrackItem({
     const avatarUrl = !isNarration && track.characterId ? getCharacterAvatar(track.characterId) : null;
 
     let effectiveConfig = track.voiceConfig;
-    if (isNarration && narratorVoiceConfig && narratorVoiceConfig.voiceId) {
-        effectiveConfig = { ...track.voiceConfig, ...narratorVoiceConfig };
+    // If no specific config on track (not generated yet), preview with global narrator config
+    if (isNarration && !effectiveConfig && narratorVoiceConfig) {
+        effectiveConfig = narratorVoiceConfig;
     }
 
     const trackPanels = useMemo(() => {

@@ -5,7 +5,7 @@ import { transformCharacters } from "@/lib/characters/utils";
 import { v4 as uuidv4 } from 'uuid';
 import type { ParsedStoryData, ParsedCharacter, ParsedScene } from "@/lib/types/story";
 import { SeriesService } from "@/lib/episode/services/seriesService";
-import type { AudioDirectorPlan, SpeechTrack } from "@/types/audioDirectorPlan";
+import type { AudioDirectorPlan, SpeechTrack } from "@/types/episode";
 import type { ScriptResult } from "@/types/script";
 import { logger } from "@/lib/infra/logger";
 import { mergeProgress, createProgressCollector } from "./utils/progressTracker";

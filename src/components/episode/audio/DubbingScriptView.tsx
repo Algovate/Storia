@@ -5,18 +5,18 @@ import { Textarea } from "@/components/ui/Textarea";
 import { Badge } from "@/components/ui/Badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { Play, Pause, AlertCircle, Check, Loader2, Mic, Volume2 } from "lucide-react";
+import { Play, Pause, AlertCircle, Check, Loader2, Mic } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/Avatar";
 
-import type { Panel, Character, Scene, VoiceConfig } from "@/types/episode";
-import type { AudioDirectorPlan, SpeechTrack } from "@/types/audioDirectorPlan";
+import type { Panel, Character, Scene, VoiceConfig, BatchProgress, AudioDirectorPlan, SpeechTrack } from "@/types/episode";
 import { useToast } from "@/components/ui";
 import { mergePlanWithPanelUpdates } from "@/lib/audio/panelPlanUtils";
 import { MINIMAX_VOICES } from "@/lib/adapters/tts/minimaxVoices";
 import { VoiceInfoBadges } from "./VoiceInfoBadges";
 import { getPanelStartFrame } from "@/lib/panels/keyframes";
 import { TrackItem } from "./TrackItem";
+import { BatchGenerateDropdown } from "../toolbar/BatchGenerateDropdown";
 
 interface DubbingScriptViewProps {
     isOpen: boolean;
@@ -30,6 +30,10 @@ interface DubbingScriptViewProps {
     onUpdatePlan: (newPlan: AudioDirectorPlan) => Promise<void>;
     onGenerateTrack?: (track: SpeechTrack) => Promise<void>;
     onViewImage: (url: string) => void;
+    onBatchGenerate?: (mode: 'fill' | 'force') => void;
+    isBatchOperating?: boolean;
+    batchProgress?: BatchProgress;
+
 }
 
 
@@ -52,7 +56,11 @@ export function DubbingScriptView({
     scenes = [],
     onUpdatePlan,
     onGenerateTrack,
-    onViewImage
+    onViewImage,
+    onBatchGenerate,
+    isBatchOperating,
+    batchProgress,
+
 }: DubbingScriptViewProps) {
     const toast = useToast();
     const [editingTrackId, setEditingTrackId] = useState<string | null>(null);
@@ -200,10 +208,44 @@ export function DubbingScriptView({
                 <SheetHeader className="px-6 py-4 border-b shrink-0 bg-background z-10">
                     <div className="flex justify-between items-center">
                         <div>
-                            <SheetTitle>配音脚本 (Dubbing Script)</SheetTitle>
-                            <SheetDescription>
-                                全集旁白与对白管理
-                            </SheetDescription>
+                            <div className="flex items-center gap-2">
+                                <SheetTitle className="text-lg font-bold text-foreground flex items-center gap-2">
+                                    <Mic className="h-5 w-5 text-emerald-500" />
+                                    配音导演 & 剧本
+                                </SheetTitle>
+                                <SheetDescription>
+                                    管理配音、音效和背景音乐。
+                                </SheetDescription>
+                                {narratorVoiceConfig && (
+                                    <div className="flex items-center gap-2 ml-4 px-3 py-1 bg-muted/50 rounded-full border">
+                                        <span className="text-[10px] text-muted-foreground whitespace-nowrap">当前旁白:</span>
+                                        <VoiceInfoBadges voiceConfig={narratorVoiceConfig} />
+                                    </div>
+                                )}
+                                {isBatchOperating && batchProgress?.type === "配音" && (
+                                    <div className="hidden sm:flex items-center text-[11px] text-primary bg-primary/10 px-2 py-1 rounded-full whitespace-nowrap">
+                                        批量生成 {batchProgress.current}/{batchProgress.total}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+
+
+                            {onBatchGenerate && (
+                                <BatchGenerateDropdown
+                                    type="audio"
+                                    icon={Mic}
+                                    label="批量生成配音"
+                                    fillLabel="生成缺失配音"
+                                    forceLabel="重新生成全部配音"
+                                    disabled={!!isBatchOperating}
+                                    reason={isBatchOperating ? "正在进行批量操作" : undefined}
+                                    isLoading={!!(isBatchOperating && batchProgress?.type === "配音")}
+                                    onGenerate={(_, mode) => onBatchGenerate(mode)}
+                                    className="h-8 w-8"
+                                />
+                            )}
                         </div>
                     </div>
                 </SheetHeader>
@@ -263,6 +305,18 @@ export function DubbingScriptView({
                                 <p className="text-sm text-muted-foreground/70 mt-2 max-w-xs">
                                     请在故事板中生成分镜，或在“导演检查”中生成配音轨道。
                                 </p>
+                                {onBatchGenerate && (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="mt-4"
+                                        onClick={() => onBatchGenerate('fill')}
+                                        disabled={!!isBatchOperating}
+                                    >
+                                        <Mic className="h-4 w-4 mr-2" />
+                                        一键生成未生成的配音
+                                    </Button>
+                                )}
                             </div>
                         )}
                     </div>

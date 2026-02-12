@@ -1043,6 +1043,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onUpdatePlan={handleUpdateAudioPlan}
                         onGenerateTrack={handleGenerateTrack}
                         onViewImage={(url) => setLightboxImage({ src: url, alt: "Panel Image" })}
+                        onBatchGenerate={(mode) => handleBatchGenerate('audio', mode)}
+                        isBatchOperating={isBatchOperating}
+                        batchProgress={batchProgress}
+
                     />
                 </main >
             </div >

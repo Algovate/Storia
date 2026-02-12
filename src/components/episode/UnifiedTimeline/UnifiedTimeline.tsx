@@ -3,8 +3,7 @@
 import { useRef, useEffect, Fragment, useMemo, useState, useCallback } from "react";
 import { Play, Pause } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
-import type { Panel } from "@/types/episode";
-import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
+import type { Panel, AudioDirectorPlan } from "@/types/episode";
 import { usePanelDragAndDrop } from "@/hooks/panels/usePanelDragAndDrop";
 
 // Local imports

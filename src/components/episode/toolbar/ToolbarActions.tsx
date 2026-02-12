@@ -7,8 +7,8 @@ import {
     Loader2, Wand2, Image as ImageIcon,
     Video, RotateCcw,
     CheckSquare, Square, Trash2 as TrashIcon,
-    Volume2, Mic, Download, ChevronDown, ClipboardList,
-    FileArchive, Globe, Sparkles, Clapperboard
+    Download, ChevronDown,
+    FileArchive, Globe, Clapperboard
 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import type { BatchProgress, Panel } from "@/types/episode";
@@ -16,8 +16,8 @@ import { EXPORT_FORMATS, type ExportFormat } from "@/lib/config/constants";
 import { useButtonStates } from "@/hooks/panels";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 import { useAudioSettings } from "@/hooks/useAudioSettings";
-import { AudioGuard } from "@/components/common/AudioGuard";
-import { getSmartAdjustScope, getPlanningScopeDescription, getEffectiveAudioEnabled } from "@/lib/audio/utils";
+
+import { getEffectiveAudioEnabled } from "@/lib/audio/utils";
 
 export interface ToolbarActionsProps {
     panelsCount: number;
@@ -185,21 +185,7 @@ export function ToolbarActions({
                             className={toolbarIconButtonClass}
                             onGenerate={handleBatchGenerate}
                         />
-                        {/* Audio - Only show when audio is enabled */}
-                        <AudioGuard>
-                            <BatchGenerateDropdown
-                                type="audio"
-                                icon={Mic}
-                                label="批量生成配音"
-                                fillLabel="生成缺失配音"
-                                forceLabel={isBatchMode && selectedPanelIds.size > 0 ? `重新生成已选 (${selectedPanelIds.size})` : "重新生成全部"}
-                                disabled={buttonStates.batch.disabled}
-                                reason={buttonStates.batch.reason}
-                                isLoading={isBatchOperating && batchProgress.type === "配音"}
-                                className={toolbarIconButtonClass}
-                                onGenerate={handleBatchGenerate}
-                            />
-                        </AudioGuard>
+
 
                         {/* Video */}
                         <BatchGenerateDropdown
@@ -217,64 +203,18 @@ export function ToolbarActions({
                     </div>
 
                     {/* AI Director */}
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button
-                                disabled={buttonStates.director.disabled}
-                                variant="ghost"
-                                size="sm"
-                                className={cn(toolbarButtonClass, "w-8 px-0 sm:w-auto sm:px-2.5")}
-                                title={buttonStates.director.reason || "智能导演：视频与音频的统一规划"}
-                                aria-label="智能导演"
-                            >
-                                {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-                                <ChevronDown className="h-3 w-3 text-muted-foreground/70 hidden lg:inline" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="min-w-[170px]">
-                            {/* Group 1: Planning (Settings only) */}
-                            <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground/70 flex items-center gap-1.5">
-                                <ClipboardList className="h-3 w-3" />
-                                导演策划 (仅设定)
-                            </div>
-                            <DropdownMenuItem onClick={() => onSmartVideoAdjust("video")}>
-                                <div className="flex flex-col gap-0.5">
-                                    <span>策划画面</span>
-                                    <span className="text-[10px] text-muted-foreground">镜头 / 时长 / 转场</span>
-                                </div>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                                onClick={() => onSmartVideoAdjust(getSmartAdjustScope(effectiveAudioEnabled, "all"))}
-                            >
-                                <div className="flex flex-col gap-0.5">
-                                    <span>策划全片</span>
-                                    <span className="text-[10px] text-muted-foreground">
-                                        {getPlanningScopeDescription(getSmartAdjustScope(effectiveAudioEnabled, "all"), effectiveAudioEnabled)}
-                                    </span>
-                                </div>
-                            </DropdownMenuItem>
-
-                            {/* Group 2: Production (Auto Generate) - Only show when audio is enabled */}
-                            {effectiveAudioEnabled && (
-                                <>
-                                    <DropdownMenuSeparator />
-
-                                    <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground/70 flex items-center gap-1.5">
-                                        <Sparkles className="h-3 w-3" />
-                                        智能生成 (生产)
-                                    </div>
-                                    <DropdownMenuItem onClick={() => onSmartVideoAdjust("audio")}>
-                                        <div className="flex flex-col gap-0.5">
-                                            <span>自动配乐</span>
-                                            <span className="text-[10px] text-muted-foreground">分析并生成BGM</span>
-                                        </div>
-                                    </DropdownMenuItem>
-                                </>
-                            )}
-
-
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    <Button
+                        onClick={() => onSmartVideoAdjust("video")}
+                        disabled={buttonStates.director.disabled}
+                        variant="ghost"
+                        size="sm"
+                        className={cn(toolbarButtonClass, "w-8 px-0 sm:w-auto sm:px-2.5")}
+                        title={buttonStates.director.reason || "智能策划画面：镜头 / 时长 / 转场"}
+                        aria-label="智能策划画面"
+                    >
+                        {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+                        <span className="hidden sm:inline">智能策划</span>
+                    </Button>
 
                 </div>
             )}
