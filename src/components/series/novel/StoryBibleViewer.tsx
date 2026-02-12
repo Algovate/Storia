@@ -60,7 +60,7 @@ export function StoryBibleViewer({ storyBible, onClose }: StoryBibleViewerProps)
             <div className="flex items-center justify-between pb-4 border-b">
                 <div className="flex items-center gap-2">
                     <BookOpen className="w-5 h-5 text-primary" />
-                    <h2 className="text-xl font-semibold">Story Bible - AI 分析结果</h2>
+                    <h2 className="text-xl font-semibold">系列圣经 - AI 分析结果</h2>
                 </div>
                 {onClose && (
                     <Button variant="ghost" size="sm" onClick={onClose}>
@@ -71,7 +71,7 @@ export function StoryBibleViewer({ storyBible, onClose }: StoryBibleViewerProps)
 
             <div className="flex-1 mt-4 overflow-y-auto max-h-[calc(90vh-8rem)]">
                 <div className="space-y-8 pr-4">
-                    {/* Series Summary */}
+                    {/* 系列总结 */}
                     <section>
                         <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
                             <FileText className="w-4 h-4 text-primary" />
@@ -80,14 +80,14 @@ export function StoryBibleViewer({ storyBible, onClose }: StoryBibleViewerProps)
                         <div className="space-y-3">
                             <div>
                                 <div className="text-sm font-medium text-muted-foreground mb-1">
-                                    Logline
+                                    核心概述
                                 </div>
                                 <p className="text-sm leading-relaxed">{logline}</p>
                             </div>
                             {synopsis && (
                                 <div>
                                     <div className="text-sm font-medium text-muted-foreground mb-1">
-                                        Synopsis
+                                        剧情梗概
                                     </div>
                                     <p className="text-sm leading-relaxed whitespace-pre-wrap">
                                         {synopsis}
@@ -155,7 +155,7 @@ export function StoryBibleViewer({ storyBible, onClose }: StoryBibleViewerProps)
                         </div>
                     </section>
 
-                    {/* World Rules */}
+                    {/* 世界规则 */}
                     <section>
                         <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
                             <Globe className="w-4 h-4 text-primary" />
@@ -188,7 +188,7 @@ export function StoryBibleViewer({ storyBible, onClose }: StoryBibleViewerProps)
                         </div>
                     </section>
 
-                    {/* Themes */}
+                    {/* 主题与母题 */}
                     {themes && (
                         <section>
                             <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">

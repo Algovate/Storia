@@ -18,7 +18,7 @@ export function RulesBibleTab({
                     <div className="flex items-center justify-between border-b bg-muted/20 px-4 py-3">
                         <div className="flex items-center gap-2">
                             <Scroll className="w-4 h-4 text-primary" />
-                            <span className="text-xs font-mono font-medium text-muted-foreground">rules.md</span>
+                            <span className="text-xs font-mono font-medium text-muted-foreground">叙事规则文档</span>
                         </div>
                         <div className="flex gap-1.5">
                             <div className="w-2.5 h-2.5 rounded-full bg-red-400/20" />
@@ -29,9 +29,9 @@ export function RulesBibleTab({
                     <textarea
                         value={narrativeRules || ""}
                         onChange={e => onChange("narrativeRules", e.target.value)}
-                        placeholder="// Defining narrative constraints...
-// - POV: Third Limited
-// - Tense: Past
+                        placeholder="// 定义叙事约束...
+// - 叙事视角：第三人称限知
+// - 时态：过去时
 // - 禁止上帝视角旁白
 // - 关键反转前必须埋设伏笔"
                         className="h-full min-h-[420px] w-full flex-1 resize-none border-none bg-transparent p-5 font-mono text-sm leading-7 focus:ring-0 placeholder:text-muted-foreground/30"

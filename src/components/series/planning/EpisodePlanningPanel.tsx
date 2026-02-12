@@ -55,7 +55,7 @@ export function EpisodePlanningPanel({
     if (arcs.length === 0) {
         return (
             <div className="text-center py-12 border-2 border-dashed rounded-lg">
-                <p className="text-muted-foreground mb-4">暂无剧情篇章 (Arcs)</p>
+                <p className="text-muted-foreground mb-4">暂无剧情篇章</p>
                 <p className="text-sm text-muted-foreground">请先在“剧本大纲”标签页规划剧情篇章。</p>
             </div>
         );
@@ -192,7 +192,7 @@ function BriefCard({
                 <div>
                     <div className="mb-1 flex items-center gap-2">
                         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Episode {brief.episodeNumber}
+                            第 {brief.episodeNumber} 集
                         </span>
                         {isCreated ? (
                             <span className="text-[10px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-medium">

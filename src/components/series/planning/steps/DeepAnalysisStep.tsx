@@ -118,7 +118,7 @@ export function DeepAnalysisStep({
     // Has story bible
     return (
         <StatusCard
-            title="Story Bible"
+            title="系列圣经"
             icon={Sparkles}
             status="success"
             statusText="✅ 已生成"

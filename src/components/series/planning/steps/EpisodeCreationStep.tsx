@@ -43,14 +43,14 @@ export function EpisodeCreationStep({
                     <p className="text-gray-600 mb-2">还未创建剧集</p>
                     <p className="text-sm text-gray-500">
                         {totalBriefs > 0
-                            ? `你有 ${totalBriefs} 个 Brief 待创建剧集`
+                            ? `你有 ${totalBriefs} 个分集概要待创建剧集`
                             : '请先完成分集规划'
                         }
                     </p>
                 </div>
                 <div className="mt-4 flex justify-center">
                     <Button onClick={onBackToBriefs}>
-                        {totalBriefs > 0 ? '返回规划分集' : '返回Arc规划'}
+                        {totalBriefs > 0 ? '返回分集规划' : '返回篇章规划'}
                     </Button>
                 </div>
             </StatusCard>
@@ -95,7 +95,7 @@ export function EpisodeCreationStep({
 
                 {pendingCount > 0 && (
                     <div className="mt-4 p-3 bg-blue-50 rounded border border-blue-200 text-sm text-blue-800">
-                        💡 还有 {pendingCount} 个 Brief 未创建剧集，点击上方按钮继续创建
+                        💡 还有 {pendingCount} 个分集概要未创建剧集，点击上方按钮继续创建
                     </div>
                 )}
             </StatusCard>

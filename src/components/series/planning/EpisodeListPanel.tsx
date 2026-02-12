@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { Film, Eye, ExternalLink, Calendar, CheckCircle2, CircleDashed, Clock } from 'lucide-react';
+import { Film, Eye, ExternalLink, Calendar, CheckCircle2, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { EpisodeBrief } from '@/types/planning';
 import { cn } from '@/lib/infra/utils';
@@ -72,7 +72,7 @@ export function EpisodeListPanel({
                 />
                 <div className="border rounded-lg p-4 flex flex-col justify-center items-center bg-muted/10">
                     <div className="text-2xl font-bold text-muted-foreground">{pendingBriefsCount}</div>
-                    <div className="text-[13px] leading-6 text-muted-foreground">待制作 Briefs</div>
+                    <div className="text-[13px] leading-6 text-muted-foreground">待制作分集</div>
                     {pendingBriefsCount > 0 && (
                         <Button type="button" variant="link" size="sm" className="h-auto p-0 mt-1" onClick={onBackToPlanning}>
                             去制作
@@ -111,7 +111,7 @@ export function EpisodeListPanel({
                                         <Calendar className="w-3.5 h-3.5" />
                                         {new Date(episode.createdAt).toLocaleDateString('zh-CN')}
                                     </span>
-                                    <span className="font-mono opacity-70">ID: {episode.id.slice(0, 8)}</span>
+                                    <span className="font-mono opacity-70">编号：{episode.id.slice(0, 8)}</span>
                                 </div>
                             </div>
                         </div>

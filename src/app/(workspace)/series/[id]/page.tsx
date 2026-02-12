@@ -195,8 +195,9 @@ export default function SeriesPage({ params }: SeriesPageProps) {
 
                         {/* World Building Group */}
                         {(currentView === "bible-world" || currentView === "bible-theme" || currentView === "bible-rules") && (
-                            <div className="w-full h-full flex flex-col gap-6">
+                            <div className="w-full h-full flex flex-col gap-3">
                                 <SeriesViewHeader
+                                    className="py-3 mb-2"
                                     title={
                                         currentView === "bible-world" ? "世界观设定" :
                                             currentView === "bible-theme" ? "核心主题" :

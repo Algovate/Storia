@@ -38,14 +38,14 @@ export function ArcPlanningStep({
                         </Button>
                         <Button variant="outline" onClick={onCreateArc}>
                             <Plus className="w-4 h-4 mr-2" />
-                            手动创建Arc
+                            手动创建篇章
                         </Button>
                     </>
                 }
             >
                 <div className="space-y-4">
                     <p className="text-gray-600">
-                        AI 将分析章节内容，自动划分为逻辑连贯的剧情篇章（Arc）
+                        AI 将分析章节内容，自动划分为逻辑连贯的剧情篇章
                     </p>
 
                     <div>
@@ -61,7 +61,7 @@ export function ArcPlanningStep({
                             </li>
                             <li className="flex items-start gap-2 text-sm text-gray-600">
                                 <span className="text-blue-500 mt-1">•</span>
-                                <span>建议每个Arc的剧集数量</span>
+                                <span>建议每个篇章的剧集数量</span>
                             </li>
                             <li className="flex items-start gap-2 text-sm text-gray-600">
                                 <span className="text-blue-500 mt-1">•</span>
@@ -71,7 +71,7 @@ export function ArcPlanningStep({
                     </div>
 
                     <div className="text-xs text-gray-500 p-3 bg-blue-50 rounded border border-blue-200">
-                        <strong>💡 提示:</strong> 如果已完成深度分析，AI 将基于 Story Bible 生成更准确的Arc划分
+                        <strong>💡 提示:</strong> 如果已完成深度分析，AI 将基于系列圣经生成更准确的篇章划分
                     </div>
                 </div>
             </StatusCard>
@@ -89,7 +89,7 @@ export function ArcPlanningStep({
                     <>
                         <Button variant="outline" onClick={onCreateArc}>
                             <Plus className="w-4 h-4 mr-2" />
-                            添加Arc
+                            添加篇章
                         </Button>
                         <Button variant="outline" onClick={onPlanArcs}>
                             重新规划全部
@@ -116,7 +116,7 @@ export function ArcPlanningStep({
                             <div className="flex items-start justify-between mb-3">
                                 <div className="flex-1">
                                     <div className="flex items-center gap-2 mb-1">
-                                        <span className="text-xs font-medium text-gray-500">Arc {index + 1}</span>
+                                        <span className="text-xs font-medium text-gray-500">篇章 {index + 1}</span>
                                         <h4 className="text-lg font-semibold text-gray-900">{arc.name}</h4>
                                     </div>
                                     <p className="text-sm text-gray-600 line-clamp-2">{arc.description}</p>
@@ -126,7 +126,7 @@ export function ArcPlanningStep({
                             <div className="flex items-center gap-4 mb-3 text-sm text-gray-600">
                                 <span>📖 {arc.chapterIds?.length || 0} 章节</span>
                                 <span>📺 建议 {arc.suggestedEpisodes || 0} 集</span>
-                                {hasEpisodes && <span className="text-green-600">✅ 已规划 {episodeCount} 个Brief</span>}
+                                {hasEpisodes && <span className="text-green-600">✅ 已规划 {episodeCount} 个分集概要</span>}
                                 {!hasEpisodes && <span className="text-yellow-600">⏸️ 未规划分集</span>}
                             </div>
 

@@ -79,7 +79,7 @@ export function SeriesOutlinePanel({ seriesId }: SeriesOutlinePanelProps) {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(briefFormData),
             });
-            if (!res.ok) throw new Error("Failed to create");
+            if (!res.ok) throw new Error("创建失败");
 
             await refreshBriefs();
 
@@ -271,7 +271,7 @@ export function SeriesOutlinePanel({ seriesId }: SeriesOutlinePanelProps) {
                 <div className="text-center py-8 border-2 border-dashed rounded-xl bg-card/50">
                     <FileText className="h-8 w-8 text-muted-foreground mx-auto mb-3" />
                     <p className="text-muted-foreground font-medium">请先保存大纲基本信息</p>
-                    <p className="text-xs text-muted-foreground mt-1">填写 Logline 后保存，即可开始添加剧集规划</p>
+                    <p className="text-xs text-muted-foreground mt-1">填写一句话概述后保存，即可开始添加剧集规划</p>
                 </div>
             )}
         </div>

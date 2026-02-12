@@ -80,19 +80,19 @@ export function PlanningWorkflow({
             {
                 id: 'analysis',
                 name: '深度分析',
-                description: '生成Story Bible',
+                description: '生成系列圣经',
                 completed: hasStoryBible,
             },
             {
                 id: 'arcs',
-                name: '规划Arc',
+                name: '规划篇章',
                 description: '划分剧情篇章',
                 completed: hasArcs,
             },
             {
                 id: 'episodes',
                 name: '规划分集',
-                description: '生成Episode Brief',
+                description: '生成分集概要',
                 completed: hasBriefs,
             },
             {
@@ -135,7 +135,7 @@ export function PlanningWorkflow({
         const interval = setInterval(() => {
             setAnalysisProgress((prev) => {
                 if (prev >= 90) {
-                    setAnalysisStatus("正在生成 Story Bible 最终报告...");
+                    setAnalysisStatus("正在生成系列圣经最终报告...");
                     return 90; // Stall at 90% until actual completion
                 }
 
@@ -144,7 +144,7 @@ export function PlanningWorkflow({
                 else if (prev < 40) setAnalysisStatus("正在深度分析剧情脉络...");
                 else if (prev < 60) setAnalysisStatus("正在构建人物性格侧写与关系网...");
                 else if (prev < 80) setAnalysisStatus("正在梳理世界观设定与核心冲突...");
-                else setAnalysisStatus("正在生成 Story Bible 最终报告...");
+                else setAnalysisStatus("正在生成系列圣经最终报告...");
 
                 // Slower increment: 500ms * 20 steps approx 10s to get to 90%
                 return prev + 5;
@@ -179,7 +179,7 @@ export function PlanningWorkflow({
 
     return (
         <div className="flex flex-col h-full">
-            {/* Progress Stepper */}
+            {/* 进度步骤条 */}
             <ProgressStepper
                 steps={steps}
                 currentStep={currentStep}
@@ -195,10 +195,10 @@ export function PlanningWorkflow({
                     storyBible={storyBible}
                 />
 
-                {/* Step Content */}
+                {/* 步骤内容 */}
                 <div className="flex-1 overflow-y-auto p-6 bg-gray-50">
                     <div className="max-w-4xl mx-auto">
-                        {/* Step 1: Upload Novel */}
+                        {/* 第1步：上传原著 */}
                         {currentStep === 0 && (
                             <NovelUploadStep
                                 chapters={chapters}
@@ -208,7 +208,7 @@ export function PlanningWorkflow({
                             />
                         )}
 
-                        {/* Step 2: Deep Analysis */}
+                        {/* 第2步：深度分析 */}
                         {currentStep === 1 && (
                             <DeepAnalysisStep
                                 storyBible={storyBible}
@@ -222,20 +222,20 @@ export function PlanningWorkflow({
                             />
                         )}
 
-                        {/* Step 3: Arc Planning */}
+                        {/* 第3步：篇章规划 */}
                         {currentStep === 2 && (
                             <ArcPlanningStep
                                 arcs={arcs}
                                 onPlanArcs={onPlanArcs}
-                                onCreateArc={() => console.log('Create arc')}
+                                onCreateArc={() => console.log('创建篇章')}
                                 onPlanEpisodes={(arcId) => {
                                     setSelectedArcId(arcId);
-                                    console.log('Plan episodes for:', arcId);
+                                    console.log('规划分集：', arcId);
                                 }}
                             />
                         )}
 
-                        {/* Step 4: Episode Planning */}
+                        {/* 第4步：分集规划 */}
                         {currentStep === 3 && (
                             <EpisodePlanningStep
                                 selectedArcId={selectedArcId}
@@ -250,13 +250,13 @@ export function PlanningWorkflow({
                             />
                         )}
 
-                        {/* Step 5: Create Episodes */}
+                        {/* 第5步：创建剧集 */}
                         {currentStep === 4 && (
                             <EpisodeCreationStep
                                 episodes={episodes}
                                 briefs={briefs}
-                                onViewEpisode={(episodeId) => console.log('View episode:', episodeId)}
-                                onBackToBriefs={() => console.log('Back to briefs')}
+                                onViewEpisode={(episodeId) => console.log('查看剧集：', episodeId)}
+                                onBackToBriefs={() => console.log('返回分集规划')}
                             />
                         )}
                     </div>
@@ -273,7 +273,7 @@ export function PlanningWorkflow({
                 />
             )}
 
-            {/* Story Bible Dialog */}
+            {/* 系列圣经弹窗 */}
             <Dialog open={showBibleDialog} onOpenChange={setShowBibleDialog}>
                 <DialogContent className="max-w-4xl h-[80vh] overflow-y-auto">
                     <SeriesBiblePanel seriesId={seriesId} />

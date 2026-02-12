@@ -34,16 +34,16 @@ export function EpisodePlanningStep({
                 title="分集规划"
                 icon={FileText}
                 status="pending"
-                statusText="请选择Arc"
+                statusText="请选择篇章"
             >
                 <div className="text-center py-8">
                     <FileText className="w-16 h-16 text-gray-300 mx-auto mb-4" />
                     <p className="text-gray-600 mb-2">还未选择剧情篇章</p>
-                    <p className="text-sm text-gray-500">请先返回 Step 3 选择要规划分集的 Arc</p>
+                    <p className="text-sm text-gray-500">请先返回第 3 步选择要规划分集的篇章</p>
                 </div>
                 <div className="mt-4 flex justify-center">
                     <Button onClick={onBackToArcs}>
-                        返回选择Arc
+                        返回选择篇章
                     </Button>
                 </div>
             </StatusCard>
@@ -54,7 +54,7 @@ export function EpisodePlanningStep({
     if (briefs.length === 0) {
         return (
             <StatusCard
-                title={`Arc: ${selectedArcName || selectedArcId}`}
+                title={`篇章：${selectedArcName || selectedArcId}`}
                 icon={FileText}
                 status="warning"
                 statusText="待规划"
@@ -65,14 +65,14 @@ export function EpisodePlanningStep({
                             AI 规划分集
                         </Button>
                         <Button variant="outline" onClick={onBackToArcs}>
-                            返回选择其他Arc
+                            返回选择其他篇章
                         </Button>
                     </>
                 }
             >
                 <div className="space-y-4">
                     <p className="text-gray-600">
-                        还未为此 Arc 规划分集，AI 将根据章节内容自动生成 Episode Brief。
+                        还未为此篇章规划分集，AI 将根据章节内容自动生成分集概要。
                     </p>
 
                     <div>
@@ -88,11 +88,11 @@ export function EpisodePlanningStep({
                             </li>
                             <li className="flex items-start gap-2 text-sm text-gray-600">
                                 <span className="text-blue-500 mt-1">•</span>
-                                <span>开场 Hook 和结尾 Cliffhanger</span>
+                                <span>开场钩子和结尾悬念</span>
                             </li>
                             <li className="flex items-start gap-2 text-sm text-gray-600">
                                 <span className="text-blue-500 mt-1">•</span>
-                                <span>自动分配剧集顺序和Arc关联</span>
+                                <span>自动分配剧集顺序和篇章关联</span>
                             </li>
                         </ul>
                     </div>
@@ -109,10 +109,10 @@ export function EpisodePlanningStep({
         <div className="space-y-4">
             {/* Arc Header */}
             <StatusCard
-                title={`Arc: ${selectedArcName || selectedArcId}`}
+                title={`篇章：${selectedArcName || selectedArcId}`}
                 icon={FileText}
                 status="success"
-                statusText={`${briefs.length} 个 Brief`}
+                statusText={`${briefs.length} 个分集概要`}
                 actions={
                     <>
                         {pendingCount > 0 && (
@@ -125,7 +125,7 @@ export function EpisodePlanningStep({
                             重新规划
                         </Button>
                         <Button variant="outline" onClick={onBackToArcs}>
-                            返回Arc列表
+                            返回篇章列表
                         </Button>
                     </>
                 }
@@ -157,7 +157,7 @@ export function EpisodePlanningStep({
                                 <div className="flex-1">
                                     <div className="flex items-center gap-2 mb-1">
                                         <span className="text-xs font-medium text-gray-500">
-                                            Episode {brief.episodeNumber}
+                                            第 {brief.episodeNumber} 集
                                         </span>
                                         {isCreated && (
                                             <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded">
@@ -166,7 +166,7 @@ export function EpisodePlanningStep({
                                         )}
                                         {!isCreated && (
                                             <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded">
-                                                Brief
+                                                概要
                                             </span>
                                         )}
                                     </div>
