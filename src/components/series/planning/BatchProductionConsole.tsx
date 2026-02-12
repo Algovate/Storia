@@ -2,6 +2,8 @@
 
 import { useState, useCallback, useEffect } from "react";
 import {
+    BarChart3,
+    Check,
     Play,
     Pause,
     RefreshCw,
@@ -11,6 +13,8 @@ import {
     Clock,
     ChevronDown,
     ChevronUp,
+    ListChecks,
+    Layers3,
 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useSeriesBatchProduction, type ProductionStep, type EpisodeProductionStatus } from "@/hooks/useSeriesBatchProduction";
@@ -114,35 +118,50 @@ export function BatchProductionConsole({ seriesId, episodes, onComplete }: Batch
         }
     }, [selectedEpisodes, selectedSteps, startBatchProduction]);
 
+    const selectedStepLabels = STEP_OPTIONS
+        .filter((step) => selectedSteps.has(step.value))
+        .map((step) => step.label)
+        .join(" / ");
+
     if (!isExpanded && !isRunning) {
         return (
-            <div className="border rounded-xl p-6 bg-card">
-                <div className="flex justify-between items-start mb-6">
-                    <div>
-                        <h3 className="font-medium text-lg mb-1">批量生产控制台</h3>
-                        <p className="text-sm text-muted-foreground">
-                            选择剧集和步骤，批量执行生产任务
-                        </p>
+            <div className="rounded-xl border bg-card p-6">
+                <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="space-y-1">
+                        <h3 className="text-lg font-semibold">批量生产控制台</h3>
+                        <p className="text-sm text-muted-foreground">选择剧集与阶段，一次性下发生产任务</p>
                     </div>
-                    <Button variant="ghost" size="sm" onClick={() => setIsExpanded(true)}>
-                        <ChevronDown className="h-4 w-4" />
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" size="sm" onClick={handleSelectAll}>
+                            {selectedEpisodes.size === episodes.length ? "取消全选" : `全选 (${episodes.length})`}
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => setIsExpanded(true)} type="button">
+                            <ChevronDown className="h-4 w-4" />
+                        </Button>
+                    </div>
                 </div>
 
-                {/* Quick Start */}
-                <div className="flex items-center gap-3">
-                    <Button
-                        onClick={handleSelectAll}
-                        variant="outline"
-                        size="sm"
-                    >
-                        {selectedEpisodes.size === episodes.length ? "取消全选" : `全选 (${episodes.length})`}
-                    </Button>
-                    <span className="text-sm text-muted-foreground">
-                        已选择 {selectedEpisodes.size} 个剧集
-                    </span>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="rounded-lg border bg-muted/20 px-3 py-2">
+                        <div className="text-xs text-muted-foreground">已选剧集</div>
+                        <div className="text-xl font-semibold">{selectedEpisodes.size}</div>
+                    </div>
+                    <div className="rounded-lg border bg-muted/20 px-3 py-2">
+                        <div className="text-xs text-muted-foreground">生产阶段</div>
+                        <div className="text-xl font-semibold">{selectedSteps.size}</div>
+                    </div>
+                    <div className="rounded-lg border bg-muted/20 px-3 py-2">
+                        <div className="text-xs text-muted-foreground">总剧集数</div>
+                        <div className="text-xl font-semibold">{episodes.length}</div>
+                    </div>
+                </div>
+
+                <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center">
+                    <p className="text-sm text-muted-foreground">
+                        当前阶段: {selectedStepLabels || "未选择"}
+                    </p>
                     {selectedEpisodes.size > 0 && selectedSteps.size > 0 && (
-                        <Button onClick={handleStart} className="ml-auto">
+                        <Button onClick={handleStart} className="lg:ml-auto">
                             <Play className="h-4 w-4 mr-2" />
                             开始生产
                         </Button>
@@ -153,33 +172,34 @@ export function BatchProductionConsole({ seriesId, episodes, onComplete }: Batch
     }
 
     return (
-        <div className="border rounded-xl p-6 bg-card space-y-6">
-            {/* Header */}
-            <div className="flex justify-between items-center mb-6">
+        <div className="rounded-xl border bg-card p-6 space-y-6">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex items-center gap-3">
                     <div className="p-2 bg-primary/10 rounded-lg">
                         <Play className="h-5 w-5 text-primary" />
                     </div>
                     <div>
                         <h3 className="font-semibold text-lg">批量生产任务</h3>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                             {isRunning ? "正在执行生产任务..." : "配置并启动自动化生产流程"}
                         </p>
                     </div>
                 </div>
-                <Button variant="ghost" size="sm" onClick={() => setIsExpanded(false)}>
-                    <ChevronUp className="h-4 w-4" />
-                </Button>
+                {!isRunning && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setIsExpanded(false)}>
+                        <ChevronUp className="h-4 w-4" />
+                    </Button>
+                )}
             </div>
 
-            {/* Progress Summary */}
             {summary && (
-                <div className="bg-muted/50 rounded-lg p-4">
-                    <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-medium">总进度</span>
-                        <span className="text-sm text-muted-foreground">
-                            {summary.completed}/{summary.total} ({summary.progress}%)
+                <div className="rounded-xl border bg-muted/30 p-4">
+                    <div className="mb-3 flex items-center justify-between">
+                        <span className="inline-flex items-center gap-2 text-sm font-medium">
+                            <BarChart3 className="h-4 w-4 text-primary" />
+                            总进度
                         </span>
+                        <span className="text-sm text-muted-foreground">{summary.completed}/{summary.total} ({summary.progress}%)</span>
                     </div>
                     <div className="h-2 bg-muted rounded-full overflow-hidden">
                         <div
@@ -188,149 +208,157 @@ export function BatchProductionConsole({ seriesId, episodes, onComplete }: Batch
                         />
                     </div>
                     {summary.failed > 0 && (
-                        <p className="text-sm text-red-500 mt-2">
-                            {summary.failed} 个任务失败
-                        </p>
+                        <p className="mt-2 text-xs text-red-500">{summary.failed} 个任务失败</p>
                     )}
                 </div>
             )}
 
-            {/* Episode Selection */}
             {!isRunning && (
-                <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                            <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">1</div>
-                            <h4 className="font-medium">选择剧集</h4>
+                <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+                    <div className="space-y-4 xl:col-span-8">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">1</div>
+                                <h4 className="font-medium">选择剧集</h4>
+                                <span className="text-xs text-muted-foreground">已选 {selectedEpisodes.size}/{episodes.length}</span>
+                            </div>
+                            <Button type="button" variant="ghost" size="sm" onClick={handleSelectAll} className="h-8">
+                                {selectedEpisodes.size === episodes.length ? "取消全选" : "全选所有"}
+                            </Button>
                         </div>
-                        <Button variant="ghost" size="sm" onClick={handleSelectAll} className="h-8">
-                            {selectedEpisodes.size === episodes.length ? "取消全选" : "全选所有"}
-                        </Button>
+
+                        <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-4 gap-3 max-h-[340px] overflow-y-auto pr-2 custom-scrollbar">
+                            {episodes.map((ep) => (
+                                <label
+                                    key={ep.id}
+                                    className={`group flex flex-col gap-2 rounded-xl border p-3 transition-all duration-200 cursor-pointer ${selectedEpisodes.has(ep.id)
+                                        ? "border-primary bg-primary/5 shadow-sm ring-1 ring-primary/20"
+                                        : "hover:bg-muted/40 hover:border-primary/30"
+                                        }`}
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <input
+                                            type="checkbox"
+                                            checked={selectedEpisodes.has(ep.id)}
+                                            onChange={() => handleToggleEpisode(ep.id)}
+                                            className="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                                        />
+                                        <div className="text-[10px] rounded-full px-1.5 py-0.5 font-medium bg-muted text-muted-foreground">
+                                            {ep.panelCount && ep.panelCount > 0 ? `${ep.panelCount} 分镜` : "无分镜"}
+                                        </div>
+                                    </div>
+                                    <span className="line-clamp-2 text-sm font-medium leading-relaxed text-foreground/90 group-hover:text-primary transition-colors">
+                                        {ep.name}
+                                    </span>
+                                </label>
+                            ))}
+                        </div>
                     </div>
 
-                    <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
-                        {episodes.map(ep => (
-                            <label
-                                key={ep.id}
-                                className={`relative group flex flex-col p-3 rounded-xl border cursor-pointer transition-all duration-200 ${selectedEpisodes.has(ep.id)
-                                    ? "border-primary bg-primary/5 shadow-sm ring-1 ring-primary/20"
-                                    : "hover:bg-muted/50 hover:border-primary/30"
-                                    }`}
-                            >
-                                <div className="flex items-start justify-between mb-2">
-                                    <input
-                                        type="checkbox"
-                                        checked={selectedEpisodes.has(ep.id)}
-                                        onChange={() => handleToggleEpisode(ep.id)}
-                                        className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary mt-0.5"
-                                    />
-                                    {ep.panelCount && ep.panelCount > 0 && (
-                                        <span className="text-[10px] bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 px-1.5 py-0.5 rounded-full font-medium">
-                                            {ep.panelCount} 分镜
-                                        </span>
-                                    )}
-                                </div>
-                                <span className="text-sm font-medium line-clamp-2 leading-relaxed text-foreground/90 group-hover:text-primary transition-colors">
-                                    {ep.name}
-                                </span>
-                            </label>
-                        ))}
-                    </div>
-                </div>
-            )}
-
-            {/* Step Selection - Visual Stepper */}
-            {!isRunning && (
-                <div className="space-y-4 pt-4 border-t">
-                    <div className="flex items-center gap-2 mb-4">
-                        <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">2</div>
-                        <h4 className="font-medium">生产步骤配置</h4>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                        {STEP_OPTIONS.map((step, index) => (
-                            <label
-                                key={step.value}
-                                className={`relative flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-all ${selectedSteps.has(step.value)
-                                    ? "border-primary bg-primary/5 shadow-sm"
-                                    : "hover:bg-muted/50 opacity-70 hover:opacity-100"
-                                    }`}
-                            >
-                                <div className={`mt-0.5 p-1.5 rounded-full border ${selectedSteps.has(step.value) ? "bg-primary border-primary text-primary-foreground" : "bg-transparent border-muted-foreground/30"}`}>
-                                    {selectedSteps.has(step.value) && <CheckCircle2 className="h-3 w-3" />}
+                    <div className="space-y-4 rounded-xl border p-4 xl:col-span-4">
+                        <div className="flex items-center gap-2">
+                            <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">2</div>
+                            <h4 className="font-medium">生产阶段</h4>
+                        </div>
+                        <div className="space-y-3">
+                            {STEP_OPTIONS.map((step, index) => (
+                                <label
+                                    key={step.value}
+                                    className={`flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition-all ${selectedSteps.has(step.value)
+                                        ? "border-primary bg-primary/5 shadow-sm"
+                                        : "hover:bg-muted/40"
+                                        }`}
+                                >
                                     <input
                                         type="checkbox"
                                         checked={selectedSteps.has(step.value)}
                                         onChange={() => handleToggleStep(step.value)}
                                         className="sr-only"
                                     />
-                                </div>
-                                <div>
-                                    <div className="font-semibold text-sm mb-1">{step.label}</div>
-                                    <div className="text-xs text-muted-foreground leading-snug">{step.description}</div>
-                                </div>
-
-                                {/* Connector Line (Visual only) */}
-                                {index < STEP_OPTIONS.length - 1 && (
-                                    <div className="absolute top-1/2 -right-2 transform -translate-y-1/2 hidden lg:block text-muted-foreground/20">
-                                        <ChevronDown className="h-4 w-4 -rotate-90" />
+                                    <div className={`mt-0.5 flex h-5 w-5 items-center justify-center rounded border ${selectedSteps.has(step.value)
+                                        ? "border-primary bg-primary text-primary-foreground"
+                                        : "border-muted-foreground/30"
+                                        }`}>
+                                        {selectedSteps.has(step.value) && <Check className="h-3 w-3" />}
                                     </div>
-                                )}
-                            </label>
-                        ))}
+                                    <div className="min-w-0">
+                                        <div className="flex items-center gap-2 text-sm font-semibold">
+                                            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[11px]">
+                                                {index + 1}
+                                            </span>
+                                            {step.label}
+                                        </div>
+                                        <p className="mt-1 text-xs text-muted-foreground">{step.description}</p>
+                                    </div>
+                                </label>
+                            ))}
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="rounded-lg border bg-muted/20 p-3">
+                                <div className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                                    <Layers3 className="h-3.5 w-3.5" />
+                                    已选阶段
+                                </div>
+                                <div className="text-lg font-semibold">{selectedSteps.size}</div>
+                            </div>
+                            <div className="rounded-lg border bg-muted/20 p-3">
+                                <div className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                                    <ListChecks className="h-3.5 w-3.5" />
+                                    批量任务数
+                                </div>
+                                <div className="text-lg font-semibold">{selectedEpisodes.size * selectedSteps.size}</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             )}
 
-            {/* Episode Status List */}
             {episodeStatuses.length > 0 && (
-                <div className="space-y-2">
+                <div className="space-y-3 border-t pt-5">
                     <h4 className="font-medium">剧集进度</h4>
-                    <div className="divide-y">
-                        {episodeStatuses.map(ep => (
-                            <div key={ep.episodeId} className="py-3 flex items-center gap-4">
-                                {STATUS_ICONS[ep.status]}
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex items-center justify-between">
-                                        <span className="font-medium truncate">{ep.episodeName}</span>
-                                        <span className="text-sm text-muted-foreground">
-                                            {STATUS_LABELS[ep.status]}
-                                        </span>
-                                    </div>
-                                    {ep.status === "processing" && (
-                                        <div className="mt-1 h-1.5 bg-muted rounded-full overflow-hidden">
-                                            <div
-                                                className="h-full bg-blue-500 transition-all duration-300"
-                                                style={{ width: `${ep.progress}%` }}
-                                            />
+                    <div className="space-y-2">
+                        {episodeStatuses.map((ep) => (
+                            <div key={ep.episodeId} className="rounded-lg border px-3 py-2">
+                                <div className="flex items-center gap-3">
+                                    {STATUS_ICONS[ep.status]}
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="truncate font-medium">{ep.episodeName}</span>
+                                            <span className="text-xs text-muted-foreground">{STATUS_LABELS[ep.status]}</span>
                                         </div>
-                                    )}
-                                    {ep.error && (
-                                        <p className="text-xs text-red-500 mt-1 truncate">{ep.error}</p>
-                                    )}
+                                    </div>
                                 </div>
+                                {ep.status === "processing" && (
+                                    <div className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden">
+                                        <div
+                                            className="h-full bg-blue-500 transition-all duration-300"
+                                            style={{ width: `${ep.progress}%` }}
+                                        />
+                                    </div>
+                                )}
+                                {ep.error && <p className="mt-1 text-xs text-red-500 truncate">{ep.error}</p>}
                             </div>
                         ))}
                     </div>
                 </div>
             )}
 
-            {/* Actions */}
             <div className="flex justify-end gap-3 pt-4 border-t">
                 {isRunning ? (
-                    <Button variant="outline" onClick={stopBatchProduction}>
+                    <Button type="button" variant="outline" onClick={stopBatchProduction}>
                         <Pause className="h-4 w-4 mr-2" />
                         停止
                     </Button>
                 ) : (
                     <>
                         {summary && summary.failed > 0 && (
-                            <Button variant="outline" onClick={retryFailed}>
+                            <Button type="button" variant="outline" onClick={retryFailed}>
                                 <RefreshCw className="h-4 w-4 mr-2" />
                                 重试失败 ({summary.failed})
                             </Button>
                         )}
                         <Button
+                            type="button"
                             onClick={handleStart}
                             disabled={selectedEpisodes.size === 0 || selectedSteps.size === 0}
                         >
