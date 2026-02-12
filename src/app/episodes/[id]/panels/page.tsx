@@ -991,7 +991,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onApply={(selectedIds, options) => applySmartConfig(selectedIds, options)}
                         isApplying={isApplyingVideoConfigs || isBatchOperating}
                         episodeId={episodeId}
-                        audioDirectorPlan={episode?.audioDirectorPlan}
+
                     />
                     <DirectorDialog
                         isOpen={isDirectorDialogOpen}

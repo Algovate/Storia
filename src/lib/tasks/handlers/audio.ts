@@ -213,7 +213,7 @@ export async function handleAudioTaskExecution(task: {
                         // Override voice config for Narration if global config exists
                         let effectiveVoiceConfig = track.voiceConfig;
                         if (track.type === 'narration') {
-                            console.log(`[AudioTask] 🔍 Processing narration track ${track.id}. Current voice: ${track.voiceConfig.voiceId}`);
+                            console.log(`[AudioTask] 🔍 Processing narration track ${track.id}. Current voice: ${track.voiceConfig?.voiceId}`);
                             if (panel.episode?.narratorVoiceConfig) {
                                 try {
                                     console.log(`[AudioTask] 📄 Found panel.episode.narratorVoiceConfig:`, panel.episode.narratorVoiceConfig);
@@ -243,14 +243,14 @@ export async function handleAudioTaskExecution(task: {
 
                         const result = await generateSpeechWithDuration(
                             track.text,
-                            effectiveVoiceConfig,
+                            effectiveVoiceConfig || { voiceId: "default" },
                             outputFilename,
                             outputDir,
                             track.emotion,
                             undefined,
                             undefined,
                             undefined,
-                            spec!.bgm?.mood,
+                            undefined,
                             track.type === 'narration'
                         );
 

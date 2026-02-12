@@ -29,18 +29,7 @@ export interface SeriesSanitizationConfig {
     whitelistEnabled?: boolean;
 }
 
-// BGM Track Specification
-export interface BgmTrackSpec {
-    // - 'episode': Use episode-level BGM (default when episode has bgmConfig)
-    // - 'override': Use panel-specific BGM
-    // - 'silence': No BGM for this panel
-    // - 'fade': Fade out episode BGM during this panel
-    // - 'start'/'stop'/'continue': Legacy panel-level control
-    action: 'start' | 'stop' | 'continue' | 'episode' | 'override' | 'silence' | 'fade';
-    trackId?: string; // ID from library
-    volume?: number;  // 0.0 to 1.0 (default 1.0)
-    fadeDuration?: number; // seconds (default 1.0)
-}
+
 
 export interface Episode {
     id: string;
@@ -68,9 +57,9 @@ export interface Episode {
     skipConsistencyCheck?: boolean; // Episode-level quality check toggle (true = skip)
     autoExpandAction?: boolean; // Auto-expand short action text before image generation
     fullMovieUrl?: string | null; // Pre-generated full movie
-    bgmConfig?: EpisodeBGMConfig | null; // Episode-level BGM configuration
+
     audioDirectorPlan?: AudioDirectorPlan | null; // Episode-level audio director plan
-    audioDirectorAutoGenerateBgm?: boolean; // Auto-generate BGM after audio director analysis
+
     videoGenerationConfig?: EpisodeVideoGenerationConfig | null; // Episode-level video settings
     targetDuration?: number | null; // Target video duration in seconds
     sandiaoMode?: boolean; // Long-strip comedy format (9-12 panels)
@@ -114,7 +103,7 @@ export interface Series {
     lightingStyle?: string | null;
     textureStyle?: string | null;
     consistencyProfile?: string | null;
-    bgmConfig?: unknown;
+
     narratorVoiceConfig?: VoiceConfig | null;
     ttsModel?: string | null;
     dialogueRules?: unknown;
@@ -360,31 +349,7 @@ export interface GenerationHistory {
     createdAt: Date;
 }
 
-// 剧集级 BGM 配置
-export interface EpisodeBGMConfig {
-    // 状态
-    enabled: boolean;                    // 是否启用剧集级 BGM
 
-    // 音乐源
-    source: 'library' | 'generated' | 'custom';  // 来源类型
-    trackId?: string;                    // 曲目ID（库或生成）
-    customUrl?: string;                  // 自定义音频URL
-
-    // 生成参数
-    mood?: string;                       // 情绪类型
-    style?: string;                      // 音乐风格（从剧集自动推断）
-    generationTaskId?: string;           // Suno 生成任务ID
-
-    // 播放配置
-    volume: number;                      // 音量 0-1
-    fadeInDuration: number;              // 淡入时长（秒）
-    fadeOutDuration: number;             // 淡出时长（秒）
-    loopEnabled: boolean;                // 是否循环
-
-    // 与对白的平衡
-    duckingEnabled: boolean;             // 是否启用 sidechain ducking
-    duckingAmount: number;               // ducking 程度 0-1
-}
 
 export interface EpisodeVideoGenerationConfig {
     enableModelAudio?: boolean;
@@ -410,8 +375,7 @@ export interface SoundDesignSpec {
         volume?: number;            // 旁白音量（0-1，用于与BGM平衡）
     };
 
-    // BGM 规划
-    bgm?: BGMPlan;
+
 
     // Model Audio (Seedance 1.5 Pro)
     enableModelAudio?: boolean;
@@ -425,33 +389,7 @@ export interface SoundDesignSpec {
 
 
 
-export interface BGMPlan {
-    // Execution fields
-    // - 'episode': Use episode-level BGM (default when episode has bgmConfig)
-    // - 'override': Use panel-specific BGM
-    // - 'silence': No BGM for this panel
-    // - 'fade': Fade out episode BGM during this panel
-    // - 'start'/'stop'/'continue': Legacy panel-level control
-    action?: 'start' | 'stop' | 'continue' | 'episode' | 'override' | 'silence' | 'fade';
-    trackId?: string;          // ID from library
-    volume?: number;           // 0.0 to 1.0
 
-    // Planning fields
-    mood: string;              // 情绪类型（现有 bgmMood）
-    stylePrompt?: string;      // 具体的风格提示词 (e.g. "orchestral, cinematic, slow build")
-    bpmRange?: [number, number]; // BPM 区间 [min, max]
-    entryPoint?: number;       // 进入点（秒，相对于Panel开始）
-    climaxPoint?: number;      // 高潮点（秒，相对于Panel开始）
-    fadeIn?: boolean;          // 是否淡入
-    fadeOut?: boolean;         // 是否淡出
-
-    // 旁白协调（可选）
-    narrationAdjustment?: {
-        volumeReduction?: number;  // 0-1，旁白期间音量降低比例（默认 0.3）
-        fadeOutBeforeNarration?: boolean;  // 旁白前是否淡出（默认 true）
-        fadeInAfterNarration?: boolean;    // 旁白后是否淡入（默认 true）
-    };
-}
 
 
 export interface Panel {

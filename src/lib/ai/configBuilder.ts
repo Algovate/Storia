@@ -3,8 +3,8 @@
  * Builds final video director configurations from AI recommendations and analysis results
  */
 
-import type { SoundDesignSpec, BGMPlan, VoiceConfig } from "@/types/episode";
-import { isValidBGMMood, getBPMRangeForMood, type BGMMood } from "@/lib/audio/soundDesign";
+import type { SoundDesignSpec, VoiceConfig } from "@/types/episode";
+
 import type { VisualVideoParams, VisualAudioParams } from "./visualParameterAnalysis";
 import type { PanelEnrichment } from "./panelEnricher";
 import {
@@ -13,7 +13,7 @@ import {
     validateTransitionType,
     validateRhythmTag,
     validateDuration,
-    validateBGMMood,
+
 } from "./videoConfigBuilder";
 
 export interface VideoDirectorConfig {
@@ -208,10 +208,7 @@ export function buildVideoDirectorConfig(
 
     // Process audio parameters (if scope includes audio)
     if (scope === "all" || scope === "audio") {
-        const defaultBgmMood = validateBGMMood(
-            visualAudioResult?.bgmMood || visualEnrichment?.audio?.bgmMoodHint,
-            "calm"
-        );
+
 
 
         // Voice Config (from dialogue analysis or AI recommendation)
@@ -262,56 +259,14 @@ export function buildVideoDirectorConfig(
         }
 
         // BGM Plan
-        if (config.soundDesign?.bgm) {
-            const bgm = config.soundDesign.bgm;
-            const validBgmMood: BGMMood = isValidBGMMood(bgm.mood) ? bgm.mood : defaultBgmMood;
 
-            let bpmRange: [number, number];
-            if (bgm.bpmRange && Array.isArray(bgm.bpmRange) && bgm.bpmRange.length === 2) {
-                const [min, max] = bgm.bpmRange;
-                bpmRange = [
-                    Math.max(40, Math.min(180, min)),
-                    Math.max(40, Math.min(180, max))
-                ];
-            } else {
-                bpmRange = getBPMRangeForMood(validBgmMood);
-            }
-
-            const bgmPlan: BGMPlan = {
-                mood: validBgmMood,
-                bpmRange,
-                entryPoint: typeof bgm.entryPoint === "number"
-                    ? Math.max(0, Math.min(finalConfig.duration, bgm.entryPoint))
-                    : 0,
-                climaxPoint: typeof bgm.climaxPoint === "number"
-                    ? Math.max(0, Math.min(finalConfig.duration, bgm.climaxPoint))
-                    : finalConfig.duration * 0.6,
-                fadeIn: typeof bgm.fadeIn === "boolean" ? bgm.fadeIn : true,
-                fadeOut: typeof bgm.fadeOut === "boolean" ? bgm.fadeOut : false,
-                narrationAdjustment: bgm.narrationAdjustment || config.bgmNarrationAdjustment,
-            };
-            soundDesign.bgm = bgmPlan;
-        } else {
-            // Create default BGM plan if not provided
-            const bpmRange = getBPMRangeForMood(defaultBgmMood);
-            soundDesign.bgm = {
-                mood: defaultBgmMood,
-                bpmRange,
-                entryPoint: 0,
-                climaxPoint: finalConfig.duration * 0.6,
-                fadeIn: true,
-                fadeOut: false,
-            };
-        }
 
         if (Object.keys(soundDesign).length > 0) {
             finalConfig.soundDesign = soundDesign;
         }
 
         // BGM Narration Adjustment (global)
-        if (config.bgmNarrationAdjustment) {
-            finalConfig.bgmNarrationAdjustment = config.bgmNarrationAdjustment;
-        }
+
     } else {
         // Keep existing audio config when scope is video-only
         // Parse existing soundDesignSpec if available

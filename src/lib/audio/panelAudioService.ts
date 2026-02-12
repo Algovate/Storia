@@ -108,7 +108,7 @@ export async function generatePanelAudio(options: GeneratePanelAudioOptions): Pr
                 // Uses existing generateSpeech which handles Volcengine/Gemini choice internally
                 const result = await generateSpeech(
                     track.text,
-                    track.voiceConfig,
+                    track.voiceConfig || { voiceId: "default" }, // Fallback if missing
                     outputFilename,
                     outputDir,
                     track.emotion,

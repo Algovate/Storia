@@ -7,12 +7,8 @@ import { claimAsyncTask } from "@/lib/tasks/handlers/taskClaim";
 import { buildDurationBudget } from "@/lib/video/durationBudget";
 import { getAnalysisConfig } from "@/lib/config/server";
 import { parsePanelKeyframes } from "@/lib/panels/keyframes";
-import {
-    applyAudioDirectorPlanToPanels,
-    generateAudioDirectorPlan,
-    type AudioDirectorInputPanel,
-} from "@/lib/audio/directorPlan";
-import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
+
+
 import type { SoundDesignSpec } from "@/types/episode";
 import { generateBatchFromEpisode } from "@/lib/audio/sunoSoundDesignGenerator";
 import type { Panel, Character } from "@/types/episode";
@@ -30,7 +26,7 @@ interface AnalysisTaskMetadata {
     error?: string;
     // durationBudgetByPanelId is a Record<string, number>
     durationBudgetByPanelId?: Record<string, number>;
-    audioDirectorPlan?: AudioDirectorPlan;
+
     perceptionImage?: { enabled: boolean };
     panelIds?: string[];
 }
@@ -88,32 +84,19 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
         );
 
         // 6. Branch Logic
-        if (metadata.target === "audio_director") {
-            return await handleAudioDirectorTarget(
-                task,
-                episode,
-                metadata,
-                panelsToProcess,
-                currentBatchPanels,
-                lastProcessedIndex,
-                targetDuration,
-                durationBudgetByPanelId
-            );
-        } else {
-            // Video / Generic Analysis
-            return await handleGenericAnalysisTask(
-                task,
-                episode,
-                metadata,
-                panelsToProcess,
-                currentBatchPanels,
-                lastProcessedIndex,
-                targetDuration,
-                durationBudgetByPanelId,
-                scope,
-                analysisConfig
-            );
-        }
+        // Video / Generic Analysis
+        return await handleGenericAnalysisTask(
+            task,
+            episode,
+            metadata,
+            panelsToProcess,
+            currentBatchPanels,
+            lastProcessedIndex,
+            targetDuration,
+            durationBudgetByPanelId,
+            scope,
+            analysisConfig
+        );
 
     } catch (error) {
         logger.error(`AI Analysis failed for task ${task.id}:`, error as Error);
@@ -297,77 +280,6 @@ function calculateDurationBudget(
     return { targetDuration, durationBudgetByPanelId };
 }
 
-async function handleAudioDirectorTarget(
-    task: AsyncTask,
-    episode: NonNullable<DetailedEpisode>,
-    metadata: AnalysisTaskMetadata,
-    panelsToProcess: DetailedPanel[],
-    currentBatchPanels: DetailedPanel[],
-    lastProcessedIndex: number,
-    targetDuration: number,
-    durationBudgetByPanelId: Record<string, number>
-) {
-    const nextIndex = lastProcessedIndex + currentBatchPanels.length;
-    const progress = Math.min(99, Math.round((nextIndex / panelsToProcess.length) * 100));
-    const isComplete = nextIndex >= panelsToProcess.length;
-
-    const updatedMetadata: AnalysisTaskMetadata = {
-        ...metadata,
-        lastProcessedIndex: nextIndex,
-        durationBudgetByPanelId,
-    };
-
-    if (isComplete) {
-        const audioDirectorPlan = await applyAudioDirectorPlanForEpisode(
-            task.episodeId,
-            episode,
-            targetDuration,
-            durationBudgetByPanelId
-        );
-        updatedMetadata.audioDirectorPlan = audioDirectorPlan;
-    }
-
-    const newStatus = isComplete ? AsyncTaskStatus.SUCCEEDED : AsyncTaskStatus.RUNNING;
-    const finalProgress = isComplete ? 100 : progress;
-
-    try {
-        await prisma.asyncTask.update({
-            where: { id: task.id },
-            data: {
-                status: newStatus,
-                progress: finalProgress,
-                metadata: JSON.stringify(updatedMetadata),
-            }
-        });
-
-        if (isComplete) {
-            emitTaskComplete({
-                episodeId: task.episodeId,
-                taskId: task.id,
-                status: AsyncTaskStatus.SUCCEEDED,
-                progress: 100
-            });
-        } else {
-            emitTaskUpdate({
-                episodeId: task.episodeId,
-                taskId: task.id,
-                status: AsyncTaskStatus.RUNNING,
-                progress: finalProgress
-            });
-        }
-    } catch (error: unknown) {
-        // P2025: Task was deleted/cancelled by another process - safe to ignore
-        const isP2025 = typeof error === 'object' && error !== null && 'code' in error && (error as { code: string }).code === 'P2025';
-        if (isP2025) {
-            logger.info(`Task ${task.id} was already deleted/cancelled, skipping audio director update`);
-            return { taskId: task.id, status: AsyncTaskStatus.CANCELLED, updated: false };
-        }
-        throw error;
-    }
-
-    return { taskId: task.id, status: newStatus, updated: true };
-}
-
 async function handleGenericAnalysisTask(
     task: AsyncTask,
     episode: NonNullable<DetailedEpisode>,
@@ -435,31 +347,6 @@ async function handleGenericAnalysisTask(
         });
 
         if (isComplete) {
-            if (scope === "audio" || scope === "all") {
-                const audioDirectorPlan = await applyAudioDirectorPlanForEpisode(
-                    task.episodeId,
-                    episode,
-                    targetDuration,
-                    durationBudgetByPanelId
-                );
-                updatedMetadata.audioDirectorPlan = audioDirectorPlan;
-
-                try {
-                    await prisma.asyncTask.update({
-                        where: { id: task.id },
-                        data: {
-                            metadata: JSON.stringify(updatedMetadata)
-                        }
-                    });
-                } catch (metadataError: unknown) {
-                    const isP2025 = typeof metadataError === 'object' && metadataError !== null && 'code' in metadataError && (metadataError as { code: string }).code === 'P2025';
-                    if (isP2025) {
-                        logger.info(`Task ${task.id} was deleted during audio director plan update`);
-                        return { taskId: task.id, status: AsyncTaskStatus.CANCELLED, updated: false };
-                    }
-                    throw metadataError;
-                }
-            }
             emitTaskComplete({
                 episodeId: task.episodeId,
                 taskId: task.id,
@@ -488,84 +375,3 @@ async function handleGenericAnalysisTask(
 }
 
 
-async function applyAudioDirectorPlanForEpisode(
-    episodeId: string,
-    episode: {
-        panels: Array<{
-            id: string;
-            order: number;
-            sceneId: string | null;
-            emotion: string | null;
-            rhythmTag: string | null;
-            videoDuration: number | null;
-            dialogue: string | null;
-
-            soundDesignSpec: string | null;
-            keyframes?: string | null;
-        }>;
-        audioDirectorAutoGenerateBgm?: boolean | null;
-        story?: {
-            scenes?: Array<{
-                id: string;
-                mood: string | null;
-            }>;
-        } | null;
-    },
-    targetDuration: number,
-    durationBudgetByPanelId?: Record<string, number>
-): Promise<AudioDirectorPlan> {
-    const sceneMoodById = new Map(
-        (episode.story?.scenes || []).map(scene => [scene.id, scene.mood])
-    );
-    const directorPanels: AudioDirectorInputPanel[] = episode.panels.map(panel => ({
-        id: panel.id,
-        order: panel.order,
-        sceneId: panel.sceneId,
-        sceneMood: panel.sceneId ? sceneMoodById.get(panel.sceneId) || null : null,
-        emotion: panel.emotion,
-        rhythmTag: panel.rhythmTag,
-        videoDuration: panel.videoDuration,
-        dialogue: panel.dialogue,
-
-        soundDesignSpec: panel.soundDesignSpec as string | SoundDesignSpec | null,
-        keyframes: parsePanelKeyframes(panel.keyframes),
-    }));
-
-    const audioDirectorPlan = await generateAudioDirectorPlan(episodeId, directorPanels, targetDuration);
-    const panelUpdates = applyAudioDirectorPlanToPanels(
-        audioDirectorPlan,
-        directorPanels,
-        durationBudgetByPanelId
-    );
-
-    const updateOps = [
-        prisma.episode.update({
-            where: { id: episodeId },
-            data: { audioDirectorPlan: JSON.stringify(audioDirectorPlan) },
-        }),
-        ...panelUpdates.map(update => prisma.panel.update({
-            where: { id: update.panelId },
-            data: { soundDesignSpec: update.soundDesignSpec },
-        })),
-    ];
-
-    await prisma.$transaction(updateOps);
-
-    // const apiKey = process.env.SUNO_API_KEY;
-    /* 
-    // AUTO-GENERATION DISABLED: 
-    // User feedback indicates this is premature. Users want to review the plan before generating assets.
-    // The BGM generation can be triggered manually from the SmartVideoConfigDialog.
-    
-    if (apiKey && audioDirectorPlan.segments.length > 0 && episode.audioDirectorAutoGenerateBgm !== false) {
-        const segmentPanelIds = Array.from(new Set(audioDirectorPlan.segments.map(segment => segment.startPanelId)));
-        await generateBatchFromEpisode(episodeId, apiKey, {
-            generateBGM: true,
-            generateSFX: false,
-            panelIds: segmentPanelIds,
-        });
-    }
-    */
-
-    return audioDirectorPlan;
-}

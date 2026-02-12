@@ -3,7 +3,7 @@ import { Camera, Heart, MessageCircle, Music } from "lucide-react";
 import { PANEL_UI, CAMERA_TYPES, EMOTIONS } from "@/lib/config/constants";
 import { AudioGuard } from "@/components/common/AudioGuard";
 import type { Panel, SoundDesignSpec } from "@/types/episode";
-import { BGM_LIBRARY } from "@/lib/audio/bgm/library";
+
 
 interface PanelViewModeProps {
     panel: Panel;
@@ -53,26 +53,7 @@ export function PanelViewMode({ panel }: PanelViewModeProps) {
             </div>
 
             {/* Audio Badge in View Mode - Only show when audio is enabled */}
-            <AudioGuard>
-                {(panel.soundDesignSpec) && (
-                    <div className="mt-2 pt-2 border-t border-border/50 flex gap-1 items-center">
-                        <Music className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-[10px] text-muted-foreground truncate max-w-[150px]">
-                            {(() => {
-                                try {
-                                    const spec = (panel.soundDesignSpec || {}) as SoundDesignSpec;
-                                    const parts = [];
-                                    if (spec.bgm?.action === 'start') {
-                                        const track = BGM_LIBRARY.find(t => t.id === spec.bgm?.trackId);
-                                        if (track) parts.push(`♫ ${track.name}`);
-                                    }
-                                    return parts.join(' • ') || "";
-                                } catch { return ""; }
-                            })()}
-                        </span>
-                    </div>
-                )}
-            </AudioGuard>
+
         </div>
     );
 }

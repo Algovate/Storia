@@ -5,7 +5,7 @@ import { unifiedAI } from "@/lib/ai/unifiedClient";
 
 import { parseSoundDesignSpec, serializeSoundDesignSpec, findCharacterFromDialogue } from "@/lib/audio/soundDesign";
 import { z } from "zod";
-import type { SpeechTrack } from "@/types/episode";
+import type { SpeechTrack } from "@/types/audioDirectorPlan";
 
 const requestSchema = z.object({
     panelId: z.string(),

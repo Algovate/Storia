@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { Panel } from "@/types/episode";
-import { BGM_LIBRARY } from "@/lib/audio/bgm/library";
+
 import type { PanelTimeline } from "./usePanelTimelines";
-import type { SpeechSegmentMeta, SegmentMeta } from "../types";
+import type { SpeechSegmentMeta } from "../types";
 
 interface UseEpisodePlaybackProps {
     panels: Panel[];
     panelTimelines: PanelTimeline[];
     speechSegments: SpeechSegmentMeta[];
-    bgmSegments: SegmentMeta[];
+
     onPanelSelect: (index: number) => void;
 }
 
@@ -16,7 +16,7 @@ export function useEpisodePlayback({
     panels,
     panelTimelines,
     speechSegments,
-    bgmSegments,
+
     onPanelSelect
 }: UseEpisodePlaybackProps) {
     const [isPlaying, setIsPlaying] = useState(false);
@@ -135,60 +135,7 @@ export function useEpisodePlayback({
             }
         });
 
-        // 3. Trigger BGM
-        bgmSegments.forEach(segment => {
-            if (elapsed >= segment.startTime && elapsed < segment.endTime) {
-                if (!activeAudioRefs.current.has(segment.segmentId)) {
-                    // Resolve URL
-                    let trackUrl = "";
-                    // Check first panel for specific override? 
-                    // Simplified: Use mood mapping matching separate logic
-                    // Ideally we'd reuse the resolution logic but let's inline simple mapping for now
-                    const moodMapping: Record<string, string> = {
-                        'tense': 'action',
-                        'epic': 'action',
-                        'mysterious': 'suspense',
-                        'happpy': 'happy',
-                        // calm, sad match directly
-                    };
-                    const targetMood = moodMapping[segment.mood] || segment.mood;
-                    const moodTrack = BGM_LIBRARY.find(t => t.mood === targetMood);
-                    if (moodTrack?.filename) {
-                        trackUrl = `/music/${moodTrack.filename}`;
-                    }
 
-                    if (trackUrl) {
-                        const audio = new Audio(trackUrl);
-                        audio.loop = true;
-                        audio.volume = 0.3; // Lower volume for BGM
-
-                        // Offset
-                        const offset = elapsed - segment.startTime;
-                        // Avoid setting extremely large offsets if track loop is short? 
-                        // HTML Audio loop handles it usually, but currentTime > duration might be issue.
-                        // Ideally checking metadata. For now, simple set.
-                        if (offset > 0.1) audio.currentTime = offset % 120; // Hack: assume 2 min loop max if metadata missing? 
-                        // actually just setting currentTime is fine, browser handles loop logic if loop=true? 
-                        // No, if currentTime > duration, it might truncate. 
-                        // Safest is to wait for metadata but that's async.
-                        // Let's just play() and set currentTime in 'play' or 'timeupdate'.
-                        // For MVP: Start from 0 if new segment, or just let it play. 
-                        // Real sync needs standardizing track lengths. 
-                        // Let's just play from 0 for now to ensure we hear something.
-
-                        audio.play().catch(() => { });
-                        activeAudioRefs.current.set(segment.segmentId, audio);
-                    }
-                }
-            } else {
-                if (activeAudioRefs.current.has(segment.segmentId)) {
-                    const audio = activeAudioRefs.current.get(segment.segmentId);
-                    // Fade out?
-                    audio?.pause();
-                    activeAudioRefs.current.delete(segment.segmentId);
-                }
-            }
-        });
 
         requestRef.current = requestAnimationFrame(animate);
     };

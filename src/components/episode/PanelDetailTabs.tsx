@@ -2,22 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/infra/utils";
-import { Video, Info, Volume2, Loader2, Image, Scissors } from "lucide-react";
+import { Video, Image, Loader2 } from "lucide-react";
 import type { Panel, Character, SeriesItem, EpisodeItem, EpisodeLocation } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 
 
 // Sub-components
-// Sub-components
 import { MotionTab } from "./panel-detail/MotionTab";
-import { SoundTab } from "./panel-detail/SoundTab";
 import { VisualTab } from "./panel-detail/VisualTab";
 
 import { PanelDetailHeader } from "./panel-detail/PanelDetailHeader";
 import { ContextSection } from "./panel-detail/ContextSection";
 
-import { usePanelDetailLogic } from "@/hooks/usePanelDetailLogic";
-import { useAudioSettings } from "@/hooks/useAudioSettings";
 import { usePanelItems } from "@/hooks/usePanelItems";
 
 interface PanelDetailTabsProps {
@@ -135,8 +131,7 @@ export function PanelDetailTabs({
     // We removed split functionality in favor of Insert
     // Keeping comment to preserve structure if needed later,
     // Hook for split dialog - removed split functionality in favor of Insert
-    const { audioEnabled, isLoading } = useAudioSettings();
-    const [activeTab, setActiveTab] = useState<"visuals" | "motion" | "audio">("visuals");
+    const [activeTab, setActiveTab] = useState<"visuals" | "motion">("visuals");
     const [showSavedHint, setShowSavedHint] = useState(false);
     const wasSavingRef = useRef(false);
 
@@ -150,41 +145,18 @@ export function PanelDetailTabs({
     }, [isSaving, hasUnsavedChanges]);
 
     const hasImage = !!panel.imageUrl;
-    const hasAudio = !!panel.audioUrl;
     const hasVideo = !!panel.videoUrl;
-
-    // Use custom hook for logic
-    const {
-        soundDesignSpec,
-        handleSoundDesignChange,
-    } = usePanelDetailLogic({
-        panel,
-        onPanelChange
-    });
 
     const { updateItems } = usePanelItems({
         episodeId,
         panelId: panel.id
     });
 
-    const hasSfx = (() => {
-        try {
-            if (!soundDesignSpec) return false;
-            return (soundDesignSpec.bgm?.trackId && soundDesignSpec.bgm.action === 'start');
-        } catch {
-            return false;
-        }
-    })();
-
-    // Updated Tabs: Visuals, Motion, Audio
-    const tabs: { id: "visuals" | "motion" | "audio"; label: string; icon: React.ElementType; isReady?: boolean }[] = [
+    // Updated Tabs: Visuals, Motion
+    const tabs: { id: "visuals" | "motion"; label: string; icon: React.ElementType; isReady?: boolean }[] = [
         { id: "visuals", label: "视觉", icon: Image, isReady: hasImage },
         { id: "motion", label: "动态", icon: Video, isReady: hasVideo },
-        // Only show sound tab when audio is enabled (and not loading)
-        ...(isLoading ? [] : (audioEnabled ? [{ id: "audio" as const, label: "声音", icon: Volume2, isReady: !!(hasAudio || hasSfx) }] : [])),
     ];
-
-    // If audio is disabled and we're on the sound tab, switch to script
 
 
     return (
@@ -302,18 +274,6 @@ export function PanelDetailTabs({
                             items={episodeItems}
                             locations={locations}
                             isGenerating={isGeneratingVideo}
-                        />
-                    </div>
-                )}
-
-                {activeTab === "audio" && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-200">
-                        <SoundTab
-                            panel={panel}
-                            hasImage={hasImage}
-                            videoDuration={videoConfig?.duration || 5}
-                            onPanelChange={onPanelChange}
-                            soundDesignSpec={soundDesignSpec}
                         />
                     </div>
                 )}

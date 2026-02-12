@@ -2,7 +2,7 @@ import prisma from "@/lib/infra/db";
 import { mixAudioWithVideo, convertToPublicUrl } from "@/lib/video";
 import path from "path";
 import { parseSoundDesignSpec } from "../audio/soundDesign";
-import type { BGMPlan } from "@/types/episode";
+
 import { logger } from "@/lib/infra/logger"; // Import logger
 import { getStorageVideoPath } from "@/lib/config/server";
 
@@ -39,26 +39,7 @@ export async function mixVideoForPanel(
             });
         }
 
-        // Add BGM (still using AsyncTask for BGM as it may be Suno-generated)
-        if (soundDesignSpec?.bgm?.trackId) {
-            const audioTasks = await prisma.asyncTask.findMany({
-                where: {
-                    externalId: soundDesignSpec.bgm.trackId,
-                    status: 'SUCCEEDED',
-                    resultUrl: { not: null }
-                },
-                select: { externalId: true, resultUrl: true }
-            });
 
-            if (audioTasks.length > 0 && audioTasks[0].resultUrl) {
-                const hasSpeech = !!panel.audioUrl;
-                audioLayers.push({
-                    url: audioTasks[0].resultUrl,
-                    startTime: soundDesignSpec.bgm.entryPoint || 0,
-                    volume: hasSpeech ? 0.4 : 1.0
-                });
-            }
-        }
 
         if (audioLayers.length === 0) {
             logger.info(`[VideoMixing] No audio layers to mix, returning raw video.`);

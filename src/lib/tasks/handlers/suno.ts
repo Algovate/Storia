@@ -3,7 +3,7 @@ import { emitTaskUpdate, emitTaskComplete } from "@/lib/ws";
 import { SunoAdapter } from "@/lib/adapters/music/sunoAdapter";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { AsyncTaskType } from "@prisma/client";
-import { SoundDesignSpec, BGMPlan } from "@/types/episode";
+import { SoundDesignSpec } from "@/types/episode";
 import path from "path";
 import fs from "fs";
 
@@ -146,9 +146,7 @@ async function handleSunoSuccess(
                 const spec = parseSoundDesignSpec(panel.soundDesignSpec);
                 const trackId = task.externalId;
 
-                if (task.type === AsyncTaskType.BGM_GENERATION && spec?.bgm) {
-                    spec.bgm.trackId = trackId;
-                }
+
 
                 // Update panel with new soundDesignSpec
                 await prisma.panel.update({

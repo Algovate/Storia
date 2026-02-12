@@ -4,7 +4,6 @@
  */
 
 import { SunoAdapter } from "@/lib/adapters/music/sunoAdapter";
-import { buildBGMPrompt, extractEpisodeAudioStyle } from "@/lib/audio/sunoPromptBuilder";
 import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { SoundDesignSpec } from "@/types/episode";
 import { Episode, Panel, Scene, AsyncTaskType, Prisma } from "@prisma/client";
@@ -264,33 +263,13 @@ export async function generateFromSoundDesignSpec(
     }
 
     const suno = new SunoAdapter(apiKey);
-    const episodeStyle = extractEpisodeAudioStyle(panel.episode as Episode);
+
     const sceneMood = panel.scene?.mood || null;
     const tasks: GenerationTask[] = [];
 
-    // Generate BGM if needed
-    if (spec.bgm && spec.bgm.action === 'start' && !spec.bgm.trackId) {
-        const prompt = buildBGMPrompt(spec.bgm, episodeStyle, sceneMood);
-        const bgmTasks = await generateAudioAndCreateTasks(
-            suno,
-            panel,
-            'BGM',
-            prompt,
-            {
-                prompt,
-                mood: spec.bgm.mood,
-                bpmRange: spec.bgm.bpmRange,
-                episodeStyle,
-                sceneMood,
-            }
-        );
-        tasks.push(...bgmTasks);
-
-    }
-
     return {
         tasks,
-        bgmCount: tasks.filter(t => t.type === 'BGM').length,
+        bgmCount: 0,
     };
 }
 
@@ -302,10 +281,7 @@ function needsAudioGeneration(
     spec: ReturnType<typeof parseSoundDesignSpec>,
     options: { generateBGM?: boolean }
 ): { needsBGM: boolean } {
-    const needsBGM = options.generateBGM !== false &&
-        !!spec?.bgm &&
-        spec.bgm.action === 'start' &&
-        !spec.bgm.trackId;
+    const needsBGM = false;
 
     return { needsBGM };
 }

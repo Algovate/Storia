@@ -112,15 +112,7 @@ export async function processEpisodeTasks(episodeId: string): Promise<TaskPollRe
             }
         },
 
-        {
-            type: AsyncTaskType.AUDIO_DIRECTOR_APPLY,
-            staleCutoff: getStaleCutoff(5),
-            take: 2,
-            handler: async (tasks) => {
-                const { handleAudioDirectorApplyTask } = await import("@/lib/tasks/handlers/audioDirectorApply");
-                await processTasks(tasks, handleAudioDirectorApplyTask);
-            }
-        },
+
         {
             type: AsyncTaskType.SERIES_SYNC,
             staleCutoff: getStaleCutoff(10),
@@ -280,10 +272,6 @@ export async function processEpisodeTasks(episodeId: string): Promise<TaskPollRe
     });
 
     for (const task of runningTasks) {
-        if ((task.type === AsyncTaskType.BGM_GENERATION || task.type === AsyncTaskType.SFX_GENERATION) && task.externalId && task.model === "suno") {
-            recordResult(await handleSunoTaskPoll(task, episodeId));
-            continue;
-        }
         if (task.type === AsyncTaskType.VIDEO_GENERATION && task.externalId && task.model) {
             recordResult(await handleVideoTaskPoll(task, episodeId));
             continue;

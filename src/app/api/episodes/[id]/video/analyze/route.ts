@@ -3,7 +3,7 @@ import prisma from "@/lib/infra/db";
 import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
 
 import type { VideoDirectorConfig } from "@/lib/ai/configBuilder";
-import { serializeSoundDesignSpec, type BGMMood } from "@/lib/audio/soundDesign";
+import { serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import type { SoundDesignSpec } from "@/types/episode";
 
 type SegmentStrategy = "auto" | "single" | { mode: "fixed"; count: number };
@@ -205,15 +205,9 @@ export async function PATCH(
                     mergedSoundDesign.narration = config.narration;
                 }
 
-                // Add bgmNarrationAdjustment to BGM if provided
-                if (config.bgmNarrationAdjustment && mergedSoundDesign.bgm) {
-                    mergedSoundDesign.bgm.narrationAdjustment = config.bgmNarrationAdjustment;
-                } else if (config.bgmNarrationAdjustment && !mergedSoundDesign.bgm) {
-                    // Create BGM with narrationAdjustment if BGM doesn't exist
-                    mergedSoundDesign.bgm = {
-                        mood: "calm",
-                        narrationAdjustment: config.bgmNarrationAdjustment,
-                    };
+                // Add narration if provided
+                if (config.narration) {
+                    mergedSoundDesign.narration = config.narration;
                 }
 
                 const serialized = serializeSoundDesignSpec(mergedSoundDesign);

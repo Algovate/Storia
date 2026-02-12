@@ -4,12 +4,12 @@ import { useState } from "react";
 import { Button, Card, CardContent } from "@/components/ui";
 import { CheckCircle2, XCircle, Loader2, Wand2, Filter } from "lucide-react";
 import type { Panel } from "@/types/episode";
-import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
-import { getBgmMoodFromPanel } from "@/lib/audio/soundDesign";
+
+
 
 import { ConfigSummaryBar } from "./smart-config/ConfigSummaryBar";
 import { ConfigPanelCard } from "./smart-config/ConfigPanelCard";
-import { AudioPlanSection } from "./smart-config/AudioPlanSection";
+
 import { useSmartVideoConfig, type VideoDirectorConfig } from "@/hooks/useSmartVideoConfig";
 
 // Re-export the type for backward compatibility
@@ -24,7 +24,7 @@ interface SmartVideoConfigDialogProps {
     isApplying?: boolean;
     targetDuration?: number | null;
     episodeId?: string;
-    audioDirectorPlan?: AudioDirectorPlan | string | null;
+
 }
 
 export function SmartVideoConfigDialog({
@@ -36,28 +36,23 @@ export function SmartVideoConfigDialog({
     isApplying = false,
     targetDuration = null,
     episodeId,
-    audioDirectorPlan,
+
 }: SmartVideoConfigDialogProps) {
     const {
         selectedPanelIds,
         filterMode,
         setFilterMode,
-        isApplyingAudioPlan,
-        isGeneratingAudioBgm,
         panelMap,
-        audioSegments,
         stats,
         filteredConfigs,
         handleTogglePanel,
         handleSelectAll,
         handleSelectChanges,
         handleDeselectAll,
-        handleApplyAudioPlan,
-        handleGenerateAudioBgm,
+
     } = useSmartVideoConfig({
         panels,
         configs,
-        audioDirectorPlan,
         episodeId,
     });
 
@@ -92,15 +87,7 @@ export function SmartVideoConfigDialog({
                         targetDuration={targetDuration}
                     />
 
-                    {/* Audio Plan Summary */}
-                    <AudioPlanSection
-                        audioSegments={audioSegments}
-                        panelMap={panelMap}
-                        isApplyingAudioPlan={isApplyingAudioPlan}
-                        isGeneratingAudioBgm={isGeneratingAudioBgm}
-                        onApplyAudioPlan={handleApplyAudioPlan}
-                        onGenerateAudioBgm={handleGenerateAudioBgm}
-                    />
+
 
                     {/* Filter & Selection Controls */}
                     <div className="flex items-center gap-2 my-4 flex-wrap">
@@ -157,7 +144,7 @@ export function SmartVideoConfigDialog({
                                 const panel = panelMap.get(config.panelId);
                                 if (!panel) return null;
 
-                                const currentBgmMood = getBgmMoodFromPanel(panel);
+
                                 const hasChanges = stats.changedIds.has(config.panelId);
                                 return (
                                     <ConfigPanelCard
@@ -167,10 +154,10 @@ export function SmartVideoConfigDialog({
                                             duration: config.duration,
                                             cameraMotion: config.cameraMotion,
                                             transitionType: config.transitionType,
-                                            bgmMood: config.soundDesign?.bgm?.mood || config.bgmMood,
+                                            bgmMood: config.bgmMood,
                                             reasoning: config.reasoning,
                                         }}
-                                        currentBgmMood={currentBgmMood}
+                                        currentBgmMood={null}
                                         isSelected={selectedPanelIds.has(config.panelId)}
                                         hasChanges={hasChanges}
                                         onToggle={() => handleTogglePanel(config.panelId)}
@@ -194,16 +181,7 @@ export function SmartVideoConfigDialog({
                                 <span>自动生成配音</span>
                             </label>
 
-                            {/* Checkbox for Auto-Generate BGM */}
-                            <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer hover:text-foreground">
-                                <input
-                                    type="checkbox"
-                                    className="rounded border-gray-300 text-primary focus:ring-primary"
-                                    checked={autoGenBgm}
-                                    onChange={(e) => setAutoGenBgm(e.target.checked)}
-                                />
-                                <span>自动生成配乐</span>
-                            </label>
+
 
                             {/* Checkbox for Auto-Generate SFX */}
                             <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer hover:text-foreground">

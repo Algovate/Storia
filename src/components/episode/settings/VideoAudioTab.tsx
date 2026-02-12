@@ -383,13 +383,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                             </div>
 
                             <div className="pt-2 border-t border-border/50">
-                                <SwitchRow
-                                    icon={Sparkles}
-                                    label="智能导演 BGM"
-                                    description="自动生成并铺设背景音乐"
-                                    checked={formState.audioDirectorAutoGenerateBgm}
-                                    onCheckedChange={(v) => updateField("audioDirectorAutoGenerateBgm", v)}
-                                />
+
                             </div>
                         </div>
                     </AudioGuard>

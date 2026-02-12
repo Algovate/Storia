@@ -1,23 +1,21 @@
 "use client";
 
 import { useRef, useEffect, Fragment, useMemo, useState, useCallback } from "react";
-import { Play, Pause, Plus } from "lucide-react";
+import { Play, Pause } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import type { Panel } from "@/types/episode";
-import type { AudioDirectorPlan, AudioDirectorSegment } from "@/types/audioDirectorPlan";
+import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import { usePanelDragAndDrop } from "@/hooks/panels/usePanelDragAndDrop";
 
 // Local imports
 import { TimelineItem } from "./components/TimelineItem";
 import { TimelineConnector } from "./components/TimelineConnector";
-import { TimelineSegment } from "./components/TimelineSegment";
-import { AudioSegmentEditor } from "./components/AudioSegmentEditor";
+
 import { SpeechSegment } from "./components/SpeechSegment";
-import { useSegmentDragAndDrop } from "./hooks/useSegmentDragAndDrop";
+
 import { useTimelineZoom } from "./hooks/useTimelineZoom";
 import { useTimelinePlayback } from "./hooks/useTimelinePlayback";
 import { usePanelTimelines } from "./hooks/usePanelTimelines";
-import { useAudioSegments } from "./hooks/useAudioSegments";
 import { useSpeechSegments } from "./hooks/useSpeechSegments";
 import { useEpisodePlayback } from "./hooks/useEpisodePlayback";
 import { LANE_HEIGHT, CONNECTOR_Y, MIN_PANEL_WIDTH, MIN_SEGMENT_WIDTH } from "./constants";
@@ -68,7 +66,6 @@ export function UnifiedTimeline({
     });
 
     const panelTimelines = usePanelTimelines(panels);
-    const segmentMeta = useAudioSegments(audioDirectorPlan, panels, panelTimelines);
     const speechSegments = useSpeechSegments(audioDirectorPlan, panels, panelTimelines);
 
     // 2. Zoom & Layout Metrics
@@ -78,96 +75,10 @@ export function UnifiedTimeline({
 
     const { pxPerSecond, timeToPixels } = useTimelineZoom(totalDuration);
 
-    const { playingSegmentId, handlePlayPreview } = useTimelinePlayback(panels);
-
-    // BGM Drag & Drop Logic
-    const parsedPlan = useMemo(() => {
-        if (!audioDirectorPlan) return null;
-        if (typeof audioDirectorPlan === "string") {
-            try { return JSON.parse(audioDirectorPlan) as AudioDirectorPlan; } catch { return null; }
-        }
-        return audioDirectorPlan;
-    }, [audioDirectorPlan]);
-
-    const handleUpdateSegment = useCallback((segmentId: string, updates: { startPanelId: string; endPanelId: string }) => {
-        if (!parsedPlan || !onUpdateAudioDirectorPlan) return;
-
-        const newSegments = parsedPlan.segments?.map(s =>
-            s.segmentId === segmentId ? { ...s, ...updates } : s
-        ) || [];
-
-        onUpdateAudioDirectorPlan({
-            ...parsedPlan,
-            segments: newSegments
-        });
-    }, [parsedPlan, onUpdateAudioDirectorPlan]);
-
-    const {
-        handleSegmentDragStart,
-        handleSegmentDragOver,
-        handleSegmentDrop,
-        isDraggingSegment
-    } = useSegmentDragAndDrop({
-        panels,
-        onUpdateSegment: handleUpdateSegment
-    });
-
-    const handleContainerDrop = useCallback((e: React.DragEvent) => {
-        if (!isDraggingSegment || !containerRef.current) return;
-
-        e.preventDefault();
-
-        // Calculate drop target panel based on X position
-        // This is a simplified hit test based on panelTimelines
-        // We know logical start/end times of panels
-
-        // We need X relative to the SCROLL CONTENT, not the viewport
-        // containerRef is the scrollable container.
-        // e.clientX is viewport.
-        const containerRect = containerRef.current.getBoundingClientRect();
-        const scrollLeft = containerRef.current.scrollLeft;
-        const clickX = e.clientX - containerRect.left + scrollLeft;
-
-        // Convert to time (roughly)?
-        // Actually, we can just iterate panelTimelines and check X ranges
-        // But TimelineItem renders absolute left/width. 
-        // We can replicate that logic or use time.
-
-        // Let's use useTimelineZoom's timeToPixels output indirectly?
-        // We don't have pixelsToTime exposed.
-        // But we have pxPerSecond.
-        // time = x / pxPerSecond.
-        // This assumes no margins? 
-        // TimelineRender: `style={{ left: startPx, width: widthPx }}`. Yes.
-
-        // We need pxPerSecond here, which is available in render scope, but not here cleanly unless we move this.
-        // Actually pxPerSecond is from a hook called below. 
-        // Let's look further down.
-        // I'll move this handler inside the render or access pxPerSecond via ref if needed.
-        // Wait, pxPerSecond is returned by useTimelineZoom(totalDuration) at line 124.
-        // I should move this handler BELOW that.
-    }, []);
+    const { handlePlayPreview } = useTimelinePlayback(panels);
 
     // Playback Engine
-    const handleAddSegment = useCallback(() => {
-        if (!parsedPlan || !onUpdateAudioDirectorPlan || panels.length === 0) return;
 
-        const startPanelId = panels[selectedIndex]?.id || panels[0].id;
-
-        const newSegment: AudioDirectorSegment = {
-            segmentId: crypto.randomUUID(),
-            startPanelId,
-            endPanelId: startPanelId,
-            mood: "neutral",
-            energy: 0.5,
-            bpmRange: [80, 120]
-        };
-
-        onUpdateAudioDirectorPlan({
-            ...parsedPlan,
-            segments: [...(parsedPlan.segments || []), newSegment]
-        });
-    }, [parsedPlan, onUpdateAudioDirectorPlan, panels, selectedIndex]);
 
     // Playback Engine
     const {
@@ -179,7 +90,6 @@ export function UnifiedTimeline({
         panels,
         panelTimelines,
         speechSegments,
-        bgmSegments: segmentMeta,
         onPanelSelect: onSelect
     });
 
@@ -195,7 +105,7 @@ export function UnifiedTimeline({
     // Simple speech playback (for manual click)
     const [playingSpeechUrl, setPlayingSpeechUrl] = useState<string | null>(null);
     const speechAudioRef = useRef<HTMLAudioElement | null>(null);
-    const [editingSegmentId, setEditingSegmentId] = useState<string | null>(null);
+
 
     useEffect(() => {
         return () => {
@@ -254,13 +164,7 @@ export function UnifiedTimeline({
                         时间轴
                     </div>
 
-                    <button
-                        onClick={handleAddSegment}
-                        className="p-1 rounded-full hover:bg-background/80 transition-colors text-muted-foreground hover:text-foreground"
-                        title="添加 BGM 片段"
-                    >
-                        <Plus className="h-4 w-4" />
-                    </button>
+
 
                     {/* Playback Controls */}
                     <div className="flex items-center gap-1 bg-background/50 rounded-full px-1 py-0.5 border border-border/20">
@@ -303,8 +207,7 @@ export function UnifiedTimeline({
                     // This requires getting x relative to content. 
                     // Leaving for future enhancement to avoid messing up dragging.
                 }}
-                onDragOver={handleSegmentDragOver}
-                onDrop={handleContainerDrop}
+
             >
                 <div className="flex min-w-full w-max flex-col justify-center gap-1.5 p-1.5 pt-3 relative">
 
@@ -340,31 +243,7 @@ export function UnifiedTimeline({
                         </div>
                     )}
 
-                    {/* Lane: Audio/Mood Segments */}
-                    {segmentMeta.length > 0 && (
-                        <div className="relative h-7 px-1 overflow-visible z-10" style={{ minWidth: baseWidth }}>
-                            {segmentMeta.map(segment => {
-                                const startPx = timeToPixels(segment.startTime);
-                                const endPx = timeToPixels(segment.endTime);
-                                const widthPx = Math.max(MIN_SEGMENT_WIDTH, endPx - startPx);
 
-                                return (
-                                    <TimelineSegment
-                                        key={segment.segmentId}
-                                        segment={segment}
-                                        isPlaying={playingSegmentId === segment.segmentId}
-                                        startPx={startPx}
-                                        widthPx={widthPx}
-                                        onSelect={onSelect}
-                                        onPlayPreview={handlePlayPreview}
-                                        draggable={true}
-                                        onDragStart={(e) => handleSegmentDragStart(segment, e)}
-                                        onEdit={(id) => setEditingSegmentId(id)}
-                                    />
-                                );
-                            })}
-                        </div>
-                    )}
 
                     {/* Bottom Lane: Panels */}
                     <div className="relative" style={{ minWidth: baseWidth, minHeight: LANE_HEIGHT }}>
@@ -424,23 +303,7 @@ export function UnifiedTimeline({
                 </div>
             </div>
 
-            {/* Global BGM Editor Overlay */}
-            {editingSegmentId && parsedPlan?.segments && (
-                <div className="absolute inset-0 z-50 flex items-center justify-center pointer-events-none">
-                    <div className="pointer-events-auto">
-                        <AudioSegmentEditor
-                            segment={parsedPlan.segments.find(s => s.segmentId === editingSegmentId)!}
-                            onUpdate={(id, updates) => handleUpdateSegment(id, updates as any)}
-                            onDelete={(id) => {
-                                if (!parsedPlan || !onUpdateAudioDirectorPlan) return;
-                                const newSegments = parsedPlan.segments?.filter(s => s.segmentId !== id) || [];
-                                onUpdateAudioDirectorPlan({ ...parsedPlan, segments: newSegments });
-                            }}
-                            onClose={() => setEditingSegmentId(null)}
-                        />
-                    </div>
-                </div>
-            )}
+
         </div>
     );
 }

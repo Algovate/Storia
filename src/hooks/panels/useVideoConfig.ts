@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import type { Episode, EpisodeVideoGenerationConfig, Panel, SoundDesignSpec } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
-import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/audio/soundDesign";
+import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import type { VideoDirectorConfig } from "@/components/episode/SmartVideoConfigDialog";
 
 import { createKeyframeId, normalizePanelKeyframes, parsePanelKeyframes, serializePanelKeyframes } from "@/lib/panels/keyframes";
@@ -555,7 +555,7 @@ export function useVideoConfig({
         const configs = new Map<string, VideoConfig>();
         fetchedPanels.forEach((p: Panel) => {
             const soundSpec = parseSoundDesignSpec(p.soundDesignSpec) || {};
-            const bgmMood = getBgmMoodFromPanel(p) || "calm";
+            const bgmMood = "calm";
 
             // Check for explicit panel setting first, then episode default, then false
             const enableModelAudio = soundSpec.enableModelAudio !== undefined
@@ -674,7 +674,7 @@ export function useVideoConfig({
                 duration: selectedPanel.targetVideoDuration ?? 5,
                 cameraMotion: selectedPanel.cameraMotion || "static",
                 transitionType: selectedPanel.transitionType || "cut",
-                bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
+                bgmMood: "calm",
 
                 enableModelAudio: currentSpec.enableModelAudio ?? false,
                 actualDuration: selectedPanel.videoDuration || undefined,
@@ -682,7 +682,7 @@ export function useVideoConfig({
             };
             newConfigs.set(selectedPanel.id, {
                 ...current,
-                bgmMood: updatedSpec.bgm?.mood || current.bgmMood,
+
                 enableModelAudio: updatedSpec.enableModelAudio !== undefined ? updatedSpec.enableModelAudio : current.enableModelAudio
             });
             return newConfigs;
@@ -713,25 +713,7 @@ export function useVideoConfig({
     const handleVideoConfigChange = useCallback(async (field: string, value: string | number | boolean) => {
         if (!selectedPanel) return;
 
-        // Handle bgmMood specially
-        if (field === "bgmMood") {
-            await updateSoundDesign((currentSpec) => {
-                const mood = value as string;
-                return {
-                    ...currentSpec,
-                    bgm: {
-                        ...currentSpec.bgm,
-                        mood,
-                        bpmRange: currentSpec.bgm?.bpmRange || getBPMRangeForMood(mood),
-                        entryPoint: currentSpec.bgm?.entryPoint ?? 0,
-                        climaxPoint: currentSpec.bgm?.climaxPoint ?? (selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5) * 0.6,
-                        fadeIn: currentSpec.bgm?.fadeIn ?? true,
-                        fadeOut: currentSpec.bgm?.fadeOut ?? false,
-                    },
-                };
-            });
-            return;
-        }
+
 
         // Handle enableModelAudio specially
         if (field === "enableModelAudio") {
@@ -753,7 +735,7 @@ export function useVideoConfig({
                     duration: selectedPanel.targetVideoDuration ?? 5,
                     cameraMotion: selectedPanel.cameraMotion || "static",
                     transitionType: selectedPanel.transitionType || "cut",
-                    bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
+                    bgmMood: "calm",
 
                     enableModelAudio: false,
                     actualDuration: selectedPanel.videoDuration || undefined,
@@ -815,7 +797,7 @@ export function useVideoConfig({
                 duration: selectedPanel.targetVideoDuration ?? 5,
                 cameraMotion: selectedPanel.cameraMotion || "static",
                 transitionType: selectedPanel.transitionType || "cut",
-                bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
+                bgmMood: "calm",
 
                 enableModelAudio: false,
                 actualDuration: selectedPanel.videoDuration || undefined,

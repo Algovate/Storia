@@ -68,7 +68,7 @@ export function mergeSoundDesignSpecs(
         voiceLine: existing?.voiceLine || suggested.voiceLine,
 
         // Use existing BGM if set, otherwise use inferred
-        bgm: existing?.bgm || suggested.bgm,
+
     };
 }
 

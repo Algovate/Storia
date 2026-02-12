@@ -1,5 +1,5 @@
 import prisma from "@/lib/infra/db";
-import { Prisma, Character, EpisodeItem } from "@prisma/client";
+import { Prisma, Character, EpisodeItem, SeriesCharacter, SeriesLocation, SeriesItem } from "@prisma/client";
 import { transformCharacters } from "@/lib/characters/utils";
 
 import { v4 as uuidv4 } from 'uuid';
@@ -66,6 +66,7 @@ export class StoryService {
             where: { id: episodeId },
             select: { seriesId: true, targetDuration: true, styleDetail: true, stylePreset: true },
         });
+
         const seriesCharacterMap = await SeriesService.getSeriesCharacterMap(episode?.seriesId);
         const seriesLocationMap = await SeriesService.getSeriesLocationMap(episode?.seriesId);
         const seriesItemMap = await SeriesService.getSeriesItemMap(episode?.seriesId);
@@ -76,11 +77,9 @@ export class StoryService {
         // Collect progress information
         const saveProgress: SaveProgress = {};
 
-        // Progress callback wrapper that accumulates data and calls external callback
+        // Progress callback wrapper
         const progressCallback = async (progress: SaveProgress) => {
             mergeProgress(saveProgress, progress);
-
-            // Call external progress callback if provided (after transaction completes)
             if (onProgress) {
                 await onProgress(saveProgress);
             }
@@ -93,261 +92,68 @@ export class StoryService {
             sceneIds: []
         };
 
-        let story: { id: string };
-        let savedCharacters: Character[] = [];
-        let createdEpisodeItems: EpisodeItem[] = [];
-        let sceneCount = 0;
-        let panelCount = 0;
-
         try {
-            // Transaction 1: Clear existing data
-            await prisma.$transaction(async (tx) => {
-                await tx.story.deleteMany({ where: { episodeId } });
-                await tx.panel.deleteMany({ where: { episodeId } });
-                await tx.episodeLocation.deleteMany({ where: { episodeId } });
-                await tx.episodeItem.deleteMany({ where: { episodeId } });
+            // 1. Clear existing data
+            await this._clearExistingData(episodeId, clearExisting);
 
-                // Clear characters only if clearExisting is true (default behavior)
-                // When clearExisting is false, existing characters are preserved for updates
-                if (clearExisting) {
-                    await tx.character.deleteMany({ where: { episodeId } });
-                }
-            }, TRANSACTION_TIMEOUTS.QUICK);
-
-            // Transaction 2: Create story
-            story = await prisma.$transaction(async (tx) => {
-                const storyData: Parameters<typeof tx.story.create>[0]["data"] = {
-                    episodeId,
-                    rawText,
-                    storySummary: script?.storySummary || null,
-                };
-                return await tx.story.create({ data: storyData });
-            }, TRANSACTION_TIMEOUTS.QUICK);
+            // 2. Create story
+            const story = await this._createStoryRecord(episodeId, rawText, script);
             createdResources.storyId = story.id;
 
-            // Transaction 3: Create characters and items (they are independent)
-            const characterProgress: SaveProgress = {};
-            const itemProgress: SaveProgress = {};
-
-            const { savedChars, createdItems } = await prisma.$transaction(async (tx) => {
-                // Create characters (collect progress internally, don't call external callback in transaction)
-                const chars = await createCharacters(
-                    tx,
-                    episodeId,
-                    parsedData.characters || [],
-                    seriesCharacterMap,
-                    clearExisting ? [] : existingCharacters,
-                    createProgressCollector(characterProgress)
-                );
-
-                // Create items (collect progress internally, don't call external callback in transaction)
-                const items = parsedData.items
-                    ? await createItems(
-                        tx,
-                        episodeId,
-                        parsedData.items,
-                        seriesItemMap,
-                        createProgressCollector(itemProgress)
-                    )
-                    : [];
-
-                return { savedChars: chars, createdItems: items };
-            }, TRANSACTION_TIMEOUTS.MEDIUM);
-
-            savedCharacters = savedChars;
-            createdEpisodeItems = createdItems;
+            // 3. Create characters and items
+            const { savedCharacters, createdEpisodeItems } = await this._createCharactersAndItems(
+                episodeId,
+                parsedData,
+                seriesCharacterMap,
+                seriesItemMap,
+                existingCharacters,
+                clearExisting,
+                progressCallback
+            );
             createdResources.characterIds = savedCharacters.map(c => c.id);
             createdResources.itemIds = createdEpisodeItems.map(i => i.id);
 
-            // Report progress after transaction completes
-            if (Object.keys(characterProgress).length > 0) {
-                await progressCallback(characterProgress);
-            }
-            if (Object.keys(itemProgress).length > 0) {
-                await progressCallback(itemProgress);
-            }
-
-            // Transaction 4: Create scenes (and episode locations)
-            const sceneProgress: SaveProgress = {};
-
-            const { createdScenes, panelsData } = await prisma.$transaction(async (tx) => {
-                return await createScenes(
-                    tx,
-                    story.id,
-                    episodeId,
-                    parsedData.scenes || [],
-                    seriesLocationMap,
-                    createdEpisodeItems,
-                    createProgressCollector(sceneProgress)
-                );
-            }, TRANSACTION_TIMEOUTS.SCENES);
-
-            sceneCount = createdScenes.length;
+            // 4. Create scenes and panels
+            const { createdScenes, createdPanels, sceneCount, panelCount } = await this._createScenesAndPanels(
+                story.id,
+                episodeId,
+                parsedData,
+                createdEpisodeItems,
+                seriesLocationMap,
+                narrationPreference,
+                progressCallback
+            );
             createdResources.sceneIds = createdScenes.map(s => s.id);
 
-            // Report scenes progress after transaction completes
-            if (Object.keys(sceneProgress).length > 0) {
-                await progressCallback(sceneProgress);
-            }
+            // 5. Generate Audio Plan (Speech Tracks)
+            const speechTracks = this._generateSpeechTracks(
+                createdPanels,
+                createdScenes,
+                parsedData,
+                savedCharacters,
+                episode?.styleDetail,
+                episode?.stylePreset
+            );
 
-            // Transaction 5: Create panels (batch operation)
-            const { count: createdPanelCount, panels: createdPanels } = await prisma.$transaction(async (tx) => {
-                return await createPanels(
-                    tx,
-                    episodeId,
-                    panelsData,
-                    narrationPreference
-                );
-            }, TRANSACTION_TIMEOUTS.PANELS);
+            // 6. Save Audio Plan and Update Episode Status
+            await this._saveAudioPlan(
+                episodeId,
+                speechTracks,
+                editingBuffer,
+                episode?.targetDuration || EPISODE_DEFAULTS.targetDuration,
+                clearExisting
+            );
 
-            panelCount = createdPanelCount;
-
-
-
-
-            panelCount = createdPanelCount;
-
-            // --- Process Decoupled Narration (SpeechTracks) ---
-            const speechTracks: SpeechTrack[] = [];
-
-            // 1. Group panels by sceneId for easy access
-            const panelsBySceneId = new Map<string, CreatedPanel[]>();
-            for (const p of createdPanels) {
-                if (p.sceneId) {
-                    const list = panelsBySceneId.get(p.sceneId) || [];
-                    list.push(p);
-                    panelsBySceneId.set(p.sceneId, list);
-                }
-            }
-
-            // 2. Iterate scenes and map narration segments
-            if (parsedData.scenes) {
-                for (let i = 0; i < parsedData.scenes.length; i++) {
-                    const parsedScene = parsedData.scenes[i];
-                    // createdScenes[i] corresponds to parsedData.scenes[i] due to sequential creation
-                    if (!createdScenes[i]) continue;
-
-                    const sceneId = createdScenes[i].id;
-                    const scenePanels = panelsBySceneId.get(sceneId) || [];
-                    // Ensure panels are sorted by order
-                    scenePanels.sort((a, b) => a.order - b.order);
-
-                    if (parsedScene.narrationSegments && parsedScene.narrationSegments.length > 0) {
-                        for (const seg of parsedScene.narrationSegments) {
-                            // Validate indices
-                            if (seg.startPanelIndex < 0 || seg.startPanelIndex >= scenePanels.length) continue;
-                            const endIndex = Math.min(seg.endPanelIndex, scenePanels.length - 1);
-
-                            const startPanelId = scenePanels[seg.startPanelIndex].id;
-                            const endPanelId = scenePanels[endIndex].id;
-
-                            speechTracks.push({
-                                id: uuidv4(),
-                                type: 'narration',
-                                speakerName: seg.speakerName || "旁白",
-                                text: seg.text,
-                                voiceConfig: {
-                                    // Default/Placeholders - will be refined by AudioDirector
-                                    voiceId: "default",
-                                },
-                                emotion: seg.emotion,
-                                startPanelId,
-                                endPanelId,
-                                status: 'pending'
-                            });
-                        }
-                    }
-                }
-            }
-
-            // 3. Iterate all panels to find Dialogue and generate tracks
-            // We use planSpeechTimeline to generate initial estimates
-            for (const panel of createdPanels) {
-                if (panel.dialogue) {
-                    // We need characters for this panel to assign speaker correctly
-                    // We can use updatedCharacters which enables looking up by name
-                    // But planSpeechTimeline expects Character objects.
-                    // We should filter characters that might be in this scene?
-                    // Actually planSpeechTimeline just needs a list of candidate characters.
-                    // We can pass all episode characters.
-
-                    // Check if we have any character info relative to this panel
-                    // The panel object from createPanels doesn't have the full relation loaded usually,
-                    // but we have updatedCharacters constant from above?
-                    // Wait, updatedCharacters is fetched AFTER this transaction block in the original code.
-                    // We need to fetch characters inside the transaction or reuse savedCharacters
-                }
-            }
-
-            // Transaction 6: Update episode status and save AudioDirectorPlan
-            await prisma.$transaction(async (tx) => {
-                const targetDuration = episode?.targetDuration || EPISODE_DEFAULTS.targetDuration;
-
-                // Fetch existing plan to merge if needed (though usually null at this stage)
-                // For now, we assume we are initializing or appending.
-                // Since this is saveSavedStory, we might be overwriting.
-                // If clearExisting is true, we should overwrite.
-
-                let existingPlan: AudioDirectorPlan | null = null;
-                if (!clearExisting) {
-                    const currentEp = await tx.episode.findUnique({ where: { id: episodeId }, select: { audioDirectorPlan: true } });
-                    if (currentEp?.audioDirectorPlan) {
-                        try {
-                            existingPlan = JSON.parse(currentEp.audioDirectorPlan);
-                        } catch (e) { /* ignore */ }
-                    }
-                }
-
-                const newPlan: AudioDirectorPlan = existingPlan || {
-                    version: "1.0",
-                    segments: [],
-                    speechTracks: []
-                };
-
-                // Append new tracks
-                // If we are re-parsing, we might want to clean up old narration tracks for these scenes?
-                // Depending on clearExisting. If true, clean all.
-                const allNewTracks = [...speechTracks];
-
-                // Generate dialogue tracks using the actual saved characters
-                // We use savedCharacters which were returned from the previous transaction
-                // We need to transform them to match the expected Domain Character type (parsed voiceConfig)
-                const domainCharacters = transformCharacters(savedCharacters);
-
-                for (const panel of createdPanels) {
-                    if (panel.dialogue) {
-                        const panelDialogueTracks = planSpeechTimeline(
-                            {
-                                id: panel.id,
-                                dialogue: panel.dialogue,
-                                charactersOnScreen: deserializeList(panel.charactersOnScreen),
-                                emotion: panel.emotion,
-                                soundDesignSpec: null // Initial creation, no spec yet
-                            },
-                            domainCharacters,
-                            episode?.styleDetail, // Optional context
-                            episode?.stylePreset
-                        );
-                        allNewTracks.push(...panelDialogueTracks);
-                    }
-                }
-
-                if (clearExisting || !newPlan.speechTracks) {
-                    newPlan.speechTracks = allNewTracks;
-                } else {
-                    newPlan.speechTracks = [...(newPlan.speechTracks || []), ...allNewTracks];
-                }
-
-                await tx.episode.update({
-                    where: { id: episodeId },
-                    data: {
-                        status: "STORY_READY",
-                        editingBuffer,
-                        effectiveDuration: Math.round(targetDuration * editingBuffer),
-                        audioDirectorPlan: JSON.stringify(newPlan)
-                    },
-                });
-            }, TRANSACTION_TIMEOUTS.QUICK);
+            // 7. Fetch and return complete data
+            return await this._fetchCompleteStoryData(
+                story.id,
+                episodeId,
+                episode?.seriesId,
+                savedCharacters,
+                createdEpisodeItems,
+                sceneCount,
+                panelCount
+            );
 
         } catch (error) {
             // Log error with context about what was created
@@ -360,76 +166,14 @@ export class StoryService {
             });
 
             // Attempt to clean up partially created resources
-            // This helps prevent orphaned data, but the caller should still handle the error
             if (createdResources.storyId || createdResources.characterIds.length > 0 ||
                 createdResources.itemIds.length > 0 || createdResources.sceneIds.length > 0) {
                 logger.info(`[StoryService] Attempting to clean up partially created resources...`);
                 await cleanupCreatedResources(episodeId, createdResources);
             }
 
-            // Re-throw to let caller handle (they may want to retry or show error to user)
             throw error;
         }
-
-        // Auto-configure voices (post-transaction)
-
-
-        // Fetch complete data to return
-        const completeStory = await prisma.story.findUnique({
-            where: { id: story.id },
-            include: {
-                scenes: {
-                    orderBy: { order: "asc" },
-                    include: {
-                        panels: { orderBy: { order: "asc" } },
-                        episodeLocation: true, // Needed for promotion logic below
-                    },
-                },
-            },
-        });
-
-        // Re-fetch characters to get the updated voice configs
-        const updatedCharacters = await prisma.character.findMany({
-            where: { episodeId },
-            include: {
-                defaultForm: true
-            },
-        });
-
-        // Detect new characters/scenes (not bound to series) for potential promotion
-        const newCharacters = episode?.seriesId
-            ? updatedCharacters.filter(c => !c.seriesCharacterId).map(c => ({
-                id: c.id,
-                name: c.name,
-                description: c.description,
-                appearance: c.appearance,
-            }))
-            : [];
-
-        const newScenes = episode?.seriesId && completeStory
-            ? completeStory.scenes.filter(s => !s.episodeLocation?.seriesLocationId).map(s => ({
-                id: s.id,
-                name: s.name,
-                setting: getSceneLocationSetting(s),
-                description: s.description,
-            }))
-            : [];
-
-        return {
-            story: completeStory,
-            characters: transformCharacters(updatedCharacters),
-            sceneCount,
-            panelCount,
-            // New: assets that can be promoted to series
-            newCharacters,
-            newScenes,
-            newItems: createdEpisodeItems.filter(item => !item.seriesItemId).map(item => ({
-                id: item.id,
-                name: item.name,
-                description: item.description,
-                category: item.category,
-            })),
-        };
     }
 
     /**
@@ -501,6 +245,300 @@ export class StoryService {
         return {
             characters: transformCharacters(savedCharacters),
             count: savedCharacters.length,
+        };
+    }
+
+    // --- Private Helper Methods ---
+
+    private static async _clearExistingData(episodeId: string, clearExisting: boolean) {
+        await prisma.$transaction(async (tx) => {
+            await tx.story.deleteMany({ where: { episodeId } });
+            await tx.panel.deleteMany({ where: { episodeId } });
+            await tx.episodeLocation.deleteMany({ where: { episodeId } });
+            await tx.episodeItem.deleteMany({ where: { episodeId } });
+
+            if (clearExisting) {
+                await tx.character.deleteMany({ where: { episodeId } });
+            }
+        }, TRANSACTION_TIMEOUTS.QUICK);
+    }
+
+    private static async _createStoryRecord(episodeId: string, rawText: string, script?: ScriptResult) {
+        return await prisma.$transaction(async (tx) => {
+            const storyData: Parameters<typeof tx.story.create>[0]["data"] = {
+                episodeId,
+                rawText,
+                storySummary: script?.storySummary || null,
+            };
+            return await tx.story.create({ data: storyData });
+        }, TRANSACTION_TIMEOUTS.QUICK);
+    }
+
+    private static async _createCharactersAndItems(
+        episodeId: string,
+        parsedData: ParsedStoryData,
+        seriesCharacterMap: Map<string, SeriesCharacter>,
+        seriesItemMap: Map<string, SeriesItem>,
+        existingCharacters: Character[],
+        clearExisting: boolean,
+        progressCallback: (progress: SaveProgress) => Promise<void>
+    ) {
+        const characterProgress: SaveProgress = {};
+        const itemProgress: SaveProgress = {};
+
+        const { savedChars, createdItems } = await prisma.$transaction(async (tx) => {
+            // Create characters
+            const chars = await createCharacters(
+                tx,
+                episodeId,
+                parsedData.characters || [],
+                seriesCharacterMap,
+                clearExisting ? [] : existingCharacters,
+                createProgressCollector(characterProgress)
+            );
+
+            // Create items
+            const items = parsedData.items
+                ? await createItems(
+                    tx,
+                    episodeId,
+                    parsedData.items,
+                    seriesItemMap,
+                    createProgressCollector(itemProgress)
+                )
+                : [];
+
+            return { savedChars: chars, createdItems: items };
+        }, TRANSACTION_TIMEOUTS.MEDIUM);
+
+        if (Object.keys(characterProgress).length > 0) await progressCallback(characterProgress);
+        if (Object.keys(itemProgress).length > 0) await progressCallback(itemProgress);
+
+        return { savedCharacters: savedChars, createdEpisodeItems: createdItems };
+    }
+
+    private static async _createScenesAndPanels(
+        storyId: string,
+        episodeId: string,
+        parsedData: ParsedStoryData,
+        createdEpisodeItems: EpisodeItem[],
+        seriesLocationMap: Map<string, SeriesLocation>,
+        narrationPreference: "auto" | "low" | "none",
+        progressCallback: (progress: SaveProgress) => Promise<void>
+    ) {
+        const sceneProgress: SaveProgress = {};
+
+        // Create Scenes
+        const { createdScenes, panelsData } = await prisma.$transaction(async (tx) => {
+            return await createScenes(
+                tx,
+                storyId,
+                episodeId,
+                parsedData.scenes || [],
+                seriesLocationMap,
+                createdEpisodeItems,
+                createProgressCollector(sceneProgress)
+            );
+        }, TRANSACTION_TIMEOUTS.SCENES);
+
+        if (Object.keys(sceneProgress).length > 0) await progressCallback(sceneProgress);
+
+        // Create Panels
+        const { count: createdPanelCount, panels: createdPanels } = await prisma.$transaction(async (tx) => {
+            return await createPanels(
+                tx,
+                episodeId,
+                panelsData,
+                narrationPreference
+            );
+        }, TRANSACTION_TIMEOUTS.PANELS);
+
+        return {
+            createdScenes,
+            createdPanels,
+            sceneCount: createdScenes.length,
+            panelCount: createdPanelCount
+        };
+    }
+
+    private static _generateSpeechTracks(
+        createdPanels: CreatedPanel[],
+        createdScenes: { id: string }[],
+        parsedData: ParsedStoryData,
+        savedCharacters: Character[],
+        styleDetail?: string | null,
+        stylePreset?: string | null
+    ): SpeechTrack[] {
+        const speechTracks: SpeechTrack[] = [];
+
+        // 1. Group panels by sceneId
+        const panelsBySceneId = new Map<string, CreatedPanel[]>();
+        for (const p of createdPanels) {
+            if (p.sceneId) {
+                const list = panelsBySceneId.get(p.sceneId) || [];
+                list.push(p);
+                panelsBySceneId.set(p.sceneId, list);
+            }
+        }
+
+        // 2. Narration Tracks
+        if (parsedData.scenes) {
+            for (let i = 0; i < parsedData.scenes.length; i++) {
+                const parsedScene = parsedData.scenes[i];
+                if (!createdScenes[i]) continue;
+
+                const sceneId = createdScenes[i].id;
+                const scenePanels = panelsBySceneId.get(sceneId) || [];
+                scenePanels.sort((a, b) => a.order - b.order);
+
+                if (parsedScene.narrationSegments && parsedScene.narrationSegments.length > 0) {
+                    for (const seg of parsedScene.narrationSegments) {
+                        if (seg.startPanelIndex < 0 || seg.startPanelIndex >= scenePanels.length) continue;
+                        const endIndex = Math.min(seg.endPanelIndex, scenePanels.length - 1);
+
+                        speechTracks.push({
+                            id: uuidv4(),
+                            type: 'narration',
+                            speakerName: seg.speakerName || "旁白",
+                            text: seg.text,
+                            voiceConfig: { voiceId: "default" },
+                            emotion: seg.emotion,
+                            startPanelId: scenePanels[seg.startPanelIndex].id,
+                            endPanelId: scenePanels[endIndex].id,
+                            status: 'pending',
+                            startTime: 0,
+                            duration: 0
+                        });
+                    }
+                }
+            }
+        }
+
+        // 3. Dialogue Tracks
+        const domainCharacters = transformCharacters(savedCharacters);
+        for (const panel of createdPanels) {
+            if (panel.dialogue) {
+                const panelDialogueTracks = planSpeechTimeline(
+                    {
+                        id: panel.id,
+                        dialogue: panel.dialogue,
+                        charactersOnScreen: deserializeList(panel.charactersOnScreen),
+                        emotion: panel.emotion,
+                        soundDesignSpec: null
+                    },
+                    domainCharacters,
+                    styleDetail,
+                    stylePreset
+                );
+                speechTracks.push(...panelDialogueTracks);
+            }
+        }
+
+        return speechTracks;
+    }
+
+    private static async _saveAudioPlan(
+        episodeId: string,
+        newTracks: SpeechTrack[],
+        editingBuffer: number,
+        targetDuration: number,
+        clearExisting: boolean
+    ) {
+        await prisma.$transaction(async (tx) => {
+            let existingPlan: AudioDirectorPlan | null = null;
+            if (!clearExisting) {
+                const currentEp = await tx.episode.findUnique({ where: { id: episodeId }, select: { audioDirectorPlan: true } });
+                if (currentEp?.audioDirectorPlan) {
+                    try {
+                        existingPlan = JSON.parse(currentEp.audioDirectorPlan);
+                    } catch (e) { /* ignore */ }
+                }
+            }
+
+            const newPlan: AudioDirectorPlan = existingPlan || {
+                speechTracks: []
+            };
+
+            if (clearExisting || !newPlan.speechTracks) {
+                newPlan.speechTracks = newTracks;
+            } else {
+                newPlan.speechTracks = [...(newPlan.speechTracks || []), ...newTracks];
+            }
+
+            await tx.episode.update({
+                where: { id: episodeId },
+                data: {
+                    status: "STORY_READY",
+                    editingBuffer,
+                    effectiveDuration: Math.round(targetDuration * editingBuffer),
+                    audioDirectorPlan: JSON.stringify(newPlan)
+                },
+            });
+        }, TRANSACTION_TIMEOUTS.QUICK);
+    }
+
+    private static async _fetchCompleteStoryData(
+        storyId: string,
+        episodeId: string,
+        seriesId: string | undefined | null,
+        savedCharacters: Character[],
+        createdEpisodeItems: EpisodeItem[],
+        sceneCount: number,
+        panelCount: number
+    ) {
+        const completeStory = await prisma.story.findUnique({
+            where: { id: storyId },
+            include: {
+                scenes: {
+                    orderBy: { order: "asc" },
+                    include: {
+                        panels: { orderBy: { order: "asc" } },
+                        episodeLocation: true,
+                    },
+                },
+            },
+        });
+
+        // Re-fetch characters to get the updated voice configs
+        const updatedCharacters = await prisma.character.findMany({
+            where: { episodeId },
+            include: {
+                defaultForm: true
+            },
+        });
+
+        // Detect new characters/scenes for potential promotion
+        const newCharacters = seriesId
+            ? updatedCharacters.filter(c => !c.seriesCharacterId).map(c => ({
+                id: c.id,
+                name: c.name,
+                description: c.description,
+                appearance: c.appearance,
+            }))
+            : [];
+
+        const newScenes = seriesId && completeStory
+            ? completeStory.scenes.filter(s => !s.episodeLocation?.seriesLocationId).map(s => ({
+                id: s.id,
+                name: s.name,
+                setting: getSceneLocationSetting(s),
+                description: s.description,
+            }))
+            : [];
+
+        return {
+            story: completeStory,
+            characters: transformCharacters(updatedCharacters),
+            sceneCount,
+            panelCount,
+            newCharacters,
+            newScenes,
+            newItems: createdEpisodeItems.filter(item => !item.seriesItemId).map(item => ({
+                id: item.id,
+                name: item.name,
+                description: item.description,
+                category: item.category,
+            })),
         };
     }
 }

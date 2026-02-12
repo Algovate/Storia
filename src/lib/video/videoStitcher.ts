@@ -1,8 +1,8 @@
 import path from "path";
 import fs from "fs";
 import ffmpeg, { FfmpegCommand } from "fluent-ffmpeg";
-import { PanelData, EpisodeBGMConfig } from "@/types/episode";
-import { generateMixedAudioTrack, EpisodeBGMOptions } from "@/lib/audio/audioMixer";
+import { PanelData } from "@/types/episode";
+import { generateMixedAudioTrack } from "@/lib/audio/audioMixer";
 import prisma from "@/lib/infra/db";
 import {
     prepareVideoInputs,
@@ -28,41 +28,7 @@ import { getVideoConfig } from "@/lib/config/server";
 /**
  * Fetch episode BGM configuration from database
  */
-async function fetchEpisodeBGMConfig(episodeId: string): Promise<EpisodeBGMOptions | undefined> {
-    const episode = await prisma.episode.findUnique({
-        where: { id: episodeId },
-        select: { bgmConfig: true },
-    });
 
-    if (!episode?.bgmConfig) return undefined;
-
-    try {
-        const bgmConfig = JSON.parse(episode.bgmConfig) as EpisodeBGMConfig;
-
-        if (!bgmConfig.enabled || !bgmConfig.trackId) return undefined;
-
-        const bgmTask = await prisma.asyncTask.findFirst({
-            where: {
-                externalId: bgmConfig.trackId,
-                status: 'SUCCEEDED',
-            },
-            select: { resultUrl: true },
-        });
-
-        if (bgmTask?.resultUrl) {
-            return {
-                config: bgmConfig,
-                audioUrl: bgmTask.resultUrl,
-            };
-        }
-
-        logger.warn(`[Stitch] Episode BGM trackId ${bgmConfig.trackId} not found or not ready`);
-        return undefined;
-    } catch (parseErr) {
-        logger.warn('[Stitch] Failed to parse bgmConfig:', parseErr as Error);
-        return undefined;
-    }
-}
 
 async function fetchEpisodeTransitionDuration(episodeId: string): Promise<number | null> {
     const episode = await prisma.episode.findUnique({
@@ -446,8 +412,7 @@ export async function stitchVideo(
     let mixedAudioPath: string | null = null;
     if (episodeId && panels) {
         try {
-            const episodeBGM = await fetchEpisodeBGMConfig(episodeId);
-            mixedAudioPath = await generateMixedAudioTrack(panels, episodeId, workDir, episodeBGM);
+            mixedAudioPath = await generateMixedAudioTrack(panels, episodeId, workDir);
         } catch (e) {
             logger.error("[Stitch] Global mixing failed, falling back to concat:", e as Error);
         }

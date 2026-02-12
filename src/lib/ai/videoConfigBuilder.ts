@@ -4,7 +4,6 @@
  */
 
 import type { SoundDesignSpec, VoiceConfig } from "@/types/episode";
-import { isValidBGMMood, type BGMMood } from "@/lib/audio/soundDesign";
 import { parseAIResponse, isValidEnum, clamp } from "./aiResponseParser";
 import { CAMERA_MOTIONS, TRANSITION_TYPES } from "@/lib/config/constants";
 
@@ -56,15 +55,7 @@ export function validateDuration(value: unknown, fallback: number = 5, maxDurati
     return fallback;
 }
 
-/**
- * Validate and normalize BGM mood
- */
-export function validateBGMMood(value: unknown, fallback: BGMMood = "calm"): BGMMood {
-    if (typeof value === 'string' && isValidBGMMood(value)) {
-        return value as BGMMood;
-    }
-    return fallback;
-}
+
 
 /**
  * Validate and normalize sound effect
@@ -92,7 +83,6 @@ export function buildDefaultVideoConfig(
     cameraAngle: string | null;
     transitionType: string;
     rhythmTag: string | null;
-    bgmMood: string;
     reasoning: string;
     soundDesign?: SoundDesignSpec;
 } {
@@ -103,7 +93,6 @@ export function buildDefaultVideoConfig(
         cameraAngle: panel.currentConfig?.cameraAngle || null,
         transitionType: panel.currentConfig?.transitionType || "cut",
         rhythmTag: panel.currentConfig?.rhythmTag || null,
-        bgmMood: "calm",
         reasoning: "默认配置"
     };
 }

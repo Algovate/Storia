@@ -10,7 +10,7 @@ export * from './thumbnail';
 export * from './export';
 export * from './actionSemantic';
 
-export * from './audioDirectorApply';
+
 export * from './seriesSync';
 export * from './characterSnapshot';
 export * from './soundDesignAnalysis';

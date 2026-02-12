@@ -3,7 +3,7 @@
  * Implements sound design system according to PRD-0.5
  */
 
-import { Character, VoiceConfig, SoundDesignSpec, BGMPlan } from "@/types/episode";
+import { Character, VoiceConfig, SoundDesignSpec } from "@/types/episode";
 import { getVoiceNameForCharacter } from "@/lib/voice/recommendation";
 import { recommendVoiceParameters } from "@/lib/voice/parameterRecommendation";
 import { recommendNarrationVoiceConfig } from "@/lib/voice/narrationRecommendation";
@@ -16,27 +16,7 @@ import { getDefaultVoiceForEngine } from '@/lib/adapters/tts/engineUtils'; // Cl
 
 
 
-// ============================================================================
-// BGM Configuration
-// ============================================================================
 
-export const BGM_BPM_RANGES: Record<BGMMood, [number, number]> = {
-    tense: [120, 140],
-    epic: [100, 120],
-    calm: [60, 80],
-    sad: [50, 70],
-    mysterious: [70, 90],
-} as const;
-
-export const BGM_MOODS = [
-    { value: "tense", label: "紧张", color: "bg-gradient-to-br from-rose-400 to-red-600" },
-    { value: "epic", label: "史诗", color: "bg-gradient-to-br from-amber-400 to-orange-500" },
-    { value: "calm", label: "平静", color: "bg-gradient-to-br from-blue-400 to-indigo-500" },
-    { value: "sad", label: "悲伤", color: "bg-gradient-to-br from-purple-400 to-violet-600" },
-    { value: "mysterious", label: "神秘", color: "bg-gradient-to-br from-slate-400 to-gray-600" },
-] as const;
-
-export type BGMMood = typeof BGM_MOODS[number]["value"];
 
 // ============================================================================
 // Type Definitions
@@ -137,9 +117,7 @@ export function getEffectiveVoiceConfig(
     }
 
     // Intelligently recommend missing parameters
-    // Get scene mood from panel sound design if available
-    const sceneMood = panelSoundDesign?.bgm?.mood || null;
-    return recommendVoiceParameters(character, finalConfig, sceneMood);
+    return recommendVoiceParameters(character, finalConfig, null);
 }
 
 /**
@@ -276,8 +254,8 @@ export function determineVoiceConfig(
     } else if (activeCharacter) {
         // Priority 4: Character Found (derive default name)
         const charToTransform = { ...activeCharacter };
-        const transformed = transformCharacter(charToTransform as unknown as CharacterWithReferenceImage);
-        baseConfig = { voiceId: getVoiceNameForCharacter(transformed) };
+        const transformedCharacter = transformCharacter(charToTransform as unknown as CharacterWithReferenceImage);
+        baseConfig = { voiceId: getVoiceNameForCharacter(transformedCharacter) };
         source = 'character';
     } else {
         // Priority 5: System Default (engine-aware)
@@ -295,12 +273,10 @@ export function determineVoiceConfig(
     // Only possible if we have a character profile to base usage on
     let finalConfig = baseConfig;
     if (activeCharacter) {
-        const sceneMood = soundDesignSpec?.bgm?.mood || null;
-        // Ensure character object matches structure expected by recommendation engine
-        // (Transformation handles inconsistent Prisma return types if needed)
+
         const charToTransform = { ...activeCharacter };
-        const transformedCharacter = transformCharacter(charToTransform as unknown as CharacterWithReferenceImage);
-        finalConfig = recommendVoiceParameters(transformedCharacter, baseConfig, sceneMood);
+        const transformed = transformCharacter(charToTransform as unknown as CharacterWithReferenceImage);
+        finalConfig = recommendVoiceParameters(transformed, baseConfig, null);
     }
 
     return {
@@ -311,165 +287,13 @@ export function determineVoiceConfig(
 
 
 
-// ============================================================================
-// BGM Utilities
-// ============================================================================
 
-/**
- * Get BPM range for a mood
- * Returns default range if mood is invalid
- */
-export function getBPMRangeForMood(mood: string): [number, number] {
-    const normalizedMood = mood.toLowerCase() as BGMMood;
-    return BGM_BPM_RANGES[normalizedMood] || DEFAULT_BPM_RANGE;
-}
-
-/**
- * Check if a mood is valid
- */
-export function isValidBGMMood(mood: string): mood is BGMMood {
-    return mood.toLowerCase() in BGM_BPM_RANGES;
-}
-
-// ============================================================================
-// Emotion to BGM Mood Mapping
-// ============================================================================
-
-const EMOTION_TO_BGM_MOOD: Record<string, BGMMood> = {
-    excited: "epic",
-    tense: "tense",
-    sad: "sad",
-    calm: "calm",
-    mysterious: "mysterious",
-    happy: "epic",
-    angry: "tense",
-};
-
-const DEFAULT_BGM_MOOD: BGMMood = "calm";
-const DEFAULT_BPM_RANGE: [number, number] = [60, 80];
-const DEFAULT_CLIMAX_RATIO = 0.6;
-const CLIMAX_RATIO_INCREMENT = 0.05;
-const MAX_CLIMAX_RATIO = 0.8;
-
-/**
- * Map emotion string to BGM mood
- */
-function mapEmotionToBGMMood(emotion: string): BGMMood {
-    return EMOTION_TO_BGM_MOOD[emotion.toLowerCase()] || DEFAULT_BGM_MOOD;
-}
-
-/**
- * Calculate climax point ratio based on panel order
- */
-function calculateClimaxRatio(panelOrder?: number): number {
-    if (!panelOrder) return DEFAULT_CLIMAX_RATIO;
-    return Math.min(
-        DEFAULT_CLIMAX_RATIO + panelOrder * CLIMAX_RATIO_INCREMENT,
-        MAX_CLIMAX_RATIO
-    );
-}
-
-/**
- * Infer BGM plan from panel emotion and scene mood
- * Optionally adjusts for narration presence
- */
-export function inferBGMPlan(
-    panelEmotion?: string | null,
-    sceneMood?: string | null,
-    panelOrder?: number,
-    videoDuration: number = 5.0,
-    hasNarration?: boolean
-): BGMPlan {
-    // Determine mood from panel emotion or scene mood
-    const emotion = panelEmotion || sceneMood || DEFAULT_BGM_MOOD;
-    const bgmMood = mapEmotionToBGMMood(emotion);
-    const bpmRange = getBPMRangeForMood(bgmMood);
-    const climaxRatio = calculateClimaxRatio(panelOrder);
-
-    const bgmPlan: BGMPlan = {
-        mood: bgmMood,
-        bpmRange,
-        entryPoint: 0.0,
-        climaxPoint: videoDuration * climaxRatio,
-        fadeIn: true,
-        fadeOut: panelOrder ? panelOrder % 3 === 0 : false, // Fade out every 3rd panel
-    };
-
-    // Add narration adjustment if narration is present
-    if (hasNarration) {
-        bgmPlan.narrationAdjustment = {
-            volumeReduction: 0.3, // Reduce BGM volume by 30% during narration
-            fadeOutBeforeNarration: true,
-            fadeInAfterNarration: true,
-        };
-    }
-
-    return bgmPlan;
-}
-
-/**
- * Validate time point is within video duration
- */
-function validateTimePoint(point: number, videoDuration: number, name: string): { valid: boolean; error?: string } {
-    if (point < 0 || point > videoDuration) {
-        return {
-            valid: false,
-            error: `${name} ${point} is out of range [0, ${videoDuration}]`,
-        };
-    }
-    return { valid: true };
-}
-
-/**
- * Validate BPM range
- */
-function validateBPMRange(bpmRange: [number, number]): { valid: boolean; error?: string } {
-    const [min, max] = bpmRange;
-    if (min < 0 || max < 0 || min > max || max > 300) {
-        return { valid: false, error: `Invalid BPM range: [${min}, ${max}]` };
-    }
-    return { valid: true };
-}
-
-/**
- * Validate BGM plan
- */
-export function validateBGMPlan(plan: BGMPlan, videoDuration: number): { valid: boolean; error?: string } {
-    if (!isValidBGMMood(plan.mood)) {
-        return { valid: false, error: `Invalid BGM mood: ${plan.mood}` };
-    }
-
-    if (plan.bpmRange) {
-        const result = validateBPMRange(plan.bpmRange);
-        if (!result.valid) return result;
-    }
-
-    if (plan.entryPoint !== undefined) {
-        const result = validateTimePoint(plan.entryPoint, videoDuration, "Entry point");
-        if (!result.valid) return result;
-    }
-
-    if (plan.climaxPoint !== undefined) {
-        const result = validateTimePoint(plan.climaxPoint, videoDuration, "Climax point");
-        if (!result.valid) return result;
-    }
-
-    return { valid: true };
-}
 
 // ============================================================================
 // Panel Data Helpers
 // ============================================================================
 
-/**
- * Get BGM mood from panel's soundDesignSpec
- * Returns null if not found (no fallback to deprecated fields)
- * Accepts both string (from DB) and parsed object (from API)
- */
-export function getBgmMoodFromPanel(panel: { soundDesignSpec?: string | SoundDesignSpec | null }): string | null {
-    const spec = parseSoundDesignSpec(panel.soundDesignSpec);
-    return spec?.bgm?.mood || null;
-}
+
 
 
 
@@ -585,8 +409,7 @@ export function createDefaultSoundDesignSpec(
         spec.totalDuration = normalizeTime(lastTrack.startTime) + normalizeTime(lastTrack.duration) + 0.5; // + padding
     }
 
-    // Infer BGM plan (with narration adjustment if needed)
-    spec.bgm = inferBGMPlan(panel.emotion, sceneMood, panel.order, duration, hasNarration);
+
 
     return spec;
 }

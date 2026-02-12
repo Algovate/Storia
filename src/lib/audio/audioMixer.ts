@@ -1,7 +1,7 @@
 import path from "path";
 import fs from "fs";
 import ffmpeg from "fluent-ffmpeg";
-import { PanelData, EpisodeBGMConfig, SoundDesignSpec } from "@/types/episode";
+import { PanelData, SoundDesignSpec } from "@/types/episode";
 import { parseSoundDesignSpec } from "./soundDesign";
 
 /**
@@ -12,10 +12,7 @@ import { getAudioConfig } from "@/lib/config/loader";
 /**
  * Episode-level BGM options for the mixer
  */
-export interface EpisodeBGMOptions {
-    config: EpisodeBGMConfig;
-    audioUrl: string;  // Resolved audio URL from AsyncTask
-}
+
 
 interface FilterState {
     inputs: string[];
@@ -97,43 +94,7 @@ function resolveSmartAudioPath(type: 'bgm' | 'sfx', trackId: string): string | n
 /**
  * process Episode BGM: Validates, adds to inputs, and generates filters
  */
-function processEpisodeBGM(
-    state: FilterState,
-    episodeBGM: EpisodeBGMOptions,
-    totalDuration: number
-) {
-    if (!episodeBGM.config.enabled || !episodeBGM.audioUrl) return;
 
-    const bgmPath = normalizeAudioPath(episodeBGM.audioUrl);
-
-    // Verify existence if local
-    if (!bgmPath.startsWith('http') && !fs.existsSync(bgmPath)) {
-        console.warn(`[AudioMix] Episode BGM file not found: ${bgmPath}`);
-        return;
-    }
-
-    state.inputs.push(bgmPath);
-    const idx = state.inputIndex++;
-
-    const config = getAudioConfig().mix;
-    // Calculate Volume and Fades
-    const vol = (episodeBGM.config.volume || 1.0) * config.bgm_volume;
-    const fadeIn = episodeBGM.config.fadeInDuration || config.fade_in_duration;
-    const fadeOut = episodeBGM.config.fadeOutDuration || config.fade_out_duration;
-
-    // Build Filter Chain
-    const filters = [
-        `[${idx}:a]`,
-        episodeBGM.config.loopEnabled ? `aloop=loop=-1:size=44100*60` : '',
-        `atrim=0:${totalDuration}`,
-        `afade=t=in:st=0:d=${fadeIn}`,
-        `afade=t=out:st=${Math.max(0, totalDuration - fadeOut)}:d=${fadeOut}`,
-        `volume=${vol}[episode_bgm]`
-    ].filter(Boolean).join(',');
-
-    state.filterComplex.push(filters);
-    state.bgmStreams.push(`[episode_bgm]`);
-}
 
 /**
  * Build audio mix graph with sidechain ducking
@@ -222,35 +183,7 @@ function addVoiceTrack(
 /**
  * Add panel-specific BGM to the audio state
  */
-function addPanelBGM(
-    state: FilterState,
-    spec: SoundDesignSpec,
-    currentTime: number,
-    episodeBGMUrl?: string
-) {
-    const bgmAction = spec.bgm?.action;
-    const shouldAddPanelBgm = spec.bgm?.trackId && (
-        bgmAction === 'override' ||
-        (bgmAction === 'start' && !episodeBGMUrl)
-    );
 
-    if (!shouldAddPanelBgm || !spec.bgm?.trackId) return;
-
-    const trackPath = resolveSmartAudioPath('bgm', spec.bgm.trackId);
-    if (!trackPath) return;
-
-    state.inputs.push(trackPath);
-    const idx = state.inputIndex++;
-
-    const delayMs = Math.round(currentTime * 1000);
-    const config = getAudioConfig().mix;
-    const vol = (spec.bgm.volume || 1.0) * config.bgm_volume;
-
-    state.filterComplex.push(
-        `[${idx}:a]adelay=${delayMs}|${delayMs},volume=${vol}[bgm${idx}]`
-    );
-    state.bgmStreams.push(`[bgm${idx}]`);
-}
 
 
 
@@ -270,7 +203,7 @@ function processPanelAudio(
     const spec = parseSoundDesignSpec(panel.soundDesignSpec) as SoundDesignSpec;
 
     // 2. Panel BGM
-    addPanelBGM(state, spec, currentTime, episodeBGMUrl);
+
 
 
 }
@@ -281,13 +214,12 @@ function processPanelAudio(
 export async function generateMixedAudioTrack(
     panels: PanelData[],
     episodeId: string,
-    workDir: string,
-    episodeBGM?: EpisodeBGMOptions
+    workDir: string
 ): Promise<string | null> {
     if (!panels || panels.length === 0) return null;
 
     // Check if we have any audio content
-    const hasAudio = panels.some(p => p.audioUrl || p.soundDesignSpec) || !!episodeBGM?.audioUrl;
+    const hasAudio = panels.some(p => p.audioUrl || p.soundDesignSpec);
     if (!hasAudio) return null;
 
     const state: FilterState = {
@@ -303,14 +235,12 @@ export async function generateMixedAudioTrack(
     const totalDuration = panels.reduce((acc, p) => acc + (p.videoDuration || 10), 0);
 
     // 1. Process Episode BGM
-    if (episodeBGM) {
-        processEpisodeBGM(state, episodeBGM, totalDuration);
-    }
+
 
     // 2. Process Panels (Voice, BGM overrides, SFX)
     let currentTime = 0;
     for (const panel of panels) {
-        processPanelAudio(state, panel, currentTime, episodeBGM?.audioUrl);
+        processPanelAudio(state, panel, currentTime);
         currentTime += (panel.videoDuration || 10);
     }
 

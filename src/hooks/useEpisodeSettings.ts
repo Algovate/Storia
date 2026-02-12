@@ -28,7 +28,7 @@ export interface SettingsFormState {
     imageGenModel: string;
     imageEditModel: string;
     skipConsistencyCheck: boolean;
-    audioDirectorAutoGenerateBgm: boolean;
+
     transitionDuration: number;
     targetDuration: number;
     sandiaoMode: boolean;
@@ -55,7 +55,7 @@ const defaultFormState: SettingsFormState = {
     imageGenModel: DEFAULT_IMAGE_MODEL,
     imageEditModel: "doubao-seededit-3-0-i2i",
     skipConsistencyCheck: true,
-    audioDirectorAutoGenerateBgm: true,
+
     transitionDuration: 0.35,
     targetDuration: 90,
     sandiaoMode: false,
@@ -92,7 +92,7 @@ function buildFormStateFromEpisode(data: Episode): SettingsFormState {
         imageGenModel: (data.imageGenModel && data.imageGenModel !== "doubao") ? data.imageGenModel : DEFAULT_IMAGE_MODEL, // Migrate legacy "doubao" to new default
         imageEditModel: data.imageEditModel || "doubao-seededit-3-0-i2i",
         skipConsistencyCheck: data.skipConsistencyCheck ?? true,
-        audioDirectorAutoGenerateBgm: data.audioDirectorAutoGenerateBgm ?? true,
+
         sandiaoMode: data.sandiaoMode ?? false,
         productionStrategy: data.productionStrategy || "cost-saving",
         referenceStrategy: data.referenceStrategy || "SINGLE_FRAME",
@@ -128,7 +128,7 @@ function buildEpisodeUpdateBody(
         narrationPreference: formState.narrationPreference,
         targetDuration: formState.targetDuration,
         skipConsistencyCheck: formState.skipConsistencyCheck,
-        audioDirectorAutoGenerateBgm: formState.audioDirectorAutoGenerateBgm,
+
         productionStrategy: formState.productionStrategy,
         referenceStrategy: formState.referenceStrategy,
         styleReferenceImages: formState.styleReferenceImages,

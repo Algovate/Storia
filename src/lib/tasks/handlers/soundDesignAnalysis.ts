@@ -102,8 +102,6 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
                 voiceLine: existing?.voiceLine || suggested.voiceLine,
                 // Preserve existing narration if manually set
                 narration: existing?.narration || suggested.narration,
-                // Use existing BGM if set, otherwise use inferred
-                bgm: existing?.bgm || suggested.bgm,
             };
         };
 

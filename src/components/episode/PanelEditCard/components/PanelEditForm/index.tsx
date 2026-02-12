@@ -1,9 +1,8 @@
 import { Input } from "@/components/ui";
 import { PANEL_UI } from "@/lib/config/constants";
-import type { Panel, SoundDesignSpec } from "@/types/episode";
+import type { Panel } from "@/types/episode";
 import { BasicInfoParams } from "./BasicInfoParams";
 import { CinematicControls } from "./CinematicControls";
-import { AudioControls } from "./AudioControls";
 
 interface PanelEditFormProps {
     panel: Panel;
@@ -16,7 +15,6 @@ export function PanelEditForm({
     onChange,
     onAIPlan,
 }: PanelEditFormProps) {
-    const currentSpec = (panel.soundDesignSpec || {}) as SoundDesignSpec;
 
     return (
         <div className="space-y-3">
@@ -46,12 +44,6 @@ export function PanelEditForm({
                     className="h-8 text-sm"
                 />
             </div>
-
-            {/* Audio Controls */}
-            <AudioControls
-                currentSpec={currentSpec}
-                onSpecChange={(specJson) => onChange("soundDesignSpec", specJson)}
-            />
         </div>
     );
 }
