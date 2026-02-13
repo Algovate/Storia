@@ -7,12 +7,14 @@ import { useActiveModels } from "@/hooks/useActiveModels";
 import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Settings2, Volume2, VolumeX } from "lucide-react";
+import { AlertTriangle, Settings2, Volume2, VolumeX } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/Label";
 import { VideoGenerationAdvancedDialog } from "../video/VideoGenerationAdvancedDialog";
 import type { Character, EpisodeItem, EpisodeLocation } from "@/types/episode";
 import { cn } from "@/lib/infra/utils";
+import { parseShotTimelinePlan } from "@/hooks/panels/useShotTimelineStateSync";
+import { hasCameraMotionConflict } from "@/lib/video/utils/cameraMotionConflict";
 
 // Sub-components
 import { ActionSection } from "./sections/ActionSection";
@@ -108,6 +110,18 @@ export function MotionTab({
             }
         },
         [onVideoConfigChange]
+    );
+
+    const resolvedShotTimelinePlan = (
+        shotTimelinePlan &&
+        typeof shotTimelinePlan === "object" &&
+        Array.isArray((shotTimelinePlan as { phases?: unknown[] }).phases)
+    )
+        ? shotTimelinePlan
+        : parseShotTimelinePlan(panel.shotTimelinePlanJson);
+    const hasMotionConflict = hasCameraMotionConflict(
+        videoConfig?.cameraMotion || panel.cameraMotion || null,
+        resolvedShotTimelinePlan
     );
 
     return (
@@ -211,6 +225,18 @@ export function MotionTab({
                         }
                     }}
                 />
+            )}
+
+            {hasMotionConflict && (
+                <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-2">
+                    <div className="flex items-start gap-2 text-[11px] text-amber-800 dark:text-amber-300">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                        <div>
+                            当前全局镜头运动与 Phase 运镜不一致。
+                            生成时将优先参考 Phase 运镜，建议同步调整“视频效果”中的镜头运动。
+                        </div>
+                    </div>
+                </div>
             )}
 
             {/* Video Effects Section */}

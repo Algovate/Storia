@@ -3,6 +3,7 @@ import type { Episode, EpisodeVideoGenerationConfig, Panel, SoundDesignSpec } fr
 import type { PanelKeyframe } from "@/types/keyframes";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import type { VideoDirectorConfig } from "@/components/episode/SmartVideoConfigDialog";
+import { hasCameraMotionConflict } from "@/lib/video/utils/cameraMotionConflict";
 
 import { createKeyframeId, normalizePanelKeyframes, parsePanelKeyframes, serializePanelKeyframes } from "@/lib/panels/keyframes";
 import { parseShotTimelinePlan } from "./useShotTimelineStateSync";
@@ -602,6 +603,11 @@ export function useVideoConfig({
     const handleGenerateVideo = useCallback(async (model: string = 'seedance-1-5-pro', targetPanel?: Panel) => {
         const panelToGenerate = targetPanel || selectedPanel;
         if (!panelToGenerate) return;
+
+        const shotTimelinePlan = parseShotTimelinePlan(panelToGenerate.shotTimelinePlanJson);
+        if (hasCameraMotionConflict(panelToGenerate.cameraMotion, shotTimelinePlan)) {
+            toastRef.current.warning("检测到全局镜头运动与 Phase 运镜不一致；本次生成将优先参考 Phase 运镜。");
+        }
 
         setGeneratingVideoPanel(panelToGenerate.id);
         try {

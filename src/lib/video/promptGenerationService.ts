@@ -29,6 +29,19 @@ function mergeNegativePrompts(...prompts: (string | null | undefined)[]): string
     return [...new Set(allNegatives)].join(', ');
 }
 
+/**
+ * Avoid conflicting camera instructions:
+ * when shot timeline exists, per-phase cameraInfo should drive movement details.
+ */
+function suppressGlobalMovementLine(prompt: string, hasShotTimeline: boolean): string {
+    if (!hasShotTimeline) return prompt;
+    const withoutMovementLine = prompt
+        .split('\n')
+        .filter((line) => !line.trimStart().startsWith('Movement:'))
+        .join('\n');
+    return withoutMovementLine.replace(/\n{3,}/g, '\n\n').trim();
+}
+
 export interface PromptGenerationOptions extends SoraPromptInput {
     // Shared options
     model: string;
@@ -98,8 +111,10 @@ export async function generateVideoPrompt(
             console.log(`[PromptGenerationService] Successfully generated Sora prompt using style: ${inputContext.targetStyle || 'NARRATIVE_CINEMA'}`);
             verbose(`[PromptGenerationService] Generated prompt: ${result.prompt.length} chars, negative: ${mergedNegativePrompt.length} chars`);
 
+            const prompt = suppressGlobalMovementLine(result.prompt, Boolean(inputContext.shotTimeline));
+
             return {
-                prompt: result.prompt,
+                prompt,
                 negativePrompt: mergedNegativePrompt,
                 confidence: result.confidence,
                 usedStrategy: 'template-sora',
