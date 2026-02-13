@@ -13,6 +13,7 @@ interface VideoModel {
     supports_multi_shot_narrative?: boolean;
     supported_aspect_ratios?: string[] | null;
     default_aspect_ratio?: string;
+    model_family?: string;
     // Add other fields as needed
 }
 
@@ -41,6 +42,7 @@ function generateCapabilities() {
     const audioSupported: string[] = [];
     const multiShotNarrativeSupported: string[] = [];
     const supportedAspectRatios: Record<string, string[]> = {};
+    const modelFamilies: Record<string, string> = {};
 
     // Process all video models
     // We also need to handle aliases to ensure all model IDs work
@@ -70,6 +72,10 @@ function generateCapabilities() {
         if (Array.isArray(model.supported_aspect_ratios) && model.supported_aspect_ratios.length > 0) {
             supportedAspectRatios[id] = model.supported_aspect_ratios;
         }
+
+        if (typeof model.model_family === 'string' && model.model_family.length > 0) {
+            modelFamilies[id] = model.model_family;
+        }
     }
 
     // Process aliases - map them to the same values as their targets
@@ -82,6 +88,7 @@ function generateCapabilities() {
             if (audioSupported.includes(target)) audioSupported.push(alias);
             if (multiShotNarrativeSupported.includes(target)) multiShotNarrativeSupported.push(alias);
             if (supportedAspectRatios[target]) supportedAspectRatios[alias] = supportedAspectRatios[target];
+            if (modelFamilies[target]) modelFamilies[alias] = modelFamilies[target];
         }
     }
 
@@ -105,6 +112,8 @@ export const AUDIO_SUPPORTED_MODELS: string[] = ${JSON.stringify(audioSupported,
 export const MULTI_SHOT_NARRATIVE_SUPPORTED_MODELS: string[] = ${JSON.stringify(multiShotNarrativeSupported, null, 4)};
 
 export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = ${JSON.stringify(supportedAspectRatios, null, 4)};
+
+export const MODEL_FAMILIES: Record<string, string> = ${JSON.stringify(modelFamilies, null, 4)};
 `;
 
     fs.writeFileSync(OUTPUT_PATH, content);

@@ -3,8 +3,8 @@
 import { Laugh, Wand2, Palette, Settings2 } from "lucide-react";
 import { ChipSelector, Separator, SwitchRow, CompactSelect, Input, Textarea } from "@/components/ui";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
+import { isSoraFamilyModel } from "@/lib/video/modelCapabilities";
 import { SORA_STYLES } from "@/lib/video/soraStyles";
-import { getVideoModelCapabilities } from "@/lib/modelCapabilities";
 import type { SeriesFormState } from "@/types/series";
 import type { Series } from "@/types/episode";
 import { StyleReferenceSection } from "./components/StyleReferenceSection";
@@ -21,8 +21,7 @@ interface SeriesStyleSettingsProps {
 export function SeriesStyleSettings({ formState, updateField, seriesId, series, onRefreshSeries }: SeriesStyleSettingsProps) {
     const isVideoDisabled = formState.sandiaoMode; // sandiaoMode affects video options
     const isUsingReferencePreset = formState.stylePreset === 'use_reference';
-    const modelCaps = getVideoModelCapabilities(formState.videoModel);
-    const isSoraFamily = modelCaps.modelFamily === "sora2" || modelCaps.modelFamily === "sora2-pro";
+    const isSoraFamily = isSoraFamilyModel(formState.videoModel);
 
     return (
         <div className="space-y-4">

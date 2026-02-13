@@ -6,8 +6,8 @@ import { StyleReferenceUploader, type StyleReferenceImage } from "@/components/s
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 import { IMAGE_GEN_MODELS, IMAGE_EDIT_MODELS } from "@/lib/config/constants";
 import { useActiveModels } from "@/hooks/useActiveModels";
+import { isSoraFamilyModel } from "@/lib/video/modelCapabilities";
 import { SORA_STYLES } from "@/lib/video/soraStyles";
-import { getVideoModelCapabilities } from "@/lib/modelCapabilities";
 import type { StyleLocks } from "@/types/style";
 import { useToast } from "@/components/ui";
 import { useState } from "react";
@@ -88,8 +88,7 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
     const imageEditOptions = activeImageEditModels.length > 0
         ? activeImageEditModels.map(m => ({ value: m.id, label: m.name, badge: m.badge, description: m.description }))
         : IMAGE_EDIT_MODELS;
-    const modelCaps = getVideoModelCapabilities(formState.videoModel);
-    const isSoraFamily = modelCaps.modelFamily === "sora2" || modelCaps.modelFamily === "sora2-pro";
+    const isSoraFamily = isSoraFamilyModel(formState.videoModel);
     const isPromptStrategyOmniRef = formState.promptStrategy === "OMNI_REF";
     const soraStyleEnabled = isSoraFamily && !isPromptStrategyOmniRef;
     const soraStyleDisabledReason = !isSoraFamily

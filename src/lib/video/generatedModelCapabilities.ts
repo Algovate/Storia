@@ -425,3 +425,42 @@ export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = {
         "9:16"
     ]
 };
+
+export const MODEL_FAMILIES: Record<string, string> = {
+    "wan2.6-i2v": "other",
+    "wan2.6-t2v": "other",
+    "seedance-1-5-pro": "seedance",
+    "seedance-1-0-pro": "seedance",
+    "seedance-pro-fast": "seedance",
+    "sora-2": "sora2",
+    "gptproto-sora-2": "sora2",
+    "gptproto-sora-2-pro": "sora2-pro",
+    "gptproto-sora-2-reverse": "sora2",
+    "gptproto-sora-2-pro-reverse": "sora2-pro",
+    "local-ffmpeg": "other",
+    "yunwu-sora-2-openai": "sora2",
+    "yunwu-sora-2-storyboard": "sora2",
+    "apimart-sora-2": "sora2",
+    "apimart-sora-2-vip": "sora2",
+    "tencent-sora-2.0": "sora2",
+    "apimart-wan2.6": "wan2.6",
+    "apimart-veo3": "veo3",
+    "apimart-hailuo": "hailuo",
+    "apimart-seedance": "seedance",
+    "apimart-doubao": "doubao",
+    "runway-gen4-turbo": "runway",
+    "runway-gen3a-turbo": "runway",
+    "yunwu-veo2-fast": "veo2",
+    "yunwu-veo3.1-fast": "veo3",
+    "yunwu-veo3.1-pro": "veo3",
+    "volcengine-seedance": "seedance",
+    "volcengine-seedance-1-5-pro": "seedance",
+    "volcengine-seedance-1-0-pro": "seedance",
+    "volcengine-seedance-pro-fast": "seedance",
+    "sora2": "sora2",
+    "gptproto-sora2": "sora2",
+    "gptproto-sora2-pro": "sora2-pro",
+    "gptproto-sora2-v3": "sora2",
+    "gptproto-sora2-reverse": "sora2",
+    "gptproto-sora2-pro-reverse": "sora2-pro"
+};
