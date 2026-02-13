@@ -7,6 +7,7 @@ import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } f
 import { IMAGE_GEN_MODELS, IMAGE_EDIT_MODELS } from "@/lib/config/constants";
 import { useActiveModels } from "@/hooks/useActiveModels";
 import { SORA_STYLES } from "@/lib/video/soraStyles";
+import { getVideoModelCapabilities } from "@/lib/modelCapabilities";
 import type { StyleLocks } from "@/types/style";
 import { useToast } from "@/components/ui";
 import { useState } from "react";
@@ -87,6 +88,13 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
     const imageEditOptions = activeImageEditModels.length > 0
         ? activeImageEditModels.map(m => ({ value: m.id, label: m.name, badge: m.badge, description: m.description }))
         : IMAGE_EDIT_MODELS;
+    const modelCaps = getVideoModelCapabilities(formState.videoModel);
+    const isSoraFamily = modelCaps.modelFamily === "sora2" || modelCaps.modelFamily === "sora2-pro";
+    const isPromptStrategyOmniRef = formState.promptStrategy === "OMNI_REF";
+    const soraStyleEnabled = isSoraFamily && !isPromptStrategyOmniRef;
+    const soraStyleDisabledReason = !isSoraFamily
+        ? "当前视频模型非 Sora 家族，此项不生效"
+        : "当前使用 OmniRef Prompt 策略，此项不生效";
 
     return (
         <div className="space-y-4">
@@ -228,13 +236,17 @@ export function VisualTab({ formState, seriesLocks, styleLocks, linkedSeries, ep
                         </div>
 
                         <div className="space-y-1">
-                            <label className="text-xs font-medium">Sora 导演风格</label>
+                            <label className="text-xs font-medium">Sora 模板风格（仅 Sora）</label>
                             <CompactSelect
                                 label=""
                                 value={formState.soraGenerationStyle || ""}
                                 options={Object.entries(SORA_STYLES).map(([k, v]) => ({ value: k, label: v }))}
                                 onChange={(v) => updateField("soraGenerationStyle", v || null)}
+                                disabled={!soraStyleEnabled}
                             />
+                            {!soraStyleEnabled && (
+                                <p className="text-[10px] text-muted-foreground">{soraStyleDisabledReason}</p>
+                            )}
                         </div>
 
                         <div className="space-y-1">
