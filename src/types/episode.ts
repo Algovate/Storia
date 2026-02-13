@@ -86,7 +86,7 @@ export interface Episode {
     sandiaoMode?: boolean; // Long-strip comedy format (9-12 panels)
     sanitizationConfig?: EpisodeSanitizationConfig | null; // Episode-level sanitization settings
     productionStrategy?: string | null; // Production strategy (e.g., "cost-saving")
-    referenceStrategy?: string | null; // Reference image strategy (e.g., "SINGLE_FRAME", "SMART_GRID")
+    referenceStrategy?: string | null; // Legacy reference strategy (e.g., "SINGLE_FRAME", "SMART_GRID", "OMNI_REF", "MULTI_REFERENCE")
     prependBlackFrame?: boolean; // Prepend black frame (C00) in timeline grids for Sora compatibility (default: true)
     styleReferenceImages?: string | null; // JSON: array of image URLs (priority > Series)
     // Global Style Parameters (match Series for standalone episodes)
@@ -379,6 +379,16 @@ export interface EpisodeVideoGenerationConfig {
     singleClipMode?: boolean;
     /** Set to true to prepend a black frame in the generated reference grid (top-left) */
     gridIncludeBlackFrame?: boolean;
+    /** Prompt strategy for online video generation */
+    promptStrategy?: "AUTO_TEMPLATE" | "OMNI_REF";
+    /** Reference input mode: single image or multiple independent images */
+    referenceInputMode?: "SINGLE_IMAGE" | "MULTI_IMAGE";
+    /** Source selector when using SINGLE_IMAGE */
+    singleImageSource?: "RAW_FRAME" | "SMART_GRID";
+    /** Frame constraints preference (capability-gated at runtime) */
+    frameConstraintsPreference?: "NONE" | "START_ONLY" | "START_END";
+    /** Media reference policy for OmniRef (multi-modal or image-only) */
+    mediaReferencePolicy?: "IMAGE_ONLY" | "MULTI_MODAL";
 }
 // Sound Design Types
 export interface SoundDesignSpec {

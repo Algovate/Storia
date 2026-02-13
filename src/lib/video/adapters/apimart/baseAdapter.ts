@@ -44,6 +44,25 @@ export interface ApimartStatusResponse {
     };
 }
 
+export function applyInputSourcesToApimartPayload(
+    payload: Record<string, unknown>,
+    spec: VideoShotSpec
+): Record<string, unknown> {
+    const multimodalSources = [
+        ...(spec.inputs.referenceVideoClips || []),
+        ...(spec.inputs.referenceAudioClips || []),
+    ].filter(Boolean);
+
+    if (multimodalSources.length > 0 && !payload.input_source) {
+        return {
+            ...payload,
+            input_source: multimodalSources,
+        };
+    }
+
+    return payload;
+}
+
 export abstract class BaseApimartAdapter implements VideoAdapter {
     abstract name: string;
 
@@ -73,7 +92,8 @@ export abstract class BaseApimartAdapter implements VideoAdapter {
         }
 
         try {
-            const payload = await this.buildPayload(spec);
+            const rawPayload = await this.buildPayload(spec);
+            const payload = applyInputSourcesToApimartPayload(rawPayload, spec);
 
             // Log request summary (avoid logging large image data)
             // Log request summary with sanitized payload
@@ -102,12 +122,16 @@ export abstract class BaseApimartAdapter implements VideoAdapter {
                 try {
                     const logger = await import('@/lib/cli/utils/logger');
                     if (logger.isVerbose()) {
+                        const payloadModel = typeof payload.model === 'string' ? payload.model : this.name;
+                        const payloadPrompt = typeof payload.prompt === 'string' ? payload.prompt : '';
+                        const payloadDuration = typeof payload.duration === 'number' ? payload.duration : undefined;
+                        const payloadAspectRatio = typeof payload.aspect_ratio === 'string' ? payload.aspect_ratio : '16:9';
                         const requestInfo: VideoRequestInfo = {
                             adapter: this.constructor.name,
-                            model: payload.model,
+                            model: payloadModel,
                             provider: 'apimart',
                             endpoint: this.config.api_url,
-                            prompt: payload.prompt,
+                            prompt: payloadPrompt,
                             formData: {
                                 fields: Object.keys(payload).map(key => ({
                                     name: key,
@@ -115,8 +139,8 @@ export abstract class BaseApimartAdapter implements VideoAdapter {
                                     type: 'text'
                                 }))
                             },
-                            duration: payload.duration,
-                            size: getSizeForAspectRatio(payload.aspect_ratio || '16:9'),
+                            duration: payloadDuration,
+                            size: getSizeForAspectRatio(payloadAspectRatio),
                         };
                         logVideoRequest(requestInfo);
                     }

@@ -18,6 +18,11 @@ import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities
 import { parsePanelKeyframes } from '@/lib/panels/keyframes';
 import { formatShotTimeline } from '@/lib/video/shotTimelineFormatter';
 import { parseAIResponse } from '@/lib/ai/aiResponseParser';
+import type {
+    OmniReferenceAudioClip,
+    OmniReferenceImage,
+    OmniReferenceVideoClip,
+} from '@/lib/video/reference/mediaReferences';
 
 // =============================================================================
 // Types
@@ -101,6 +106,24 @@ export interface PanelInput {
     shotTimeline?: string | null;
     // Representation type from Episode (for vendor-specific parameters)
     representationType?: string | null;
+    // Optional prebuilt prompt (e.g., online OmniRef)
+    prebuiltVideoPrompt?: string | null;
+    // For logging/audit visibility of prompt source
+    promptStrategy?: string | null;
+    strategyFallbackReasons?: string[] | null;
+    // Optional prebuilt multimodal references (for OmniRef and model-capability-based mapping)
+    prebuiltImageReferences?: OmniReferenceImage[] | null;
+    prebuiltVideoReferences?: OmniReferenceVideoClip[] | null;
+    prebuiltAudioReferences?: OmniReferenceAudioClip[] | null;
+}
+
+function mergeNegativePrompts(...prompts: (string | null | undefined)[]): string {
+    const values = prompts
+        .filter((prompt): prompt is string => typeof prompt === "string" && prompt.trim().length > 0)
+        .flatMap((prompt) => prompt.split(","))
+        .map((part) => part.trim())
+        .filter(Boolean);
+    return [...new Set(values)].join(", ");
 }
 
 // =============================================================================
@@ -512,45 +535,65 @@ export async function generateShotSpecFromPanel(
         aspectRatio: panel.aspectRatio as VideoModelParameters['aspectRatio'],
     };
 
-    // Build enhanced prompt using the unified service
-    // This handles model-specific strategies (Sora AI vs Standard Template) automatically
-    const promptResult = await generateVideoPrompt({
-        model: modelName,
-        skipInference: options.skipInference,
+    let finalPrompt: string;
+    let finalNegativePrompt: string;
+    let systemPrompt: string | undefined;
+    let promptStrategy = panel.promptStrategy || "prebuilt";
 
-        // Context parameters
-        action: motionInference.motionPrompt || currentAction,
-        cameraMotion: cameraMotion, // Use the resolved cameraMotion
-        cameraType: panel.cameraType,
-        emotion: panel.emotion,
-        rhythmTag: panel.rhythmTag,
-        duration: panel.videoDuration || undefined,
-        enrichmentContext: panel.visualEnrichment || null,
-        characterContext: currentCharactersOnScreen,
-        settingContext: currentSceneDescription,
-        previousShotContext: panel.previousShotContext,
-        negativePrompt: currentNegativePrompt,
-        globalNegativePrompt: panel.globalNegativePrompt,
-        styleConfig: panel.styleConfig,
-        aspectRatio: panel.aspectRatio,
-        styleDetail: panel.styleDetail,
+    if (panel.prebuiltVideoPrompt && panel.prebuiltVideoPrompt.trim().length > 0) {
+        finalPrompt = panel.prebuiltVideoPrompt.trim();
+        finalNegativePrompt = mergeNegativePrompts(
+            panel.negativePrompt,
+            currentNegativePrompt,
+            panel.globalNegativePrompt
+        );
+        console.log(`[MotionPlanner] Using prebuilt video prompt strategy: ${promptStrategy}`);
+        if (panel.strategyFallbackReasons && panel.strategyFallbackReasons.length > 0) {
+            console.warn("[MotionPlanner] Strategy fallback reasons:", panel.strategyFallbackReasons);
+        }
+    } else {
+        // Build enhanced prompt using the unified service
+        // This handles model-specific strategies (Sora template vs Standard template) automatically
+        const promptResult = await generateVideoPrompt({
+            model: modelName,
+            skipInference: options.skipInference,
 
-        // Cinematic parameters
-        timeOfDay: panel.timeOfDay,
-        focalLength: panel.focalLength,
-        depthOfField: panel.depthOfField,
+            // Context parameters
+            action: motionInference.motionPrompt || currentAction,
+            cameraMotion: cameraMotion, // Use the resolved cameraMotion
+            cameraType: panel.cameraType,
+            emotion: panel.emotion,
+            rhythmTag: panel.rhythmTag,
+            duration: panel.videoDuration || undefined,
+            enrichmentContext: panel.visualEnrichment || null,
+            characterContext: currentCharactersOnScreen,
+            settingContext: currentSceneDescription,
+            previousShotContext: panel.previousShotContext,
+            negativePrompt: currentNegativePrompt,
+            globalNegativePrompt: panel.globalNegativePrompt,
+            styleConfig: panel.styleConfig,
+            aspectRatio: panel.aspectRatio,
+            styleDetail: panel.styleDetail,
 
-        // Sora generation style (for Sora models only)
-        targetStyle: panel.soraGenerationStyle as 'PRODUCT_MACRO' | 'ABSTRACT_DYNAMIC' | 'NARRATIVE_CINEMA' | 'VINTAGE_REALISM' | 'WORLD_ENVIRONMENT' | null | undefined,
+            // Cinematic parameters
+            timeOfDay: panel.timeOfDay,
+            focalLength: panel.focalLength,
+            depthOfField: panel.depthOfField,
 
-        // Shot Timeline (formatted string, if available)
-        shotTimeline: panel.shotTimeline || null
-    });
+            // Sora generation style (for Sora models only)
+            targetStyle: panel.soraGenerationStyle as 'PRODUCT_MACRO' | 'ABSTRACT_DYNAMIC' | 'NARRATIVE_CINEMA' | 'VINTAGE_REALISM' | 'WORLD_ENVIRONMENT' | null | undefined,
 
-    const finalPrompt = promptResult.prompt;
-    const finalNegativePrompt = promptResult.negativePrompt; // Service handles merging strategies
+            // Shot Timeline (formatted string, if available)
+            shotTimeline: panel.shotTimeline || null
+        });
 
-    console.log(`[MotionPlanner] Generated prompt using strategy: ${promptResult.usedStrategy}`);
+        finalPrompt = promptResult.prompt;
+        finalNegativePrompt = promptResult.negativePrompt; // Service handles merging strategies
+        systemPrompt = promptResult.systemPrompt;
+        promptStrategy = promptResult.usedStrategy;
+    }
+
+    console.log(`[MotionPlanner] Generated prompt using strategy: ${promptStrategy}`);
 
     // Final sanitize before creating spec (these are the final prompts sent to video API)
     // Only sanitize if enabled and they're long enough to warrant it (handled by contentSanitizer)
@@ -573,10 +616,10 @@ export async function generateShotSpecFromPanel(
     }
 
     // Store systemPrompt in vendorParams for dryrun display (temporary storage)
-    if (promptResult.systemPrompt) {
+    if (systemPrompt) {
         spec.vendorParams = {
             ...spec.vendorParams,
-            _systemPrompt: promptResult.systemPrompt,
+            _systemPrompt: systemPrompt,
         };
     }
 
@@ -593,9 +636,38 @@ export async function generateShotSpecFromPanel(
         spec.inputs.characterReferenceUrl = panel.characterReferenceUrl;
     }
 
+    if (panel.prebuiltImageReferences && panel.prebuiltImageReferences.length > 0) {
+        spec.inputs.referenceImages = panel.prebuiltImageReferences.map((ref) => ref.url);
+    }
+
+    if (panel.prebuiltVideoReferences && panel.prebuiltVideoReferences.length > 0) {
+        spec.inputs.referenceVideoClips = panel.prebuiltVideoReferences.map((ref) => ref.url);
+    }
+
+    if (panel.prebuiltAudioReferences && panel.prebuiltAudioReferences.length > 0) {
+        spec.inputs.referenceAudioClips = panel.prebuiltAudioReferences.map((ref) => ref.url);
+    }
+
     // Set aspect ratio if available (crucial for accurate generation)
     if (panel.aspectRatio) {
         spec.inputs.aspectRatio = panel.aspectRatio;
+    }
+
+    if (
+        (panel.prebuiltImageReferences && panel.prebuiltImageReferences.length > 0)
+        || (panel.prebuiltVideoReferences && panel.prebuiltVideoReferences.length > 0)
+        || (panel.prebuiltAudioReferences && panel.prebuiltAudioReferences.length > 0)
+    ) {
+        spec.vendorParams = {
+            ...spec.vendorParams,
+            _omniRefReferences: {
+                images: panel.prebuiltImageReferences ?? [],
+                videoClips: panel.prebuiltVideoReferences ?? [],
+                audioClips: panel.prebuiltAudioReferences ?? [],
+            },
+            _promptStrategy: panel.promptStrategy || null,
+            _strategyFallbackReasons: panel.strategyFallbackReasons ?? [],
+        };
     }
 
     // Map representationType to vendor-specific style parameter (for Yunwu API)

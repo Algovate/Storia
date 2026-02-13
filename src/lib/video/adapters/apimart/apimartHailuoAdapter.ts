@@ -15,6 +15,7 @@ import { BaseApimartAdapter } from './baseAdapter';
 import { VideoShotSpec } from '@/types/shotSpec';
 import { getProvidersConfig } from '@/lib/config/loader';
 import { toPublicUrl, isPublicUrl } from '../gptproto/utils';
+import { collectReferenceImageUrls } from '../utils/referenceInputs';
 
 // ============================================================================
 // Constants
@@ -46,6 +47,7 @@ interface HailuoPayload {
     prompt_optimizer: boolean;
     first_frame_image?: string;
     last_frame_image?: string;
+    reference_images?: string[];
 }
 
 // ============================================================================
@@ -130,6 +132,11 @@ export class ApimartHailuoAdapter extends BaseApimartAdapter {
         const endImageUrl = resolveImageUrl(inputs.endImage);
         if (endImageUrl) {
             payload.last_frame_image = endImageUrl;
+        }
+
+        const refImages = collectReferenceImageUrls(inputs, { includeStartImage: false, limit: 5 });
+        if (refImages.length > 0) {
+            payload.reference_images = refImages;
         }
 
         return payload;

@@ -70,6 +70,12 @@ export interface VideoInputs {
     characterReferenceUrl?: string;
     /** Output aspect ratio (optional, e.g. "16:9") */
     aspectRatio?: string;
+    /** Multiple reference images for providers that support multi-image references */
+    referenceImages?: string[];
+    /** Additional reference video clips (OmniRef multi-modal) */
+    referenceVideoClips?: string[];
+    /** Additional reference audio clips (OmniRef multi-modal) */
+    referenceAudioClips?: string[];
 }
 
 /**

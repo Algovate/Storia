@@ -263,17 +263,77 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                         </div>
 
                         <div className="space-y-1">
-                            <label className="text-xs font-medium">参考图策略</label>
+                            <label className="text-xs font-medium">兼容参考策略（旧）</label>
                             <CompactSelect
                                 label=""
                                 value={formState.referenceStrategy}
                                 options={[
                                     { value: "SINGLE_FRAME", label: "单张起始帧", description: "仅使用起始帧" },
-                                    { value: "SMART_GRID", label: "智能拼图", description: "拼接为网格图" }
+                                    { value: "SMART_GRID", label: "智能拼图", description: "拼接为网格图" },
+                                    { value: "OMNI_REF", label: "OmniRef Prompt", description: "在线生成使用 OmniRef 提示词" },
+                                    { value: "MULTI_REFERENCE", label: "多图参考", description: "多张独立参考图（模型支持时）" }
                                 ]}
                                 onChange={(v) => updateField("referenceStrategy", v)}
                                 disabled={isVideoDisabled}
                             />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1">
+                                <label className="text-xs font-medium">提示词策略</label>
+                                <CompactSelect
+                                    label=""
+                                    value={formState.promptStrategy}
+                                    options={[
+                                        { value: "AUTO_TEMPLATE", label: "自动模板", description: "按模型自动选择模板" },
+                                        { value: "OMNI_REF", label: "OmniRef", description: "使用 OmniRef 结构化提示词" }
+                                    ]}
+                                    onChange={(v) => updateField("promptStrategy", v as "AUTO_TEMPLATE" | "OMNI_REF")}
+                                    disabled={isVideoDisabled}
+                                />
+                            </div>
+                            <div className="space-y-1">
+                                <label className="text-xs font-medium">参考输入模式</label>
+                                <CompactSelect
+                                    label=""
+                                    value={formState.referenceInputMode}
+                                    options={[
+                                        { value: "SINGLE_IMAGE", label: "单图", description: "输入单张参考图" },
+                                        { value: "MULTI_IMAGE", label: "多图", description: "输入多张独立参考图（支持时）" }
+                                    ]}
+                                    onChange={(v) => updateField("referenceInputMode", v as "SINGLE_IMAGE" | "MULTI_IMAGE")}
+                                    disabled={isVideoDisabled}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1">
+                                <label className="text-xs font-medium">单图来源</label>
+                                <CompactSelect
+                                    label=""
+                                    value={formState.singleImageSource}
+                                    options={[
+                                        { value: "RAW_FRAME", label: "原始帧", description: "使用原始起始图" },
+                                        { value: "SMART_GRID", label: "智能拼图", description: "拼接为单图后输入" }
+                                    ]}
+                                    onChange={(v) => updateField("singleImageSource", v as "RAW_FRAME" | "SMART_GRID")}
+                                    disabled={isVideoDisabled || formState.referenceInputMode !== "SINGLE_IMAGE"}
+                                />
+                            </div>
+                            <div className="space-y-1">
+                                <label className="text-xs font-medium">多模态引用</label>
+                                <CompactSelect
+                                    label=""
+                                    value={formState.mediaReferencePolicy}
+                                    options={[
+                                        { value: "MULTI_MODAL", label: "图+视频+音频", description: "OmniRef 注入多模态引用" },
+                                        { value: "IMAGE_ONLY", label: "仅图像", description: "只使用图像参考" }
+                                    ]}
+                                    onChange={(v) => updateField("mediaReferencePolicy", v as "IMAGE_ONLY" | "MULTI_MODAL")}
+                                    disabled={isVideoDisabled}
+                                />
+                            </div>
                         </div>
 
                         <div className="space-y-2 pt-1 border-t border-border/50">

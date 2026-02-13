@@ -15,9 +15,23 @@ import '@/lib/video/adapters/loadAdapters';
 import { claimAsyncTask } from "@/lib/tasks/handlers/taskClaim";
 import { DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
 import { getVideoModelCapabilities, snapDuration } from "@/lib/modelCapabilities";
+import { getVideoModelInfo } from "@/lib/modelCapabilities/loader";
 import { generateReferenceGrid } from "@/lib/image/referenceGrid";
 import { collectPanelReferenceImages } from "@/lib/video/referenceCollector";
 import { getVideoConfig } from "@/lib/config/server";
+import type { PanelInput } from "@/lib/story/motionPlanner";
+import {
+    buildOnlineOmniRefPrompt,
+    toOmniRefEpisodeContext
+} from "@/lib/video/onlineOmniRefPrompt";
+import {
+    buildImageReferencesFromUrls,
+    collectPanelMediaReferences,
+} from "@/lib/video/reference/mediaReferences";
+import {
+    normalizeVideoPromptStrategy,
+    resolveVideoPromptStrategy,
+} from "@/lib/video/reference/strategy";
 
 
 
@@ -543,70 +557,108 @@ export async function handleQueuedVideoTask(task: {
         const adapter = getVideoAdapter(selectedModel);
         const capabilities = adapter.getCapabilities(selectedModel);
         const modelCaps = getVideoModelCapabilities(selectedModel);
-
-        const panelInput = {
-            ...toPanelInput(panel, selectedModel, episodeVideoConfig, allPanels, styleConfig, aspectRatio, styleDetail, mergedNegativePrompt, representationType),
-            characterReferenceUrl,
-        };
-
-        // Reference Image Selection Priority (for models that support reference images):
-        // Note: For Sora models (supports_start_frame: false), all images are used as reference images, not start frames
-        // 1. Shot Timeline Grid Image (if available) - highest priority as reference
-        // 2. SMART_GRID strategy (if referenceStrategy === "SMART_GRID")
-        // 3. Panel Image (default) - used as reference image for Sora models, or start frame for models that support it
-
-        // Check for shot timeline grid image (stored in panel)
-        // Direct access as it is part of the Panel type now
-        const shotTimelineGridImageUrl = panel.shotTimelineGridImageUrl || null;
-
-        if (shotTimelineGridImageUrl) {
-            // Priority 1: Use shot timeline grid as reference image
-            // For Sora models, this will be passed as a reference image through adapter's startFrame parameter
-            // IMPORTANT: We update imageUrl (not characterReferenceUrl) because that's what feeds into shotSpec.inputs.startImage
-            panelInput.imageUrl = shotTimelineGridImageUrl as string;
-        } else {
-            // Handle Reference Grid Strategy (Priority 2)
-            // If enabled, we generate a grid of all refs and use it as the visual input
-            // Cast episode as any to avoid stale type errors with new field
-            // Cast episode to unknown then to shape with referenceStrategy
-            const refStrategy = (episode as unknown as { referenceStrategy?: string })?.referenceStrategy;
-            if (refStrategy === "SMART_GRID") {
-                try {
-                    // Collect all images
-                    // Cast to exported relation types to verify structural compatibility
-                    // We assume the upstream prisma query includes these relations (it does)
-                    const imageUrls = collectPanelReferenceImages(
-                        panel as unknown as import("@/lib/video/referenceCollector").PanelWithRelations,
-                        episode as unknown as import("@/lib/video/referenceCollector").EpisodeWithRelations
-                    );
-
-                    if (imageUrls.length > 0) {
-                        const gridIncludeBlackFrame = episodeVideoConfig?.gridIncludeBlackFrame ?? false;
-                        const gridBuffer = await generateReferenceGrid(imageUrls, {
-                            prependBlackTile: gridIncludeBlackFrame
-                        });
-                        // Convert to Data URI
-                        const base64 = gridBuffer.toString('base64');
-                        const dataUri = `data:image/jpeg;base64,${base64}`;
-
-                        // Override visual input
-                        panelInput.imageUrl = dataUri;
-                        // Clear character ref to avoid double-influence (optional, but cleaner)
-                        panelInput.characterReferenceUrl = undefined;
-
-                        console.log(`[VideoQueue] Using SMART_GRID strategy with ${imageUrls.length} images (Prepending Black Frame: ${gridIncludeBlackFrame}).`);
-                    }
-                } catch (e) {
-                    console.error("[VideoQueue] Failed to generate reference grid during queue processing:", e);
-                    // Fallback to normal single frame (do nothing)
-                }
-            } else {
-                // Priority 3: Use panel image (default)
-                // For Sora models (supports_start_frame: false), this is used as reference image
-                // For models with supports_start_frame: true, this would be used as start frame
-                console.log(`[VideoQueue] Using panel image as ${modelCaps.supportsStartFrame ? 'start frame' : 'reference image'} (default, from panel.imageUrl).`);
-            }
+        const configuredStrategy = normalizeVideoPromptStrategy({
+            config: episodeVideoConfig as Record<string, unknown> | null,
+            legacyReferenceStrategy: episode?.referenceStrategy,
+        });
+        const modelInfo = getVideoModelInfo(selectedModel);
+        const provider = modelInfo.provider || "";
+        const resolvedStrategy = resolveVideoPromptStrategy(configuredStrategy, modelCaps, {
+            canTransportVideoReferences: provider === "apimart",
+            canTransportAudioReferences: false,
+        });
+        if (resolvedStrategy.fallbackReasons.length > 0) {
+            console.warn("[VideoQueue] Strategy fallbacks applied:", resolvedStrategy.fallbackReasons);
         }
+
+        const collectedImageUrls = collectPanelReferenceImages(
+            panel as unknown as import("@/lib/video/referenceCollector").PanelWithRelations,
+            episode as unknown as import("@/lib/video/referenceCollector").EpisodeWithRelations
+        );
+        const imageReferences = buildImageReferencesFromUrls(collectedImageUrls);
+        const mediaReferences = collectPanelMediaReferences(panel, allPanels);
+        const transportVideoReferences = resolvedStrategy.canTransportVideoReferences
+            ? mediaReferences.videoClips
+            : [];
+        const transportAudioReferences = resolvedStrategy.canTransportAudioReferences
+            ? mediaReferences.audioClips
+            : [];
+        if (mediaReferences.videoClips.length > 0 && !resolvedStrategy.canTransportVideoReferences) {
+            resolvedStrategy.fallbackReasons.push("provider_does_not_support_video_reference_transport");
+        }
+        if (mediaReferences.audioClips.length > 0 && !resolvedStrategy.canTransportAudioReferences) {
+            resolvedStrategy.fallbackReasons.push("provider_does_not_support_audio_reference_transport");
+        }
+
+        let effectiveImageUrl = panel.imageUrl || "";
+        let effectiveImageReferences = imageReferences;
+
+        const shotTimelineGridImageUrl = panel.shotTimelineGridImageUrl || null;
+        if (shotTimelineGridImageUrl) {
+            effectiveImageUrl = shotTimelineGridImageUrl;
+            effectiveImageReferences = buildImageReferencesFromUrls([shotTimelineGridImageUrl]);
+        } else if (resolvedStrategy.referenceInputMode === "MULTI_IMAGE" && imageReferences.length > 0) {
+            effectiveImageUrl = imageReferences[0]?.url || effectiveImageUrl;
+            console.log(`[VideoQueue] Using MULTI_IMAGE strategy with ${imageReferences.length} references.`);
+        } else if (resolvedStrategy.singleImageSource === "SMART_GRID") {
+            try {
+                if (collectedImageUrls.length > 0) {
+                    const gridIncludeBlackFrame = episodeVideoConfig?.gridIncludeBlackFrame ?? false;
+                    const gridBuffer = await generateReferenceGrid(collectedImageUrls, {
+                        prependBlackTile: gridIncludeBlackFrame
+                    });
+                    const base64 = gridBuffer.toString("base64");
+                    const dataUri = `data:image/jpeg;base64,${base64}`;
+                    effectiveImageUrl = dataUri;
+                    effectiveImageReferences = buildImageReferencesFromUrls([dataUri]);
+                    characterReferenceUrl = undefined;
+                    console.log(`[VideoQueue] Using SMART_GRID strategy with ${collectedImageUrls.length} images.`);
+                }
+            } catch (e) {
+                console.error("[VideoQueue] Failed to generate SMART_GRID during queue processing:", e);
+            }
+        } else {
+            console.log(`[VideoQueue] Using RAW_FRAME strategy (${modelCaps.supportsStartFrame ? "start frame" : "reference image"}).`);
+        }
+
+        const useOnlineOmniRef = resolvedStrategy.promptStrategy === "OMNI_REF";
+        const onlineOmniRefPrompt = useOnlineOmniRef
+            ? buildOnlineOmniRefPrompt({
+                scene: panel.scene,
+                panel,
+                characters: (episode?.characters ?? []),
+                episodeContext: toOmniRefEpisodeContext({
+                    stylePreset: episode?.stylePreset,
+                    styleDetail: episode?.styleDetail,
+                    colorPalette: episode?.colorPalette,
+                    lightingStyle: episode?.lightingStyle,
+                    textureStyle: episode?.textureStyle,
+                    cinematicStyle: episode?.cinematicStyle,
+                    toneGuideline: episode?.toneGuideline,
+                    globalNegativePrompt: mergedNegativePrompt,
+                    representationType,
+                }),
+                fallbackAction: panel.action || "",
+                mediaReferencePolicy: resolvedStrategy.mediaReferencePolicy,
+                references: {
+                    images: effectiveImageReferences,
+                    videoClips: mediaReferences.videoClips,
+                    audioClips: mediaReferences.audioClips,
+                },
+            })
+            : null;
+
+        const panelInput: PanelInput = {
+            ...toPanelInput(panel, selectedModel, episodeVideoConfig, allPanels, styleConfig, aspectRatio, styleDetail, mergedNegativePrompt, representationType),
+            imageUrl: effectiveImageUrl,
+            characterReferenceUrl,
+            prebuiltVideoPrompt: onlineOmniRefPrompt,
+            promptStrategy: useOnlineOmniRef ? "online-omni_ref" : "auto-template",
+            strategyFallbackReasons: resolvedStrategy.fallbackReasons,
+            prebuiltImageReferences: effectiveImageReferences,
+            prebuiltVideoReferences: transportVideoReferences,
+            prebuiltAudioReferences: transportAudioReferences,
+        };
 
 
 

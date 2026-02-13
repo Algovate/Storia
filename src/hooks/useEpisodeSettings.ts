@@ -34,6 +34,11 @@ export interface SettingsFormState {
     sandiaoMode: boolean;
     productionStrategy: string;
     referenceStrategy: string;
+    promptStrategy: "AUTO_TEMPLATE" | "OMNI_REF";
+    referenceInputMode: "SINGLE_IMAGE" | "MULTI_IMAGE";
+    singleImageSource: "RAW_FRAME" | "SMART_GRID";
+    frameConstraintsPreference: "NONE" | "START_ONLY" | "START_END";
+    mediaReferencePolicy: "IMAGE_ONLY" | "MULTI_MODAL";
     singleClipMode: boolean;
     gridIncludeBlackFrame: boolean;
     styleReferenceImages: string | null;
@@ -61,6 +66,11 @@ const defaultFormState: SettingsFormState = {
     sandiaoMode: false,
     productionStrategy: "cost-saving",
     referenceStrategy: "SINGLE_FRAME",
+    promptStrategy: "AUTO_TEMPLATE",
+    referenceInputMode: "SINGLE_IMAGE",
+    singleImageSource: "RAW_FRAME",
+    frameConstraintsPreference: "START_ONLY",
+    mediaReferencePolicy: "MULTI_MODAL",
     singleClipMode: DEFAULT_SINGLE_CLIP_MODE,
     gridIncludeBlackFrame: true,
     styleReferenceImages: null,
@@ -71,6 +81,14 @@ const defaultFormState: SettingsFormState = {
  * Centralizes the logic for converting Episode data to SettingsFormState
  */
 function buildFormStateFromEpisode(data: Episode): SettingsFormState {
+    const legacyReferenceStrategy = data.referenceStrategy || "SINGLE_FRAME";
+    const derivedReferenceInputMode = data.videoGenerationConfig?.referenceInputMode
+        || (legacyReferenceStrategy === "MULTI_REFERENCE" ? "MULTI_IMAGE" : "SINGLE_IMAGE");
+    const derivedSingleImageSource = data.videoGenerationConfig?.singleImageSource
+        || (legacyReferenceStrategy === "SMART_GRID" ? "SMART_GRID" : "RAW_FRAME");
+    const derivedPromptStrategy = data.videoGenerationConfig?.promptStrategy
+        || (legacyReferenceStrategy === "OMNI_REF" || legacyReferenceStrategy === "MULTI_REFERENCE" ? "OMNI_REF" : "AUTO_TEMPLATE");
+
     return {
         aspectRatio: data.aspectRatio || "16:9",
         videoModel: data.videoModel || "seedance-1-5-pro",
@@ -95,7 +113,12 @@ function buildFormStateFromEpisode(data: Episode): SettingsFormState {
 
         sandiaoMode: data.sandiaoMode ?? false,
         productionStrategy: data.productionStrategy || "cost-saving",
-        referenceStrategy: data.referenceStrategy || "SINGLE_FRAME",
+        referenceStrategy: legacyReferenceStrategy,
+        promptStrategy: derivedPromptStrategy,
+        referenceInputMode: derivedReferenceInputMode,
+        singleImageSource: derivedSingleImageSource,
+        frameConstraintsPreference: data.videoGenerationConfig?.frameConstraintsPreference || "START_ONLY",
+        mediaReferencePolicy: data.videoGenerationConfig?.mediaReferencePolicy || "MULTI_MODAL",
         styleReferenceImages: data.styleReferenceImages || null,
     };
 }
@@ -116,6 +139,13 @@ function buildEpisodeUpdateBody(
         ? { ...(formState.narratorVoiceConfig ?? {}), voiceId: formState.narratorVoiceId }
         : null;
 
+    const legacyReferenceStrategy = (() => {
+        if (formState.referenceInputMode === "MULTI_IMAGE") return "MULTI_REFERENCE";
+        if (formState.singleImageSource === "SMART_GRID") return "SMART_GRID";
+        if (formState.promptStrategy === "OMNI_REF") return "OMNI_REF";
+        return "SINGLE_FRAME";
+    })();
+
     const body: Record<string, unknown> = {
         aspectRatio: formState.aspectRatio,
         ttsModel: formState.ttsModel,
@@ -130,7 +160,7 @@ function buildEpisodeUpdateBody(
         skipConsistencyCheck: formState.skipConsistencyCheck,
 
         productionStrategy: formState.productionStrategy,
-        referenceStrategy: formState.referenceStrategy,
+        referenceStrategy: legacyReferenceStrategy,
         styleReferenceImages: formState.styleReferenceImages,
     };
 
@@ -148,6 +178,11 @@ function buildEpisodeUpdateBody(
         enableModelAudio: formState.enableModelAudio,
         transitionDuration: formState.transitionDuration,
         gridIncludeBlackFrame: formState.gridIncludeBlackFrame,
+        promptStrategy: formState.promptStrategy,
+        referenceInputMode: formState.referenceInputMode,
+        singleImageSource: formState.singleImageSource,
+        frameConstraintsPreference: formState.frameConstraintsPreference,
+        mediaReferencePolicy: formState.mediaReferencePolicy,
     };
 
     if (!seriesLocks?.lockSingleClipMode) {
@@ -227,7 +262,44 @@ export function useEpisodeSettings(episodeId: string) {
         field: K,
         value: SettingsFormState[K]
     ) => {
-        setFormState(prev => ({ ...prev, [field]: value }));
+        setFormState(prev => {
+            const next: SettingsFormState = { ...prev, [field]: value };
+
+            if (field === "referenceStrategy") {
+                const ref = value as SettingsFormState["referenceStrategy"];
+                if (ref === "MULTI_REFERENCE") {
+                    next.promptStrategy = "OMNI_REF";
+                    next.referenceInputMode = "MULTI_IMAGE";
+                    next.singleImageSource = "RAW_FRAME";
+                } else if (ref === "SMART_GRID") {
+                    next.referenceInputMode = "SINGLE_IMAGE";
+                    next.singleImageSource = "SMART_GRID";
+                    if (next.promptStrategy !== "OMNI_REF") next.promptStrategy = "AUTO_TEMPLATE";
+                } else if (ref === "OMNI_REF") {
+                    next.promptStrategy = "OMNI_REF";
+                    next.referenceInputMode = "SINGLE_IMAGE";
+                    next.singleImageSource = "RAW_FRAME";
+                } else {
+                    next.promptStrategy = "AUTO_TEMPLATE";
+                    next.referenceInputMode = "SINGLE_IMAGE";
+                    next.singleImageSource = "RAW_FRAME";
+                }
+            }
+
+            if (field === "promptStrategy" || field === "referenceInputMode" || field === "singleImageSource") {
+                if (next.referenceInputMode === "MULTI_IMAGE") {
+                    next.referenceStrategy = "MULTI_REFERENCE";
+                } else if (next.singleImageSource === "SMART_GRID") {
+                    next.referenceStrategy = "SMART_GRID";
+                } else if (next.promptStrategy === "OMNI_REF") {
+                    next.referenceStrategy = "OMNI_REF";
+                } else {
+                    next.referenceStrategy = "SINGLE_FRAME";
+                }
+            }
+
+            return next;
+        });
     }, []);
 
     // Sync series assets

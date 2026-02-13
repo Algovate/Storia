@@ -20,6 +20,7 @@ import { getProvidersConfig } from '@/lib/config/server';
 import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
 import { logVideoRequest, type VideoRequestInfo, type FormDataField, type ImageInfo } from '@/lib/cli/utils/videoRequestLogger';
 import { getSizeForAspectRatio } from '@/lib/video/utils/resolutionResolver';
+import { collectReferenceImageUrls } from './utils/referenceInputs';
 // import * as fs from 'node:fs';
 // import * as path from 'node:path';
 
@@ -103,8 +104,10 @@ export class Sora2Adapter implements VideoAdapter {
             // Add reference image if available
             // Note: Sora models (supports_start_frame: false) use input_reference as a reference image
             // for style/character consistency, NOT as a start frame to control the first frame of video
-            if (inputs.startImage) {
-                const imageBlob = await this.prepareImageBlob(inputs.startImage);
+            const referenceImages = collectReferenceImageUrls(inputs, { includeStartImage: true, limit: 5 });
+            const primaryReferenceImage = inputs.startImage || referenceImages[0];
+            if (primaryReferenceImage) {
+                const imageBlob = await this.prepareImageBlob(primaryReferenceImage);
                 if (imageBlob) {
                     formData.append('input_reference', imageBlob, 'input_reference.png');
                     
@@ -114,7 +117,7 @@ export class Sora2Adapter implements VideoAdapter {
                         filename: 'input_reference.png',
                         size: imageBlob.size,
                         mimeType: imageBlob.type,
-                        source: inputs.startImage.length > 100 ? `${inputs.startImage.substring(0, 100)}...` : inputs.startImage,
+                        source: primaryReferenceImage.length > 100 ? `${primaryReferenceImage.substring(0, 100)}...` : primaryReferenceImage,
                     };
                     imageInfos.push(imageInfo);
                     
@@ -161,7 +164,8 @@ export class Sora2Adapter implements VideoAdapter {
                 model: 'sora-2',
                 seconds: seconds,
                 size: size,
-                hasInputReference: !!inputs.startImage,
+                hasInputReference: !!primaryReferenceImage,
+                referenceImageCount: referenceImages.length,
                 promptLength: inputs.positivePrompt.length,
             });
 

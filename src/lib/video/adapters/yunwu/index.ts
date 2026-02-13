@@ -6,6 +6,7 @@ import { YunwuClient } from './client';
 import { logVideoRequest, type VideoRequestInfo, type FormDataField, type ImageInfo } from '@/lib/cli/utils/videoRequestLogger';
 import { getSizeForAspectRatio } from '@/lib/video/utils/resolutionResolver';
 import * as path from 'path';
+import { collectReferenceImageUrls } from '../utils/referenceInputs';
 
 const ADAPTER_NAME = 'yunwu-sora-2';
 const CLIENT = new YunwuClient();
@@ -209,6 +210,7 @@ export function createYunwuAdapter(): VideoAdapter {
                 const size = getSizeForAspectRatio(aspectRatio);
                 const duration = snapDurationUp(parameters.model, parameters.duration || 10);
                 const style = ((vendorParams as Record<string, unknown>)?.style as string | undefined) || DEFAULT_STYLE;
+                const referenceImages = collectReferenceImageUrls(inputs, { includeStartImage: true, limit: 5 });
 
                 // Determine upload strategy
                 const hasDataUri = inputs.startImage?.startsWith('data:') || inputs.characterReferenceUrl?.startsWith('data:');
@@ -263,7 +265,7 @@ export function createYunwuAdapter(): VideoAdapter {
                 const params = {
                     model: modelId,
                     prompt: inputs.positivePrompt,
-                    images: inputs.startImage && !inputs.startImage.startsWith('data:') ? [inputs.startImage] : [],
+                    images: referenceImages.filter((url) => !url.startsWith('data:')),
                     duration,
                     orientation,
                     size,

@@ -10,7 +10,7 @@ import { registerAdapter } from '../index';
 import { BaseApimartAdapter } from './baseAdapter';
 import { VideoShotSpec } from '@/types/shotSpec';
 import { getProvidersConfig } from '@/lib/config/loader';
-import { toPublicUrl, isPublicUrl } from '../gptproto/utils';
+import { collectReferenceImageUrls } from '../utils/referenceInputs';
 
 export class ApimartSora2Adapter extends BaseApimartAdapter {
     name: string;
@@ -35,20 +35,7 @@ export class ApimartSora2Adapter extends BaseApimartAdapter {
 
         const aspectRatio = parameters.aspectRatio || '16:9';
 
-        // Prepare image URL
-        const imageUrls: string[] = [];
-        if (inputs.startImage) {
-            const publicUrl = toPublicUrl(inputs.startImage);
-            if (publicUrl && isPublicUrl(publicUrl)) {
-                imageUrls.push(publicUrl);
-            } else {
-                console.warn(`[Apimart] Warning: Image path '${inputs.startImage}' is not a public URL. Apimart requires public URLs.`);
-                // Try usage of original string if it looks like a URL or Data URI
-                if (inputs.startImage.startsWith('http') || inputs.startImage.startsWith('data:')) {
-                    imageUrls.push(inputs.startImage);
-                }
-            }
-        }
+        const imageUrls = collectReferenceImageUrls(inputs, { includeStartImage: true, limit: 5 });
 
         return {
             model: this.modelId,

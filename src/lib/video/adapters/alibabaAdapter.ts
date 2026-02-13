@@ -19,6 +19,7 @@ import type { VideoShotSpec } from '@/types/shotSpec';
 import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
 import { WanTaskStatus } from '@/lib/ai/providers/alibaba/types';
 import type { WanAsyncResponse, WanTaskResult, WanVideoRequest } from '@/lib/ai/providers/alibaba/types';
+import { collectReferenceImageUrls } from './utils/referenceInputs';
 
 const API_BASE = 'https://dashscope.aliyuncs.com';
 const VIDEO_SYNTHESIS_URL = `${API_BASE}/api/v1/services/aigc/video-generation/video-synthesis`;
@@ -54,7 +55,8 @@ export class AlibabaAdapter implements VideoAdapter {
             };
         }
 
-        let imgUrl: string | undefined = inputs.startImage || undefined;
+        const referenceImages = collectReferenceImageUrls(inputs, { includeStartImage: true, limit: 5 });
+        let imgUrl: string | undefined = inputs.startImage || referenceImages[0] || undefined;
         if (imgUrl && !imgUrl.startsWith('data:') && !imgUrl.startsWith('http://') && !imgUrl.startsWith('https://')) {
             imgUrl = `data:image/png;base64,${imgUrl}`;
         }

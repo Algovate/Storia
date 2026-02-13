@@ -10,7 +10,7 @@ import { registerAdapter } from '../index';
 import { BaseApimartAdapter } from './baseAdapter';
 import { VideoShotSpec } from '@/types/shotSpec';
 import { getProvidersConfig } from '@/lib/config/loader';
-import { toPublicUrl, isPublicUrl } from '../gptproto/utils';
+import { collectReferenceImageUrls } from '../utils/referenceInputs';
 
 export class ApimartVeo3Adapter extends BaseApimartAdapter {
     name = 'apimart-veo3';
@@ -30,19 +30,7 @@ export class ApimartVeo3Adapter extends BaseApimartAdapter {
 
         const aspectRatio = parameters.aspectRatio || '16:9';
 
-        // Prepare image URL
-        const imageUrls: string[] = [];
-        if (inputs.startImage) {
-            const publicUrl = toPublicUrl(inputs.startImage);
-            if (publicUrl && isPublicUrl(publicUrl)) {
-                imageUrls.push(publicUrl);
-            } else {
-                console.warn(`[Apimart Veo3] Warning: Image path '${inputs.startImage}' is not a public URL. Apimart requires public URLs.`);
-                if (inputs.startImage.startsWith('http') || inputs.startImage.startsWith('data:')) {
-                    imageUrls.push(inputs.startImage);
-                }
-            }
-        }
+        const imageUrls = collectReferenceImageUrls(inputs, { includeStartImage: true, limit: 5 });
 
         // Determine Model
         const isI2V = imageUrls.length > 0;

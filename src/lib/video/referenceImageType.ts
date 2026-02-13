@@ -22,6 +22,14 @@ export function getReferenceImageTypeLabel(
         return "SMART_GRID (composite grid)";
     }
 
+    if (episode?.referenceStrategy === "MULTI_REFERENCE") {
+        return "MULTI_REFERENCE (independent refs)";
+    }
+
+    if (episode?.referenceStrategy === "OMNI_REF") {
+        return "OMNI_REF (structured prompt)";
+    }
+
     // Priority 3: Start Frame (default)
     return "Start Frame";
 }

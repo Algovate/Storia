@@ -142,6 +142,10 @@ export async function generateVideoAction(
                     referenceImageInfo = `Shot Timeline Grid (${gridFileName})`;
                 } else if (episodeData?.referenceStrategy === "SMART_GRID") {
                     referenceImageInfo = "SMART_GRID (composite grid from multiple references)";
+                } else if (episodeData?.referenceStrategy === "MULTI_REFERENCE") {
+                    referenceImageInfo = "MULTI_REFERENCE (independent image references)";
+                } else if (episodeData?.referenceStrategy === "OMNI_REF") {
+                    referenceImageInfo = "OMNI_REF (structured prompt strategy)";
                 } else {
                     const startFrameName = panelData?.imageUrl?.split('/').pop() || 'default';
                     referenceImageInfo = `Start Frame (${startFrameName})`;

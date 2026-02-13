@@ -2,6 +2,7 @@
 import prisma from "@/lib/infra/db";
 import { DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
 import { getVideoModelCapabilities, snapDuration, snapDurationUp } from "@/lib/modelCapabilities";
+import { getVideoModelInfo } from "@/lib/modelCapabilities/loader";
 import { getVideoAdapter } from "@/lib/video/adapters";
 import { resolveVideoStyleContext } from '@/lib/video/styleContext';
 import { generateShotSpecFromPanel, type PanelInput } from "@/lib/story/motionPlanner";
@@ -9,10 +10,23 @@ import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { formatShotTimeline } from "@/lib/video/shotTimelineFormatter";
 import { getSceneLocationName } from "@/lib/scene/utils";
 import { identifyCharactersOnScreen } from "@/lib/characters/utils";
+import {
+    buildOnlineOmniRefPrompt,
+    toOmniRefEpisodeContext
+} from "@/lib/video/onlineOmniRefPrompt";
+import { collectPanelReferenceImages } from "@/lib/video/referenceCollector";
+import {
+    buildImageReferencesFromUrls,
+    collectPanelMediaReferences,
+} from "@/lib/video/reference/mediaReferences";
+import {
+    normalizeVideoPromptStrategy,
+    resolveVideoPromptStrategy,
+} from "@/lib/video/reference/strategy";
 
 // Initialize adapters
 import { buildKeyframeSegments, parsePanelKeyframes } from "@/lib/panels/keyframes";
-import type { Panel } from "@prisma/client";
+import type { Character, Panel } from "@prisma/client";
 
 // Initialize adapters
 import '@/lib/video/adapters/loadAdapters';
@@ -56,6 +70,7 @@ export async function prepareVideoGenerationContext(
             sanitizationConfig: true,
             seriesId: true,
             // Episode-level style fields
+            referenceStrategy: true,
             representationType: true,
             stylePreset: true,
             styleDetail: true,
@@ -206,6 +221,17 @@ export async function prepareVideoGenerationContext(
         }
     }
 
+    const allPanels = await prisma.panel.findMany({
+        where: { episodeId: panel.episodeId },
+        orderBy: { order: "asc" },
+        select: {
+            order: true,
+            videoUrl: true,
+            aiVideoUrl: true,
+            audioUrl: true,
+        }
+    });
+
     // Resolve Previous Shot Context (Find panel with immediately preceding order)
     let previousShotContext = null;
     if (panel.order > 1) { // Assuming 1-based order, or just > min
@@ -227,13 +253,61 @@ export async function prepareVideoGenerationContext(
     // Use overrideDuration if provided, otherwise fall back to panel.targetVideoDuration
     const baseDuration = overrideDuration !== undefined ? overrideDuration : (panel.targetVideoDuration || 10);
 
+    const configuredStrategy = normalizeVideoPromptStrategy({
+        config: episodeVideoConfig as Record<string, unknown> | null,
+        legacyReferenceStrategy: episode?.referenceStrategy,
+    });
+    const modelInfo = getVideoModelInfo(selectedModel);
+    const provider = modelInfo.provider || "";
+    const resolvedStrategy = resolveVideoPromptStrategy(configuredStrategy, modelCaps, {
+        canTransportVideoReferences: provider === "apimart",
+        canTransportAudioReferences: false,
+    });
+
+    const collectedImageUrls = collectPanelReferenceImages(
+        panel as unknown as import("@/lib/video/referenceCollector").PanelWithRelations,
+        episode as unknown as import("@/lib/video/referenceCollector").EpisodeWithRelations
+    );
+    let effectiveImageUrl = panel.imageUrl || null;
+    let effectiveImageReferences = buildImageReferencesFromUrls(collectedImageUrls);
+
+    if (panel.shotTimelineGridImageUrl) {
+        effectiveImageUrl = panel.shotTimelineGridImageUrl;
+        effectiveImageReferences = buildImageReferencesFromUrls([panel.shotTimelineGridImageUrl]);
+    } else if (resolvedStrategy.referenceInputMode === "MULTI_IMAGE" && effectiveImageReferences.length > 0) {
+        effectiveImageUrl = effectiveImageReferences[0]?.url || effectiveImageUrl;
+    } else if (resolvedStrategy.singleImageSource === "SMART_GRID" && panel.shotTimelineGridImageUrl) {
+        effectiveImageUrl = panel.shotTimelineGridImageUrl;
+        effectiveImageReferences = buildImageReferencesFromUrls([panel.shotTimelineGridImageUrl]);
+    }
+
+    const mediaReferences = collectPanelMediaReferences({
+        order: panel.order,
+        characterReferenceUrl,
+        videoUrl: panel.videoUrl,
+        aiVideoUrl: panel.aiVideoUrl,
+        audioUrl: panel.audioUrl,
+    }, allPanels);
+    const transportVideoReferences = resolvedStrategy.canTransportVideoReferences
+        ? mediaReferences.videoClips
+        : [];
+    const transportAudioReferences = resolvedStrategy.canTransportAudioReferences
+        ? mediaReferences.audioClips
+        : [];
+    if (mediaReferences.videoClips.length > 0 && !resolvedStrategy.canTransportVideoReferences) {
+        resolvedStrategy.fallbackReasons.push("provider_does_not_support_video_reference_transport");
+    }
+    if (mediaReferences.audioClips.length > 0 && !resolvedStrategy.canTransportAudioReferences) {
+        resolvedStrategy.fallbackReasons.push("provider_does_not_support_audio_reference_transport");
+    }
+
     const panelInput: PanelInput = {
         id: panel.id,
         action: panel.action || "",
         emotion: panel.emotion || null,
         cameraType: panel.cameraType || null,
         cameraMotion: panel.cameraMotion || null,
-        imageUrl: panel.imageUrl || null,
+        imageUrl: effectiveImageUrl,
         videoDuration: baseDuration,
         videoModel: selectedModel,
         enableModelAudio: parseSoundDesignSpec(panel.soundDesignSpec)?.enableModelAudio !== undefined
@@ -276,6 +350,36 @@ export async function prepareVideoGenerationContext(
 
         // Representation type from Episode
         representationType: episode?.representationType || null,
+        prebuiltVideoPrompt: resolvedStrategy.promptStrategy === "OMNI_REF"
+            ? buildOnlineOmniRefPrompt({
+                scene: panel.scene,
+                panel,
+                characters: (episode?.characters as Character[]) || [],
+                episodeContext: toOmniRefEpisodeContext({
+                    stylePreset: episode?.stylePreset,
+                    styleDetail: episode?.styleDetail,
+                    colorPalette: episode?.colorPalette,
+                    lightingStyle: episode?.lightingStyle,
+                    textureStyle: episode?.textureStyle,
+                    cinematicStyle: episode?.cinematicStyle,
+                    toneGuideline: episode?.toneGuideline,
+                    globalNegativePrompt: styleContext.globalNegativePrompt,
+                    representationType: episode?.representationType || null,
+                }),
+                fallbackAction: panel.action || "",
+                mediaReferencePolicy: resolvedStrategy.mediaReferencePolicy,
+                references: {
+                    images: effectiveImageReferences,
+                    videoClips: mediaReferences.videoClips,
+                    audioClips: mediaReferences.audioClips,
+                },
+            })
+            : null,
+        promptStrategy: resolvedStrategy.promptStrategy === "OMNI_REF" ? "online-omni_ref" : "auto-template",
+        strategyFallbackReasons: resolvedStrategy.fallbackReasons,
+        prebuiltImageReferences: effectiveImageReferences,
+        prebuiltVideoReferences: transportVideoReferences,
+        prebuiltAudioReferences: transportAudioReferences,
     };
 
     const targetDuration = panelInput.videoDuration || 4;

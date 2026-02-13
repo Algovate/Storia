@@ -11,6 +11,7 @@ import { BaseApimartAdapter } from './baseAdapter';
 import { VideoShotSpec } from '@/types/shotSpec';
 import { getProvidersConfig } from '@/lib/config/loader';
 import { toPublicUrl, isPublicUrl } from '../gptproto/utils';
+import { collectReferenceImageUrls } from '../utils/referenceInputs';
 
 export class ApimartSeedanceAdapter extends BaseApimartAdapter {
     name = 'apimart-seedance';
@@ -61,6 +62,13 @@ export class ApimartSeedanceAdapter extends BaseApimartAdapter {
 
             if (url) {
                 imageWithRoles.push({ url: url, role: 'last_frame' });
+            }
+        }
+
+        const extraRefs = collectReferenceImageUrls(inputs, { includeStartImage: false, limit: 5 });
+        for (const refUrl of extraRefs) {
+            if (!imageWithRoles.some((existing) => existing.url === refUrl)) {
+                imageWithRoles.push({ url: refUrl, role: 'reference_image' });
             }
         }
 

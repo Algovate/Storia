@@ -11,6 +11,7 @@ import { getProvider } from '@/lib/ai/providers';
 import { TencentProvider } from '@/lib/ai/providers/tencent';
 import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
 import { getVideoModelInfo } from '@/lib/modelCapabilities/loader';
+import { collectReferenceImageUrls } from './utils/referenceInputs';
 
 export class TencentAdapter implements VideoAdapter {
     name = 'tencent';
@@ -28,11 +29,12 @@ export class TencentAdapter implements VideoAdapter {
             const modelId = modelInfo.modelId;
 
             //Convert ShotSpec to VideoGenerationInput
+            const referenceImages = collectReferenceImageUrls(spec.inputs, { includeStartImage: true, limit: 5 });
             const result = await provider.generateVideo({
                 prompt: spec.inputs.positivePrompt,
                 duration: spec.parameters.duration,
                 aspectRatio: spec.inputs.aspectRatio,
-                startFrame: spec.inputs.startImage || undefined, // Pass reference image (grid)
+                startFrame: spec.inputs.startImage || referenceImages[0] || undefined,
                 modelOverride: modelId, // Use resolved model_id instead of config key
             });
 

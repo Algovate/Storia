@@ -10,7 +10,7 @@ import { registerAdapter } from '../index';
 import { BaseApimartAdapter } from './baseAdapter';
 import { VideoShotSpec } from '@/types/shotSpec';
 import { getProvidersConfig } from '@/lib/config/loader';
-import { toPublicUrl, isPublicUrl } from '../gptproto/utils';
+import { collectReferenceImageUrls } from '../utils/referenceInputs';
 
 export class ApimartWan26Adapter extends BaseApimartAdapter {
     name = 'apimart-wan2.6';
@@ -29,19 +29,7 @@ export class ApimartWan26Adapter extends BaseApimartAdapter {
         else if (requestedDuration >= 10) duration = 10;
         else duration = 5;
 
-        // Prepare image URL
-        const imageUrls: string[] = [];
-        if (inputs.startImage) {
-            const publicUrl = toPublicUrl(inputs.startImage);
-            if (publicUrl && isPublicUrl(publicUrl)) {
-                imageUrls.push(publicUrl);
-            } else {
-                console.warn(`[Apimart Wan2.6] Warning: Image path '${inputs.startImage}' is not a public URL. Apimart requires public URLs.`);
-                if (inputs.startImage.startsWith('http') || inputs.startImage.startsWith('data:')) {
-                    imageUrls.push(inputs.startImage);
-                }
-            }
-        }
+        const imageUrls = collectReferenceImageUrls(inputs, { includeStartImage: true, limit: 5 });
 
         // I2V vs T2V
         const isI2V = imageUrls.length > 0;

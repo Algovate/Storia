@@ -38,6 +38,11 @@ const videoGenerationConfigSchema = z.object({
     transitionDuration: z.number().min(0).max(2).optional(),
     singleClipMode: z.boolean().optional(),
     gridIncludeBlackFrame: z.boolean().optional(),
+    promptStrategy: z.enum(["AUTO_TEMPLATE", "OMNI_REF"]).optional(),
+    referenceInputMode: z.enum(["SINGLE_IMAGE", "MULTI_IMAGE"]).optional(),
+    singleImageSource: z.enum(["RAW_FRAME", "SMART_GRID"]).optional(),
+    frameConstraintsPreference: z.enum(["NONE", "START_ONLY", "START_END"]).optional(),
+    mediaReferencePolicy: z.enum(["IMAGE_ONLY", "MULTI_MODAL"]).optional(),
 }).nullable();
 
 // Helper to parse JSON config fields from database
@@ -84,7 +89,7 @@ const updateEpisodeSchema = z.object({
         enabled: z.boolean().optional(),
         whitelistEnabled: z.boolean().optional(),
     }).optional().nullable(), // Episode sanitization config
-    referenceStrategy: z.enum(["SINGLE_FRAME", "SMART_GRID"]).optional(), // Reference image strategy for video generation
+    referenceStrategy: z.enum(["SINGLE_FRAME", "SMART_GRID", "OMNI_REF", "MULTI_REFERENCE"]).optional(), // Legacy reference strategy (兼容字段)
     productionStrategy: z.string().optional(), // Production strategy (e.g., "cost-saving")
     styleReferenceImages: z.string().nullable().optional(), // JSON: array of image URLs (priority > Series)
 }).strip(); // Strip unknown fields (safer for PATCH endpoints)

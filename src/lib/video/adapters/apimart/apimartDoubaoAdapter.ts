@@ -11,6 +11,7 @@ import { BaseApimartAdapter } from './baseAdapter';
 import { VideoShotSpec } from '@/types/shotSpec';
 import { getProvidersConfig } from '@/lib/config/loader';
 import { toPublicUrl, isPublicUrl } from '../gptproto/utils';
+import { collectReferenceImageUrls } from '../utils/referenceInputs';
 
 export class ApimartDoubaoAdapter extends BaseApimartAdapter {
     name = 'apimart-doubao';
@@ -82,6 +83,13 @@ export class ApimartDoubaoAdapter extends BaseApimartAdapter {
 
             if (url) {
                 imageWithRoles.push({ url: url, role: 'reference' }); // Note: 1.0 uses 'reference', 1.5 uses 'reference_image'
+            }
+        }
+
+        const extraRefs = collectReferenceImageUrls(inputs, { includeStartImage: false, limit: 5 });
+        for (const refUrl of extraRefs) {
+            if (!imageWithRoles.some((existing) => existing.url === refUrl)) {
+                imageWithRoles.push({ url: refUrl, role: 'reference' });
             }
         }
 
