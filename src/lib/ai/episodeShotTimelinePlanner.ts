@@ -31,6 +31,8 @@ export interface PanelTimelineInput {
     startFrameDescription?: string | null;
     duration: number;
     items?: string[];
+    /** Action Semantic Analysis Result (JSON string) */
+    actionSemantic?: string | null;
 }
 
 export interface CharacterInfo {
@@ -242,6 +244,23 @@ ${fullStory}
     // Build panels list
     let panelsList = "";
     for (const panel of panels) {
+        // Parse actionSemantic if available
+        let actionSemanticInfo = "";
+        if (panel.actionSemantic) {
+            try {
+                const semantic = JSON.parse(panel.actionSemantic);
+                actionSemanticInfo = `
+- **动作语义分析**:
+  - 类型: ${semantic.category || '未指定'}
+  - 阶段: ${semantic.phase || '未指定'}
+  - 强度: ${semantic.intensity || '未指定'}
+  - 建议运镜: ${semantic.camera || '未指定'}
+  - 特效建议: ${semantic.fx_profile || '未指定'}`;
+            } catch (e) {
+                // Ignore parse errors
+            }
+        }
+
         panelsList += `
 ### 分镜 ${panel.order}
 - 动作描述：${panel.action}
@@ -254,6 +273,7 @@ ${panel.items && panel.items.length > 0 ? `- 关键道具：${panel.items.join('
 ${panel.cameraAngle ? `- 机位角度：${panel.cameraAngle}` : ''}
 ${panel.rhythmTag ? `- 节奏标签：${panel.rhythmTag}` : ''}
 - 对白：${panel.dialogue || '无'}
+${actionSemanticInfo}
 
 - 建议时长：${panel.duration} 秒 (可按需调整)
 `;

@@ -120,6 +120,7 @@ export async function POST(
             rhythmTag: panel.rhythmTag || null,
             startFrameDescription: panel.startFrameDescription ?? null,
             duration: panel.targetVideoDuration ?? panel.videoDuration ?? 4,
+            actionSemantic: panel.actionSemantic || null,
         }));
 
         // Prepare character info
