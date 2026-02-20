@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/infra/db";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 import { StoryAnalyzer } from "@/lib/ai/story/analyzer";
 import { ParsedChapter, ChapterAnalysis } from "@/lib/ai/story/types";
 
@@ -13,12 +14,16 @@ export async function POST(
     const seriesId = params.id;
 
     try {
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) {
+            return authResult;
+        }
+
         // 1. Fetch Series Outline
         const outline = await prisma.seriesOutline.findUnique({
             where: { seriesId },
         });
 
-        // @ts-ignore - Prisma client stale
         if (!outline || !outline.parsedChapters) {
             return NextResponse.json(
                 { error: "No parsed chapters found. Please upload a novel first." },
@@ -26,7 +31,6 @@ export async function POST(
             );
         }
 
-        // @ts-ignore - Prisma client stale
         const chapters = JSON.parse(outline.parsedChapters as string) as ParsedChapter[];
 
         if (chapters.length === 0) {
@@ -148,7 +152,6 @@ export async function POST(
         await prisma.seriesOutline.update({
             where: { seriesId },
             data: {
-                // @ts-ignore - Prisma client might be stale
                 storyBible: JSON.stringify(knowledgeBase),
             }
         });
@@ -201,15 +204,14 @@ export async function POST(
 
         return NextResponse.json({
             success: true,
-            // @ts-ignore - return full KB
             knowledgeBase
         });
 
     } catch (error) {
         console.error("Analysis failed:", error);
+        const message = error instanceof Error ? error.message : "Failed to analyze novel.";
         return NextResponse.json(
-            // @ts-ignore
-            { error: error.message || "Failed to analyze novel." },
+            { error: message },
             { status: 500 }
         );
     }

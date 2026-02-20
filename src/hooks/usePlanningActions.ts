@@ -53,15 +53,17 @@ export function usePlanningActions({
     const handlePlanEpisodes = async (arcId: string) => {
         setIsPlanningEpisodes(true);
         try {
-            const response = await fetch(`/api/series/${seriesId}/arcs/${arcId}/plan-episodes`, {
-                method: "POST"
+            const response = await fetch(`/api/series/${seriesId}/novel/plan-episodes`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ arcId }),
             });
 
             if (!response.ok) throw new Error("规划分集失败");
 
             const data = await response.json();
 
-            success(`AI 规划完成，已创建 ${data.briefCount || 0} 个分集概要`);
+            success(`AI 规划完成，已创建 ${data.count || 0} 个分集概要`);
 
         } catch (err) {
             error("规划分集失败");

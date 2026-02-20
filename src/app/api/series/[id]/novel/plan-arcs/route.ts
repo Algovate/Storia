@@ -3,9 +3,10 @@
  * Plans story arcs based on parsed chapters using AI
  */
 
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, errorResponse } from "@/lib/api/utils";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 import { planStoryArcs } from "@/lib/ai/story/novel";
 import { ParsedChapter } from "@/lib/ai/story/types";
 
@@ -16,6 +17,11 @@ export async function POST(
     const { id: seriesId } = await params;
 
     try {
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) {
+            return authResult;
+        }
+
         // 1. Fetch Series and Outline
         const series = await prisma.series.findUnique({
             where: { id: seriesId },
@@ -35,11 +41,9 @@ export async function POST(
         const chapters = JSON.parse(outline.parsedChapters) as ParsedChapter[];
 
         // Fetch Story Bible if available (new Story Engine feature)
-        // @ts-ignore - Prisma client might be stale
         const storyBible = outline.storyBible ? JSON.parse(outline.storyBible) : undefined;
 
         // 2. Call AI to plan arcs
-        // @ts-ignore - storyBible type might need explicit import if not inferred
         const arcs = await planStoryArcs(chapters, series.name, storyBible);
 
         // 3. Save arcs to SeriesOutline

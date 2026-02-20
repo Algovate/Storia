@@ -3,9 +3,10 @@
  * Parses uploaded novel text into chapters
  */
 
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, errorResponse } from "@/lib/api/utils";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 import { parseNovelChapters } from "@/lib/ai/story/novel";
 import { z } from "zod";
 
@@ -21,6 +22,11 @@ export async function POST(
     const { id: seriesId } = await params;
 
     try {
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) {
+            return authResult;
+        }
+
         const body = await request.json();
         const { rawText, filename } = parseRequestSchema.parse(body);
 

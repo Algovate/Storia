@@ -4,9 +4,10 @@
  * Clears uploaded novel text and parsed chapters
  */
 
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, errorResponse } from "@/lib/api/utils";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 
 export async function POST(
     request: NextRequest,
@@ -15,6 +16,11 @@ export async function POST(
     const { id: seriesId } = await params;
 
     try {
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) {
+            return authResult;
+        }
+
         // 1. Verify series exists
         const series = await prisma.series.findUnique({
             where: { id: seriesId },
