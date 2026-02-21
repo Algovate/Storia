@@ -670,10 +670,13 @@
         - 方法论文件提供"标准、规则"
         - 流程文件（SKILL.md）负责"步骤编排、何时引用、输出结构"
 
-    配套模板（在 templates/ 目录中）
-        - beat-breakdown-template.md（节拍拆解表模板）
-        - beat-board-template.md（九宫格提示词模板）
-        - sequence-board-template.md（四宫格提示词模板）
+    Claude Skill 文件（在 .gemini/skills/film-storyboard/ 目录中）
+        - SKILL.md（主指令文件，4种工作模式）
+        - templates/beat-breakdown.md（节拍拆解表模板）
+        - templates/beat-board-prompt.md（九宫格提示词模板）
+        - templates/sequence-board-prompt.md（四宫格提示词模板）
+        - templates/motion-prompt.md（动态视频提示词模板）
+        - examples/example-complete-flow.md（完整示例）
 
 
 [技能索引]
