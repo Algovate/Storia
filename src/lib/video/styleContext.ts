@@ -8,7 +8,7 @@
  * 4. Series-level Style Preset (Lowest Priority)
  */
 
-import { getStylePreset } from '@/lib/video/stylePresets';
+import { getStylePreset } from '@/lib/style/profiles';
 import { getCinematicStylePrompt, type CinematicStyle } from '@/types/style';
 import type { Episode } from '@/types/episode';
 import { resolveStyleField, resolveStyleFieldSimple, normalizeStringValue } from '@/lib/style/fieldResolver';
@@ -32,8 +32,8 @@ export interface VideoStyleContext {
 export function resolveVideoStyleContext(episode: Episode): VideoStyleContext {
     // Expand presets to default configs
     // Episode preset takes priority over Series preset
-    const episodePreset = getStylePreset(episode?.stylePreset);
-    const seriesPreset = getStylePreset(episode?.series?.stylePreset);
+    const episodePreset = getStylePreset(episode?.representationType, episode?.stylePreset);
+    const seriesPreset = getStylePreset(episode?.series?.representationType, episode?.series?.stylePreset);
     const seriesData = episode?.series;
     const styleLocks = parseStyleLocks(seriesData?.styleLocks);
 

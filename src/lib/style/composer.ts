@@ -81,34 +81,21 @@ export async function composeStylePrompt(style: StyleContext): Promise<{ positiv
     if (preset?.prompt) positiveParts.push(preset.prompt);
     if (preset?.negativePrompt) negativeParts.push(preset.negativePrompt);
 
-    // NEW: Try to expand stylePreset using video preset system (for unified preset support)
-    // This allows using presets like "monochrome", "anime", etc. across both image and video
-    if (style.stylePreset && style.stylePreset !== SPECIAL_PRESETS.USE_REFERENCE) {
-        try {
-            // Dynamically import video presets (avoid circular dependency)
-            const { getStylePreset: getVideoPreset } = await import('@/lib/video/stylePresets');
-            const videoPreset = getVideoPreset(style.stylePreset);
-
-            if (videoPreset) {
-                // Add video preset fields as fallbacks if not already specified
-                // Note: colorPalette has different types (string in preset vs ColorPalette in style)
-                if (videoPreset.colorPalette && !style.colorPalette) {
-                    positiveParts.push(videoPreset.colorPalette);
-                }
-                if (videoPreset.lightingStyle && !style.lightingStyle) {
-                    positiveParts.push(videoPreset.lightingStyle);
-                }
-                if (videoPreset.textureStyle && !style.textureStyle) {
-                    positiveParts.push(videoPreset.textureStyle);
-                }
-                if (videoPreset.toneGuideline && !style.toneGuideline) {
-                    positiveParts.push(videoPreset.toneGuideline);
-                }
-                // Note: cameraLanguage is less relevant for static images, but we could include framing hints
-            }
-        } catch {
-            // Silently fail if video presets not available (e.g., during migration)
+    // Add video preset fields (lighting, color, texture, tone) as fallbacks if not already specified
+    if (preset) {
+        if (preset.colorPalette && !style.colorPalette) {
+            positiveParts.push(preset.colorPalette);
         }
+        if (preset.lightingStyle && !style.lightingStyle) {
+            positiveParts.push(preset.lightingStyle);
+        }
+        if (preset.textureStyle && !style.textureStyle) {
+            positiveParts.push(preset.textureStyle);
+        }
+        if (preset.toneGuideline && !style.toneGuideline) {
+            positiveParts.push(preset.toneGuideline);
+        }
+        // Note: cinematicStyle (cameraLanguage) is less relevant for static images, but available
     }
 
     // Episode-level style detail
