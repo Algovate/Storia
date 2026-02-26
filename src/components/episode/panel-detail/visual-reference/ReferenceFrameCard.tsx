@@ -5,6 +5,7 @@
  * upload/generation controls, and preview functionality.
  */
 
+import type { ReactNode } from "react";
 import type { ReferenceFrameData, FrameActionHandlers, FrameLoadingState } from "./types";
 import { FRAME_COLORS } from "./constants";
 import { FrameImage } from "./FrameImage";
@@ -15,9 +16,10 @@ interface ReferenceFrameCardProps {
     frame: ReferenceFrameData;
     handlers: FrameActionHandlers;
     loadingState: FrameLoadingState;
+    generateControl?: ReactNode;
 }
 
-export function ReferenceFrameCard({ frame, handlers, loadingState }: ReferenceFrameCardProps) {
+export function ReferenceFrameCard({ frame, handlers, loadingState, generateControl }: ReferenceFrameCardProps) {
     const colors = FRAME_COLORS[frame.type];
     const hasImage = !!frame.imageUrl;
     const isDisabled = !frame.isSupported;
@@ -36,6 +38,7 @@ export function ReferenceFrameCard({ frame, handlers, loadingState }: ReferenceF
                         frame={frame}
                         handlers={handlers}
                         loadingState={loadingState}
+                        generateControl={generateControl}
                     />
                 </>
             ) : (
@@ -43,6 +46,7 @@ export function ReferenceFrameCard({ frame, handlers, loadingState }: ReferenceF
                     frame={frame}
                     handlers={handlers}
                     loadingState={loadingState}
+                    generateControl={generateControl}
                 />
             )}
         </div>

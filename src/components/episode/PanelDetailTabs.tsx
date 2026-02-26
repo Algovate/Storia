@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/infra/utils";
-import { Image, Loader2, Film, SkipForward, Volume2, VolumeX, Settings2 } from "lucide-react";
+import { Image, Loader2, Film, SkipForward, Volume2, VolumeX } from "lucide-react";
 import type { Panel, Character, SeriesItem, EpisodeItem, EpisodeLocation } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 
@@ -16,6 +16,7 @@ import { ContextSection } from "./panel-detail/ContextSection";
 import { PanelModelSelector } from "./panel-detail/PanelModelSelector";
 import { PanelTargetDurationSelector } from "./panel-detail/PanelTargetDurationSelector";
 import { Button } from "@/components/ui/Button";
+import { ArtifactHistoryButton } from "@/components/artifacts";
 
 import { usePanelItems } from "@/hooks/usePanelItems";
 import { useVideoModelCapabilities } from "@/hooks/useVideoModelCapabilities";
@@ -134,7 +135,7 @@ export function PanelDetailTabs({
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<"start" | "narrative" | "end">("start");
     const [showSavedHint, setShowSavedHint] = useState(false);
-    const [isAdvancedDialogOpen, setIsAdvancedDialogOpen] = useState(false);
+
     const wasSavingRef = useRef(false);
 
     useEffect(() => {
@@ -254,15 +255,16 @@ export function PanelDetailTabs({
                                 <span className="text-[10px] font-medium">音效</span>
                             </Button>
                         )}
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6 ml-auto shrink-0"
-                            onClick={() => setIsAdvancedDialogOpen(true)}
-                            title="高级生成设置"
-                        >
-                            <Settings2 className="h-3.5 w-3.5" />
-                        </Button>
+                        <ArtifactHistoryButton
+                            resourceType="panel"
+                            resourceId={panel.id}
+                            artifactType="AI_VIDEO"
+                            variant="button"
+                            size="sm"
+                            resourceName={`分镜 ${panel.order + 1}`}
+                            className="h-7 text-xs text-muted-foreground hover:text-foreground ml-auto shrink-0"
+                        />
+
                     </div>
                 )}
 

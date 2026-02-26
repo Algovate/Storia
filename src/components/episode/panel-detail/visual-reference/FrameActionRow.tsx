@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useRef } from "react";
 import { Upload, Sparkles, RefreshCw, Loader2 } from "lucide-react";
 import type { ReferenceFrameData, FrameActionHandlers, FrameLoadingState } from "./types";
@@ -6,9 +7,10 @@ interface FrameActionRowProps {
     frame: ReferenceFrameData;
     handlers: FrameActionHandlers;
     loadingState: FrameLoadingState;
+    generateControl?: ReactNode;
 }
 
-export function FrameActionRow({ frame, handlers, loadingState }: FrameActionRowProps) {
+export function FrameActionRow({ frame, handlers, loadingState, generateControl }: FrameActionRowProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const isLoading = loadingState.isUploading || loadingState.isGenerating;
 
@@ -52,7 +54,7 @@ export function FrameActionRow({ frame, handlers, loadingState }: FrameActionRow
                 </button>
             )}
 
-            {frame.canGenerate && (
+            {frame.canGenerate && !generateControl && (
                 <button
                     onClick={handlers.onGenerate}
                     onContextMenu={(e) => {
@@ -72,6 +74,11 @@ export function FrameActionRow({ frame, handlers, loadingState }: FrameActionRow
                         <RefreshCw className="h-3 w-3" />
                     )}
                 </button>
+            )}
+            {frame.canGenerate && generateControl && (
+                <div className="flex-1">
+                    {generateControl}
+                </div>
             )}
         </div>
     );

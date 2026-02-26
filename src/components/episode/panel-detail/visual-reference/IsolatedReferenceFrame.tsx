@@ -10,6 +10,8 @@ import { useLinkedEndFrame } from "./useLinkedEndFrame";
 import { useFrameActions } from "./useFrameActions";
 import { useReferenceFrames } from "./useReferenceFrames";
 import { useEndFrameData } from "./useEndFrameData";
+import { PanelModelSelector } from "../PanelModelSelector";
+import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
 
 interface IsolatedReferenceFrameProps {
     frameType: 'start' | 'end' | 'grid';
@@ -28,6 +30,9 @@ interface IsolatedReferenceFrameProps {
     isGeneratingShotTimelineGrid?: boolean;
     onPanelChange?: (field: string, value: unknown) => void;
     onGridDryRun?: () => Promise<void>;
+    // Image model props (shown for start/grid frames)
+    episodeImageModel?: string;
+    onPanelUpdate?: (updates: Partial<Panel>) => Promise<void>;
 }
 
 export function IsolatedReferenceFrame({
@@ -43,11 +48,18 @@ export function IsolatedReferenceFrame({
     isGeneratingShotTimelineGrid = false,
     onPanelChange,
     onGridDryRun,
+    episodeImageModel,
+    onPanelUpdate,
 }: IsolatedReferenceFrameProps) {
     const [showHistory, setShowHistory] = useState(false);
     const [historyType, setHistoryType] = useState<"PANEL_IMAGE" | "GRID_IMAGE">(
         frameType === 'grid' ? "GRID_IMAGE" : "PANEL_IMAGE"
     );
+
+    const { updateModel } = usePanelModelUpdate({
+        modelType: "image",
+        onPanelUpdate,
+    });
 
     const { getHandlers, getLoadingState } = useFrameActions({
         episodeId,
@@ -80,12 +92,42 @@ export function IsolatedReferenceFrame({
     const frame = frames.find(f => f.type === frameType);
     if (!frame) return null;
 
+    const handlers = getHandlers(frame.type, setHistoryType, setShowHistory);
+    const loadingState = getLoadingState(frame.type);
+
+    const showModelSelector = (frameType === 'start' || frameType === 'grid') && episodeImageModel && onPanelUpdate;
+    const isGenerateDisabled = loadingState.isUploading || (frame.type === 'end' && !frame.isSupported);
+
+    const generateControl = showModelSelector && frame.canGenerate ? (
+        <PanelModelSelector
+            panel={panel}
+            modelType="image"
+            episodeDefaultModel={episodeImageModel}
+            onModelChange={updateModel}
+            mode="split"
+            onPrimaryAction={handlers.onGenerate}
+            onPrimaryContextMenu={(e) => {
+                if (handlers.onDryRun) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handlers.onDryRun();
+                }
+            }}
+            primaryLabel={frame.imageUrl ? "重新生成" : "生成"}
+            primaryTitle={handlers.onDryRun ? "生成 (右键 Dry Run)" : "生成"}
+            isPrimaryLoading={loadingState.isGenerating}
+            primaryDisabled={isGenerateDisabled}
+            className="w-full"
+        />
+    ) : undefined;
+
     return (
         <div className="flex flex-col gap-2">
             <ReferenceFrameCard
                 frame={frame}
-                handlers={getHandlers(frame.type, setHistoryType, setShowHistory)}
-                loadingState={getLoadingState(frame.type)}
+                handlers={handlers}
+                loadingState={loadingState}
+                generateControl={generateControl}
             />
 
             {frame.type === 'end' && supportsEndFrame && onPanelChange && (

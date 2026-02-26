@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useRef } from "react";
 import { Upload, Sparkles, Loader2 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
@@ -9,9 +10,10 @@ interface FramePlaceholderProps {
     frame: ReferenceFrameData;
     handlers: FrameActionHandlers;
     loadingState: FrameLoadingState;
+    generateControl?: ReactNode;
 }
 
-export function FramePlaceholder({ frame, handlers, loadingState }: FramePlaceholderProps) {
+export function FramePlaceholder({ frame, handlers, loadingState, generateControl }: FramePlaceholderProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const isLoading = loadingState.isUploading || loadingState.isGenerating;
 
@@ -68,7 +70,7 @@ export function FramePlaceholder({ frame, handlers, loadingState }: FramePlaceho
                         </button>
                     )}
 
-                    {frame.canGenerate && (
+                    {frame.canGenerate && !generateControl && (
                         <button
                             onClick={handlers.onGenerate}
                             onContextMenu={(e) => {
@@ -89,6 +91,7 @@ export function FramePlaceholder({ frame, handlers, loadingState }: FramePlaceho
                             <span>生成</span>
                         </button>
                     )}
+                    {frame.canGenerate && generateControl}
 
                     {handlers.onHistory && (
                         <FrameHistoryButton

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Film, Palette, Check, Loader2 } from "lucide-react";
+import { Film, Palette, Check, ChevronDown, Loader2 } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import { useActiveModels } from "@/hooks/useActiveModels";
 import { usePortalPosition } from "@/hooks/usePortalPosition";
@@ -16,6 +16,14 @@ interface PanelModelSelectorProps {
     modelType: ModelType;
     episodeDefaultModel: string;
     onModelChange: (model: string | null) => Promise<void>;
+    mode?: "selector" | "split";
+    onPrimaryAction?: () => void | Promise<void>;
+    onPrimaryContextMenu?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+    primaryLabel?: string;
+    primaryTitle?: string;
+    isPrimaryLoading?: boolean;
+    primaryDisabled?: boolean;
+    className?: string;
 }
 
 const MODEL_CONFIG = {
@@ -42,6 +50,14 @@ export function PanelModelSelector({
     modelType,
     episodeDefaultModel,
     onModelChange,
+    mode = "selector",
+    onPrimaryAction,
+    onPrimaryContextMenu,
+    primaryLabel = "生成",
+    primaryTitle,
+    isPrimaryLoading = false,
+    primaryDisabled = false,
+    className,
 }: PanelModelSelectorProps) {
     const [isUpdating, setIsUpdating] = useState(false);
 
@@ -110,6 +126,133 @@ export function PanelModelSelector({
             toggle();
         }
     };
+
+    if (mode === "split") {
+        const isMainDisabled = isUpdating || isLoading || isPrimaryLoading || primaryDisabled;
+        const isModelDropdownDisabled = isUpdating || isLoading || isPrimaryLoading;
+        const title = primaryTitle || `使用 ${selectedLabel} ${primaryLabel}`;
+
+        return (
+            <>
+                <div className={cn("inline-flex items-stretch", className)}>
+                    <button
+                        onClick={() => {
+                            if (!isMainDisabled && onPrimaryAction) {
+                                void onPrimaryAction();
+                            }
+                        }}
+                        onContextMenu={onPrimaryContextMenu}
+                        disabled={isMainDisabled}
+                        title={title}
+                        className="inline-flex items-center gap-1.5 rounded-l border border-r-0 border-border/60 bg-background/50 px-2.5 py-1 text-[9px] hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        type="button"
+                    >
+                        {isPrimaryLoading ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                            <Icon className="h-3 w-3" />
+                        )}
+                        <span className="font-medium">{selectedLabel}</span>
+                    </button>
+                    <button
+                        ref={triggerRef as React.RefObject<HTMLButtonElement>}
+                        onClick={handleToggle}
+                        disabled={isModelDropdownDisabled}
+                        title="选择模型"
+                        className="inline-flex items-center justify-center rounded-r border border-border/60 bg-background/50 px-1.5 py-1 text-[9px] hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        type="button"
+                    >
+                        {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <ChevronDown className="h-3 w-3" />}
+                    </button>
+                </div>
+                {isOpen && dropdownPosition && createPortal(
+                    <>
+                        <div className="fixed inset-0 z-[9998]" onClick={() => setIsOpen(false)} />
+                        <div
+                            className="fixed z-[9999] bg-popover border border-border rounded-md shadow-lg max-h-80 overflow-y-auto"
+                            style={{
+                                top: dropdownPosition.top,
+                                left: dropdownPosition.left,
+                                width: dropdownPosition.width,
+                            }}
+                        >
+                            <button
+                                onClick={() => handleModelChange("default")}
+                                className={cn(
+                                    "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors flex items-center gap-2",
+                                    !isUsingCustomModel && "bg-accent"
+                                )}
+                                type="button"
+                            >
+                                <Check
+                                    className={cn(
+                                        "w-4 h-4",
+                                        !isUsingCustomModel ? "opacity-100" : "opacity-0"
+                                    )}
+                                />
+                                <div className="flex-1">
+                                    <div className="font-medium">使用剧集默认</div>
+                                    <div className="text-xs text-muted-foreground">
+                                        {episodeDefaultModel || config.defaultConstant}
+                                    </div>
+                                </div>
+                            </button>
+
+                            <div className="h-px bg-border my-1" />
+
+                            {activeModels
+                                .filter((model) => model.id !== episodeDefaultModel)
+                                .map((model) => {
+                                    const modelDurationInfo = getDurationInfo(model);
+                                    const isSelected = isUsingCustomModel && panelModel === model.id;
+
+                                    return (
+                                        <button
+                                            key={model.id}
+                                            onClick={() => handleModelChange(model.id)}
+                                            className={cn(
+                                                "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors flex items-center gap-2",
+                                                isSelected && "bg-accent"
+                                            )}
+                                            type="button"
+                                        >
+                                            <Check
+                                                className={cn(
+                                                    "w-4 h-4",
+                                                    isSelected ? "opacity-100" : "opacity-0"
+                                                )}
+                                            />
+                                            <div className="flex-1">
+                                                <div className="flex items-center gap-1.5">
+                                                    <span className="font-medium">{model.name}</span>
+                                                    {model.badge && (
+                                                        <span className="text-[9px] px-1 py-0.5 bg-muted text-muted-foreground rounded">
+                                                            {model.badge}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                {modelDurationInfo && (
+                                                    <div className="text-xs text-muted-foreground">
+                                                        {modelDurationInfo}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </button>
+                                    );
+                                })}
+
+                            {activeModels.filter((m) => m.id !== episodeDefaultModel).length === 0 && !isLoading && (
+                                <div className="px-3 py-2 text-sm text-muted-foreground text-center">
+                                    无可用模型
+                                </div>
+                            )}
+                        </div>
+                    </>,
+                    document.body
+                )}
+            </>
+        );
+    }
 
     return (
         <>

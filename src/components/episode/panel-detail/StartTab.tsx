@@ -1,20 +1,16 @@
 "use client";
 
 import type { Panel } from "@/types/episode";
-import { ArtifactHistoryButton } from "@/components/artifacts";
-import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
-
+import { IsolatedReferenceFrame } from "./visual-reference/IsolatedReferenceFrame";
 import { CinematicSection } from "./sections/CinematicSection";
 import { StartFrameDescriptionSection } from "./sections/StartFrameDescriptionSection";
 import { FxSection } from "./sections/FxSection";
-import { PanelModelSelector } from "./PanelModelSelector";
-import { IsolatedReferenceFrame } from "./visual-reference/IsolatedReferenceFrame";
 import type { VideoModelCapabilities } from "@/lib/modelCapabilities/types";
 
 interface StartTabProps {
     panel: Panel;
     episodeId: string;
-    episodeImageModel?: string; // Episode's default image model
+    episodeImageModel?: string;
     onPanelChange: (field: string, value: string, targetPanelId?: string) => void;
     onPanelUpdate?: (updates: Partial<Panel>) => Promise<void>;
     // Visual Reference Props
@@ -35,39 +31,8 @@ export function StartTab({
     onStartFrameChange,
     onOpenImageLightbox,
 }: StartTabProps) {
-    const { updateModel } = usePanelModelUpdate({
-        modelType: "image",
-        onPanelUpdate,
-    });
-
     return (
-        <div className="h-full flex flex-col pt-2">
-            <div className="px-3 mb-3 flex items-center justify-between gap-2">
-                {episodeImageModel && onPanelUpdate ? (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <PanelModelSelector
-                            panel={panel}
-                            modelType="image"
-                            episodeDefaultModel={episodeImageModel}
-                            onModelChange={updateModel}
-                        />
-                    </div>
-                ) : (
-                    <div />
-                )}
-                <ArtifactHistoryButton
-                    resourceType="panel"
-                    resourceId={panel.id}
-                    artifactType="PANEL_IMAGE"
-                    variant="button"
-                    size="sm"
-                    resourceName={`分镜 ${panel.order + 1}`}
-                    className="h-7 text-xs text-muted-foreground hover:text-foreground"
-                />
-            </div>
-
-            <div className="mx-3 mb-3 h-px bg-border/40" />
-
+        <div className="h-full flex flex-col pt-4">
             <div className="flex-1 overflow-y-auto px-3 pb-4">
                 {/* Visual Reference: Start Frame */}
                 {modelCapabilities?.supportsStartFrame !== false && (
@@ -80,6 +45,8 @@ export function StartTab({
                             modelCapabilities={modelCapabilities}
                             onStartFrameChange={onStartFrameChange}
                             onOpenImageLightbox={onOpenImageLightbox}
+                            episodeImageModel={episodeImageModel}
+                            onPanelUpdate={onPanelUpdate}
                         />
                     </div>
                 )}
