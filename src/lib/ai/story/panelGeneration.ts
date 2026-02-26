@@ -671,13 +671,11 @@ export async function generatePanelsForAllScenes(
             for (const { sceneKey } of failed) {
                 logger.warn(`[generatePanelsForAllScenes] Missing or invalid result for ${sceneKey}, using empty array`);
             }
-            const structuralFailures = failed.filter((f) => f.type === "missing_or_invalid_scene");
-            if (structuralFailures.length > 0) {
-                throw new Error(
-                    `[generatePanelsForAllScenes] AI returned invalid or missing panels for ${structuralFailures.length} scene(s): ${structuralFailures.map((f) => f.sceneKey).join(", ")}. ` +
-                    `Parsed keys: [${keys.join(", ")}]. See logs for structure and response preview.`
-                );
-            }
+            throw new Error(
+                `[generatePanelsForAllScenes] AI returned invalid/failed panels for ${failed.length} scene(s): ` +
+                `${failed.map((f) => `${f.sceneKey}(${f.type})`).join(", ")}. ` +
+                `Parsed keys: [${keys.join(", ")}]. See logs for per-scene reasons and response preview.`
+            );
         }
 
         return resultMap;
