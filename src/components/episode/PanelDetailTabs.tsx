@@ -180,7 +180,6 @@ export function PanelDetailTabs({
                     seriesItems={seriesItems}
                     onPanelChange={onPanelChange}
                     onItemsChange={updateItems}
-                    storySummary={storySummary}
                     onInspectCharacter={onInspectCharacter}
                     onInspectItem={onInspectItem}
                 />

@@ -30,7 +30,7 @@ export function StartFrameDescriptionSection({
                     value={value}
                     onChange={(e) => onPanelChange("startFrameDescription", e.target.value)}
                     placeholder="例如：角色站在门口，手放门把手上。晨光从门缝透入，在地板投下细长光影。"
-                    className="min-h-[88px] text-sm text-foreground dark:text-foreground bg-background/50 dark:bg-background/70 border-input/50 focus:ring-1 focus:ring-primary/20 transition-all shadow-sm resize-none"
+                    className="min-h-[160px] text-sm text-foreground dark:text-foreground bg-background/50 dark:bg-background/70 border-input/50 focus:ring-1 focus:ring-primary/20 transition-all shadow-sm resize-y"
                 />
                 <div className="absolute bottom-2 right-2 text-[10px] text-muted-foreground bg-background/80 dark:bg-background/90 px-1 rounded">
                     {value.length} 字

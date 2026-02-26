@@ -14,28 +14,31 @@ export function ContextItemList({
     onInspectItem
 }: ContextItemListProps) {
     return (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-1">
             {activeItems.length > 0 ? (
                 activeItems.map((item) => (
-                    <Badge
+                    <div
                         key={item.id}
-                        variant="secondary"
                         className={cn(
-                            "pl-1.5 pr-2 py-1 h-auto text-xs font-normal gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700",
-                            "transition-colors",
-                            onInspectItem && "cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700"
+                            "flex flex-col items-center gap-1.5 w-[60px] shrink-0",
+                            onInspectItem && "cursor-pointer group"
                         )}
                         onClick={() => onInspectItem?.(item.id)}
                     >
-                        {item.imageUrl ? (
-                            <div className="relative h-4 w-4 rounded-sm overflow-hidden bg-white dark:bg-black/20">
+                        <div className={cn(
+                            "relative h-[60px] w-[60px] rounded-md overflow-hidden bg-muted/40 flex items-center justify-center shrink-0 border border-border/60",
+                            "transition-all group-hover:border-foreground/40 group-hover:shadow-sm"
+                        )}>
+                            {item.imageUrl ? (
                                 <Image src={item.imageUrl} alt={item.name} fill className="object-cover" />
-                            </div>
-                        ) : (
-                            <Package className="h-3.5 w-3.5 opacity-50" />
-                        )}
-                        {item.name}
-                    </Badge>
+                            ) : (
+                                <Package className="h-5 w-5 text-muted-foreground/40" />
+                            )}
+                        </div>
+                        <span className="text-[10px] text-foreground/80 font-medium text-center leading-tight line-clamp-2 w-full px-0.5 group-hover:text-foreground">
+                            {item.name}
+                        </span>
+                    </div>
                 ))
             ) : (
                 <div className="text-xs text-muted-foreground italic pl-1">无物品</div>

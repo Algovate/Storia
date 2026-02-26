@@ -13,10 +13,10 @@ export function CinematicSection({
     onPanelChange,
 }: CinematicSectionProps) {
     return (
-        <div className="grid grid-cols-3 gap-2 px-1 pb-1">
+        <div className="flex flex-wrap gap-x-6 gap-y-3">
             {/* Time of Day */}
-            <div className="space-y-1">
-                <label className="flex items-center gap-1 text-[10px] text-muted-foreground/80 dark:text-muted-foreground/90">
+            <div className="flex-1 min-w-[120px]">
+                <label className="flex items-center gap-1 text-[10px] text-muted-foreground/80 dark:text-muted-foreground/90 mb-1.5">
                     <Sun className="h-3 w-3" />
                     光影
                 </label>
@@ -35,8 +35,8 @@ export function CinematicSection({
             </div>
 
             {/* Focal Length */}
-            <div className="space-y-1">
-                <label className="flex items-center gap-1 text-[10px] text-muted-foreground/80 dark:text-muted-foreground/90">
+            <div className="flex-1 min-w-[120px]">
+                <label className="flex items-center gap-1 text-[10px] text-muted-foreground/80 dark:text-muted-foreground/90 mb-1.5">
                     <Camera className="h-3 w-3" />
                     焦距
                 </label>
@@ -56,8 +56,8 @@ export function CinematicSection({
             </div>
 
             {/* Depth of Field */}
-            <div className="space-y-1">
-                <label className="flex items-center gap-1 text-[10px] text-muted-foreground/80 dark:text-muted-foreground/90">
+            <div className="flex-1 min-w-[120px]">
+                <label className="flex items-center gap-1 text-[10px] text-muted-foreground/80 dark:text-muted-foreground/90 mb-1.5">
                     <Focus className="h-3 w-3" />
                     景深
                 </label>

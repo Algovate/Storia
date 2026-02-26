@@ -8,31 +8,27 @@ interface ContextLocationProps {
 
 export function ContextLocation({ location }: ContextLocationProps) {
     return (
-        <div className="relative group rounded-md overflow-hidden border border-border/40 bg-muted/20">
-            {/* Background Image / Placeholder */}
-            <div className="h-24 w-full relative bg-muted/30 flex items-center justify-center overflow-hidden">
+        <div className="flex flex-col gap-1.5 w-full group">
+            <div className="relative h-[60px] w-full rounded-md overflow-hidden bg-muted/40 border border-border/60 flex items-center justify-center shrink-0 transition-all group-hover:border-foreground/40 group-hover:shadow-sm">
                 {location.imageUrl ? (
                     <Image
                         src={location.imageUrl}
                         alt={location.name}
                         fill
-                        className="object-cover opacity-80 group-hover:scale-105 transition-transform duration-500"
+                        className="object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                 ) : (
-                    <MapPin className="h-8 w-8 text-muted-foreground/20" />
+                    <MapPin className="h-6 w-6 text-muted-foreground/30" />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/20 to-transparent" />
-
-                {/* Overlay Text */}
-                <div className="absolute bottom-2 left-3 right-3">
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-foreground/80 mb-0.5">
-                        <MapPin className="h-3.5 w-3.5 text-emerald-500" />
-                        <span>{location.source}</span>
-                    </div>
-                    <div className="text-sm font-bold text-foreground truncate pl-5">
-                        {location.name}
-                    </div>
+            </div>
+            <div className="flex flex-col px-0.5 mt-0.5">
+                <div className="flex items-center gap-1 text-[9px] text-muted-foreground mb-0.5">
+                    <MapPin className="h-3 w-3 text-emerald-500 shrink-0" />
+                    <span className="truncate leading-tight">{location.source}</span>
                 </div>
+                <span className="text-[10px] text-foreground/80 font-medium leading-tight truncate pl-[15px]">
+                    {location.name}
+                </span>
             </div>
         </div>
     );

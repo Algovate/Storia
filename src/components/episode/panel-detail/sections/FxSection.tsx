@@ -9,7 +9,8 @@ import type { FxConfig } from "@/lib/fx/types";
 
 interface FxSectionProps {
     panel: Panel;
-    onPanelChange: (field: string, value: string, targetPanelId?: string) => void;
+    onPanelChange: (field: string, value: any, targetPanelId?: string) => void;
+    hideSlider?: boolean;
 }
 
 export function FxSection({
@@ -26,7 +27,7 @@ export function FxSection({
     };
 
     return (
-        <div className="space-y-2 p-1">
+        <div className="space-y-2">
             <div className="flex justify-between items-center mr-1">
                 <span className="text-[10px] font-medium text-muted-foreground flex items-center gap-1.5">
                     <div className="h-1.5 w-1.5 rounded-full bg-emerald-500" />

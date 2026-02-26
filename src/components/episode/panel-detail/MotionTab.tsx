@@ -16,8 +16,6 @@ import { cn } from "@/lib/infra/utils";
 import { parseShotTimelinePlan } from "@/hooks/panels/useShotTimelineStateSync";
 import { hasCameraMotionConflict } from "@/lib/video/utils/cameraMotionConflict";
 
-// Sub-components
-import { ActionSection } from "./sections/ActionSection";
 import { VisualReferenceSection } from "./visual-reference";
 import { ShotTimelineSection } from "./ShotTimelineSection";
 import { VideoEffectsSection } from "./VideoEffectsSection";
@@ -189,12 +187,7 @@ export function MotionTab({
                 </div>
             )}
 
-            {/* Action Description Section - Always Visible */}
-            {onPanelChange && (
-                <div className="pb-2">
-                    <ActionSection panel={panel} onPanelChange={onPanelChange} />
-                </div>
-            )}
+
             {/* Visual Reference Section - Handles start frame, end frame, and grid */}
             <VisualReferenceSection
                 panel={panel}

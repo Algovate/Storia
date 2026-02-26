@@ -1,24 +1,13 @@
 "use client";
 
-import { Camera, Sparkles } from "lucide-react";
 import type { Panel } from "@/types/episode";
-import {
-    Accordion,
-    AccordionContent,
-    AccordionItem,
-    AccordionTrigger,
-} from "@/components/ui/accordion";
-import { Badge } from "@/components/ui";
 import { ArtifactHistoryButton } from "@/components/artifacts";
 import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
 
 import { CinematicSection } from "./sections/CinematicSection";
-import { CameraSection } from "./sections/CameraSection";
 import { StartFrameDescriptionSection } from "./sections/StartFrameDescriptionSection";
-import { AtmosphereSection } from "./sections/AtmosphereSection";
 import { FxSection } from "./sections/FxSection";
 import { PanelModelSelector } from "./PanelModelSelector";
-import { isFxEnabled } from "@/lib/fx/utils";
 
 interface VisualTabProps {
     panel: Panel;
@@ -33,8 +22,6 @@ export function VisualTab({
     onPanelChange,
     onPanelUpdate,
 }: VisualTabProps) {
-    const fxOn = isFxEnabled(panel.fxConfig);
-
     // Use custom hook for model updates
     const { updateModel } = usePanelModelUpdate({
         modelType: "image",
@@ -77,47 +64,23 @@ export function VisualTab({
 
             {/* 3. Detailed Settings (Scrollable) */}
             <div className="flex-1 overflow-y-auto px-3 pb-4">
-                <Accordion
-                    type="multiple"
-                    defaultValue={["photography", "mood"]}
-                    className="w-full space-y-3"
-                >
-                    {/* Photography Group */}
-                    <AccordionItem value="photography" className="border rounded-lg bg-muted/20 dark:bg-muted/10 px-3 transition-colors data-[state=open]:bg-muted/30">
-                        <AccordionTrigger className="py-2.5 text-xs hover:no-underline font-medium">
-                            <div className="flex items-center gap-2">
-                                <Camera className="h-3.5 w-3.5 text-blue-500" />
-                                <span>摄影与镜头</span>
-                            </div>
-                        </AccordionTrigger>
-                        <AccordionContent className="pb-3 space-y-4 pt-1">
-                            {/* StartFrameMovedOut */}
+                {/* Visual Attributes (Photography & Effects) */}
+                <div className="pt-2">
+                    <div className="flex flex-wrap items-center gap-6 border rounded-lg bg-card shadow-sm px-4 py-3">
+                        {/* Photography (Time/Focal/Depth) */}
+                        <div className="flex-1 min-w-fit">
                             <CinematicSection panel={panel} onPanelChange={onPanelChange} />
-                            <div className="h-px bg-border/40" />
-                            <CameraSection panel={panel} onPanelChange={onPanelChange} />
-                        </AccordionContent>
-                    </AccordionItem>
+                        </div>
 
-                    {/* Atmosphere Group */}
-                    <AccordionItem value="mood" className="border rounded-lg bg-muted/20 dark:bg-muted/10 px-3 transition-colors data-[state=open]:bg-muted/30">
-                        <AccordionTrigger className="py-2.5 text-xs hover:no-underline font-medium">
-                            <div className="flex items-center gap-2">
-                                <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
-                                <span>氛围与特效</span>
-                                {fxOn && (
-                                    <Badge variant="secondary" className="h-4 px-1 text-[9px] font-normal text-emerald-600 bg-emerald-500/10 border-0">
-                                        开启
-                                    </Badge>
-                                )}
-                            </div>
-                        </AccordionTrigger>
-                        <AccordionContent className="pb-3 space-y-4 pt-1">
-                            <AtmosphereSection panel={panel} onPanelChange={onPanelChange} />
-                            <div className="h-px bg-border/40" />
-                            <FxSection panel={panel} onPanelChange={onPanelChange} />
-                        </AccordionContent>
-                    </AccordionItem>
-                </Accordion>
+                        {/* Separator */}
+                        <div className="hidden md:block w-px h-10 bg-border/60 shrink-0" />
+
+                        {/* Atmosphere & Effects Toggle */}
+                        <div className="shrink-0 min-w-fit pr-2">
+                            <FxSection panel={panel} onPanelChange={onPanelChange} hideSlider={true} />
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     );
