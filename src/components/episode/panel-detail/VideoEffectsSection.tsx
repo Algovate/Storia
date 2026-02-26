@@ -33,54 +33,43 @@ export function VideoEffectsSection({ videoConfig, onVideoConfigChange }: VideoE
 
             {/* Content */}
             {isExpanded && (
-                <div className="space-y-2 p-2 rounded-md border border-border/60 bg-muted/10 animate-in fade-in slide-in-from-top-2 duration-200">
+                <div className="grid grid-cols-2 gap-2 p-2 rounded-md border border-border/60 bg-muted/10 animate-in fade-in slide-in-from-top-2 duration-200">
                     {/* Camera Motion */}
                     <div className="space-y-1">
-                        <label className="text-[9px] font-medium text-muted-foreground/80 uppercase tracking-wide">
+                        <label className="text-[10px] font-medium text-muted-foreground/80 uppercase tracking-wide">
                             镜头运动
                         </label>
-                        <div className="grid grid-cols-6 gap-1">
+                        <select
+                            value={videoConfig?.cameraMotion || ""}
+                            onChange={(e) => onVideoConfigChange?.("cameraMotion", e.target.value)}
+                            className="w-full h-7 rounded-sm border border-input/50 dark:border-input/60 bg-background dark:bg-background/80 text-foreground dark:text-foreground px-1.5 text-[10px] focus:ring-1 focus:ring-primary/20 hover:border-primary/40 dark:hover:border-primary/50 truncate"
+                        >
+                            <option value="">自动</option>
                             {CAMERA_MOTIONS.map((motion) => (
-                                <button
-                                    key={motion.value}
-                                    onClick={() => onVideoConfigChange?.("cameraMotion", motion.value)}
-                                    className={cn(
-                                        "flex flex-col items-center justify-center py-0.5 px-0.5 rounded border transition-all gap-0.5 h-[32px]",
-                                        videoConfig?.cameraMotion === motion.value
-                                            ? "bg-primary/5 border-primary/60 text-primary"
-                                            : "bg-background border-border/50 hover:bg-muted/50 text-muted-foreground hover:text-foreground hover:border-border/70"
-                                    )}
-                                >
-                                    <span className="text-[10px] opacity-80">{motion.icon}</span>
-                                    <span className="text-[8px] font-medium leading-tight">{motion.label}</span>
-                                </button>
+                                <option key={motion.value} value={motion.value}>
+                                    {motion.icon} {motion.label}
+                                </option>
                             ))}
-                        </div>
+                        </select>
                     </div>
-
-                    <div className="h-px bg-border/60 w-full my-1.5" />
 
                     {/* Transition */}
                     <div className="space-y-1">
-                        <label className="text-[9px] font-medium text-muted-foreground/80 uppercase tracking-wide">
+                        <label className="text-[10px] font-medium text-muted-foreground/80 uppercase tracking-wide">
                             转场效果
                         </label>
-                        <div className="grid grid-cols-4 gap-1">
+                        <select
+                            value={videoConfig?.transitionType || ""}
+                            onChange={(e) => onVideoConfigChange?.("transitionType", e.target.value)}
+                            className="w-full h-7 rounded-sm border border-input/50 dark:border-input/60 bg-background dark:bg-background/80 text-foreground dark:text-foreground px-1.5 text-[10px] focus:ring-1 focus:ring-primary/20 hover:border-primary/40 dark:hover:border-primary/50 truncate"
+                        >
+                            <option value="">默认 (直切)</option>
                             {TRANSITION_TYPES.map((trans) => (
-                                <button
-                                    key={trans.value}
-                                    onClick={() => onVideoConfigChange?.("transitionType", trans.value)}
-                                    className={cn(
-                                        "py-0.5 px-1 rounded border text-[9px] font-medium transition-all text-center h-[24px] flex items-center justify-center min-w-0",
-                                        videoConfig?.transitionType === trans.value
-                                            ? "bg-primary/5 border-primary/60 text-primary font-semibold"
-                                            : "bg-background border-border/50 hover:bg-muted/50 text-muted-foreground hover:text-foreground hover:border-border/70"
-                                    )}
-                                >
+                                <option key={trans.value} value={trans.value}>
                                     {trans.label}
-                                </button>
+                                </option>
                             ))}
-                        </div>
+                        </select>
                     </div>
                 </div>
             )}

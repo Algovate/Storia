@@ -126,13 +126,6 @@ export function MotionTab({
 
     return (
         <div className="space-y-4 pt-1 px-1">
-            {/* Action Description Section - Always Visible */}
-            {onPanelChange && (
-                <div className="pb-2">
-                    <ActionSection panel={panel} onPanelChange={onPanelChange} />
-                </div>
-            )}
-
             {/* Video Model Selector & Target Duration - Show if episodeVideoModel is provided */}
             {episodeVideoModel && onPanelUpdate && (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -193,6 +186,13 @@ export function MotionTab({
                     >
                         <Settings2 className="h-3.5 w-3.5" />
                     </Button>
+                </div>
+            )}
+
+            {/* Action Description Section - Always Visible */}
+            {onPanelChange && (
+                <div className="pb-2">
+                    <ActionSection panel={panel} onPanelChange={onPanelChange} />
                 </div>
             )}
             {/* Visual Reference Section - Handles start frame, end frame, and grid */}

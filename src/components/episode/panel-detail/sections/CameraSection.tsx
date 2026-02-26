@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/infra/utils";
+import { Camera, Eye } from "lucide-react";
 import { CAMERA_TYPES } from "@/lib/config/constants";
 import { CAMERA_ANGLES } from "@/lib/config/camera";
 import type { Panel } from "@/types/episode";
@@ -15,57 +15,45 @@ export function CameraSection({
     onPanelChange,
 }: CameraSectionProps) {
     return (
-        <div className="flex flex-col gap-3 p-1">
+        <div className="grid grid-cols-2 gap-2 px-1 pb-1">
             {/* Camera Type */}
             <div className="space-y-1">
-                <label className="text-[10px] text-muted-foreground/80 dark:text-muted-foreground/90">
+                <label className="flex items-center gap-1 text-[10px] text-muted-foreground/80 dark:text-muted-foreground/90">
+                    <Camera className="h-3 w-3" />
                     景别
                 </label>
-                <div className="flex flex-wrap gap-1">
+                <select
+                    value={panel.cameraType || ""}
+                    onChange={(e) => onPanelChange("cameraType", e.target.value)}
+                    className="w-full h-7 rounded-sm border border-input/50 dark:border-input/60 bg-background dark:bg-background/80 text-foreground dark:text-foreground px-1.5 text-[10px] focus:ring-1 focus:ring-primary/20 hover:border-primary/40 dark:hover:border-primary/50 truncate"
+                >
+                    <option value="">自动</option>
                     {CAMERA_TYPES.map((type) => (
-                        <button
-                            key={type.value}
-                            onClick={() => onPanelChange("cameraType", type.value)}
-                            className={cn(
-                                "py-0.5 px-1 rounded-sm text-[10px] font-medium transition-all border text-center truncate",
-                                panel.cameraType === type.value
-                                    ? "bg-primary text-primary-foreground border-primary shadow-sm dark:bg-primary dark:text-primary-foreground dark:border-primary/80"
-                                    : "bg-background dark:bg-background/80 border-border/50 dark:border-border/60 hover:bg-muted dark:hover:bg-muted/80 text-muted-foreground dark:text-muted-foreground/90 hover:text-foreground dark:hover:text-foreground"
-                            )}
-                            title={type.label}
-                        >
+                        <option key={type.value} value={type.value}>
                             {type.label}
-                        </button>
+                        </option>
                     ))}
-                </div>
+                </select>
             </div>
 
             {/* Camera Angle */}
             <div className="space-y-1">
-                <label className="text-[10px] text-muted-foreground/80 dark:text-muted-foreground/90">
+                <label className="flex items-center gap-1 text-[10px] text-muted-foreground/80 dark:text-muted-foreground/90">
+                    <Eye className="h-3 w-3" />
                     角度
                 </label>
-                <div className="flex flex-wrap gap-1">
-                    {CAMERA_ANGLES.map((angle) => {
-                        const isSelected = panel.cameraAngle === angle.value;
-                        return (
-                            <button
-                                key={angle.value}
-                                onClick={() => onPanelChange("cameraAngle", angle.value)}
-                                className={cn(
-                                    "flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm text-[10px] font-medium transition-all border text-left min-w-0 max-w-full",
-                                    isSelected
-                                        ? "bg-primary/10 dark:bg-primary/20 border-primary/30 dark:border-primary/50 text-primary dark:text-primary/90"
-                                        : "bg-background dark:bg-background/80 border-border/50 dark:border-border/60 hover:bg-muted dark:hover:bg-muted/80 text-muted-foreground dark:text-muted-foreground/90 hover:text-foreground dark:hover:text-foreground"
-                                )}
-                                title={angle.description}
-                            >
-                                <span className="shrink-0 scale-75">{angle.icon}</span>
-                                <span className="truncate min-w-0">{angle.label}</span>
-                            </button>
-                        );
-                    })}
-                </div>
+                <select
+                    value={panel.cameraAngle || ""}
+                    onChange={(e) => onPanelChange("cameraAngle", e.target.value)}
+                    className="w-full h-7 rounded-sm border border-input/50 dark:border-input/60 bg-background dark:bg-background/80 text-foreground dark:text-foreground px-1.5 text-[10px] focus:ring-1 focus:ring-primary/20 hover:border-primary/40 dark:hover:border-primary/50 truncate"
+                >
+                    <option value="">自动</option>
+                    {CAMERA_ANGLES.map((angle) => (
+                        <option key={angle.value} value={angle.value}>
+                            {angle.icon} {angle.label}
+                        </option>
+                    ))}
+                </select>
             </div>
         </div>
     );

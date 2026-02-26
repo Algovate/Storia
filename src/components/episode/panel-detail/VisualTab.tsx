@@ -43,13 +43,6 @@ export function VisualTab({
 
     return (
         <div className="h-full flex flex-col pt-2">
-            {/* Start Frame Description - Always Visible (Moved from Accordion) */}
-            <div className="px-3 pb-4 shrink-0">
-                <StartFrameDescriptionSection panel={panel} onPanelChange={onPanelChange} />
-            </div>
-
-            <div className="mx-3 mb-3 h-px bg-border/40" />
-
             {/* 2. Model Selector & History (Compact Bar) */}
             <div className="px-3 mb-3 flex items-center justify-between gap-2">
                 {episodeImageModel && onPanelUpdate ? (
@@ -73,6 +66,13 @@ export function VisualTab({
                     resourceName={`分镜 ${panel.order + 1}`}
                     className="h-7 text-xs text-muted-foreground hover:text-foreground"
                 />
+            </div>
+
+            <div className="mx-3 mb-3 h-px bg-border/40" />
+
+            {/* Start Frame Description - Always Visible (Moved from Accordion) */}
+            <div className="px-3 pb-4 shrink-0">
+                <StartFrameDescriptionSection panel={panel} onPanelChange={onPanelChange} />
             </div>
 
             {/* 3. Detailed Settings (Scrollable) */}
