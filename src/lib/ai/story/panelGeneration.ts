@@ -640,7 +640,10 @@ export async function generatePanelsForAllScenes(
                         reason: message,
                         type: "validation_failed",
                     });
-                    resultMap.set(i, { panels: [] });
+                    resultMap.set(i, {
+                        panels: [],
+                        narrationSegments: extracted.narrationSegments,
+                    });
                 }
             } else {
                 failed.push({
