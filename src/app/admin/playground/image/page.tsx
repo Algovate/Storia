@@ -340,6 +340,8 @@ export default function ImagePlaygroundPage() {
         displayImages.forEach((_, index) => downloadImage(index));
     };
 
+    const displayImages = useMemo(() => normalizeDisplayImages(imageResult), [imageResult]);
+
     if (isVerifying) {
         return (
             <div className="flex items-center justify-center min-h-screen">
@@ -355,8 +357,6 @@ export default function ImagePlaygroundPage() {
             </div>
         );
     }
-
-    const displayImages = useMemo(() => normalizeDisplayImages(imageResult), [imageResult]);
 
     return (
         <PlaygroundLayout
