@@ -2,7 +2,9 @@ import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/Dialog";
 import { Loader2 } from "lucide-react";
 import type { Panel } from "@/types/episode";
-import { VisualTab } from "../panel-detail/VisualTab";
+import { CinematicSection } from "../panel-detail/sections/CinematicSection";
+import { StartFrameDescriptionSection } from "../panel-detail/sections/StartFrameDescriptionSection";
+import { FxSection } from "../panel-detail/sections/FxSection";
 
 interface PanelScriptEditorProps {
     isOpen: boolean;
@@ -23,6 +25,8 @@ export function PanelScriptEditor({
     hasUnsavedChanges = false,
     isSaving = false
 }: PanelScriptEditorProps) {
+    const handleChange = onPanelChange || (() => { });
+
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange} className="max-w-2xl">
             <DialogContent className="max-h-[85vh] overflow-hidden flex flex-col">
@@ -32,9 +36,14 @@ export function PanelScriptEditor({
                     </DialogTitle>
                 </DialogHeader>
                 <div className="flex-1 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent space-y-4">
-                    <div>
+                    <div className="space-y-4">
                         <div className="text-xs text-muted-foreground mb-2">视觉与镜头</div>
-                        <VisualTab panel={panel} onPanelChange={onPanelChange || (() => { })} />
+                        <StartFrameDescriptionSection panel={panel} onPanelChange={handleChange} />
+                        <div className="flex flex-col gap-4 border rounded-lg bg-card shadow-sm px-4 py-3">
+                            <CinematicSection panel={panel} onPanelChange={handleChange} />
+                            <div className="h-px bg-border/60 w-full" />
+                            <FxSection panel={panel} onPanelChange={handleChange} hideSlider={true} />
+                        </div>
                     </div>
                 </div>
                 <DialogFooter className="border-t pt-3">

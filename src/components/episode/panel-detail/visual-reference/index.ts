@@ -2,5 +2,5 @@
  * Visual Reference Section - Public Exports
  */
 
-export { VisualReferenceSection } from './VisualReferenceSection';
+export { IsolatedReferenceFrame } from './IsolatedReferenceFrame';
 export type { ReferenceFrameType, FrameStatus, ReferenceFrameData } from './types';

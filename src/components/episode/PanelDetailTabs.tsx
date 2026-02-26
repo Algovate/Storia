@@ -1,20 +1,25 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/infra/utils";
-import { Video, Image, Loader2 } from "lucide-react";
+import { Image, Loader2, Film, SkipForward, Volume2, VolumeX, Settings2 } from "lucide-react";
 import type { Panel, Character, SeriesItem, EpisodeItem, EpisodeLocation } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 
-
 // Sub-components
-import { MotionTab } from "./panel-detail/MotionTab";
-import { VisualTab } from "./panel-detail/VisualTab";
+import { StartTab } from "./panel-detail/StartTab";
+import { NarrativeTab } from "./panel-detail/NarrativeTab";
+import { EndTab } from "./panel-detail/EndTab";
 
 import { PanelDetailHeader } from "./panel-detail/PanelDetailHeader";
 import { ContextSection } from "./panel-detail/ContextSection";
+import { PanelModelSelector } from "./panel-detail/PanelModelSelector";
+import { PanelTargetDurationSelector } from "./panel-detail/PanelTargetDurationSelector";
+import { Button } from "@/components/ui/Button";
 
 import { usePanelItems } from "@/hooks/usePanelItems";
+import { useVideoModelCapabilities } from "@/hooks/useVideoModelCapabilities";
+import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
 
 interface PanelDetailTabsProps {
     panel: Panel;
@@ -127,12 +132,9 @@ export function PanelDetailTabs({
     onInspectCharacter,
     onInspectItem,
 }: PanelDetailTabsProps) {
-    // Hook for split dialog
-    // We removed split functionality in favor of Insert
-    // Keeping comment to preserve structure if needed later,
-    // Hook for split dialog - removed split functionality in favor of Insert
-    const [activeTab, setActiveTab] = useState<"visuals" | "motion">("visuals");
+    const [activeTab, setActiveTab] = useState<"start" | "narrative" | "end">("start");
     const [showSavedHint, setShowSavedHint] = useState(false);
+    const [isAdvancedDialogOpen, setIsAdvancedDialogOpen] = useState(false);
     const wasSavingRef = useRef(false);
 
     useEffect(() => {
@@ -152,11 +154,34 @@ export function PanelDetailTabs({
         panelId: panel.id
     });
 
-    // Updated Tabs: Visuals, Motion
-    const tabs: { id: "visuals" | "motion"; label: string; icon: React.ElementType; isReady?: boolean }[] = [
-        { id: "visuals", label: "视觉", icon: Image, isReady: hasImage },
-        { id: "motion", label: "动态", icon: Video, isReady: hasVideo },
+    // Extract video capabilities once here to pass down
+    const effectiveVideoModel = panel.videoModel || videoModel || episodeVideoModel;
+    const modelCapabilities = useVideoModelCapabilities(effectiveVideoModel);
+    const supportsMultiShotNarrative = modelCapabilities?.supportsMultiShotNarrative ?? false;
+
+    const { updateModel } = usePanelModelUpdate({
+        modelType: "video",
+        onPanelUpdate,
+    });
+
+    const handleTargetDurationChange = useCallback(
+        (duration: number | null) => {
+            if (duration !== null) {
+                onVideoConfigChange?.("targetDuration", duration);
+            }
+        },
+        [onVideoConfigChange]
+    );
+
+    // Updated Tabs: Start, Narrative, End
+    const tabs: { id: "start" | "narrative" | "end"; label: string; icon: React.ElementType; isReady?: boolean; isHidden?: boolean }[] = [
+        { id: "start", label: "起始", icon: Image, isReady: hasImage },
+        { id: "narrative", label: "叙事", icon: Film, isHidden: !supportsMultiShotNarrative },
+        { id: "end", label: "结束(后继)", icon: SkipForward, isReady: hasVideo },
     ];
+
+    // Filter out hidden tabs
+    const visibleTabs = tabs.filter(tab => !tab.isHidden);
 
 
     return (
@@ -184,6 +209,63 @@ export function PanelDetailTabs({
                     onInspectItem={onInspectItem}
                 />
 
+                {/* Persistent Video Model / Duration / Audio Row */}
+                {episodeVideoModel && onPanelUpdate && (
+                    <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border/60 bg-muted/5 text-xs text-muted-foreground overflow-x-auto scrollbar-hide">
+                        <span className="shrink-0">模型:</span>
+                        <PanelModelSelector
+                            panel={panel}
+                            modelType="video"
+                            episodeDefaultModel={episodeVideoModel}
+                            onModelChange={updateModel}
+                        />
+                        <PanelTargetDurationSelector
+                            videoModel={effectiveVideoModel}
+                            modelCapabilities={modelCapabilities ?? null}
+                            targetDuration={videoConfig?.targetDuration ?? null}
+                            onTargetDurationChange={handleTargetDurationChange}
+                            singleClipMode={singleClipMode}
+                        />
+                        {modelCapabilities?.supportsAudio && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    const currentSpec = panel.soundDesignSpec || {};
+                                    onPanelUpdate({
+                                        soundDesignSpec: {
+                                            ...currentSpec,
+                                            enableModelAudio: !(panel.soundDesignSpec?.enableModelAudio)
+                                        }
+                                    });
+                                }}
+                                className={cn(
+                                    "h-7 px-2 gap-1.5 transition-all",
+                                    panel.soundDesignSpec?.enableModelAudio
+                                        ? "bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/20"
+                                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                                )}
+                                title="启用音效生成"
+                            >
+                                {panel.soundDesignSpec?.enableModelAudio
+                                    ? <Volume2 className="h-3.5 w-3.5" />
+                                    : <VolumeX className="h-3.5 w-3.5" />
+                                }
+                                <span className="text-[10px] font-medium">音效</span>
+                            </Button>
+                        )}
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 ml-auto shrink-0"
+                            onClick={() => setIsAdvancedDialogOpen(true)}
+                            title="高级生成设置"
+                        >
+                            <Settings2 className="h-3.5 w-3.5" />
+                        </Button>
+                    </div>
+                )}
+
                 <div className="border-b border-border/60 bg-slate-50/80 dark:bg-muted/10">
                     {(isSaving || hasUnsavedChanges || showSavedHint) && (
                         <div className="flex items-center justify-end gap-2 px-2 pt-1 text-[10px] text-muted-foreground">
@@ -207,7 +289,7 @@ export function PanelDetailTabs({
                     )}
 
                     <div className="flex items-center gap-1 px-2 py-2 overflow-x-auto scrollbar-hide">
-                        {tabs.map((tab) => (
+                        {visibleTabs.map((tab) => (
                             <button
                                 key={tab.id}
                                 onClick={() => setActiveTab(tab.id)}
@@ -238,41 +320,70 @@ export function PanelDetailTabs({
             {/* Tab content */}
             <div className="flex-1 overflow-y-auto bg-background/50 scrollbar-thin scrollbar-thumb-muted-foreground/20">
 
-                {activeTab === "visuals" && (
+                {activeTab === "start" && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-200">
-                        <VisualTab
+                        <StartTab
                             panel={panel}
+                            episodeId={episodeId}
                             episodeImageModel={episodeImageModel}
                             onPanelChange={onPanelChange}
                             onPanelUpdate={onPanelUpdate}
+
+                            videoModel={effectiveVideoModel}
+                            modelCapabilities={modelCapabilities}
+                            onStartFrameChange={onStartFrameChange}
+                            onOpenImageLightbox={onOpenImageLightbox}
                         />
                     </div>
                 )}
 
-                {activeTab === "motion" && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-200">
-                        <MotionTab
+                {activeTab === "narrative" && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-200 h-full">
+                        <NarrativeTab
                             panel={panel}
                             episodeId={episodeId}
-                            videoConfig={videoConfig}
-                            videoModel={videoModel}
-                            episodeVideoModel={episodeVideoModel}
-                            onVideoConfigChange={onVideoConfigChange}
+                            episodeImageModel={episodeImageModel}
+                            videoModel={effectiveVideoModel}
+                            modelCapabilities={modelCapabilities}
                             onPanelChange={onPanelChange}
-                            onStartFrameChange={onStartFrameChange}
-                            onOpenImageLightbox={onOpenImageLightbox}
                             onPanelUpdate={onPanelUpdate}
-                            singleClipMode={singleClipMode}
+
+                            shotTimelineGridImage={shotTimelineGridImage}
                             onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
                             isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
                             onGridDryRun={onGridDryRun}
+                            onOpenImageLightbox={onOpenImageLightbox}
+
                             shotTimelinePlan={shotTimelinePlan}
-                            shotTimelineGridImage={shotTimelineGridImage}
+                            supportsMultiShotNarrative={supportsMultiShotNarrative}
+                        />
+                    </div>
+                )}
+
+                {activeTab === "end" && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-200 h-full">
+                        <EndTab
+                            panel={panel}
+                            episodeId={episodeId}
+                            videoConfig={videoConfig}
+                            videoModel={effectiveVideoModel}
+                            episodeVideoModel={episodeVideoModel}
+                            modelCapabilities={modelCapabilities}
+                            onVideoConfigChange={onVideoConfigChange}
+                            onPanelChange={onPanelChange}
+                            onPanelUpdate={onPanelUpdate}
                             onGenerateVideo={onGenerateVideo}
+                            isGeneratingVideo={isGeneratingVideo}
+                            singleClipMode={singleClipMode}
+                            onOpenImageLightbox={onOpenImageLightbox}
                             characters={characters}
                             items={episodeItems}
                             locations={locations}
-                            isGenerating={isGeneratingVideo}
+                            shotTimelinePlan={shotTimelinePlan}
+
+                            onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
+                            isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
+                            shotTimelineGridImage={shotTimelineGridImage}
                         />
                     </div>
                 )}
@@ -280,3 +391,4 @@ export function PanelDetailTabs({
         </div>
     );
 }
+

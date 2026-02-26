@@ -65,48 +65,61 @@ export function ContextSection({
     } = usePanelContext({ panel, onPanelChange, onItemsChange });
 
     return (
-        <div className="border-b border-border/60 bg-background">
+        <div className={cn("border-b border-border/40", expanded ? "bg-background" : "bg-transparent")}>
             <div
-                className="flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-muted/30 transition-colors"
+                className={cn(
+                    "flex items-center justify-between cursor-pointer transition-colors group",
+                    expanded ? "px-3 py-2 hover:bg-muted/30" : "px-3 py-1 hover:bg-muted/20"
+                )}
                 onClick={() => setExpanded(!expanded)}
             >
-                <div className="flex items-center gap-2 overflow-hidden">
-                    <BookOpen className="h-4 w-4 text-emerald-500 shrink-0" />
-                    <span className="text-xs font-semibold text-foreground/90 shrink-0">上下文</span>
+                <div className="flex items-center gap-1.5 overflow-hidden">
+                    <BookOpen className={cn(
+                        "shrink-0 transition-colors",
+                        expanded ? "h-4 w-4 text-emerald-500" : "h-3 w-3 text-emerald-400/70"
+                    )} />
+                    <span className={cn(
+                        "font-medium shrink-0 transition-colors",
+                        expanded ? "text-xs text-foreground/90" : "text-[10px] text-muted-foreground/60"
+                    )}>上下文</span>
                     {!expanded && (
-                        <>
-                            <div className="h-3 w-px bg-border/60 mx-1" />
-                            <div className="flex items-center gap-3 text-xs text-muted-foreground truncate">
-                                <span className="flex items-center gap-1">
-                                    <MapPin className="h-3 w-3" />
+                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground/50 truncate ml-1">
+                            {locationName && (
+                                <span className="flex items-center gap-0.5">
+                                    <MapPin className="h-2.5 w-2.5" />
                                     {locationName}
                                 </span>
-                                {characterCount > 0 && (
-                                    <span className="flex items-center gap-1">
-                                        <Users className="h-3 w-3" />
-                                        {characterCount}
-                                    </span>
-                                )}
-                            </div>
-                        </>
+                            )}
+                            {characterCount > 0 && (
+                                <span className="flex items-center gap-0.5">
+                                    <Users className="h-2.5 w-2.5" />
+                                    {characterCount}
+                                </span>
+                            )}
+                        </div>
                     )}
                 </div>
-                <div className="flex items-center gap-1">
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            setEditMode(!editMode);
-                        }}
-                        className={cn(
-                            "h-6 w-6 rounded-sm flex items-center justify-center transition-colors mr-1",
-                            editMode ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"
-                        )}
-                        title="管理资源"
-                    >
-                        <Settings2 className="h-3.5 w-3.5" />
-                    </button>
-                    {expanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    {expanded && (
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setEditMode(!editMode);
+                            }}
+                            className={cn(
+                                "h-5 w-5 rounded-sm flex items-center justify-center transition-colors mr-0.5",
+                                editMode ? "bg-primary/10 text-primary opacity-100" : "text-muted-foreground hover:bg-muted"
+                            )}
+                            title="管理资源"
+                        >
+                            <Settings2 className="h-3 w-3" />
+                        </button>
+                    )}
+                    {expanded
+                        ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                        : <ChevronRight className="h-3 w-3 text-muted-foreground/40" />
+                    }
                 </div>
             </div>
 

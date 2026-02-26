@@ -3,4 +3,6 @@
  * Refactored from the monolithic PanelDetailTabs.tsx
  */
 
-export { VisualTab } from './VisualTab';
+export { StartTab } from './StartTab';
+export { NarrativeTab } from './NarrativeTab';
+export { EndTab } from './EndTab';
