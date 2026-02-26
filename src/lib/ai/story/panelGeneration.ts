@@ -610,20 +610,45 @@ export async function generatePanelsForAllScenes(
         const parsed = parseJsonFromText(text) as unknown;
         const root = resolvePanelsRoot(parsed);
         const resultMap = new Map<number, SceneAnalysisResult>();
-        const failed: { sceneKey: string; sceneData: unknown }[] = [];
+        const failed: {
+            sceneKey: string;
+            sceneData: unknown;
+            reason: string;
+            type: "missing_or_invalid_scene" | "validation_failed";
+        }[] = [];
         for (let i = 0; i < scenes.length; i++) {
             const sceneKey = `scene_${i + 1}`;
             const extracted = extractDataFromSceneData(root, sceneKey);
             if (extracted !== null) {
-                const validatedPanels = validatePanelDurations(
-                    extracted.panels,
-                    `[generatePanelsForAllScenes] scene_${i + 1}`
-                );
-                // Store validated panels back
-                extracted.panels = validatedPanels;
-                resultMap.set(i, extracted);
+                try {
+                    const validatedPanels = validatePanelDurations(
+                        extracted.panels,
+                        `[generatePanelsForAllScenes] scene_${i + 1}`
+                    );
+                    // Store validated panels back
+                    extracted.panels = validatedPanels;
+                    resultMap.set(i, extracted);
+                } catch (validationError) {
+                    const message = validationError instanceof Error ? validationError.message : String(validationError);
+                    logger.warn(`[generatePanelsForAllScenes] Validation failed for ${sceneKey}, using empty panels`, {
+                        sceneKey,
+                        reason: message,
+                    });
+                    failed.push({
+                        sceneKey,
+                        sceneData: extracted,
+                        reason: message,
+                        type: "validation_failed",
+                    });
+                    resultMap.set(i, { panels: [] });
+                }
             } else {
-                failed.push({ sceneKey, sceneData: root[sceneKey] });
+                failed.push({
+                    sceneKey,
+                    sceneData: root[sceneKey],
+                    reason: "Missing or invalid scene payload structure",
+                    type: "missing_or_invalid_scene",
+                });
                 resultMap.set(i, { panels: [] });
             }
         }
@@ -633,20 +658,26 @@ export async function generatePanelsForAllScenes(
             logger.warn("[generatePanelsForAllScenes] Missing or invalid result for some scenes", {
                 parsedKeys: keys,
                 failedScenes: failed.map((f) => f.sceneKey),
+                failedTypes: failed.map((f) => ({ sceneKey: f.sceneKey, type: f.type })),
                 responseLength: text.length,
                 responsePreview: text.substring(0, 300),
                 perScene: failed.map((f) => ({
                     key: f.sceneKey,
+                    type: f.type,
+                    reason: f.reason,
                     received: safeSummary(f.sceneData),
                 })),
             });
             for (const { sceneKey } of failed) {
                 logger.warn(`[generatePanelsForAllScenes] Missing or invalid result for ${sceneKey}, using empty array`);
             }
-            throw new Error(
-                `[generatePanelsForAllScenes] AI returned invalid or missing panels for ${failed.length} scene(s): ${failed.map((f) => f.sceneKey).join(", ")}. ` +
-                `Parsed keys: [${keys.join(", ")}]. See logs for structure and response preview.`
-            );
+            const structuralFailures = failed.filter((f) => f.type === "missing_or_invalid_scene");
+            if (structuralFailures.length > 0) {
+                throw new Error(
+                    `[generatePanelsForAllScenes] AI returned invalid or missing panels for ${structuralFailures.length} scene(s): ${structuralFailures.map((f) => f.sceneKey).join(", ")}. ` +
+                    `Parsed keys: [${keys.join(", ")}]. See logs for structure and response preview.`
+                );
+            }
         }
 
         return resultMap;
