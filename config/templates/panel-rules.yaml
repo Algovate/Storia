@@ -47,6 +47,7 @@ template: |
      - **优先级**：优先保证分镜的叙事完整性和视觉丰富度，**不要**为了凑时长而强制压缩。
   12. **Total Duration**: Must be **<= 10.0 seconds** (Hard Max) per panel.
   13. 可选字段（dialogue/narration/emotion/itemsOnScreen）如无内容请显式返回 null 或空数组，避免缺失字段。
+  13.5. **对白说话人约束**：当 `dialogue` 非空时，必须输出 `dialogueSpeakerName`，且其值必须来自 `charactersOnScreen`；当 `dialogue` 为空时，`dialogueSpeakerName` 必须为 null。
   14. 保持分镜之间的连贯性和一致性，考虑整体叙事节奏。
   15. 只输出严格 JSON（双引号、无尾逗号），不要其他解释。
   16. **语音合成优化 (TTS Optimization)**：仅针对 **dialogue** 和 **narrationSegments** 的文本内容，请适当使用以下标记增强表现力：

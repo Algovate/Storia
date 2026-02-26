@@ -164,6 +164,7 @@ export async function parseStoryWithTimeout(
             panels?: Array<{
                 action?: string;
                 dialogue?: string;
+                dialogueSpeakerName?: string;
                 charactersOnScreen?: string[];
                 evidenceRefs?: Array<{ id?: string; content?: string } | string>;
                 startFrame?: { description?: string; timeOfDay?: string; focalLength?: string; depthOfField?: string };

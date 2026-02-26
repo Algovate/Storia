@@ -185,6 +185,83 @@ export function PanelDetailTabs({
     // Filter out hidden tabs
     const visibleTabs = tabs.filter(tab => !tab.isHidden);
 
+    const videoModelControls = episodeVideoModel && onPanelUpdate ? (
+        <div className="shrink-0 flex items-stretch">
+            <PanelModelSelector
+                panel={panel}
+                modelType="video"
+                episodeDefaultModel={episodeVideoModel}
+                onModelChange={updateModel}
+                mode="split"
+                onPrimaryAction={async () => {
+                    if (onGenerateVideo && effectiveVideoModel) {
+                        await onGenerateVideo(effectiveVideoModel);
+                    }
+                }}
+                primaryLabel="生成视频"
+                primaryTitle="生成视频"
+                isPrimaryLoading={!!isGeneratingVideo}
+                primaryDisabled={!onGenerateVideo || !effectiveVideoModel}
+                mergeRight
+            />
+            <button
+                type="button"
+                onClick={() => setShowVideoHistory(true)}
+                className="inline-flex items-center gap-1 rounded-r border border-l-0 border-border/60 bg-background/50 px-2.5 py-1 text-[9px] hover:bg-muted/50 transition-colors"
+                title="历史记录"
+            >
+                <History className="h-3 w-3" />
+                <span>历史</span>
+            </button>
+        </div>
+    ) : null;
+
+    const headerMetaControls = episodeVideoModel ? (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground overflow-x-auto scrollbar-hide">
+            <PanelTargetDurationSelector
+                videoModel={effectiveVideoModel}
+                modelCapabilities={modelCapabilities ?? null}
+                targetDuration={videoConfig?.targetDuration ?? null}
+                onTargetDurationChange={handleTargetDurationChange}
+                singleClipMode={singleClipMode}
+            />
+            {modelCapabilities?.supportsAudio && onPanelUpdate && (
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                        const currentSpec = panel.soundDesignSpec || {};
+                        onPanelUpdate({
+                            soundDesignSpec: {
+                                ...currentSpec,
+                                enableModelAudio: !(panel.soundDesignSpec?.enableModelAudio)
+                            }
+                        });
+                    }}
+                    className={cn(
+                        "h-7 px-2 gap-1.5 transition-all",
+                        panel.soundDesignSpec?.enableModelAudio
+                            ? "bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/20"
+                            : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    )}
+                    title="启用音效生成"
+                >
+                    {panel.soundDesignSpec?.enableModelAudio
+                        ? <Volume2 className="h-3.5 w-3.5" />
+                        : <VolumeX className="h-3.5 w-3.5" />
+                    }
+                    <span className="text-[10px] font-medium">音效</span>
+                </Button>
+            )}
+        </div>
+    ) : null;
+
+    const headerRightControls = (videoModelControls || headerMetaControls) ? (
+        <div className="flex items-center gap-2">
+            {headerMetaControls}
+            {videoModelControls}
+        </div>
+    ) : null;
 
     return (
         <div className="flex flex-col h-full bg-background relative">
@@ -197,6 +274,7 @@ export function PanelDetailTabs({
                     recommendedTotalDuration={recommendedTotalDuration}
                     targetDuration={targetDuration}
                     onInsert={onInsertPanel ? () => onInsertPanel(panel.id) : undefined}
+                    rightSlot={headerRightControls}
                 />
 
                 {/* Global Context Section */}
@@ -211,74 +289,6 @@ export function PanelDetailTabs({
                     onInspectItem={onInspectItem}
                 />
 
-                {/* Persistent Video Model / Duration / Audio Row */}
-                {episodeVideoModel && onPanelUpdate && (
-                    <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border/60 bg-muted/5 text-xs text-muted-foreground overflow-x-auto scrollbar-hide">
-                        <PanelTargetDurationSelector
-                            videoModel={effectiveVideoModel}
-                            modelCapabilities={modelCapabilities ?? null}
-                            targetDuration={videoConfig?.targetDuration ?? null}
-                            onTargetDurationChange={handleTargetDurationChange}
-                            singleClipMode={singleClipMode}
-                        />
-                        {modelCapabilities?.supportsAudio && (
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                    const currentSpec = panel.soundDesignSpec || {};
-                                    onPanelUpdate({
-                                        soundDesignSpec: {
-                                            ...currentSpec,
-                                            enableModelAudio: !(panel.soundDesignSpec?.enableModelAudio)
-                                        }
-                                    });
-                                }}
-                                className={cn(
-                                    "h-7 px-2 gap-1.5 transition-all",
-                                    panel.soundDesignSpec?.enableModelAudio
-                                        ? "bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 border border-emerald-500/20"
-                                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                                )}
-                                title="启用音效生成"
-                            >
-                                {panel.soundDesignSpec?.enableModelAudio
-                                    ? <Volume2 className="h-3.5 w-3.5" />
-                                    : <VolumeX className="h-3.5 w-3.5" />
-                                }
-                                <span className="text-[10px] font-medium">音效</span>
-                            </Button>
-                        )}
-                        <div className="ml-auto shrink-0 flex items-stretch">
-                            <PanelModelSelector
-                                panel={panel}
-                                modelType="video"
-                                episodeDefaultModel={episodeVideoModel}
-                                onModelChange={updateModel}
-                                mode="split"
-                                onPrimaryAction={async () => {
-                                    if (onGenerateVideo && effectiveVideoModel) {
-                                        await onGenerateVideo(effectiveVideoModel);
-                                    }
-                                }}
-                                primaryLabel="生成视频"
-                                primaryTitle="生成视频"
-                                isPrimaryLoading={!!isGeneratingVideo}
-                                primaryDisabled={!onGenerateVideo || !effectiveVideoModel}
-                                mergeRight
-                            />
-                            <button
-                                type="button"
-                                onClick={() => setShowVideoHistory(true)}
-                                className="inline-flex items-center gap-1 rounded-r border border-l-0 border-border/60 bg-background/50 px-2.5 py-1 text-[9px] hover:bg-muted/50 transition-colors"
-                                title="历史记录"
-                            >
-                                <History className="h-3 w-3" />
-                                <span>历史</span>
-                            </button>
-                        </div>
-                    </div>
-                )}
                 <ArtifactHistoryDialog
                     open={showVideoHistory}
                     onOpenChange={setShowVideoHistory}

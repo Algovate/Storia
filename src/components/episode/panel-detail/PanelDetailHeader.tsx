@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { cn } from "@/lib/infra/utils";
 import { ChevronRight, AlertTriangle, PlusCircle } from "lucide-react";
 import type { Panel } from "@/types/episode";
@@ -13,6 +14,8 @@ interface PanelDetailHeaderProps {
     recommendedTotalDuration?: number | null;
     targetDuration?: number | null;
     onInsert?: () => void;
+    rightSlot?: ReactNode;
+    metaSlot?: ReactNode;
 }
 
 export function PanelDetailHeader({
@@ -22,6 +25,8 @@ export function PanelDetailHeader({
     recommendedTotalDuration,
     targetDuration,
     onInsert,
+    rightSlot,
+    metaSlot,
 }: PanelDetailHeaderProps) {
 
     const formatDeltaLabel = (value: number | null | undefined) => {
@@ -62,6 +67,7 @@ export function PanelDetailHeader({
                         </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
+                        {rightSlot}
                         {onInsert && (
                             <Button
                                 variant="outline"
@@ -87,6 +93,11 @@ export function PanelDetailHeader({
                         )}
                     </div>
                 </div>
+                {metaSlot && (
+                    <div className="mt-2">
+                        {metaSlot}
+                    </div>
+                )}
             </div>
             {(recommendedTotalDuration !== null || recommendedDelta !== null) && (
                 <div className="px-3 pb-2">

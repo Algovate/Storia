@@ -35,6 +35,7 @@ template: |
           "charactersOnScreen": ["角色名"],
           "itemsOnScreen": ["物品名1", "物品名2"], 
           "dialogue": "对话内容（可选）",
+          "dialogueSpeakerName": "说话角色名（当 dialogue 非空时必填；必须来自 charactersOnScreen）",
           "emotion": "情绪（可选）",
           "cameraType": "景别（必需）",
           "cameraAngle": "机位角度（必需）",

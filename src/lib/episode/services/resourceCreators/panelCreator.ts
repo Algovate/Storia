@@ -25,6 +25,7 @@ export interface CreatedPanel {
     cameraType?: string | null;
     focalLength?: string | null;
     dialogue?: string | null;
+    dialogueSpeakerName?: string | null;
     charactersOnScreen?: string | null;
     targetVideoDuration?: number | null;
 }
@@ -47,6 +48,7 @@ export async function createPanels(
     const batchPanelsData: Prisma.PanelCreateManyInput[] = panelsData.map(({ sceneId, panelData, order }) => {
         // Ensure dialogue and narration are mutually exclusive
         const dialogue = panelData.dialogue || null;
+        const dialogueSpeakerName = panelData.dialogueSpeakerName || null;
 
 
         const sf = panelData.startFrame;
@@ -63,6 +65,7 @@ export async function createPanels(
             cameraAngle: panelData.cameraAngle || "eye-level",
             rhythmTag: "normal",
             dialogue,
+            dialogueSpeakerName,
 
             targetVideoDuration: panelData.estimatedDuration || 10,
             transitionType: "cut",
@@ -106,6 +109,7 @@ export async function createPanels(
             cameraType: true,
             focalLength: true,
             dialogue: true,
+            dialogueSpeakerName: true,
             charactersOnScreen: true,
             targetVideoDuration: true,
         },
@@ -135,6 +139,7 @@ export async function createPanels(
             cameraType: p.cameraType,
             focalLength: p.focalLength,
             dialogue: p.dialogue,
+            dialogueSpeakerName: p.dialogueSpeakerName,
             charactersOnScreen: p.charactersOnScreen,
             targetVideoDuration: p.targetVideoDuration,
         }))

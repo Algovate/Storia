@@ -441,6 +441,7 @@ export interface Panel {
     emotion: string | null;
     rhythmTag: string | null;  // 节奏标签: slow | normal | fast | dramatic | pause (PRD 6.2)
     dialogue: string | null;
+    dialogueSpeakerName?: string | null;
     imageUrl: string | null;
     keyframes?: PanelKeyframe[] | string | null; // JSON: PanelKeyframe[]
     imagePrompt?: string | null;
@@ -524,6 +525,7 @@ export interface PanelData {
     videoUrl?: string | null;
     aiVideoUrl?: string | null;
     dialogue?: string | null;
+    dialogueSpeakerName?: string | null;
     narration?: string | null;
     videoDuration?: number | null;
     durationLocked?: boolean | null;

@@ -153,6 +153,23 @@ function buildQuantityInstruction(
  */
 function validatePanelDurations(panels: AnalyzedPanel[], logPrefix: string = "[validatePanelDurations]"): AnalyzedPanel[] {
     return panels.map(p => {
+        const hasDialogue = !!p.dialogue && p.dialogue.trim().length > 0;
+        const speaker = p.dialogueSpeakerName?.trim();
+        if (hasDialogue && !speaker) {
+            throw new Error(`${logPrefix} Missing dialogueSpeakerName for dialogue panel: ${p.action.slice(0, 40)}...`);
+        }
+        if (!hasDialogue && speaker) {
+            throw new Error(`${logPrefix} dialogueSpeakerName must be null/empty when dialogue is empty.`);
+        }
+        if (hasDialogue && speaker && Array.isArray(p.charactersOnScreen) && p.charactersOnScreen.length > 0) {
+            const isSpeakerOnScreen = p.charactersOnScreen.includes(speaker);
+            if (!isSpeakerOnScreen) {
+                throw new Error(
+                    `${logPrefix} dialogueSpeakerName "${speaker}" is not in charactersOnScreen: [${p.charactersOnScreen.join(", ")}]`
+                );
+            }
+        }
+
         const originalDuration = p.estimatedDuration || 10;
         let finalDuration = originalDuration;
 

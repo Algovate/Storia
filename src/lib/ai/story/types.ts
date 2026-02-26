@@ -103,6 +103,8 @@ export interface AnalyzedPanel {
     shotReason?: string | null;
     /** Spoken dialogue in this panel */
     dialogue?: string | null;
+    /** Explicit speaker name for dialogue */
+    dialogueSpeakerName?: string | null;
 
     /** Character names visible in this panel */
     charactersOnScreen?: string[];

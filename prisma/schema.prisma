@@ -752,6 +752,7 @@ model Panel {
   emotion              String? // Character emotional state
   rhythmTag            String? // 节奏标签: slow | normal | fast | dramatic | pause (PRD 6.2)
   dialogue             String? // Speech bubble content
+  dialogueSpeakerName  String? // Explicit dialogue speaker name (required when dialogue is present)
   imageUrl             String? // Backward compatibility: main image URL
   imageData            Bytes? // Store image data directly
   imagePrompt          String? // Prompt used for panel image generation

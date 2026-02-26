@@ -168,7 +168,9 @@ export function PanelCardView({
                                     {panel.dialogue && (
                                         <div className="text-xs text-foreground/90 dark:text-foreground line-clamp-1">
                                             <span className="text-muted-foreground dark:text-muted-foreground/90 text-[10px] mr-1">对白:</span>
-                                            {panel.dialogue}
+                                            {panel.dialogueSpeakerName
+                                                ? `${panel.dialogueSpeakerName}：${panel.dialogue}`
+                                                : panel.dialogue}
                                         </div>
                                     )}
                                 </div>

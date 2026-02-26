@@ -43,6 +43,7 @@ export function convertScenes(scenes: AnalyzedScene[]): ParsedScene[] {
                 order: pIdx + 1,
                 action: panel.action,
                 dialogue: panel.dialogue,
+                dialogueSpeakerName: panel.dialogueSpeakerName,
 
                 charactersOnScreen: panel.charactersOnScreen,
                 itemsOnScreen: panel.itemsOnScreen,

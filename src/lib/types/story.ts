@@ -35,6 +35,7 @@ export interface ParsedPanel {
     cameraAngle?: string | null;
     rhythmTag?: string | null;
     dialogue?: string | null;
+    dialogueSpeakerName?: string | null;
 
     charactersOnScreen?: string[] | null;
     itemsOnScreen?: string[] | null;

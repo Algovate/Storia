@@ -3,7 +3,11 @@ import Image from "next/image";
 import { cn } from "@/lib/infra/utils";
 import type { Panel, Character, EpisodeItem, Scene, EpisodeLocation } from "@/types/episode";
 import { ImageIcon, User, Package, MapPin, Film, MoreHorizontal, Video } from "lucide-react";
-import { parseAndMatchCharacters, formatCameraLabel, formatTransitionLabel } from "@/lib/panels/utils";
+import {
+    parseAndMatchCharacters,
+    formatCameraLabel,
+    formatTransitionLabel
+} from "@/lib/panels/utils";
 import { VideoThumbnail } from "./VideoThumbnail";
 import { PanelQuickActions } from "./PanelQuickActions";
 import {
@@ -79,6 +83,12 @@ export function PanelListItem({
 
     // Parse and match characters on screen
     const matchedCharacters = parseAndMatchCharacters(panel.charactersOnScreen, characters);
+    const dialogueSpeakerName = panel.dialogueSpeakerName?.trim() || null;
+    const displayDialogue = panel.dialogue
+        ? (dialogueSpeakerName
+            ? `${dialogueSpeakerName}：${panel.dialogue}`
+            : panel.dialogue)
+        : null;
 
     // Get panel items - use panel.items if available, otherwise fallback to empty array
     const panelItems = panel.items && Array.isArray(panel.items) && panel.items.length > 0
@@ -193,8 +203,10 @@ export function PanelListItem({
                     )}
                     {panel.dialogue && (
                         <>
-                            <span className="text-muted-foreground dark:text-muted-foreground/90 text-xs font-medium w-8 shrink-0 pt-0.5">对白</span>
-                            <span className="text-foreground/90 dark:text-foreground leading-tighter line-clamp-2">{panel.dialogue}</span>
+                            <span className="text-muted-foreground dark:text-muted-foreground/90 text-xs font-medium w-8 shrink-0 pt-0.5">
+                                对白
+                            </span>
+                            <span className="text-foreground/90 dark:text-foreground leading-tighter line-clamp-2">{displayDialogue}</span>
                         </>
                     )}
                 </div>
