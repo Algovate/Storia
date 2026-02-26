@@ -17,9 +17,18 @@ interface ReferenceFrameCardProps {
     handlers: FrameActionHandlers;
     loadingState: FrameLoadingState;
     generateControl?: ReactNode;
+    showInlineHistory?: boolean;
+    showOverlayHistory?: boolean;
 }
 
-export function ReferenceFrameCard({ frame, handlers, loadingState, generateControl }: ReferenceFrameCardProps) {
+export function ReferenceFrameCard({
+    frame,
+    handlers,
+    loadingState,
+    generateControl,
+    showInlineHistory = true,
+    showOverlayHistory = true,
+}: ReferenceFrameCardProps) {
     const colors = FRAME_COLORS[frame.type];
     const hasImage = !!frame.imageUrl;
     const isDisabled = !frame.isSupported;
@@ -33,6 +42,7 @@ export function ReferenceFrameCard({ frame, handlers, loadingState, generateCont
                         handlers={handlers}
                         colors={colors}
                         isDisabled={isDisabled}
+                        showHistoryButton={showOverlayHistory}
                     />
                     <FrameActionRow
                         frame={frame}
@@ -47,6 +57,7 @@ export function ReferenceFrameCard({ frame, handlers, loadingState, generateCont
                     handlers={handlers}
                     loadingState={loadingState}
                     generateControl={generateControl}
+                    showInlineHistory={showInlineHistory}
                 />
             )}
         </div>

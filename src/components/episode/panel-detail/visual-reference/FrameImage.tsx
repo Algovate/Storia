@@ -15,9 +15,10 @@ interface FrameImageProps {
         subtext: string;
     };
     isDisabled: boolean;
+    showHistoryButton?: boolean;
 }
 
-export function FrameImage({ frame, handlers, colors, isDisabled }: FrameImageProps) {
+export function FrameImage({ frame, handlers, colors, isDisabled, showHistoryButton = true }: FrameImageProps) {
     const handlePreviewClick = (e: React.MouseEvent<HTMLDivElement>) => {
         e.preventDefault();
         e.stopPropagation();
@@ -63,7 +64,7 @@ export function FrameImage({ frame, handlers, colors, isDisabled }: FrameImagePr
                 )}
 
                 {/* History Button Overlay */}
-                {handlers.onHistory && (
+                {showHistoryButton && handlers.onHistory && (
                     <FrameHistoryButton
                         onClick={handlers.onHistory}
                         variant="overlay"

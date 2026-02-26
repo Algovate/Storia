@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { History } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import type { VideoModelCapabilities } from "@/lib/modelCapabilities/types";
 import { ReferenceFrameCard } from "./ReferenceFrameCard";
@@ -98,27 +99,46 @@ export function IsolatedReferenceFrame({
     const showModelSelector = (frameType === 'start' || frameType === 'grid') && episodeImageModel && onPanelUpdate;
     const isGenerateDisabled = loadingState.isUploading || (frame.type === 'end' && !frame.isSupported);
 
+    const mergedHistoryWithGenerate = showModelSelector && frame.canGenerate && !!handlers.onHistory;
+
     const generateControl = showModelSelector && frame.canGenerate ? (
-        <PanelModelSelector
-            panel={panel}
-            modelType="image"
-            episodeDefaultModel={episodeImageModel}
-            onModelChange={updateModel}
-            mode="split"
-            onPrimaryAction={handlers.onGenerate}
-            onPrimaryContextMenu={(e) => {
-                if (handlers.onDryRun) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    handlers.onDryRun();
-                }
-            }}
-            primaryLabel={frame.imageUrl ? "重新生成" : "生成"}
-            primaryTitle={handlers.onDryRun ? "生成 (右键 Dry Run)" : "生成"}
-            isPrimaryLoading={loadingState.isGenerating}
-            primaryDisabled={isGenerateDisabled}
-            className="w-full"
-        />
+        <div className="flex w-full items-stretch">
+            <PanelModelSelector
+                panel={panel}
+                modelType="image"
+                episodeDefaultModel={episodeImageModel}
+                onModelChange={updateModel}
+                mode="split"
+                onPrimaryAction={handlers.onGenerate}
+                onPrimaryContextMenu={(e) => {
+                    if (handlers.onDryRun) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handlers.onDryRun();
+                    }
+                }}
+                primaryLabel={frame.imageUrl ? "重新生成" : "生成"}
+                primaryTitle={handlers.onDryRun ? "生成 (右键 Dry Run)" : "生成"}
+                isPrimaryLoading={loadingState.isGenerating}
+                primaryDisabled={isGenerateDisabled}
+                className="flex-1"
+                mergeRight={!!handlers.onHistory}
+            />
+            {handlers.onHistory && (
+                <button
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        handlers.onHistory?.();
+                    }}
+                    className="inline-flex items-center gap-1 rounded-r border border-l-0 border-border/60 bg-background/50 px-2.5 py-1 text-[9px] hover:bg-muted/50 transition-colors"
+                    title="历史记录"
+                    type="button"
+                >
+                    <History className="h-3 w-3" />
+                    <span>历史</span>
+                </button>
+            )}
+        </div>
     ) : undefined;
 
     return (
@@ -128,6 +148,8 @@ export function IsolatedReferenceFrame({
                 handlers={handlers}
                 loadingState={loadingState}
                 generateControl={generateControl}
+                showInlineHistory={!mergedHistoryWithGenerate}
+                showOverlayHistory={!mergedHistoryWithGenerate}
             />
 
             {frame.type === 'end' && supportsEndFrame && onPanelChange && (

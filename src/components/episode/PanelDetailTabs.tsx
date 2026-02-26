@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/infra/utils";
-import { Image, Loader2, Film, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { Image, Loader2, Film, SkipForward, Volume2, VolumeX, History } from "lucide-react";
 import type { Panel, Character, SeriesItem, EpisodeItem, EpisodeLocation } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 
@@ -16,7 +16,7 @@ import { ContextSection } from "./panel-detail/ContextSection";
 import { PanelModelSelector } from "./panel-detail/PanelModelSelector";
 import { PanelTargetDurationSelector } from "./panel-detail/PanelTargetDurationSelector";
 import { Button } from "@/components/ui/Button";
-import { ArtifactHistoryButton } from "@/components/artifacts";
+import { ArtifactHistoryDialog } from "@/components/artifacts";
 
 import { usePanelItems } from "@/hooks/usePanelItems";
 import { useVideoModelCapabilities } from "@/hooks/useVideoModelCapabilities";
@@ -135,6 +135,7 @@ export function PanelDetailTabs({
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<"start" | "narrative" | "end">("start");
     const [showSavedHint, setShowSavedHint] = useState(false);
+    const [showVideoHistory, setShowVideoHistory] = useState(false);
 
     const wasSavingRef = useRef(false);
 
@@ -213,13 +214,6 @@ export function PanelDetailTabs({
                 {/* Persistent Video Model / Duration / Audio Row */}
                 {episodeVideoModel && onPanelUpdate && (
                     <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border/60 bg-muted/5 text-xs text-muted-foreground overflow-x-auto scrollbar-hide">
-                        <span className="shrink-0">模型:</span>
-                        <PanelModelSelector
-                            panel={panel}
-                            modelType="video"
-                            episodeDefaultModel={episodeVideoModel}
-                            onModelChange={updateModel}
-                        />
                         <PanelTargetDurationSelector
                             videoModel={effectiveVideoModel}
                             modelCapabilities={modelCapabilities ?? null}
@@ -255,18 +249,45 @@ export function PanelDetailTabs({
                                 <span className="text-[10px] font-medium">音效</span>
                             </Button>
                         )}
-                        <ArtifactHistoryButton
-                            resourceType="panel"
-                            resourceId={panel.id}
-                            artifactType="AI_VIDEO"
-                            variant="button"
-                            size="sm"
-                            resourceName={`分镜 ${panel.order + 1}`}
-                            className="h-7 text-xs text-muted-foreground hover:text-foreground ml-auto shrink-0"
-                        />
-
+                        <div className="ml-auto shrink-0 flex items-stretch">
+                            <PanelModelSelector
+                                panel={panel}
+                                modelType="video"
+                                episodeDefaultModel={episodeVideoModel}
+                                onModelChange={updateModel}
+                                mode="split"
+                                onPrimaryAction={async () => {
+                                    if (onGenerateVideo && effectiveVideoModel) {
+                                        await onGenerateVideo(effectiveVideoModel);
+                                    }
+                                }}
+                                primaryLabel="生成视频"
+                                primaryTitle="生成视频"
+                                isPrimaryLoading={!!isGeneratingVideo}
+                                primaryDisabled={!onGenerateVideo || !effectiveVideoModel}
+                                mergeRight
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setShowVideoHistory(true)}
+                                className="inline-flex items-center gap-1 rounded-r border border-l-0 border-border/60 bg-background/50 px-2.5 py-1 text-[9px] hover:bg-muted/50 transition-colors"
+                                title="历史记录"
+                            >
+                                <History className="h-3 w-3" />
+                                <span>历史</span>
+                            </button>
+                        </div>
                     </div>
                 )}
+                <ArtifactHistoryDialog
+                    open={showVideoHistory}
+                    onOpenChange={setShowVideoHistory}
+                    resourceType="panel"
+                    resourceId={panel.id}
+                    artifactType="AI_VIDEO"
+                    title={`分镜 ${panel.order + 1} 视频历史记录`}
+                    mediaCategory="video"
+                />
 
                 <div className="border-b border-border/60 bg-slate-50/80 dark:bg-muted/10">
                     {(isSaving || hasUnsavedChanges || showSavedHint) && (
@@ -347,7 +368,6 @@ export function PanelDetailTabs({
                             episodeImageModel={episodeImageModel}
                             videoModel={effectiveVideoModel}
                             modelCapabilities={modelCapabilities}
-                            onPanelChange={onPanelChange}
                             onPanelUpdate={onPanelUpdate}
 
                             shotTimelineGridImage={shotTimelineGridImage}
@@ -393,4 +413,3 @@ export function PanelDetailTabs({
         </div>
     );
 }
-

@@ -11,9 +11,16 @@ interface FramePlaceholderProps {
     handlers: FrameActionHandlers;
     loadingState: FrameLoadingState;
     generateControl?: ReactNode;
+    showInlineHistory?: boolean;
 }
 
-export function FramePlaceholder({ frame, handlers, loadingState, generateControl }: FramePlaceholderProps) {
+export function FramePlaceholder({
+    frame,
+    handlers,
+    loadingState,
+    generateControl,
+    showInlineHistory = true,
+}: FramePlaceholderProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const isLoading = loadingState.isUploading || loadingState.isGenerating;
 
@@ -93,7 +100,7 @@ export function FramePlaceholder({ frame, handlers, loadingState, generateContro
                     )}
                     {frame.canGenerate && generateControl}
 
-                    {handlers.onHistory && (
+                    {showInlineHistory && handlers.onHistory && (
                         <FrameHistoryButton
                             onClick={handlers.onHistory}
                             variant="inline"

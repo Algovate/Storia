@@ -11,7 +11,6 @@ interface NarrativeTabProps {
     episodeImageModel?: string;
     videoModel?: string | null;
     modelCapabilities?: VideoModelCapabilities | null;
-    onPanelChange?: (field: string, value: string, targetPanelId?: string) => void;
     onPanelUpdate?: (updates: Partial<Panel>) => Promise<void>;
 
     // Grid Props

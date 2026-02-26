@@ -24,6 +24,7 @@ interface PanelModelSelectorProps {
     isPrimaryLoading?: boolean;
     primaryDisabled?: boolean;
     className?: string;
+    mergeRight?: boolean;
 }
 
 const MODEL_CONFIG = {
@@ -58,6 +59,7 @@ export function PanelModelSelector({
     isPrimaryLoading = false,
     primaryDisabled = false,
     className,
+    mergeRight = false,
 }: PanelModelSelectorProps) {
     const [isUpdating, setIsUpdating] = useState(false);
 
@@ -120,11 +122,102 @@ export function PanelModelSelector({
     };
 
     const selectedModelDurationInfo = selectedModelData ? getDurationInfo(selectedModelData) : "";
+    const modelOptions = activeModels.filter((model) => model.id !== episodeDefaultModel);
 
     const handleToggle = () => {
         if (!isUpdating && !isLoading) {
             toggle();
         }
+    };
+
+    const renderDropdown = () => {
+        if (!isOpen || !dropdownPosition) {
+            return null;
+        }
+
+        return createPortal(
+            <>
+                <div className="fixed inset-0 z-[9998]" onClick={() => setIsOpen(false)} />
+                <div
+                    className="fixed z-[9999] bg-popover border border-border rounded-md shadow-lg max-h-80 overflow-y-auto"
+                    style={{
+                        top: dropdownPosition.top,
+                        left: dropdownPosition.left,
+                        width: dropdownPosition.width,
+                    }}
+                >
+                    <button
+                        onClick={() => handleModelChange("default")}
+                        className={cn(
+                            "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors flex items-center gap-2",
+                            !isUsingCustomModel && "bg-accent"
+                        )}
+                        type="button"
+                    >
+                        <Check
+                            className={cn(
+                                "w-4 h-4",
+                                !isUsingCustomModel ? "opacity-100" : "opacity-0"
+                            )}
+                        />
+                        <div className="flex-1">
+                            <div className="font-medium">使用剧集默认</div>
+                            <div className="text-xs text-muted-foreground">
+                                {episodeDefaultModel || config.defaultConstant}
+                            </div>
+                        </div>
+                    </button>
+
+                    <div className="h-px bg-border my-1" />
+
+                    {modelOptions.map((model) => {
+                        const modelDurationInfo = getDurationInfo(model);
+                        const isSelected = isUsingCustomModel && panelModel === model.id;
+
+                        return (
+                            <button
+                                key={model.id}
+                                onClick={() => handleModelChange(model.id)}
+                                className={cn(
+                                    "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors flex items-center gap-2",
+                                    isSelected && "bg-accent"
+                                )}
+                                type="button"
+                            >
+                                <Check
+                                    className={cn(
+                                        "w-4 h-4",
+                                        isSelected ? "opacity-100" : "opacity-0"
+                                    )}
+                                />
+                                <div className="flex-1">
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="font-medium">{model.name}</span>
+                                        {model.badge && (
+                                            <span className="text-[9px] px-1 py-0.5 bg-muted text-muted-foreground rounded">
+                                                {model.badge}
+                                            </span>
+                                        )}
+                                    </div>
+                                    {modelDurationInfo && (
+                                        <div className="text-xs text-muted-foreground">
+                                            {modelDurationInfo}
+                                        </div>
+                                    )}
+                                </div>
+                            </button>
+                        );
+                    })}
+
+                    {modelOptions.length === 0 && !isLoading && (
+                        <div className="px-3 py-2 text-sm text-muted-foreground text-center">
+                            无可用模型
+                        </div>
+                    )}
+                </div>
+            </>,
+            document.body
+        );
     };
 
     if (mode === "split") {
@@ -159,97 +252,16 @@ export function PanelModelSelector({
                         onClick={handleToggle}
                         disabled={isModelDropdownDisabled}
                         title="选择模型"
-                        className="inline-flex items-center justify-center rounded-r border border-border/60 bg-background/50 px-1.5 py-1 text-[9px] hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className={cn(
+                            "inline-flex items-center justify-center border border-border/60 bg-background/50 px-1.5 py-1 text-[9px] hover:bg-muted/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
+                            mergeRight ? "border-r-0 rounded-none" : "rounded-r"
+                        )}
                         type="button"
                     >
                         {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <ChevronDown className="h-3 w-3" />}
                     </button>
                 </div>
-                {isOpen && dropdownPosition && createPortal(
-                    <>
-                        <div className="fixed inset-0 z-[9998]" onClick={() => setIsOpen(false)} />
-                        <div
-                            className="fixed z-[9999] bg-popover border border-border rounded-md shadow-lg max-h-80 overflow-y-auto"
-                            style={{
-                                top: dropdownPosition.top,
-                                left: dropdownPosition.left,
-                                width: dropdownPosition.width,
-                            }}
-                        >
-                            <button
-                                onClick={() => handleModelChange("default")}
-                                className={cn(
-                                    "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors flex items-center gap-2",
-                                    !isUsingCustomModel && "bg-accent"
-                                )}
-                                type="button"
-                            >
-                                <Check
-                                    className={cn(
-                                        "w-4 h-4",
-                                        !isUsingCustomModel ? "opacity-100" : "opacity-0"
-                                    )}
-                                />
-                                <div className="flex-1">
-                                    <div className="font-medium">使用剧集默认</div>
-                                    <div className="text-xs text-muted-foreground">
-                                        {episodeDefaultModel || config.defaultConstant}
-                                    </div>
-                                </div>
-                            </button>
-
-                            <div className="h-px bg-border my-1" />
-
-                            {activeModels
-                                .filter((model) => model.id !== episodeDefaultModel)
-                                .map((model) => {
-                                    const modelDurationInfo = getDurationInfo(model);
-                                    const isSelected = isUsingCustomModel && panelModel === model.id;
-
-                                    return (
-                                        <button
-                                            key={model.id}
-                                            onClick={() => handleModelChange(model.id)}
-                                            className={cn(
-                                                "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors flex items-center gap-2",
-                                                isSelected && "bg-accent"
-                                            )}
-                                            type="button"
-                                        >
-                                            <Check
-                                                className={cn(
-                                                    "w-4 h-4",
-                                                    isSelected ? "opacity-100" : "opacity-0"
-                                                )}
-                                            />
-                                            <div className="flex-1">
-                                                <div className="flex items-center gap-1.5">
-                                                    <span className="font-medium">{model.name}</span>
-                                                    {model.badge && (
-                                                        <span className="text-[9px] px-1 py-0.5 bg-muted text-muted-foreground rounded">
-                                                            {model.badge}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                {modelDurationInfo && (
-                                                    <div className="text-xs text-muted-foreground">
-                                                        {modelDurationInfo}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </button>
-                                    );
-                                })}
-
-                            {activeModels.filter((m) => m.id !== episodeDefaultModel).length === 0 && !isLoading && (
-                                <div className="px-3 py-2 text-sm text-muted-foreground text-center">
-                                    无可用模型
-                                </div>
-                            )}
-                        </div>
-                    </>,
-                    document.body
-                )}
+                {renderDropdown()}
             </>
         );
     }
@@ -285,96 +297,7 @@ export function PanelModelSelector({
                 {isUpdating && <Loader2 className="w-3 h-3 animate-spin" />}
             </button>
 
-            {isOpen && dropdownPosition && createPortal(
-                <>
-                    {/* Backdrop for click outside */}
-                    <div className="fixed inset-0 z-[9998]" onClick={() => setIsOpen(false)} />
-
-                    {/* Dropdown */}
-                    <div
-                        className="fixed z-[9999] bg-popover border border-border rounded-md shadow-lg max-h-80 overflow-y-auto"
-                        style={{
-                            top: dropdownPosition.top,
-                            left: dropdownPosition.left,
-                            width: dropdownPosition.width,
-                        }}
-                    >
-                        {/* Use Episode Default Option */}
-                        <button
-                            onClick={() => handleModelChange("default")}
-                            className={cn(
-                                "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors flex items-center gap-2",
-                                !isUsingCustomModel && "bg-accent"
-                            )}
-                            type="button"
-                        >
-                            <Check
-                                className={cn(
-                                    "w-4 h-4",
-                                    !isUsingCustomModel ? "opacity-100" : "opacity-0"
-                                )}
-                            />
-                            <div className="flex-1">
-                                <div className="font-medium">使用剧集默认</div>
-                                <div className="text-xs text-muted-foreground">
-                                    {episodeDefaultModel || config.defaultConstant}
-                                </div>
-                            </div>
-                        </button>
-
-                        <div className="h-px bg-border my-1" />
-
-                        {/* Model Options - Filter out the episode default model to avoid duplication */}
-                        {activeModels
-                            .filter((model) => model.id !== episodeDefaultModel)
-                            .map((model) => {
-                                const modelDurationInfo = getDurationInfo(model);
-                                const isSelected = isUsingCustomModel && panelModel === model.id;
-
-                                return (
-                                    <button
-                                        key={model.id}
-                                        onClick={() => handleModelChange(model.id)}
-                                        className={cn(
-                                            "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors flex items-center gap-2",
-                                            isSelected && "bg-accent"
-                                        )}
-                                        type="button"
-                                    >
-                                        <Check
-                                            className={cn(
-                                                "w-4 h-4",
-                                                isSelected ? "opacity-100" : "opacity-0"
-                                            )}
-                                        />
-                                        <div className="flex-1">
-                                            <div className="flex items-center gap-1.5">
-                                                <span className="font-medium">{model.name}</span>
-                                                {model.badge && (
-                                                    <span className="text-[9px] px-1 py-0.5 bg-muted text-muted-foreground rounded">
-                                                        {model.badge}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            {modelDurationInfo && (
-                                                <div className="text-xs text-muted-foreground">
-                                                    {modelDurationInfo}
-                                                </div>
-                                            )}
-                                        </div>
-                                    </button>
-                                );
-                            })}
-
-                        {activeModels.filter((m) => m.id !== episodeDefaultModel).length === 0 && !isLoading && (
-                            <div className="px-3 py-2 text-sm text-muted-foreground text-center">
-                                无可用模型
-                            </div>
-                        )}
-                    </div>
-                </>,
-                document.body
-            )}
+            {renderDropdown()}
         </>
     );
 }
