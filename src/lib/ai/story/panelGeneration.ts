@@ -161,7 +161,13 @@ function validatePanelDurations(panels: AnalyzedPanel[], logPrefix: string = "[v
         if (!hasDialogue && speaker) {
             throw new Error(`${logPrefix} dialogueSpeakerName must be null/empty when dialogue is empty.`);
         }
-        if (hasDialogue && speaker && Array.isArray(p.charactersOnScreen) && p.charactersOnScreen.length > 0) {
+        if (hasDialogue && speaker) {
+            if (!Array.isArray(p.charactersOnScreen) || p.charactersOnScreen.length === 0) {
+                throw new Error(
+                    `${logPrefix} charactersOnScreen must be a non-empty array when dialogue and dialogueSpeakerName are provided.`
+                );
+            }
+
             const isSpeakerOnScreen = p.charactersOnScreen.includes(speaker);
             if (!isSpeakerOnScreen) {
                 throw new Error(
