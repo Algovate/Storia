@@ -76,15 +76,9 @@ export class JimengAdapter implements VideoAdapter {
     }
 }
 
-registerAdapter("jimeng-video-2.0", () => new JimengAdapter());
-registerAdapter("jimeng-video-2.0-pro", () => new JimengAdapter());
 registerAdapter("jimeng-video-3.0", () => new JimengAdapter());
 registerAdapter("jimeng-video-3.0-fast", () => new JimengAdapter());
-registerAdapter("jimeng-video-3.0-pro", () => new JimengAdapter());
 registerAdapter("jimeng-video-3.5-pro", () => new JimengAdapter());
 registerAdapter("jimeng-video-seedance-2.0-fast", () => new JimengAdapter());
 registerAdapter("jimeng-video-seedance-2.0", () => new JimengAdapter());
-registerAdapter("jimeng-video-sora2", () => new JimengAdapter());
-registerAdapter("jimeng-video-veo3", () => new JimengAdapter());
-registerAdapter("jimeng-video-veo3.1", () => new JimengAdapter());
 

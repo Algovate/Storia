@@ -175,7 +175,6 @@ export default function ImagePlaygroundPage() {
                 addLog(`任务进行中: 状态=${data.status}, 进度=${progress}%`, 'info');
             }
         } catch (err) {
-            console.error('Polling error:', err);
             addLog(`查询出错: ${err instanceof Error ? err.message : String(err)}`, 'error');
         }
     };
