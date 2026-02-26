@@ -73,6 +73,13 @@ export function resolveModelProvider(modelId: string): ResolvedModel {
         };
     }
 
+    if (modelId.startsWith("jimeng-")) {
+        return {
+            providerId: "jimeng",
+            realModelId: modelId
+        };
+    }
+
     // Default to google if unknown, assuming it's a Gemini model or system default
     return {
         providerId: "google",

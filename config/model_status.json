@@ -61,6 +61,11 @@
   "qwen3-max": false,
   "qwen-plus": false,
   "tencent-jimeng-3.0-pro": false,
+  "jimeng-video-3.0": true,
+  "jimeng-video-3.0-fast": false,
+  "jimeng-video-3.5-pro": false,
+  "jimeng-video-seedance-2.0-fast": false,
+  "jimeng-video-seedance-2.0": false,
   "tencent-kling-2.5": false,
   "tencent-vidu-q2-pro": false,
   "tencent-hunyuan-1.5": false,
@@ -68,5 +73,7 @@
   "apimart-gemini-2.5-pro": false,
   "apimart-gemini-2.5-thinking": false,
   "doubao-tts": false,
-  "gemini-2-5-flash-tts": false
+  "gemini-2-5-flash-tts": false,
+  "jimeng-4.5": true,
+  "jimeng-5.0": false
 }

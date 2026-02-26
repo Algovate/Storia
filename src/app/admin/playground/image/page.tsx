@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { Loader2, AlertCircle, X, Image as ImageIcon, Plus, Info, Maximize2, Download, CheckCircle2, Code, Zap, Monitor } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, CheckCircle2, Code, Download, Image as ImageIcon, Loader2, Maximize2, Monitor, Plus, X, Zap } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { ChipSelector } from "@/components/ui/ChipSelector";
 import { PlaygroundLayout } from "@/components/admin/playground/PlaygroundLayout";
 import { usePlaygroundModels } from "@/hooks/usePlaygroundModels";
@@ -21,6 +21,34 @@ interface ImageCapabilityProps {
     defaultAspectRatio?: string;
     defaultResolution?: string;
     supportedAspectRatios?: string[];
+}
+
+interface GeneratedImage {
+    imageData: string;
+    mimeType?: string;
+}
+
+interface ImageResultState {
+    imageData?: string;
+    mimeType?: string;
+    taskId?: string;
+    images?: GeneratedImage[];
+}
+
+interface ImageApiData extends ImageResultState { }
+
+function normalizeDisplayImages(result: ImageResultState | null): GeneratedImage[] {
+    if (!result) return [];
+    if (result.images && result.images.length > 0) return result.images;
+    if (result.imageData) {
+        return [{ imageData: result.imageData, mimeType: result.mimeType || "image/png" }];
+    }
+    return [];
+}
+
+function getImageCount(data: ImageApiData): number {
+    if (Array.isArray(data.images) && data.images.length > 0) return data.images.length;
+    return data.imageData ? 1 : 0;
 }
 
 // Compact reference image slot
@@ -88,8 +116,7 @@ export default function ImagePlaygroundPage() {
     const [aspectRatio, setAspectRatio] = useState("16:9");
     const [resolution, setResolution] = useState<string>("");
     const [referenceImages, setReferenceImages] = useState<(string | null)[]>([null]);
-    const [imageResult, setImageResult] = useState<{ imageData?: string; mimeType?: string; taskId?: string } | null>(null);
-    const [currentProgress, setCurrentProgress] = useState<number>(0);
+    const [imageResult, setImageResult] = useState<ImageResultState | null>(null);
     const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
     // Logging state
@@ -98,6 +125,25 @@ export default function ImagePlaygroundPage() {
     const addLog = (message: string, type: 'info' | 'success' | 'error' | 'warning' = 'info') => {
         const time = new Date().toLocaleTimeString();
         setLogs(prev => [...prev, { time, message, type }]);
+    };
+
+    const stopPolling = () => {
+        if (pollingIntervalRef.current) {
+            clearInterval(pollingIntervalRef.current);
+            pollingIntervalRef.current = null;
+        }
+    };
+
+    const applyImageResult = (data: ImageApiData, taskId?: string) => {
+        const count = getImageCount(data);
+        setImageResult({
+            imageData: data.imageData,
+            mimeType: data.mimeType || "image/png",
+            taskId: taskId ?? data.taskId,
+            images: data.images,
+        });
+        setIsGenerating(false);
+        return count;
     };
 
     // Polling function
@@ -113,34 +159,20 @@ export default function ImagePlaygroundPage() {
 
             const data = await res.json();
 
-            if (data.status === 'completed' && data.imageData) {
-                addLog(`任务完成! 图像已生成。`, 'success');
-                setImageResult({
-                    imageData: data.imageData,
-                    mimeType: data.mimeType || 'image/png',
-                    taskId
-                });
-                setCurrentProgress(100);
-                setIsGenerating(false);
-                if (pollingIntervalRef.current) {
-                    clearInterval(pollingIntervalRef.current);
-                    pollingIntervalRef.current = null;
-                }
+            if (data.status === 'completed' && (data.imageData || (Array.isArray(data.images) && data.images.length > 0))) {
+                addLog("任务完成! 图像已生成。", "success");
+                const count = applyImageResult(data, taskId);
+                addLog(`任务完成（${count}张）`, "success");
+                stopPolling();
             } else if (data.status === 'failed') {
                 const errorMsg = data.error || '生成失败';
                 addLog(`任务失败: ${errorMsg}`, 'error');
                 setError(errorMsg);
                 setIsGenerating(false);
-                if (pollingIntervalRef.current) {
-                    clearInterval(pollingIntervalRef.current);
-                    pollingIntervalRef.current = null;
-                }
+                stopPolling();
             } else {
                 const progress = data.progress !== undefined ? data.progress : 0;
                 addLog(`任务进行中: 状态=${data.status}, 进度=${progress}%`, 'info');
-                if (data.progress !== undefined) {
-                    setCurrentProgress(data.progress);
-                }
             }
         } catch (err) {
             console.error('Polling error:', err);
@@ -150,12 +182,11 @@ export default function ImagePlaygroundPage() {
 
     // Start polling when taskId is available
     useEffect(() => {
-        if (imageResult?.taskId && !imageResult.imageData) {
+        const hasResolvedImages = normalizeDisplayImages(imageResult).length > 0;
+        if (imageResult?.taskId && !hasResolvedImages) {
             addLog(`开始轮询任务: ${imageResult.taskId}`, 'info');
             // Clear any existing interval before starting a new one
-            if (pollingIntervalRef.current) {
-                clearInterval(pollingIntervalRef.current);
-            }
+            stopPolling();
             const interval = setInterval(() => {
                 pollTaskStatus(imageResult.taskId!);
             }, 3000);
@@ -164,12 +195,11 @@ export default function ImagePlaygroundPage() {
                 clearInterval(interval);
                 pollingIntervalRef.current = null;
             };
-        } else if (imageResult?.imageData && pollingIntervalRef.current) {
+        } else if (hasResolvedImages && pollingIntervalRef.current) {
             // Stop polling when imageData is available
-            clearInterval(pollingIntervalRef.current);
-            pollingIntervalRef.current = null;
+            stopPolling();
         }
-    }, [imageResult?.taskId, imageResult?.imageData]);
+    }, [imageResult]);
 
     // Get capabilities from selected model
     const caps = (selectedModel?.detailedCapabilities as ImageCapabilityProps) || {};
@@ -281,11 +311,10 @@ export default function ImagePlaygroundPage() {
                     addLog(`请求成功! TaskID=${data.data.taskId}`, 'success');
                     setImageResult({ taskId: data.data.taskId });
                     // Don't set isGenerating to false yet, we need to poll
-                } else if (data.data.imageData) {
+                } else if (data.data.imageData || (Array.isArray(data.data.images) && data.data.images.length > 0)) {
                     // Sync result (unlikely for Apimart now, but good fallback)
-                    setImageResult(data.data);
-                    addLog('图像生成成功', 'success');
-                    setIsGenerating(false);
+                    const count = applyImageResult(data.data);
+                    addLog(`图像生成成功（${count}张）`, 'success');
                 }
             }
         } catch (error: unknown) {
@@ -296,12 +325,19 @@ export default function ImagePlaygroundPage() {
         }
     };
 
-    const downloadImage = () => {
-        if (!imageResult || !imageResult.imageData || !imageResult.mimeType) return;
+    const downloadImage = (index: number = 0) => {
+        const target = displayImages[index];
+        if (!target) return;
         const link = document.createElement("a");
-        link.href = `data:${imageResult.mimeType};base64,${imageResult.imageData}`;
-        link.download = `generated-image.${imageResult.mimeType.split("/")[1]}`;
+        const mimeType = target.mimeType || "image/png";
+        link.href = `data:${mimeType};base64,${target.imageData}`;
+        link.download = `generated-image-${index + 1}.${mimeType.split("/")[1] || "png"}`;
         link.click();
+    };
+
+    const downloadAllImages = () => {
+        if (displayImages.length === 0) return;
+        displayImages.forEach((_, index) => downloadImage(index));
     };
 
     if (isVerifying) {
@@ -319,6 +355,8 @@ export default function ImagePlaygroundPage() {
             </div>
         );
     }
+
+    const displayImages = useMemo(() => normalizeDisplayImages(imageResult), [imageResult]);
 
     return (
         <PlaygroundLayout
@@ -514,7 +552,7 @@ export default function ImagePlaygroundPage() {
             }
             rightPanel={
                 <>
-                    {imageResult && imageResult.imageData ? (
+                    {displayImages.length > 0 ? (
                         <div className="flex-1 flex flex-col p-4 overflow-auto">
                             <div className="w-full max-w-4xl mx-auto space-y-4">
                                 <Card className="shadow-lg border bg-card/50">
@@ -538,15 +576,44 @@ export default function ImagePlaygroundPage() {
                                         </div>
                                     </div>
                                     <div className="p-3">
-                                        <div className="relative bg-black/5 rounded-md overflow-hidden border">
-                                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                                            <img
-                                                src={`data:${imageResult.mimeType};base64,${imageResult.imageData}`}
-                                                alt="生成结果"
-                                                className="max-h-[70vh] w-auto object-contain mx-auto"
-                                            />
-                                        </div>
+                                        {displayImages.length === 1 ? (
+                                            <div className="relative bg-black/5 rounded-md overflow-hidden border">
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img
+                                                    src={`data:${displayImages[0].mimeType || "image/png"};base64,${displayImages[0].imageData}`}
+                                                    alt="生成结果"
+                                                    className="max-h-[70vh] w-auto object-contain mx-auto"
+                                                />
+                                            </div>
+                                        ) : (
+                                            <div className="grid grid-cols-2 gap-3">
+                                                {displayImages.map((img, idx) => (
+                                                    <div key={idx} className="relative bg-black/5 rounded-md overflow-hidden border">
+                                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                        <img
+                                                            src={`data:${img.mimeType || "image/png"};base64,${img.imageData}`}
+                                                            alt={`生成结果 ${idx + 1}`}
+                                                            className="max-h-[45vh] w-full object-contain mx-auto"
+                                                        />
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
                                         <div className="mt-3 flex items-center justify-end gap-2">
+                                            {displayImages.length > 1 && (
+                                                <Button
+                                                    onClick={() => {
+                                                        downloadAllImages();
+                                                        addLog('开始批量下载图片', 'info');
+                                                    }}
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-7 text-xs"
+                                                >
+                                                    <Download className="h-3.5 w-3.5 mr-1.5" />
+                                                    下载全部
+                                                </Button>
+                                            )}
                                             <Button
                                                 onClick={() => {
                                                     downloadImage();

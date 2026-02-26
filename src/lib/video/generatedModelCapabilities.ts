@@ -25,6 +25,11 @@ export const MODEL_MAX_DURATIONS: Record<string, number> = {
     "yunwu-sora-2-storyboard": 15,
     "apimart-sora-2": 15,
     "apimart-sora-2-vip": 15,
+    "jimeng-video-3.0": 10,
+    "jimeng-video-3.0-fast": 10,
+    "jimeng-video-3.5-pro": 12,
+    "jimeng-video-seedance-2.0-fast": 15,
+    "jimeng-video-seedance-2.0": 15,
     "apimart-wan2.6": 15,
     "apimart-veo3": 8,
     "apimart-hailuo": 10,
@@ -115,6 +120,47 @@ export const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
         10,
         15
     ],
+    "jimeng-video-3.0": [
+        5,
+        10
+    ],
+    "jimeng-video-3.0-fast": [
+        5,
+        10
+    ],
+    "jimeng-video-3.5-pro": [
+        5,
+        10,
+        12
+    ],
+    "jimeng-video-seedance-2.0-fast": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+    ],
+    "jimeng-video-seedance-2.0": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+    ],
     "tencent-sora-2.0": [
         4,
         8,
@@ -198,6 +244,11 @@ export const END_FRAME_SUPPORTED_MODELS: string[] = [
     "wan-video-14b",
     "seedance-1-5-pro",
     "seedance-1-0-pro",
+    "jimeng-video-3.0",
+    "jimeng-video-3.0-fast",
+    "jimeng-video-3.5-pro",
+    "jimeng-video-seedance-2.0-fast",
+    "jimeng-video-seedance-2.0",
     "apimart-hailuo",
     "apimart-seedance",
     "apimart-doubao",
@@ -232,6 +283,8 @@ export const MULTI_SHOT_NARRATIVE_SUPPORTED_MODELS: string[] = [
     "yunwu-sora-2-storyboard",
     "apimart-sora-2",
     "apimart-sora-2-vip",
+    "jimeng-video-seedance-2.0-fast",
+    "jimeng-video-seedance-2.0",
     "tencent-sora-2.0",
     "apimart-wan2.6",
     "apimart-veo3",
@@ -312,6 +365,46 @@ export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = {
         "16:9",
         "9:16",
         "1:1"
+    ],
+    "jimeng-video-3.0": [
+        "1:1",
+        "4:3",
+        "3:4",
+        "16:9",
+        "9:16",
+        "21:9"
+    ],
+    "jimeng-video-3.0-fast": [
+        "1:1",
+        "4:3",
+        "3:4",
+        "16:9",
+        "9:16",
+        "21:9"
+    ],
+    "jimeng-video-3.5-pro": [
+        "1:1",
+        "4:3",
+        "3:4",
+        "16:9",
+        "9:16",
+        "21:9"
+    ],
+    "jimeng-video-seedance-2.0-fast": [
+        "1:1",
+        "4:3",
+        "3:4",
+        "16:9",
+        "9:16",
+        "21:9"
+    ],
+    "jimeng-video-seedance-2.0": [
+        "1:1",
+        "4:3",
+        "3:4",
+        "16:9",
+        "9:16",
+        "21:9"
     ],
     "tencent-gv-3.1-fast": [
         "16:9",

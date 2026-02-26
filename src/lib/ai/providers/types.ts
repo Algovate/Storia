@@ -47,6 +47,10 @@ export interface ImageGenerationOutput {
     imageData?: string;
     mimeType?: string;
     taskId?: string; // For async generation
+    images?: Array<{
+        imageData: string;
+        mimeType?: string;
+    }>;
 }
 
 export interface ImageEditInput {

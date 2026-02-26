@@ -352,6 +352,50 @@ image_models:
       - "16:9"
       - "1:1"
       - "9:16"
+
+  # Jimeng 4.5
+  jimeng-4.5:
+    name: "Jimeng 4.5"
+    provider: "jimeng"
+    model_id: "jimeng-4.5"
+    description: "Jimeng API 图像生成模型，支持文生图与图生图。"
+    supports_aspect_ratio: true
+    supports_resolution: true
+    supports_reference_images: true
+    max_reference_images: 10
+    default_aspect_ratio: "1:1"
+    default_resolution: "2048x2048"
+    supported_aspect_ratios:
+      - "1:1"
+      - "4:3"
+      - "3:4"
+      - "16:9"
+      - "9:16"
+      - "3:2"
+      - "2:3"
+      - "21:9"
+
+  # Jimeng 5.0
+  jimeng-5.0:
+    name: "Jimeng 5.0"
+    provider: "jimeng"
+    model_id: "jimeng-5.0"
+    description: "Jimeng API 高质量图像生成模型。"
+    supports_aspect_ratio: true
+    supports_resolution: true
+    supports_reference_images: true
+    max_reference_images: 10
+    default_aspect_ratio: "1:1"
+    default_resolution: "2048x2048"
+    supported_aspect_ratios:
+      - "1:1"
+      - "4:3"
+      - "3:4"
+      - "16:9"
+      - "9:16"
+      - "3:2"
+      - "2:3"
+      - "21:9"
 # ------------------------------------------------------------------------------
 # 图像编辑模型
 # ------------------------------------------------------------------------------
@@ -861,6 +905,177 @@ video_models:
       - 10
       - 15
     async_generation: true
+
+  # Jimeng API video models
+  jimeng-video-3.0:
+    name: "Jimeng Video 3.0"
+    provider: "jimeng"
+    model_id: "jimeng-video-3.0"
+    description: "Jimeng API 文生视频模型。"
+    supports_start_frame: true
+    supports_end_frame: true
+    supports_reference_image: true
+    max_reference_images: 2
+    min_duration: 5
+    max_duration: 10
+    default_duration: 5
+    supported_durations:
+      - 5
+      - 10
+    async_generation: false
+    resolutions:
+      - "720p"
+      - "1080p"
+    default_resolution: "720p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "1:1"
+      - "4:3"
+      - "3:4"
+      - "16:9"
+      - "9:16"
+      - "21:9"
+    default_aspect_ratio: "16:9"
+
+  jimeng-video-3.0-fast:
+    name: "Jimeng Video 3.0 Fast"
+    provider: "jimeng"
+    model_id: "jimeng-video-3.0-fast"
+    description: "Jimeng API 快速视频模型。"
+    supports_start_frame: true
+    supports_end_frame: true
+    supports_reference_image: true
+    max_reference_images: 2
+    min_duration: 5
+    max_duration: 10
+    default_duration: 5
+    supported_durations:
+      - 5
+      - 10
+    async_generation: false
+    resolutions:
+      - "720p"
+      - "1080p"
+    default_resolution: "720p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "1:1"
+      - "4:3"
+      - "3:4"
+      - "16:9"
+      - "9:16"
+      - "21:9"
+    default_aspect_ratio: "16:9"
+
+  jimeng-video-3.5-pro:
+    name: "Jimeng Video 3.5 Pro"
+    provider: "jimeng"
+    model_id: "jimeng-video-3.5-pro"
+    description: "Jimeng API 高质量视频模型。"
+    supports_start_frame: true
+    supports_end_frame: true
+    supports_reference_image: true
+    max_reference_images: 2
+    min_duration: 5
+    max_duration: 12
+    default_duration: 5
+    supported_durations:
+      - 5
+      - 10
+      - 12
+    async_generation: false
+    resolutions:
+      - "720p"
+    default_resolution: "720p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "1:1"
+      - "4:3"
+      - "3:4"
+      - "16:9"
+      - "9:16"
+      - "21:9"
+    default_aspect_ratio: "16:9"
+
+  jimeng-video-seedance-2.0-fast:
+    name: "Jimeng Seedance 2.0 Fast"
+    provider: "jimeng"
+    model_id: "jimeng-video-seedance-2.0-fast"
+    description: "Jimeng API Seedance 2.0 Fast 模型，支持 4-15 秒。"
+    supports_start_frame: true
+    supports_end_frame: true
+    supports_reference_image: true
+    supports_multi_shot_narrative: true
+    max_reference_images: 2
+    min_duration: 4
+    max_duration: 15
+    default_duration: 5
+    supported_durations:
+      - 4
+      - 5
+      - 6
+      - 7
+      - 8
+      - 9
+      - 10
+      - 11
+      - 12
+      - 13
+      - 14
+      - 15
+    async_generation: false
+    resolutions:
+      - "720p"
+    default_resolution: "720p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "1:1"
+      - "4:3"
+      - "3:4"
+      - "16:9"
+      - "9:16"
+      - "21:9"
+    default_aspect_ratio: "16:9"
+
+  jimeng-video-seedance-2.0:
+    name: "Jimeng Seedance 2.0"
+    provider: "jimeng"
+    model_id: "jimeng-video-seedance-2.0"
+    description: "Jimeng API Seedance 2.0 模型，支持 4-15 秒。"
+    supports_start_frame: true
+    supports_end_frame: true
+    supports_reference_image: true
+    supports_multi_shot_narrative: true
+    max_reference_images: 2
+    min_duration: 4
+    max_duration: 15
+    default_duration: 5
+    supported_durations:
+      - 4
+      - 5
+      - 6
+      - 7
+      - 8
+      - 9
+      - 10
+      - 11
+      - 12
+      - 13
+      - 14
+      - 15
+    async_generation: false
+    resolutions:
+      - "720p"
+    default_resolution: "720p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "1:1"
+      - "4:3"
+      - "3:4"
+      - "16:9"
+      - "9:16"
+      - "21:9"
+    default_aspect_ratio: "16:9"
 
   # Tencent GV 3.1 Fast
   tencent-gv-3.1-fast:

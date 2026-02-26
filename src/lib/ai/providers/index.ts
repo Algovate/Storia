@@ -8,6 +8,7 @@ import { ApimartProvider } from "./apimart";
 import { GPTProtoProvider } from "./gptproto";
 import { ComfyUIProvider } from "./comfyui";
 import { TencentProvider } from "./tencent/index";
+import { JimengProvider } from "./jimeng";
 // import { ApimartImageProvider } from "./apimartImage"; (Removed)
 
 export const providers: Record<string, AIProvider> = {
@@ -20,6 +21,7 @@ export const providers: Record<string, AIProvider> = {
     gptproto: new GPTProtoProvider(),
     comfyui: new ComfyUIProvider(),
     tencent: new TencentProvider(),
+    jimeng: new JimengProvider(),
 };
 
 export function getProvider(id: string): AIProvider {

@@ -151,6 +151,25 @@ apimart_image:
         - "16:9"
         - "21:9"
 
+# ------------------------------------------------------------------------------
+# Jimeng API (self-hosted proxy)
+# ------------------------------------------------------------------------------
+jimeng:
+  image:
+    generations_api_url: http://127.0.0.1:5100/v1/images/generations
+    compositions_api_url: http://127.0.0.1:5100/v1/images/compositions
+    default_resolution: 2k
+    default_aspect_ratio: "1:1"
+    default_region: cn
+    timeout_ms: 300000
+  video:
+    api_url: http://127.0.0.1:5100/v1/videos/generations
+    default_resolution: 720p
+    default_duration: 5
+    default_aspect_ratio: "16:9"
+    default_region: cn
+    timeout_ms: 300000
+
 
 # ------------------------------------------------------------------------------
 # Alibaba Cloud (DashScope)
@@ -214,4 +233,3 @@ minimax:
     default_speed: 1.0      # 0.5-2.0
     default_pitch: 0        # -12 to 12
     default_volume: 1.0     # 0-10
-

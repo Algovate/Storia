@@ -20,3 +20,4 @@ import './yunwu/runwayAdapter';
 import './yunwu/runwayAdapter';
 import './yunwu/veoAdapter';
 import './tencentAdapter';
+import './jimengAdapter';

@@ -85,13 +85,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                             imageData: result.imageData,
                             mimeType: result.mimeType,
                             taskId: result.taskId,
+                            images: result.images,
                         },
                         debug: {
                             request: params,
                             response: {
                                 taskId: result.taskId,
                                 imageSize: result.imageData?.length,
-                                mimeType: result.mimeType
+                                mimeType: result.mimeType,
+                                imageCount: result.images?.length || (result.imageData ? 1 : 0),
                             },
                         },
                     });

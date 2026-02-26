@@ -182,6 +182,24 @@ export interface ApimartDoubaoConfig {
     default_aspect_ratio: string;
 }
 
+export interface JimengVideoConfig {
+    api_url: string;
+    default_resolution: string;
+    default_duration: number;
+    default_aspect_ratio: string;
+    default_region?: string;
+    timeout_ms?: number;
+}
+
+export interface JimengImageConfig {
+    generations_api_url: string;
+    compositions_api_url: string;
+    default_resolution: "1k" | "2k" | "4k";
+    default_aspect_ratio: string;
+    default_region?: string;
+    timeout_ms?: number;
+}
+
 export interface AlibabaTextConfig {
     api_url: string;
     models: Record<string, string>;
@@ -246,6 +264,10 @@ export interface ProvidersConfig {
         doubao: ApimartDoubaoConfig;
     };
     apimart_image?: ApimartImageConfig;
+    jimeng?: {
+        image: JimengImageConfig;
+        video: JimengVideoConfig;
+    };
     alibaba?: {
         text: AlibabaTextConfig;
         tts?: AlibabaTTSConfig;
