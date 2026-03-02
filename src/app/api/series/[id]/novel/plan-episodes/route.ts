@@ -3,12 +3,13 @@
  * Generates Episode Briefs from a specific Story Arc
  */
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, errorResponse } from "@/lib/api/utils";
 import { requireSeriesOwnership } from "@/lib/auth/utils";
 import { planEpisodesForArc } from "@/lib/ai/story/novel";
-import { ParsedChapter, StoryArc } from "@/lib/ai/story/types";
+import type { ParsedChapter, StoryArc, StoryKnowledgeBase } from "@/lib/ai/story/types";
 import { z } from "zod";
 
 const planEpisodesSchema = z.object({
@@ -40,7 +41,12 @@ export async function POST(
             return errorResponse("Series or Outline not found", 404);
         }
 
-        const outline = series.outline as any;
+        const outline = series.outline as {
+            id: string;
+            parsedChapters?: string | null;
+            parsedArcs?: string | null;
+            storyBible?: string | null;
+        };
         const parsedChapters = outline.parsedChapters
             ? JSON.parse(outline.parsedChapters) as ParsedChapter[]
             : [];
@@ -61,13 +67,26 @@ export async function POST(
         }
 
         // Fetch Story Bible if available
-        const storyBible = outline.storyBible ? JSON.parse(outline.storyBible) : undefined;
+        const storyBible = outline.storyBible
+            ? JSON.parse(outline.storyBible) as StoryKnowledgeBase
+            : undefined;
 
         // 3. AI Plan Episodes
         const episodeBriefs = await planEpisodesForArc(targetArc, relevantChapters as ParsedChapter[], storyBible);
 
         // 4. Save to Database atomically to avoid partial writes on mid-loop failure.
+        // Re-planning policy:
+        // - Remove previous briefs under the same arc that are not linked to created episodes.
+        // - Keep briefs that already created episodes to avoid losing production links.
         const savedEpisodes = await prisma.$transaction(async (tx) => {
+            await tx.episodeBrief.deleteMany({
+                where: {
+                    seriesId,
+                    arcId: targetArc.id,
+                    episodeId: null,
+                },
+            });
+
             const maxEpisode = await tx.episodeBrief.findFirst({
                 where: { seriesId },
                 orderBy: { episodeNumber: "desc" },
