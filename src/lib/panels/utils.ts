@@ -100,6 +100,32 @@ export function formatEmotionLabel(value?: string | null): string | null {
 /**
  * Check if a panel has sound effects in its sound design spec
  */
+function hasPanelSfx(panel: Panel): boolean {
+    const spec = panel.soundDesignSpec;
+    if (!spec) return false;
+
+    let parsedSpec: unknown = spec;
+    if (typeof spec === "string") {
+        try {
+            parsedSpec = JSON.parse(spec);
+        } catch {
+            return false;
+        }
+    }
+
+    if (!parsedSpec || typeof parsedSpec !== "object") return false;
+    const soundSpec = parsedSpec as {
+        sfx?: unknown[];
+        soundEffects?: unknown[];
+        audio?: { sfx?: unknown[] };
+    };
+
+    if (Array.isArray(soundSpec.sfx) && soundSpec.sfx.length > 0) return true;
+    if (Array.isArray(soundSpec.soundEffects) && soundSpec.soundEffects.length > 0) return true;
+    if (Array.isArray(soundSpec.audio?.sfx) && soundSpec.audio.sfx.length > 0) return true;
+
+    return false;
+}
 
 
 /**
@@ -114,6 +140,7 @@ export function calculatePanelStatistics(panels: Panel[]): {
     let generatedCount = 0;
     let panelsWithAudio = 0;
     let panelsWithVideo = 0;
+    let panelsWithSfx = 0;
 
     for (const panel of panels) {
         // Count panels with generated images
@@ -131,6 +158,10 @@ export function calculatePanelStatistics(panels: Panel[]): {
             panelsWithVideo++;
         }
 
+        // Count panels with sound effects
+        if (hasPanelSfx(panel)) {
+            panelsWithSfx++;
+        }
 
     }
 
@@ -138,7 +169,7 @@ export function calculatePanelStatistics(panels: Panel[]): {
         generatedCount,
         panelsWithAudio,
         panelsWithVideo,
-        panelsWithSfx: 0,
+        panelsWithSfx,
     };
 }
 

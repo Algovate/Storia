@@ -412,6 +412,7 @@ export function EpisodeListView({
                                             )}
                                             {onExpandToStory && (
                                                 <Button
+                                                    type="button"
                                                     variant="outline"
                                                     size="sm"
                                                     className="h-8"
