@@ -20,8 +20,6 @@ async function main() {
     const dbFiles = [
         path.join(PRISMA_DIR, "dev.db"),
         path.join(PRISMA_DIR, "dev.db-journal"),
-        path.join(PRISMA_DIR, "prisma", "dev.db"),
-        path.join(PRISMA_DIR, "prisma", "dev.db-journal"),
     ];
 
     let deletedCount = 0;
