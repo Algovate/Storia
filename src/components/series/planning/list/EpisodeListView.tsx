@@ -9,7 +9,7 @@ import {
 import {
     Table, TableBody, TableCell, TableHead, TableHeader, TableRow
 } from "@/components/ui/table";
-import { Edit, Trash2, Video, FileText, Search, X, ChevronDown, ChevronUp, ArrowUpDown, CheckSquare, Square, Minus } from "lucide-react";
+import { Edit, Trash2, Video, FileText, Search, X, ChevronDown, ChevronUp, ArrowUpDown, CheckSquare, Square, Minus, Wand2 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
 
@@ -19,6 +19,7 @@ interface EpisodeListViewProps {
     onEditBrief: (brief: EpisodeBrief) => void;
     onDeleteBrief: (id: string) => void;
     onCreateEpisode: (brief: EpisodeBrief) => void;
+    onExpandToStory?: (brief: EpisodeBrief) => void;
     onBulkCreateEpisodes?: (briefIds: string[]) => Promise<void>;
     onBulkDelete?: (briefIds: string[]) => Promise<void>;
 }
@@ -32,6 +33,7 @@ export function EpisodeListView({
     onEditBrief,
     onDeleteBrief,
     onCreateEpisode,
+    onExpandToStory,
     onBulkCreateEpisodes,
     onBulkDelete
 }: EpisodeListViewProps) {
@@ -406,6 +408,17 @@ export function EpisodeListView({
                                                 >
                                                     <FileText className="w-3.5 h-3.5 mr-1.5" />
                                                     创建剧集
+                                                </Button>
+                                            )}
+                                            {onExpandToStory && (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-8"
+                                                    onClick={() => onExpandToStory(brief)}
+                                                >
+                                                    <Wand2 className="w-3.5 h-3.5 mr-1.5" />
+                                                    AI 展开
                                                 </Button>
                                             )}
 

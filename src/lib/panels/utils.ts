@@ -114,7 +114,6 @@ export function calculatePanelStatistics(panels: Panel[]): {
     let generatedCount = 0;
     let panelsWithAudio = 0;
     let panelsWithVideo = 0;
-    let panelsWithSfx = 0;
 
     for (const panel of panels) {
         // Count panels with generated images

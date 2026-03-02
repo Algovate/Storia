@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useToast } from "@/components/ui/Toast";
 import type { EpisodeBrief } from "@/types/planning";
+import type { StoryExpansionOptions, StoryExpansionResult, StoryExpansionResultPayload } from "@/types/storyExpansion";
 
 interface UseStoryGenerationProps {
     createEpisodeFromBrief: (briefId: string) => Promise<string | null>;
-    expandBriefToStory: (briefId: string) => Promise<{ success: boolean; rawText?: string; wordCount?: number; estimatedDuration?: number }>;
+    expandBriefToStory: (briefId: string, options?: StoryExpansionOptions) => Promise<StoryExpansionResult>;
     updateEpisodeStory: (episodeId: string, rawText: string, analysis?: unknown) => Promise<boolean>;
     refreshBriefs: () => Promise<void>;
 }
@@ -15,28 +16,28 @@ export function useStoryGeneration({
     updateEpisodeStory,
     refreshBriefs
 }: UseStoryGenerationProps) {
-    const { showToast, dismiss, loading, success, error } = useToast();
+    const { dismiss, loading, success, error } = useToast();
     const [expandingBrief, setExpandingBrief] = useState<EpisodeBrief | null>(null);
     const [isExpanding, setIsExpanding] = useState(false);
-    const [expandedStory, setExpandedStory] = useState<{
-        rawText: string;
-        wordCount: number;
-        estimatedDuration: number;
-    } | null>(null);
+    const [expandedStory, setExpandedStory] = useState<StoryExpansionResultPayload | null>(null);
+    const [lastExpandOptions, setLastExpandOptions] = useState<StoryExpansionOptions | undefined>();
 
-    const handleExpandToStory = async (brief: EpisodeBrief) => {
+    const handleExpandToStory = async (brief: EpisodeBrief, options?: StoryExpansionOptions) => {
         setExpandingBrief(brief);
         setExpandedStory(null);
         setIsExpanding(true);
+        setLastExpandOptions(options);
 
         try {
-            const result = await expandBriefToStory(brief.id);
+            const result = await expandBriefToStory(brief.id, options);
 
             if (result.success && result.rawText) {
                 setExpandedStory({
                     rawText: result.rawText,
                     wordCount: result.wordCount || 0,
                     estimatedDuration: result.estimatedDuration || 0,
+                    usedContext: result.usedContext,
+                    analysis: result.analysis,
                 });
             } else {
                 setExpandingBrief(null);
@@ -87,7 +88,7 @@ export function useStoryGeneration({
 
     const handleRegenerateStory = () => {
         if (expandingBrief) {
-            handleExpandToStory(expandingBrief);
+            handleExpandToStory(expandingBrief, lastExpandOptions);
         }
     };
 

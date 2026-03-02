@@ -146,7 +146,7 @@ export function VideoGenerationAdvancedDialog({
         const soundDesignSpecObj: SoundDesignSpec = panel.soundDesignSpec ? { ...panel.soundDesignSpec } : {};
         soundDesignSpecObj.enableModelAudio = enableModelAudio;
 
-        let characterConstraintsObj = panel.characterConstraints ? JSON.parse(panel.characterConstraints) : {};
+        const characterConstraintsObj = panel.characterConstraints ? JSON.parse(panel.characterConstraints) : {};
 
         if (selectedCharacterId && selectedCharacterId !== "none") {
             characterConstraintsObj.characterReferenceId = selectedCharacterId;

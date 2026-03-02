@@ -6,14 +6,15 @@ import { EpisodeBoardView } from "./board/EpisodeBoardView";
 import { EpisodeListView } from "./list/EpisodeListView";
 import { EpisodeBriefEditModal } from "./EpisodeBriefEditModal";
 import { StoryPreviewDialog } from "./StoryPreviewDialog";
-import { PlanningToolbar, PlanningViewMode } from "./PlanningToolbar";
+import { PlanningToolbar } from "./PlanningToolbar";
 import { FloatingActionBar } from "./FloatingActionBar";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { useToast } from "@/components/ui/Toast";
+import { ExpandStoryOptionsDialog } from "./ExpandStoryOptionsDialog";
 import { useSeriesOutline } from "@/hooks/useSeriesOutline";
 import { useEpisodeBriefs } from "@/hooks/useEpisodeBriefs";
-import { StoryArc } from "@/lib/ai/story/types";
+import { ParsedChapter, StoryArc } from "@/lib/ai/story/types";
 import type { EpisodeBrief } from "@/types/planning";
+import type { StoryExpansionOptions } from "@/types/storyExpansion";
 
 // New Components & Hooks
 import { PlanningContextSidebar } from "./PlanningContextSidebar";
@@ -30,7 +31,7 @@ interface SeriesEpisodesViewProps {
 }
 
 export function SeriesEpisodesView({ seriesId, outline: initialOutline }: SeriesEpisodesViewProps) {
-    const { success, error } = useToast();
+    void initialOutline;
 
     // Data hooks
     const {
@@ -66,7 +67,7 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
         }
     }, [outline.parsedArcs]);
 
-    const initialChapters = useMemo<any[]>(() => {
+    const initialChapters = useMemo<ParsedChapter[]>(() => {
         if (!outline.parsedChapters) return [];
         try {
             const parsed = typeof outline.parsedChapters === 'string'
@@ -108,16 +109,11 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
     // Sidebar Resize Logic
     const { sidebarWidth, startResizing } = useResizableSidebar(400);
 
-    // Modal state - consolidated
-    const [modalState, setModalState] = useState<{
-        editingBrief: EpisodeBrief | null;
-        briefToDelete: string | null;
-        isDeleting: boolean;
-    }>({
-        editingBrief: null,
-        briefToDelete: null,
-        isDeleting: false
-    });
+    // Modal state
+    const [editingBrief, setEditingBrief] = useState<EpisodeBrief | null>(null);
+    const [briefToDelete, setBriefToDelete] = useState<string | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [briefForExpandOptions, setBriefForExpandOptions] = useState<EpisodeBrief | null>(null);
 
     // Extracted Story Generation Logic
     const {
@@ -145,7 +141,7 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
 
     // Handlers
     const handleEditBrief = (brief: EpisodeBrief) => {
-        setModalState(prev => ({ ...prev, editingBrief: brief }));
+        setEditingBrief(brief);
     };
 
     const handleSaveBrief = async (id: string, data: Partial<EpisodeBrief>): Promise<boolean> => {
@@ -170,6 +166,13 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
         refreshBriefs();
     };
 
+    const handleExpandOptionsConfirm = async (options: StoryExpansionOptions) => {
+        const targetBrief = briefForExpandOptions;
+        if (!targetBrief) return;
+        setBriefForExpandOptions(null);
+        await handleExpandToStory(targetBrief, options);
+    };
+
     const handleBulkCreateEpisodes = async (briefIds: string[]) => {
         await Promise.all(briefIds.map(id => createEpisodeFromBrief(id)));
         refreshBriefs();
@@ -180,18 +183,20 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
     };
 
     const handleDeleteClick = (id: string) => {
-        setModalState(prev => ({ ...prev, briefToDelete: id }));
+        setBriefToDelete(id);
     };
 
     const handleConfirmDelete = async () => {
-        if (!modalState.briefToDelete) return;
+        if (!briefToDelete) return;
 
-        setModalState(prev => ({ ...prev, isDeleting: true }));
+        setIsDeleting(true);
         try {
-            await deleteBrief(modalState.briefToDelete);
-            setModalState(prev => ({ ...prev, briefToDelete: null, isDeleting: false }));
+            await deleteBrief(briefToDelete);
+            setBriefToDelete(null);
         } catch {
-            setModalState(prev => ({ ...prev, isDeleting: false }));
+            // No-op; toast is handled in hook.
+        } finally {
+            setIsDeleting(false);
         }
     };
 
@@ -235,7 +240,7 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
                     onEditBrief={handleEditBrief}
                     onDeleteBrief={handleDeleteClick}
                     onCreateEpisode={handleCreateEpisode}
-                    onExpandToStory={handleExpandToStory}
+                    onExpandToStory={setBriefForExpandOptions}
                     onReorder={handleReorder}
                 />
             ) : (
@@ -246,6 +251,7 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
                         onEditBrief={handleEditBrief}
                         onDeleteBrief={handleDeleteClick}
                         onCreateEpisode={handleCreateEpisode}
+                        onExpandToStory={setBriefForExpandOptions}
                         onBulkCreateEpisodes={handleBulkCreateEpisodes}
                         onBulkDelete={handleBulkDelete}
                     />
@@ -276,23 +282,23 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
 
             {/* Modals */}
             <EpisodeBriefEditModal
-                brief={modalState.editingBrief}
-                open={!!modalState.editingBrief}
-                onClose={() => setModalState(prev => ({ ...prev, editingBrief: null }))}
+                brief={editingBrief}
+                open={!!editingBrief}
+                onClose={() => setEditingBrief(null)}
                 onSave={handleSaveBrief}
             />
 
 
 
             <ConfirmDialog
-                open={!!modalState.briefToDelete}
-                onClose={() => setModalState(prev => ({ ...prev, briefToDelete: null }))}
+                open={!!briefToDelete}
+                onClose={() => setBriefToDelete(null)}
                 onConfirm={handleConfirmDelete}
                 title="删除分集规划"
                 message="确定要删除这个分集规划吗？此操作无法撤销。"
                 confirmText="删除"
                 variant="destructive"
-                isLoading={modalState.isDeleting}
+                isLoading={isDeleting}
             />
 
             <StoryPreviewDialog
@@ -304,6 +310,15 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
                 isLoading={isExpanding}
                 onAccept={handleAcceptStory}
                 onRegenerate={handleRegenerateStory}
+            />
+
+            <ExpandStoryOptionsDialog
+                open={!!briefForExpandOptions}
+                briefTitle={briefForExpandOptions?.title || undefined}
+                episodeNumber={briefForExpandOptions?.episodeNumber || 1}
+                isSubmitting={isExpanding}
+                onCancel={() => setBriefForExpandOptions(null)}
+                onConfirm={handleExpandOptionsConfirm}
             />
 
             {/* Mobile FAB */}

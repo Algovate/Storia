@@ -54,6 +54,18 @@ export interface EpisodeBriefForExpansion {
     focusCharacters?: string[];
 }
 
+export interface ArcForExpansion {
+    id: string;
+    name: string;
+    description?: string;
+}
+
+export interface ChapterForExpansion {
+    id: string;
+    title: string;
+    summary: string;
+}
+
 export interface StoryExpansionContext {
     series: SeriesContextForExpansion;
     brief: EpisodeBriefForExpansion;
@@ -62,6 +74,9 @@ export interface StoryExpansionContext {
     items?: ItemForExpansion[];
     previousEpisodeSummary?: string;
     targetWordCount?: number;
+    arc?: ArcForExpansion;
+    chapters?: ChapterForExpansion[];
+    customInstructions?: string;
 }
 
 export interface StoryExpansionResult {
@@ -159,6 +174,9 @@ function buildExpansionPrompt(context: StoryExpansionContext): string {
         items = [],
         previousEpisodeSummary,
         targetWordCount = 800,
+        arc,
+        chapters = [],
+        customInstructions,
     } = context;
 
     // Build character reference
@@ -176,6 +194,12 @@ function buildExpansionPrompt(context: StoryExpansionContext): string {
     // Build previous episode context
     const previousContextSection = previousEpisodeSummary && brief.episodeNumber > 1
         ? buildPreviousContextSection(previousEpisodeSummary)
+        : "";
+
+    const arcSection = arc ? buildArcSection(arc) : "";
+    const chapterSection = chapters.length > 0 ? buildChapterSection(chapters) : "";
+    const customInstructionsSection = customInstructions?.trim()
+        ? buildCustomInstructionsSection(customInstructions)
         : "";
 
     const prompt = `你是一位专业影视编剧，擅长创作画面感强、节奏紧凑的短剧剧本。你的任务是将简短的梗概扩展为一份制作级别的**拍摄剧本**。
@@ -198,6 +222,9 @@ ${locationSection}
 ${itemSection}
 
 ${previousContextSection}
+${arcSection}
+${chapterSection}
+${customInstructionsSection}
 
 # 任务说明
 
@@ -334,6 +361,36 @@ function buildPreviousContextSection(previousSummary: string): string {
 ${previousSummary}
 
 **注意**: 本集应自然延续上述情节，但避免简单重复，要有新的故事发展。
+`;
+}
+
+function buildArcSection(arc: ArcForExpansion): string {
+    return `\n# 所属剧情弧
+
+**剧情弧名称**: ${arc.name}
+${arc.description ? `**剧情弧说明**: ${arc.description}` : ""}
+`;
+}
+
+function buildChapterSection(chapters: ChapterForExpansion[]): string {
+    const chapterList = chapters
+        .map((chapter, index) => {
+            return `${index + 1}. **${chapter.title}**（${chapter.id}）\n   - 要点: ${chapter.summary}`;
+        })
+        .join("\n");
+
+    return `\n# 所属小说章节（扩写依据）
+
+请优先参考以下章节脉络进行展开，避免偏离原著事件顺序和人物关系：
+
+${chapterList}
+`;
+}
+
+function buildCustomInstructionsSection(customInstructions: string): string {
+    return `\n# 额外创作要求（用户指定）
+
+${customInstructions}
 `;
 }
 

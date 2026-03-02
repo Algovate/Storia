@@ -13,26 +13,18 @@ import {
     DialogTitle,
 } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
-import { Loader2, Copy, Check, FileText, Clock, ChevronDown, ChevronUp } from "lucide-react";
+import { Loader2, Copy, Check, FileText, Clock } from "lucide-react";
 import { useToast } from "@/components/ui";
+import type { ArcSourceType, ChapterSelectionStrategy, StoryNarrativeAnalysis, StoryExpansionResultPayload } from "@/types/storyExpansion";
 
 interface StoryPreviewDialogProps {
     isOpen: boolean;
     onClose: () => void;
     briefTitle?: string;
     episodeNumber: number;
-    story?: {
-        rawText: string;
-        wordCount: number;
-        estimatedDuration: number;
-        analysis?: {
-            hook: string;
-            cliffhanger: string;
-            highPoints: string[];
-        };
-    };
+    story?: StoryExpansionResultPayload;
     isLoading?: boolean;
-    onAccept?: (rawText: string, analysis?: any) => void;
+    onAccept?: (rawText: string, analysis?: StoryNarrativeAnalysis) => void;
     onRegenerate?: () => void;
 }
 
@@ -48,6 +40,21 @@ export function StoryPreviewDialog({
 }: StoryPreviewDialogProps) {
     const toast = useToast();
     const [copied, setCopied] = useState(false);
+
+    const chapterStrategyLabel: Record<ChapterSelectionStrategy, string> = {
+        none: "未使用章节上下文",
+        brief_source_chapters: "分集绑定章节",
+        matched_arc_chapters: "剧情弧章节",
+        neighbor_brief_chapters: "邻近分集章节回退",
+        episode_number_nearest_chapters: "按集数邻近章节回退",
+    };
+
+    const arcSourceLabel: Record<ArcSourceType, string> = {
+        brief_arc_id: "分集绑定剧情弧",
+        source_chapter_overlap: "章节重叠推断",
+        neighbor_brief: "邻近分集回退",
+        none: "未使用剧情弧",
+    };
 
     const handleCopy = async () => {
         if (!story?.rawText) return;
@@ -163,43 +170,93 @@ export function StoryPreviewDialog({
                         )}
                     </div>
 
-                    {/* Analysis Sidebar (if exists and has content) */}
-                    {story?.analysis && !isLoading && (
+                    {/* Analysis/Context Sidebar */}
+                    {(story?.analysis || story?.usedContext) && !isLoading && (
                         <div className="w-[320px] border-l bg-background/50 overflow-y-auto p-6 space-y-8 hidden xl:block shadow-inner">
-                            <div>
-                                <h4 className="flex items-center gap-2 text-sm font-bold text-primary mb-3">
-                                    <span className="w-1 h-4 bg-primary rounded-full" />
-                                    开场钩子 (Hook)
-                                </h4>
-                                <div className="p-3 bg-background rounded-lg border text-sm text-muted-foreground leading-relaxed shadow-sm">
-                                    {story.analysis.hook}
-                                </div>
-                            </div>
-
-                            <div>
-                                <h4 className="flex items-center gap-2 text-sm font-bold text-primary mb-3">
-                                    <span className="w-1 h-4 bg-primary rounded-full" />
-                                    爽点 / 高潮 (Highlights)
-                                </h4>
-                                <div className="space-y-3">
-                                    {story.analysis.highPoints.map((point, i) => (
-                                        <div key={i} className="p-3 bg-background rounded-lg border text-sm text-muted-foreground leading-relaxed shadow-sm flex gap-3">
-                                            <span className="flex-shrink-0 w-5 h-5 rounded-full bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 flex items-center justify-center text-xs font-bold pt-[1px]">{i + 1}</span>
-                                            <span>{point}</span>
+                            {story.analysis && (
+                                <>
+                                    <div>
+                                        <h4 className="flex items-center gap-2 text-sm font-bold text-primary mb-3">
+                                            <span className="w-1 h-4 bg-primary rounded-full" />
+                                            开场钩子 (Hook)
+                                        </h4>
+                                        <div className="p-3 bg-background rounded-lg border text-sm text-muted-foreground leading-relaxed shadow-sm">
+                                            {story.analysis.hook}
                                         </div>
-                                    ))}
-                                </div>
-                            </div>
+                                    </div>
 
-                            <div>
-                                <h4 className="flex items-center gap-2 text-sm font-bold text-primary mb-3">
-                                    <span className="w-1 h-4 bg-primary rounded-full" />
-                                    结尾悬念 (Cliffhanger)
-                                </h4>
-                                <div className="p-3 bg-background rounded-lg border text-sm text-muted-foreground leading-relaxed shadow-sm">
-                                    {story.analysis.cliffhanger}
+                                    <div>
+                                        <h4 className="flex items-center gap-2 text-sm font-bold text-primary mb-3">
+                                            <span className="w-1 h-4 bg-primary rounded-full" />
+                                            爽点 / 高潮 (Highlights)
+                                        </h4>
+                                        <div className="space-y-3">
+                                            {story.analysis.highPoints.map((point, i) => (
+                                                <div key={i} className="p-3 bg-background rounded-lg border text-sm text-muted-foreground leading-relaxed shadow-sm flex gap-3">
+                                                    <span className="flex-shrink-0 w-5 h-5 rounded-full bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 flex items-center justify-center text-xs font-bold pt-[1px]">{i + 1}</span>
+                                                    <span>{point}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <h4 className="flex items-center gap-2 text-sm font-bold text-primary mb-3">
+                                            <span className="w-1 h-4 bg-primary rounded-full" />
+                                            结尾悬念 (Cliffhanger)
+                                        </h4>
+                                        <div className="p-3 bg-background rounded-lg border text-sm text-muted-foreground leading-relaxed shadow-sm">
+                                            {story.analysis.cliffhanger}
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+
+                            {story.usedContext && (
+                                <div>
+                                    <h4 className="flex items-center gap-2 text-sm font-bold text-primary mb-3">
+                                        <span className="w-1 h-4 bg-primary rounded-full" />
+                                        扩写上下文
+                                    </h4>
+                                    <div className="space-y-3">
+                                        <div className="p-3 bg-background rounded-lg border text-sm text-muted-foreground leading-relaxed shadow-sm">
+                                            <div className="font-medium text-foreground mb-1">剧情弧</div>
+                                            <div>
+                                                {story.usedContext.arc
+                                                    ? `${story.usedContext.arc.name}（${arcSourceLabel[story.usedContext.arc.source]}）`
+                                                    : "未匹配到剧情弧"}
+                                            </div>
+                                        </div>
+
+                                        <div className="p-3 bg-background rounded-lg border text-sm text-muted-foreground leading-relaxed shadow-sm">
+                                            <div className="font-medium text-foreground mb-1">章节策略</div>
+                                            <div>{chapterStrategyLabel[story.usedContext.chapterSelectionStrategy]}</div>
+                                        </div>
+
+                                        {story.usedContext.chapters.length > 0 && (
+                                            <div className="p-3 bg-background rounded-lg border text-sm text-muted-foreground leading-relaxed shadow-sm">
+                                                <div className="font-medium text-foreground mb-2">参考章节</div>
+                                                <div className="space-y-2">
+                                                    {story.usedContext.chapters.map((chapter) => (
+                                                        <div key={chapter.id} className="border rounded px-2 py-2 bg-muted/20">
+                                                            <div className="font-medium text-foreground">{chapter.title}</div>
+                                                            <div className="text-xs mt-1">{chapter.summary}</div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <div className="p-3 bg-background rounded-lg border text-sm text-muted-foreground leading-relaxed shadow-sm">
+                                            <div className="font-medium text-foreground mb-1">上下文资源</div>
+                                            <div>角色 {story.usedContext.characters.length} · 地点 {story.usedContext.locations.length} · 道具 {story.usedContext.items.length}</div>
+                                            {story.usedContext.customInstructionsApplied && (
+                                                <div className="mt-1 text-xs text-primary">已应用补充要求</div>
+                                            )}
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
+                            )}
                         </div>
                     )}
                 </div>

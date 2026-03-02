@@ -3,10 +3,20 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useToast } from "@/components/ui";
 import type { EpisodeBrief, BatchCreateResult } from "@/types/planning";
+import type { StoryExpansionResult, StoryExpansionResultPayload, StoryExpansionOptions } from "@/types/storyExpansion";
 import { apiGet, apiPost, apiPatch, apiDelete } from "@/lib/utils/apiClient";
 
 interface UseEpisodeBriefsOptions {
     seriesId: string;
+}
+
+function parseStoryExpansionPayload(payload: unknown): StoryExpansionResultPayload | null {
+    if (!payload || typeof payload !== "object") return null;
+    const body = payload as { data?: StoryExpansionResultPayload };
+    if (body.data && typeof body.data === "object") {
+        return body.data;
+    }
+    return payload as StoryExpansionResultPayload;
 }
 
 export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
@@ -179,7 +189,9 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
     const reorderBriefs = useCallback(async (briefIds: string[]): Promise<boolean> => {
         try {
             // Optimistically update UI
-            const reorderedBriefs = briefIds.map(id => briefs.find(b => b.id === id)!).filter(Boolean);
+            const reorderedBriefs = briefIds
+                .map((id) => briefs.find((brief) => brief.id === id))
+                .filter((brief): brief is EpisodeBrief => Boolean(brief));
             setBriefs(reorderedBriefs);
 
             const result = await apiPost(
@@ -208,7 +220,7 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
     const updateEpisodeStory = useCallback(async (
         episodeId: string,
         rawText: string,
-        analysis?: any
+        analysis?: unknown
     ): Promise<boolean> => {
         try {
             const result = await apiPatch(
@@ -230,59 +242,33 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
             toastRef.current.error("保存剧本失败");
             return false;
         }
-    }, [seriesId]);
+    }, []);
 
     const expandBriefToStory = useCallback(async (
         briefId: string,
-        options?: {
-            targetWordCount?: number;
-            includeContext?: boolean;
-        }
-    ): Promise<{
-        success: boolean;
-        rawText?: string;
-        wordCount?: number;
-        estimatedDuration?: number;
-        error?: string;
-        analysis?: {
-            hook: string;
-            cliffhanger: string;
-            highPoints: string[];
-        };
-    }> => {
+        options?: StoryExpansionOptions
+    ): Promise<StoryExpansionResult> => {
         try {
-            const result = await apiPost<{
-                rawText: string;
-                wordCount: number;
-                estimatedDuration: number;
-                usedContext: {
-                    previousEpisode?: string;
-                    characters: string[];
-                    locations: string[];
-                    items: string[];
-                };
-                analysis?: {
-                    hook: string;
-                    cliffhanger: string;
-                    highPoints: string[];
-                };
-            }>(
+            const result = await apiPost<StoryExpansionResultPayload>(
                 `/api/series/${seriesId}/briefs/${briefId}/expand-story`,
-                options || {}
+                options ?? {}
             );
 
             if (result.success && result.data) {
-                // Handle nested data structure from API response
-                // API returns { success: true, data: { rawText: ... } }
-                // apiClient types T as the whole response body
-                const responseBody = result.data as any;
-                const actualData = responseBody.data || responseBody;
+                const actualData = parseStoryExpansionPayload(result.data);
+                if (!actualData) {
+                    return {
+                        success: false,
+                        error: "AI 展开剧本返回格式不正确",
+                    };
+                }
 
                 return {
                     success: true,
                     rawText: actualData.rawText,
                     wordCount: actualData.wordCount,
                     estimatedDuration: actualData.estimatedDuration,
+                    usedContext: actualData.usedContext,
                     analysis: actualData.analysis,
                 };
             } else {

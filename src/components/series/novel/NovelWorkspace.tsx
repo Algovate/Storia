@@ -60,7 +60,6 @@ export function NovelWorkspace({ seriesId, initialChapters = [], initialArcs = [
                             initialArcs={arcs}
                             onArcsUpdated={setArcs}
                             onEpisodesGenerated={onEpisodesGenerated}
-                            // @ts-ignore
                             storyBible={storyBible}
                         />
                     ) : (

@@ -96,7 +96,7 @@ export async function splitStoryIntoEpisodes(
     }
 
     // Parse JSON response
-    let parsed = JSON.parse(text) as { episodes: EpisodeBriefOutput[] };
+    const parsed = JSON.parse(text) as { episodes: EpisodeBriefOutput[] };
 
     // ============================================================================
     // Refinement Loop (Recursive Episode Generator)
