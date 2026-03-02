@@ -18,7 +18,7 @@ import {
     Plus
 } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/Button";
+import type { WorkflowStepState, WorkflowStepView } from "@/types/seriesWorkflow";
 
 export type SeriesView =
     | "dashboard"
@@ -39,6 +39,8 @@ interface SeriesSidebarProps {
     onViewChange: (view: SeriesView) => void;
     isCollapsed: boolean;
     onToggleCollapse: () => void;
+    workflowStepStates?: Partial<Record<WorkflowStepView, WorkflowStepState>>;
+    onBlockedStepClick?: (view: WorkflowStepView, reason: string) => void;
 }
 
 interface NavGroup {
@@ -95,8 +97,23 @@ export function SeriesSidebar({
     currentView,
     onViewChange,
     isCollapsed,
-    onToggleCollapse
+    onToggleCollapse,
+    workflowStepStates,
+    onBlockedStepClick,
 }: SeriesSidebarProps) {
+    const renderWorkflowStatus = (view: SeriesView) => {
+        if (!["source", "blueprint", "planning", "production"].includes(view)) return null;
+        const state = workflowStepStates?.[view as WorkflowStepView];
+        if (!state) return null;
+        const colorClass =
+            state.status === "completed" ? "bg-emerald-500" :
+                state.status === "in_progress" ? "bg-blue-500" :
+                    state.status === "needs_attention" ? "bg-amber-500" :
+                        state.status === "error" ? "bg-red-500" :
+                            "bg-slate-400";
+        return <span className={cn("h-2 w-2 rounded-full", colorClass)} />;
+    };
+
     return (
         <aside
             className={cn(
@@ -129,7 +146,14 @@ export function SeriesSidebar({
                                 return (
                                     <button
                                         key={item.id}
-                                        onClick={() => onViewChange(item.id)}
+                                        onClick={() => {
+                                            const stepState = workflowStepStates?.[item.id as WorkflowStepView];
+                                            if (stepState?.blockedReason && onBlockedStepClick) {
+                                                onBlockedStepClick(item.id as WorkflowStepView, stepState.blockedReason);
+                                                return;
+                                            }
+                                            onViewChange(item.id);
+                                        }}
                                         title={isCollapsed ? item.label : undefined}
                                         className={cn(
                                             "w-full flex items-center gap-3 px-2 py-2 rounded-md text-sm font-medium transition-colors",
@@ -141,8 +165,12 @@ export function SeriesSidebar({
                                     >
                                         <Icon className={cn("h-4 w-4 shrink-0", isActive ? "text-primary" : "text-muted-foreground")} />
                                         {!isCollapsed && (
-                                            <span className="truncate">{item.label}</span>
+                                            <span className="truncate flex items-center gap-2">
+                                                <span>{item.label}</span>
+                                                {renderWorkflowStatus(item.id)}
+                                            </span>
                                         )}
+                                        {isCollapsed && renderWorkflowStatus(item.id)}
                                     </button>
                                 );
                             })}

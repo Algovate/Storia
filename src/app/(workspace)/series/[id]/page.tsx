@@ -3,7 +3,7 @@
 import { useState, use, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
-    Button, useToast
+    Button, ConfirmDialog, useToast
 } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
 
@@ -20,7 +20,9 @@ import { SeriesCharacterLibrary } from "@/components/series/settings/SeriesChara
 import { SeriesLocationLibrary } from "@/components/series/settings/SeriesLocationLibrary";
 import { SeriesItemLibrary } from "@/components/series/settings/SeriesItemLibrary";
 import { SeriesProductionContainer } from "@/components/series/planning/SeriesProductionContainer";
+import { WorkflowStatusBar } from "@/components/series/planning/WorkflowStatusBar";
 import { SeriesSettingsGroup } from "@/components/series/settings/groups/SeriesSettingsGroup";
+import type { SeriesWorkflowSnapshot, WorkflowStepView } from "@/types/seriesWorkflow";
 
 // Icons
 import {
@@ -44,6 +46,14 @@ export default function SeriesPage({ params }: SeriesPageProps) {
     const [currentView, setCurrentView] = useState<SeriesView>("dashboard");
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
     const [isSavingBible, setIsSavingBible] = useState(false);
+    const [workflowSnapshot, setWorkflowSnapshot] = useState<SeriesWorkflowSnapshot | null>(null);
+    const [unsavedActions, setUnsavedActions] = useState<{
+        hasUnsavedChanges: boolean;
+        saveBeforeLeave?: () => Promise<boolean>;
+        discardChanges?: () => void;
+    }>({ hasUnsavedChanges: false });
+    const [pendingView, setPendingView] = useState<SeriesView | null>(null);
+    const [isLeaveActionLoading, setIsLeaveActionLoading] = useState(false);
     const toast = useToast();
 
     const {
@@ -92,6 +102,31 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         requiresForce: false,
         isDeleting: false,
     });
+
+    const WORKFLOW_VIEWS: WorkflowStepView[] = ["source", "blueprint", "planning", "production"];
+    const isWorkflowView = (view: SeriesView): view is WorkflowStepView =>
+        WORKFLOW_VIEWS.includes(view as WorkflowStepView);
+
+    const applyViewChange = (nextView: SeriesView) => {
+        if (nextView === currentView) return;
+        setCurrentView(nextView);
+    };
+
+    const handleGuardedViewChange = (nextView: SeriesView) => {
+        if (nextView === currentView) return;
+
+        if (isWorkflowView(nextView) && workflowSnapshot && !workflowSnapshot.canEnter(nextView)) {
+            toast.warning(workflowSnapshot.blockedReason(nextView) || "当前步骤暂不可进入");
+            return;
+        }
+
+        if (isWorkflowView(currentView) && unsavedActions.hasUnsavedChanges) {
+            setPendingView(nextView);
+            return;
+        }
+
+        applyViewChange(nextView);
+    };
 
     const handleDeleteSeries = async (force: boolean = false) => {
         setDeleteDialogState(prev => ({ ...prev, isDeleting: true }));
@@ -168,15 +203,23 @@ export default function SeriesPage({ params }: SeriesPageProps) {
             <div className="flex-1 flex overflow-hidden">
                 <SeriesSidebar
                     currentView={currentView}
-                    onViewChange={setCurrentView}
+                    onViewChange={handleGuardedViewChange}
                     isCollapsed={isSidebarCollapsed}
                     onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+                    workflowStepStates={workflowSnapshot?.stepStates}
+                    onBlockedStepClick={(_view, reason) => toast.warning(reason)}
                 />
 
                 <main className={cn(
                     "flex-1 min-w-0 bg-background relative flex flex-col",
                     ["source", "blueprint", "planning", "production"].includes(currentView) ? "overflow-hidden" : "overflow-y-auto"
                 )}>
+                    {isWorkflowView(currentView) && (
+                        <WorkflowStatusBar
+                            currentView={currentView}
+                            snapshot={workflowSnapshot}
+                        />
+                    )}
                     <div className={cn(
                         "flex-1 w-full mx-auto helping-container",
                         ["source", "blueprint", "planning", "production"].includes(currentView) ? "h-full p-0" : "max-w-[1920px] p-6 lg:px-8 space-y-6 pb-20"
@@ -309,7 +352,9 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                             <SeriesProductionContainer
                                 seriesId={seriesId}
                                 view={currentView}
-                                onViewChange={setCurrentView}
+                                onViewChange={handleGuardedViewChange}
+                                onWorkflowSnapshotChange={setWorkflowSnapshot}
+                                onUnsavedActionsChange={setUnsavedActions}
                             />
                         )}
 
@@ -346,6 +391,41 @@ export default function SeriesPage({ params }: SeriesPageProps) {
             />
 
             <DeleteResourceDialog />
+
+            <ConfirmDialog
+                open={!!pendingView}
+                onClose={() => {
+                    if (isLeaveActionLoading) return;
+                    setPendingView(null);
+                }}
+                onConfirm={() => {
+                    if (!pendingView) return;
+                    unsavedActions.discardChanges?.();
+                    applyViewChange(pendingView);
+                    setPendingView(null);
+                }}
+                tertiaryAction={unsavedActions.saveBeforeLeave ? {
+                    text: "保存并离开",
+                    loading: isLeaveActionLoading,
+                    onClick: async () => {
+                        if (!pendingView || !unsavedActions.saveBeforeLeave) return;
+                        setIsLeaveActionLoading(true);
+                        const ok = await unsavedActions.saveBeforeLeave();
+                        setIsLeaveActionLoading(false);
+                        if (!ok) {
+                            toast.error("保存失败，请修复后再离开");
+                            return;
+                        }
+                        applyViewChange(pendingView);
+                        setPendingView(null);
+                    },
+                } : undefined}
+                title="检测到未保存修改"
+                message="当前页面存在未保存内容。你可以先保存再离开，或放弃修改后离开。"
+                confirmText="不保存离开"
+                cancelText="继续编辑"
+                isLoading={isLeaveActionLoading}
+            />
         </div>
     );
 }

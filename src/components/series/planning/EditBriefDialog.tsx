@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import {
     Dialog,
@@ -21,14 +21,22 @@ interface EditBriefDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onSave: (id: string, data: Partial<EpisodeBrief>) => Promise<void>;
+    onDirtyChange?: (isDirty: boolean) => void;
 }
 
-export function EditBriefDialog({
+export interface EditBriefDialogHandle {
+    saveDraft: () => Promise<boolean>;
+    discardDraft: () => void;
+    isDirty: () => boolean;
+}
+
+export const EditBriefDialog = forwardRef<EditBriefDialogHandle, EditBriefDialogProps>(function EditBriefDialog({
     brief,
     open,
     onOpenChange,
     onSave,
-}: EditBriefDialogProps) {
+    onDirtyChange,
+}, ref) {
     const [isLoading, setIsLoading] = useState(false);
     const [formData, setFormData] = useState({
         title: "",
@@ -37,34 +45,55 @@ export function EditBriefDialog({
         cliffhanger: "",
         hook: "",
     });
+    const [baselineData, setBaselineData] = useState(formData);
 
     // Reset form when brief changes
     useEffect(() => {
         if (brief) {
-            setFormData({
+            const nextFormData = {
                 title: brief.title || "",
                 synopsis: brief.synopsis || "",
                 goal: brief.goal || "",
                 cliffhanger: brief.cliffhanger || "",
                 hook: brief.hook || "",
-            });
+            };
+            setFormData(nextFormData);
+            setBaselineData(nextFormData);
         }
     }, [brief]);
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!brief) return;
+    const isDirty = useMemo(() => JSON.stringify(formData) !== JSON.stringify(baselineData), [baselineData, formData]);
 
+    useEffect(() => {
+        onDirtyChange?.(open && isDirty);
+    }, [isDirty, onDirtyChange, open]);
+
+    const saveDraft = async (): Promise<boolean> => {
+        if (!brief) return false;
         setIsLoading(true);
         try {
             await onSave(brief.id, formData);
+            setBaselineData(formData);
             onOpenChange(false);
+            return true;
         } catch (error) {
             console.error("Failed to save brief:", error);
+            return false;
         } finally {
             setIsLoading(false);
         }
     };
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        await saveDraft();
+    };
+
+    useImperativeHandle(ref, () => ({
+        saveDraft,
+        discardDraft: () => onOpenChange(false),
+        isDirty: () => isDirty,
+    }), [isDirty, onOpenChange]);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange} className="sm:max-w-4xl">
@@ -153,4 +182,4 @@ export function EditBriefDialog({
             </DialogContent>
         </Dialog>
     );
-}
+});

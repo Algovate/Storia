@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { Film, Eye, ExternalLink, Calendar, CheckCircle2, Clock } from 'lucide-react';
+import { AlertTriangle, Calendar, CheckCircle2, Clock, Eye, ExternalLink, Film } from "lucide-react";
 import { Button } from '@/components/ui/Button';
 import { EpisodeBrief } from '@/types/planning';
 import { cn } from '@/lib/infra/utils';
@@ -31,6 +31,7 @@ export function EpisodeListPanel({
     // Determine status breakdown
     const completedCount = episodes.filter(e => e.status === 'completed' || e.status === 'DONE').length;
     const inProgressCount = episodes.filter(e => e.status !== 'completed' && e.status !== 'DONE' && e.status !== 'INIT').length;
+    const failedCount = episodes.filter(e => e.status === "FAILED").length;
     const pendingBriefsCount = briefs.length - episodes.length;
 
     if (episodes.length === 0) {
@@ -70,12 +71,23 @@ export function EpisodeListPanel({
                     icon={CheckCircle2}
                     className="bg-green-50/50 border-green-100 text-green-700"
                 />
-                <div className="border rounded-lg p-4 flex flex-col justify-center items-center bg-muted/10">
-                    <div className="text-2xl font-bold text-muted-foreground">{pendingBriefsCount}</div>
-                    <div className="text-[13px] leading-6 text-muted-foreground">待制作分集</div>
+                <SummaryCard
+                    label="失败/阻塞"
+                    count={failedCount}
+                    icon={AlertTriangle}
+                    className="bg-red-50/50 border-red-100 text-red-700"
+                />
+            </div>
+
+            <div className="rounded-lg border bg-muted/10 p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-muted-foreground">
+                        待制作分集：<span className="font-medium text-foreground">{pendingBriefsCount}</span>
+                        {" "}（来源：分集策划中已规划但尚未创建剧集的条目）
+                    </span>
                     {pendingBriefsCount > 0 && (
-                        <Button type="button" variant="link" size="sm" className="h-auto p-0 mt-1" onClick={onBackToPlanning}>
-                            去制作
+                        <Button type="button" variant="outline" size="sm" onClick={onBackToPlanning}>
+                            返回分集策划补齐
                         </Button>
                     )}
                 </div>
@@ -155,6 +167,9 @@ function StatusBadge({ status }: { status: string }) {
     }
     if (status === 'draft' || status === 'INIT' || status === 'STORY_READY') {
         return <Badge variant="outline" className="text-muted-foreground text-[13px] leading-6">草稿</Badge>;
+    }
+    if (status === "FAILED") {
+        return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 text-[13px] leading-6">失败</Badge>;
     }
     return <Badge variant="outline" className="text-[13px] leading-6">{status}</Badge>;
 }

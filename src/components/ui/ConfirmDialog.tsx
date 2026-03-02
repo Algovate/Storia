@@ -16,6 +16,11 @@ interface ConfirmDialogProps {
     cancelText?: string;
     variant?: "default" | "destructive";
     isLoading?: boolean;
+    tertiaryAction?: {
+        text: string;
+        onClick: () => void;
+        loading?: boolean;
+    };
 }
 
 export function ConfirmDialog({
@@ -28,6 +33,7 @@ export function ConfirmDialog({
     cancelText = "取消",
     variant = "default",
     isLoading = false,
+    tertiaryAction,
 }: ConfirmDialogProps) {
     useEffect(() => {
         if (open) {
@@ -89,6 +95,16 @@ export function ConfirmDialog({
                     </div>
 
                     <div className="flex items-center justify-end gap-3 mt-6">
+                        {tertiaryAction && (
+                            <Button
+                                variant="secondary"
+                                onClick={tertiaryAction.onClick}
+                                disabled={isLoading || tertiaryAction.loading}
+                                isLoading={tertiaryAction.loading}
+                            >
+                                {tertiaryAction.text}
+                            </Button>
+                        )}
                         <Button
                             variant="outline"
                             onClick={onClose}

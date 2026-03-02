@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from 'react';
-import { Play, Edit, Trash2, Plus, CheckCircle, ChevronDown, Filter } from 'lucide-react';
+import React, { useMemo, useState } from "react";
+import { AlertTriangle, CheckCircle, ChevronDown, Edit, Eye, Filter, Loader2, Play, Plus, Trash2 } from "lucide-react";
 import { Button } from '@/components/ui/Button';
 import { EpisodeBrief } from '@/types/planning';
 import { StoryArc } from '@/lib/ai/story/types';
@@ -23,6 +23,10 @@ interface EpisodePlanningPanelProps {
     onCreateEpisode?: (brief: EpisodeBrief) => void;
     onBulkCreate?: (briefIds: string[]) => void;
     onAddBrief?: () => void;
+    isPlanningEpisodes?: boolean;
+    onGoToProduction?: () => void;
+    canGoToProduction?: boolean;
+    goToProductionBlockedReason?: string;
 }
 
 export function EpisodePlanningPanel({
@@ -35,24 +39,36 @@ export function EpisodePlanningPanel({
     onCreateEpisode,
     onBulkCreate,
     onAddBrief,
+    isPlanningEpisodes = false,
+    onGoToProduction,
+    canGoToProduction = false,
+    goToProductionBlockedReason,
 }: EpisodePlanningPanelProps) {
-    const [selectedArcFilter, setSelectedArcFilter] = useState<string | 'all'>('all');
+    const [selectedArcFilter, setSelectedArcFilter] = useState<string | "all">("all");
+    const [expandedSynopsisIds, setExpandedSynopsisIds] = useState<Record<string, boolean>>({});
+
+    const toggleSynopsis = (briefId: string) => {
+        setExpandedSynopsisIds((prev) => ({ ...prev, [briefId]: !prev[briefId] }));
+    };
 
     // Filter briefs based on selected Arc
-    const filteredBriefs = selectedArcFilter === 'all'
+    const filteredBriefs = selectedArcFilter === "all"
         ? briefs
-        : briefs.filter(b => b.arcId === selectedArcFilter);
+        : briefs.filter((b) => b.arcId === selectedArcFilter);
 
     // Group briefs by Arc for display if 'all' is selected
-    const groupedBriefs = selectedArcFilter === 'all'
-        ? arcs.map(arc => ({
+    const groupedBriefs = selectedArcFilter === "all"
+        ? arcs.map((arc) => ({
             arc,
-            briefs: briefs.filter(b => b.arcId === arc.id)
-        })).filter(group => group.briefs.length > 0 || true) // Keep empty arcs visible to allow planning
+            briefs: briefs.filter((b) => b.arcId === arc.id)
+        })).filter((group) => group.briefs.length > 0 || true)
         : [{
-            arc: arcs.find(a => a.id === selectedArcFilter),
+            arc: arcs.find((a) => a.id === selectedArcFilter),
             briefs: filteredBriefs
-        }].filter(g => !!g.arc);
+        }].filter((g) => !!g.arc);
+
+    const createdCount = useMemo(() => briefs.filter((brief) => Boolean(brief.episodeId)).length, [briefs]);
+    const pendingCount = Math.max(briefs.length - createdCount, 0);
 
     if (arcs.length === 0) {
         return (
@@ -75,12 +91,12 @@ export function EpisodePlanningPanel({
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button type="button" variant="outline" size="sm" className="min-w-[180px] justify-between">
-                                {selectedArcFilter === 'all' ? '全部篇章' : arcs.find(a => a.id === selectedArcFilter)?.name || '未知篇章'}
+                                {selectedArcFilter === "all" ? "全部篇章" : arcs.find((a) => a.id === selectedArcFilter)?.name || "未知篇章"}
                                 <ChevronDown className="w-4 h-4 opacity-50" />
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start" className="w-[200px]">
-                            <DropdownMenuItem onClick={() => setSelectedArcFilter('all')}>
+                            <DropdownMenuItem onClick={() => setSelectedArcFilter("all")}>
                                 全部篇章
                             </DropdownMenuItem>
                             {arcs.map(arc => (
@@ -92,11 +108,47 @@ export function EpisodePlanningPanel({
                     </DropdownMenu>
                 </div>
 
-                <Button type="button" variant="outline" size="sm" className="w-full md:w-auto" onClick={onAddBrief}>
-                    <Plus className="w-4 h-4 mr-2" />
-                    手动添加分集
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button type="button" variant="outline" size="sm" className="w-full md:w-auto" onClick={onAddBrief}>
+                        <Plus className="w-4 h-4 mr-2" />
+                        手动添加分集
+                    </Button>
+                    <Button
+                        type="button"
+                        size="sm"
+                        onClick={onGoToProduction}
+                        disabled={!canGoToProduction || isPlanningEpisodes}
+                        title={goToProductionBlockedReason}
+                    >
+                        <Eye className="w-4 h-4 mr-2" />
+                        进入剧集制作
+                    </Button>
+                </div>
             </div>
+
+            <div className="grid gap-3 rounded-xl border bg-card p-4 lg:grid-cols-3">
+                <div className="rounded-lg border bg-muted/20 px-3 py-2">
+                    <div className="text-xs text-muted-foreground">分集总数</div>
+                    <div className="text-lg font-semibold">{briefs.length}</div>
+                </div>
+                <div className="rounded-lg border bg-muted/20 px-3 py-2">
+                    <div className="text-xs text-muted-foreground">已创建剧集</div>
+                    <div className="text-lg font-semibold">{createdCount}</div>
+                </div>
+                <div className="rounded-lg border bg-muted/20 px-3 py-2">
+                    <div className="text-xs text-muted-foreground">待创建剧集</div>
+                    <div className="text-lg font-semibold">{pendingCount}</div>
+                </div>
+            </div>
+
+            {!canGoToProduction && goToProductionBlockedReason && (
+                <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-700">
+                    <div className="flex items-center gap-2">
+                        <AlertTriangle className="h-4 w-4" />
+                        <span>进入“剧集制作”前，请先完成：{goToProductionBlockedReason}</span>
+                    </div>
+                </div>
+            )}
 
             {/* Content Area */}
             <div className="space-y-8">
@@ -126,9 +178,18 @@ export function EpisodePlanningPanel({
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2">
                                     {arcBriefs.length === 0 ? (
-                                        <Button type="button" size="sm" onClick={() => onPlanEpisodes?.(arc.id)}>
-                                            <Play className="w-4 h-4 mr-2" />
-                                            AI 规划分集
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            disabled={isPlanningEpisodes}
+                                            onClick={() => onPlanEpisodes?.(arc.id)}
+                                        >
+                                            {isPlanningEpisodes ? (
+                                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                            ) : (
+                                                <Play className="w-4 h-4 mr-2" />
+                                            )}
+                                            {isPlanningEpisodes ? "AI 规划中..." : "AI 规划分集"}
                                         </Button>
                                     ) : (
                                         <>
@@ -138,8 +199,21 @@ export function EpisodePlanningPanel({
                                                     批量创建 ({pendingBriefs.length})
                                                 </Button>
                                             )}
-                                            <Button type="button" size="sm" variant="ghost" onClick={() => onPlanEpisodes?.(arc.id)}>
-                                                重新规划
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="ghost"
+                                                disabled={isPlanningEpisodes}
+                                                onClick={() => onPlanEpisodes?.(arc.id)}
+                                            >
+                                                {isPlanningEpisodes ? (
+                                                    <>
+                                                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                                        规划中...
+                                                    </>
+                                                ) : (
+                                                    "重新规划"
+                                                )}
                                             </Button>
                                         </>
                                     )}
@@ -156,6 +230,8 @@ export function EpisodePlanningPanel({
                                             onEdit={onEditBrief}
                                             onDelete={onDeleteBrief}
                                             onCreateEpisode={onCreateEpisode}
+                                            synopsisExpanded={!!expandedSynopsisIds[brief.id]}
+                                            onToggleSynopsis={() => toggleSynopsis(brief.id)}
                                         />
                                     ))}
                                 </div>
@@ -176,12 +252,16 @@ function BriefCard({
     brief,
     onEdit,
     onDelete,
-    onCreateEpisode
+    onCreateEpisode,
+    synopsisExpanded,
+    onToggleSynopsis,
 }: {
     brief: EpisodeBrief;
     onEdit?: (brief: EpisodeBrief) => void;
     onDelete?: (id: string) => void;
     onCreateEpisode?: (brief: EpisodeBrief) => void;
+    synopsisExpanded: boolean;
+    onToggleSynopsis: () => void;
 }) {
     const isCreated = !!brief.episodeId;
 
@@ -229,9 +309,40 @@ function BriefCard({
                 </div>
             </div>
 
-            <p className="mb-3 text-sm leading-8 text-muted-foreground line-clamp-none whitespace-normal break-words">
-                {brief.synopsis || '暂无剧情概要'}
-            </p>
+            <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+                <div className="grid grid-cols-2 gap-2 text-[13px] leading-6">
+                    <div className="rounded bg-background px-2 py-1">
+                        <span className="text-muted-foreground">状态：</span>
+                        <span>{isCreated ? "可制作" : "待创建剧集"}</span>
+                    </div>
+                    <div className="rounded bg-background px-2 py-1">
+                        <span className="text-muted-foreground">集目标：</span>
+                        <span>{brief.goal ? "已填写" : "待补充"}</span>
+                    </div>
+                    <div className="rounded bg-background px-2 py-1">
+                        <span className="text-muted-foreground">核心冲突：</span>
+                        <span>{brief.hook ? "已填写" : "待补充"}</span>
+                    </div>
+                    <div className="rounded bg-background px-2 py-1">
+                        <span className="text-muted-foreground">悬念钩子：</span>
+                        <span>{brief.cliffhanger ? "已填写" : "待补充"}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div className="mb-3">
+                <p className={cn(
+                    "text-sm leading-7 text-muted-foreground whitespace-normal break-words",
+                    !synopsisExpanded && "line-clamp-3"
+                )}>
+                    {brief.synopsis || "暂无剧情概要"}
+                </p>
+                {(brief.synopsis?.length || 0) > 120 && (
+                    <Button type="button" variant="link" size="sm" className="h-auto px-0 py-1" onClick={onToggleSynopsis}>
+                        {synopsisExpanded ? "收起详情" : "展开详情"}
+                    </Button>
+                )}
+            </div>
 
             <div className="space-y-2">
                 {brief.goal && (

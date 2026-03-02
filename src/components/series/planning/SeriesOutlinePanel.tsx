@@ -13,13 +13,15 @@ interface SeriesOutlinePanelProps {
     storyBible?: StoryKnowledgeBase;
     arcs?: StoryArc[];
     onPlanArcs?: () => void;
+    isPlanningArcs?: boolean;
 }
 
 export function SeriesOutlinePanel({
     seriesId,
     storyBible,
     arcs = [],
-    onPlanArcs
+    onPlanArcs,
+    isPlanningArcs = false,
 }: SeriesOutlinePanelProps) {
 
 
@@ -47,7 +49,7 @@ export function SeriesOutlinePanel({
             <OutlineCharacterColumn seriesId={seriesId} storyBible={storyBible} />
 
             {/* Right Column: Narrative Structure (50%) */}
-            <OutlineArcColumn arcs={arcs} onPlanArcs={onPlanArcs} />
+            <OutlineArcColumn arcs={arcs} onPlanArcs={onPlanArcs} isPlanning={isPlanningArcs} />
         </div>
     );
 }

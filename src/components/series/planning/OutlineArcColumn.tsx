@@ -2,14 +2,15 @@
 
 import { StoryArc } from "@/lib/ai/story/types";
 import { Button } from "@/components/ui/Button";
-import { Map, Play } from "lucide-react";
+import { Loader2, Map, Play } from "lucide-react";
 
 interface OutlineArcColumnProps {
     arcs: StoryArc[];
     onPlanArcs?: () => void;
+    isPlanning?: boolean;
 }
 
-export function OutlineArcColumn({ arcs, onPlanArcs }: OutlineArcColumnProps) {
+export function OutlineArcColumn({ arcs, onPlanArcs, isPlanning = false }: OutlineArcColumnProps) {
     return (
         <div className="col-span-6 flex flex-col gap-4 overflow-hidden h-full">
             <div className="border rounded-xl bg-card shadow-sm flex flex-col h-full overflow-hidden transition-all hover:shadow-lg">
@@ -22,9 +23,19 @@ export function OutlineArcColumn({ arcs, onPlanArcs }: OutlineArcColumnProps) {
                         <div className="text-xs font-medium text-muted-foreground">
                             共 {arcs.length} 个篇章
                         </div>
-                        <Button variant="default" size="sm" onClick={onPlanArcs} className="h-7 text-xs shadow-sm shadow-primary/20">
-                            <Play className="w-3 h-3 mr-1.5 fill-current" />
-                            {arcs.length > 0 ? 'AI 重新规划' : 'AI 自动规划'}
+                        <Button
+                            variant="default"
+                            size="sm"
+                            onClick={onPlanArcs}
+                            disabled={isPlanning}
+                            className="h-7 text-xs shadow-sm shadow-primary/20"
+                        >
+                            {isPlanning ? (
+                                <Loader2 className="w-3 h-3 mr-1.5 animate-spin" />
+                            ) : (
+                                <Play className="w-3 h-3 mr-1.5 fill-current" />
+                            )}
+                            {isPlanning ? "AI 规划中..." : arcs.length > 0 ? "AI 重新规划" : "AI 自动规划"}
                         </Button>
                     </div>
                 </div>
@@ -41,9 +52,13 @@ export function OutlineArcColumn({ arcs, onPlanArcs }: OutlineArcColumnProps) {
                                     AI 可以根据您的世界观设定和角色阵容，自动构建完整的剧情结构。点击上方的“自动规划”按钮即可开始。
                                 </p>
                             </div>
-                            <Button onClick={onPlanArcs} size="lg" className="shadow-lg shadow-primary/20">
-                                <Play className="w-4 h-4 mr-2 fill-current" />
-                                AI 自动规划
+                            <Button onClick={onPlanArcs} size="lg" disabled={isPlanning} className="shadow-lg shadow-primary/20">
+                                {isPlanning ? (
+                                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                ) : (
+                                    <Play className="w-4 h-4 mr-2 fill-current" />
+                                )}
+                                {isPlanning ? "AI 规划中..." : "AI 自动规划"}
                             </Button>
                         </div>
                     ) : (
