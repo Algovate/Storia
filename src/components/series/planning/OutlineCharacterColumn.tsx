@@ -4,31 +4,67 @@ import { StoryKnowledgeBase } from "@/lib/ai/story/types";
 import { Button } from "@/components/ui/Button";
 import { Download, CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useToast } from "@/components/ui/Toast";
 
 interface OutlineCharacterColumnProps {
     seriesId: string;
     storyBible: StoryKnowledgeBase;
 }
 
+function extractCharacterNames(payload: unknown): string[] {
+    if (Array.isArray(payload)) {
+        return payload
+            .map((item) => (typeof item === "object" && item && "name" in item ? String((item as { name: unknown }).name) : ""))
+            .map((name) => name.trim())
+            .filter(Boolean);
+    }
+
+    if (
+        payload &&
+        typeof payload === "object" &&
+        "data" in payload &&
+        Array.isArray((payload as { data: unknown }).data)
+    ) {
+        return extractCharacterNames((payload as { data: unknown[] }).data);
+    }
+
+    return [];
+}
+
 export function OutlineCharacterColumn({ seriesId, storyBible }: OutlineCharacterColumnProps) {
     const [isImporting, setIsImporting] = useState(false);
     const [existingCharacterNames, setExistingCharacterNames] = useState<Set<string>>(new Set());
+    const { success, error: showError, warning } = useToast();
+
+    const refreshExistingCharacterNames = useCallback(
+        async (showWarningOnError: boolean) => {
+            try {
+                const res = await fetch(`/api/series/${seriesId}/characters`);
+                if (!res.ok) {
+                    throw new Error("角色库读取失败");
+                }
+
+                const payload = await res.json();
+                const names = new Set(extractCharacterNames(payload));
+                setExistingCharacterNames(names);
+            } catch {
+                if (showWarningOnError) {
+                    warning("读取角色库失败，已存在状态可能不准确");
+                }
+            }
+        },
+        [seriesId, warning]
+    );
 
     // Fetch existing characters from library
     useEffect(() => {
-        fetch(`/api/series/${seriesId}/characters`)
-            .then(res => res.ok ? res.json() : [])
-            .then(data => {
-                const names = new Set<string>(data.map((c: { name: string }) => c.name));
-                setExistingCharacterNames(names);
-            })
-            .catch(() => {/* ignore */ });
-    }, [seriesId]);
+        void refreshExistingCharacterNames(false);
+    }, [refreshExistingCharacterNames]);
 
     const handleImportCharacters = async () => {
         if (!storyBible?.characters || storyBible.characters.length === 0) {
-            alert('没有角色可导入');
+            warning("没有角色可导入");
             return;
         }
 
@@ -41,19 +77,41 @@ export function OutlineCharacterColumn({ seriesId, storyBible }: OutlineCharacte
             });
 
             if (!res.ok) {
-                throw new Error('Import failed');
+                const errorPayload = await res.json().catch(() => null);
+                const message =
+                    errorPayload && typeof errorPayload === "object" && "error" in errorPayload
+                        ? String((errorPayload as { error: unknown }).error)
+                        : "导入失败";
+                throw new Error(message);
             }
 
             const result = await res.json();
+            const importedCount = Number(result?.data?.imported ?? 0);
+            const skippedCount = Number(result?.data?.skipped ?? 0);
+            const importedNames = extractCharacterNames(result?.data?.characters);
 
-            if (result.data.skipped > 0) {
-                alert(`成功导入 ${result.data.imported} 个角色\n跳过 ${result.data.skipped} 个已存在的角色`);
+            if (importedNames.length > 0) {
+                setExistingCharacterNames((prev) => {
+                    const merged = new Set(prev);
+                    importedNames.forEach((name) => merged.add(name.trim()));
+                    return merged;
+                });
             } else {
-                alert(`成功导入 ${result.data.imported} 个角色到角色库`);
+                await refreshExistingCharacterNames(false);
             }
-        } catch (error) {
-            console.error('Import error:', error);
-            alert('导入失败，请重试');
+
+            if (importedCount > 0 && skippedCount > 0) {
+                success(`成功导入 ${importedCount} 个角色，跳过 ${skippedCount} 个已存在角色`);
+            } else if (importedCount > 0) {
+                success(`成功导入 ${importedCount} 个角色到角色库`);
+            } else if (skippedCount > 0) {
+                warning(`未导入新角色，已跳过 ${skippedCount} 个角色`);
+            } else {
+                warning("未检测到可导入角色");
+            }
+        } catch (err) {
+            const message = err instanceof Error ? err.message : "导入失败，请重试";
+            showError(message);
         } finally {
             setIsImporting(false);
         }
@@ -82,7 +140,7 @@ export function OutlineCharacterColumn({ seriesId, storyBible }: OutlineCharacte
                     {storyBible.characters && storyBible.characters.length > 0 ? (
                         <div className="space-y-3">
                             {storyBible.characters.map((char, idx) => {
-                                const exists = existingCharacterNames.has(char.name);
+                                const exists = existingCharacterNames.has(char.name.trim());
                                 return (
                                     <div key={idx} className={`group p-3.5 rounded-lg border shadow-sm transition-all hover:shadow-md ${exists ? 'bg-primary/5 border-primary/20' : 'bg-card hover:bg-muted/20 hover:border-primary/20'}`}>
                                         <div className="flex justify-between items-start mb-2">
