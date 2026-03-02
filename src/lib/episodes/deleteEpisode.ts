@@ -1,4 +1,5 @@
 import prisma from "@/lib/infra/db";
+import { logger } from "@/lib/infra/logger";
 import { deletePublicFile } from "@/lib/image/operations";
 
 export async function deleteEpisodeAndCleanup(episodeId: string): Promise<void> {
@@ -11,7 +12,11 @@ export async function deleteEpisodeAndCleanup(episodeId: string): Promise<void> 
         try {
             await deletePublicFile(episode.thumbnailUrl);
         } catch (fileError) {
-            console.error("Failed to delete thumbnail file:", fileError);
+            logger.error("Failed to delete episode thumbnail file", {
+                episodeId,
+                thumbnailUrl: episode.thumbnailUrl,
+                error: fileError instanceof Error ? fileError.message : String(fileError),
+            });
         }
     }
 
