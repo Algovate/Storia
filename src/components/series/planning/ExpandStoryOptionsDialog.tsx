@@ -23,10 +23,19 @@ interface ExpandStoryOptionsDialogProps {
 }
 
 const QUICK_INSTRUCTION_TEMPLATES = [
-    "强化人物心理描写与动机变化，减少概述性叙述。",
-    "增强动作细节与场面调度，突出镜头感和节奏推进。",
-    "加强对白张力，确保每段对话都推动冲突或揭示信息。",
-];
+    {
+        label: "人物心理",
+        template: "强化人物心理描写与动机变化，减少概述性叙述。",
+    },
+    {
+        label: "动作镜头",
+        template: "增强动作细节与场面调度，突出镜头感和节奏推进。",
+    },
+    {
+        label: "对白张力",
+        template: "加强对白张力，确保每段对话都推动冲突或揭示信息。",
+    },
+] as const;
 
 export function ExpandStoryOptionsDialog({
     open,
@@ -110,15 +119,15 @@ export function ExpandStoryOptionsDialog({
                             placeholder="例如：加强反派动机与铺垫；结尾留更强悬念；对白更口语化。"
                         />
                         <div className="flex flex-wrap gap-2">
-                            {QUICK_INSTRUCTION_TEMPLATES.map((template) => (
+                            {QUICK_INSTRUCTION_TEMPLATES.map(({ label, template }) => (
                                 <Button
-                                    key={template}
+                                    key={label}
                                     type="button"
                                     size="sm"
                                     variant="outline"
                                     onClick={() => applyTemplate(template)}
                                 >
-                                    追加模板
+                                    {label}
                                 </Button>
                             ))}
                         </div>

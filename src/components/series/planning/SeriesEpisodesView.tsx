@@ -4,12 +4,11 @@ import { useState, useMemo } from "react";
 import { Loader2 } from "lucide-react";
 import { EpisodeBoardView } from "./board/EpisodeBoardView";
 import { EpisodeListView } from "./list/EpisodeListView";
-import { EpisodeBriefEditModal } from "./EpisodeBriefEditModal";
+import { BriefExpansionWorkbenchDialog } from "./BriefExpansionWorkbenchDialog";
 import { StoryPreviewDialog } from "./StoryPreviewDialog";
 import { PlanningToolbar } from "./PlanningToolbar";
 import { FloatingActionBar } from "./FloatingActionBar";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { ExpandStoryOptionsDialog } from "./ExpandStoryOptionsDialog";
 import { useSeriesOutline } from "@/hooks/useSeriesOutline";
 import { useEpisodeBriefs } from "@/hooks/useEpisodeBriefs";
 import { ParsedChapter, StoryArc } from "@/lib/ai/story/types";
@@ -29,6 +28,8 @@ interface SeriesEpisodesViewProps {
     seriesId: string;
     outline?: any; // Optional initial data
 }
+
+type WorkbenchFocusArea = "edit" | "expand";
 
 export function SeriesEpisodesView({ seriesId, outline: initialOutline }: SeriesEpisodesViewProps) {
     void initialOutline;
@@ -110,10 +111,12 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
     const { sidebarWidth, startResizing } = useResizableSidebar(400);
 
     // Modal state
-    const [editingBrief, setEditingBrief] = useState<EpisodeBrief | null>(null);
+    const [workbenchState, setWorkbenchState] = useState<{
+        brief: EpisodeBrief;
+        focusArea: WorkbenchFocusArea;
+    } | null>(null);
     const [briefToDelete, setBriefToDelete] = useState<string | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
-    const [briefForExpandOptions, setBriefForExpandOptions] = useState<EpisodeBrief | null>(null);
 
     // Extracted Story Generation Logic
     const {
@@ -141,7 +144,7 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
 
     // Handlers
     const handleEditBrief = (brief: EpisodeBrief) => {
-        setEditingBrief(brief);
+        setWorkbenchState({ brief, focusArea: "edit" });
     };
 
     const handleSaveBrief = async (id: string, data: Partial<EpisodeBrief>): Promise<boolean> => {
@@ -166,11 +169,13 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
         refreshBriefs();
     };
 
-    const handleExpandOptionsConfirm = async (options: StoryExpansionOptions) => {
-        const targetBrief = briefForExpandOptions;
-        if (!targetBrief) return;
-        setBriefForExpandOptions(null);
-        await handleExpandToStory(targetBrief, options);
+    const handleStartExpandFromWorkbench = async (brief: EpisodeBrief, options: StoryExpansionOptions) => {
+        setWorkbenchState(null);
+        await handleExpandToStory(brief, options);
+    };
+
+    const handleOpenExpandWorkbench = (brief: EpisodeBrief) => {
+        setWorkbenchState({ brief, focusArea: "expand" });
     };
 
     const handleBulkCreateEpisodes = async (briefIds: string[]) => {
@@ -240,7 +245,7 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
                     onEditBrief={handleEditBrief}
                     onDeleteBrief={handleDeleteClick}
                     onCreateEpisode={handleCreateEpisode}
-                    onExpandToStory={setBriefForExpandOptions}
+                    onExpandToStory={handleOpenExpandWorkbench}
                     onReorder={handleReorder}
                 />
             ) : (
@@ -251,7 +256,7 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
                         onEditBrief={handleEditBrief}
                         onDeleteBrief={handleDeleteClick}
                         onCreateEpisode={handleCreateEpisode}
-                        onExpandToStory={setBriefForExpandOptions}
+                        onExpandToStory={handleOpenExpandWorkbench}
                         onBulkCreateEpisodes={handleBulkCreateEpisodes}
                         onBulkDelete={handleBulkDelete}
                     />
@@ -281,11 +286,14 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
             />
 
             {/* Modals */}
-            <EpisodeBriefEditModal
-                brief={editingBrief}
-                open={!!editingBrief}
-                onClose={() => setEditingBrief(null)}
+            <BriefExpansionWorkbenchDialog
+                brief={workbenchState?.brief || null}
+                open={!!workbenchState}
+                focusArea={workbenchState?.focusArea}
+                isExpanding={isExpanding}
+                onClose={() => setWorkbenchState(null)}
                 onSave={handleSaveBrief}
+                onStartExpand={handleStartExpandFromWorkbench}
             />
 
 
@@ -310,15 +318,6 @@ export function SeriesEpisodesView({ seriesId, outline: initialOutline }: Series
                 isLoading={isExpanding}
                 onAccept={handleAcceptStory}
                 onRegenerate={handleRegenerateStory}
-            />
-
-            <ExpandStoryOptionsDialog
-                open={!!briefForExpandOptions}
-                briefTitle={briefForExpandOptions?.title || undefined}
-                episodeNumber={briefForExpandOptions?.episodeNumber || 1}
-                isSubmitting={isExpanding}
-                onCancel={() => setBriefForExpandOptions(null)}
-                onConfirm={handleExpandOptionsConfirm}
             />
 
             {/* Mobile FAB */}
