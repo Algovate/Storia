@@ -8,6 +8,37 @@ interface UsePlanningActionsProps {
     outline: SeriesOutlineFormState;
 }
 
+function mapPlanEpisodesErrorMessage(message: string, status?: number): string {
+    const normalized = message.toLowerCase();
+
+    if (
+        status === 503 ||
+        normalized.includes("service is busy") ||
+        normalized.includes("overloaded") ||
+        normalized.includes("busy")
+    ) {
+        return "AI 服务繁忙，请稍后重试（已有内容已保留）";
+    }
+
+    if (status === 401 || status === 403 || normalized.includes("unauthorized") || normalized.includes("forbidden")) {
+        return "当前账号无权限执行分集规划";
+    }
+
+    if (normalized.includes("story arc not found")) {
+        return "未找到对应剧情弧，请刷新后重试";
+    }
+
+    if (normalized.includes("no chapters found for this arc")) {
+        return "该剧情弧未关联章节，暂时无法规划分集";
+    }
+
+    if (normalized.includes("series or outline not found")) {
+        return "未找到系列大纲，请先完成大纲解析";
+    }
+
+    return "规划分集失败，请稍后重试";
+}
+
 export function usePlanningActions({
     seriesId,
     outline
@@ -59,14 +90,26 @@ export function usePlanningActions({
                 body: JSON.stringify({ arcId }),
             });
 
-            if (!response.ok) throw new Error("规划分集失败");
+            if (!response.ok) {
+                let serverMessage = `HTTP ${response.status}`;
+                try {
+                    const payload = await response.json() as { error?: string };
+                    if (payload?.error) {
+                        serverMessage = payload.error;
+                    }
+                } catch {
+                    // Keep fallback HTTP status message
+                }
+                throw new Error(mapPlanEpisodesErrorMessage(serverMessage, response.status));
+            }
 
             const data = await response.json();
 
             success(`AI 规划完成，已创建 ${data.count || 0} 个分集概要`);
 
         } catch (err) {
-            error("规划分集失败");
+            const message = err instanceof Error ? err.message : "规划分集失败，请稍后重试";
+            error(message);
             console.error(err);
             throw err;
         } finally {

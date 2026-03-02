@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle, ChevronDown, Edit, Eye, Filter, Loader2, Play, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle, ChevronDown, Edit, Eye, Filter, Loader2, Play, Plus, Trash2, Wand2 } from "lucide-react";
 import { Button } from '@/components/ui/Button';
 import { EpisodeBrief } from '@/types/planning';
 import { StoryArc } from '@/lib/ai/story/types';
@@ -21,6 +21,7 @@ interface EpisodePlanningPanelProps {
     onEditBrief?: (brief: EpisodeBrief) => void;
     onDeleteBrief?: (briefId: string) => void;
     onCreateEpisode?: (brief: EpisodeBrief) => void;
+    onExpandToStory?: (brief: EpisodeBrief) => void;
     onBulkCreate?: (briefIds: string[]) => void;
     onAddBrief?: () => void;
     isPlanningEpisodes?: boolean;
@@ -37,6 +38,7 @@ export function EpisodePlanningPanel({
     onEditBrief,
     onDeleteBrief,
     onCreateEpisode,
+    onExpandToStory,
     onBulkCreate,
     onAddBrief,
     isPlanningEpisodes = false,
@@ -230,6 +232,7 @@ export function EpisodePlanningPanel({
                                             onEdit={onEditBrief}
                                             onDelete={onDeleteBrief}
                                             onCreateEpisode={onCreateEpisode}
+                                            onExpandToStory={onExpandToStory}
                                             synopsisExpanded={!!expandedSynopsisIds[brief.id]}
                                             onToggleSynopsis={() => toggleSynopsis(brief.id)}
                                         />
@@ -253,6 +256,7 @@ function BriefCard({
     onEdit,
     onDelete,
     onCreateEpisode,
+    onExpandToStory,
     synopsisExpanded,
     onToggleSynopsis,
 }: {
@@ -260,6 +264,7 @@ function BriefCard({
     onEdit?: (brief: EpisodeBrief) => void;
     onDelete?: (id: string) => void;
     onCreateEpisode?: (brief: EpisodeBrief) => void;
+    onExpandToStory?: (brief: EpisodeBrief) => void;
     synopsisExpanded: boolean;
     onToggleSynopsis: () => void;
 }) {
@@ -292,10 +297,22 @@ function BriefCard({
                 </div>
 
                 {/* Actions Menu */}
-                <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                <div className="flex gap-1 opacity-100">
                     {!isCreated && (
                         <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => onCreateEpisode?.(brief)} title="创建剧集">
                             <Play className="w-3.5 h-3.5" />
+                        </Button>
+                    )}
+                    {onExpandToStory && (
+                        <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7"
+                            onClick={() => onExpandToStory(brief)}
+                            title={isCreated ? "AI 重新展开" : "AI 展开剧本"}
+                        >
+                            <Wand2 className="w-3.5 h-3.5" />
                         </Button>
                     )}
                     <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => onEdit?.(brief)} title="编辑">

@@ -7,12 +7,14 @@ import { useSeriesOutline } from '@/hooks/useSeriesOutline';
 import { useNovelData } from '@/hooks/useNovelData';
 import { usePlanningActions } from '@/hooks/usePlanningActions';
 import { useEpisodeBriefs } from '@/hooks/useEpisodeBriefs';
+import { useStoryGeneration } from "@/hooks/useStoryGeneration";
 import { useSeriesWorkflowState } from "@/hooks/useSeriesWorkflowState";
 import { useToast } from '@/components/ui/Toast';
 import { Loader2 } from 'lucide-react';
 import { EpisodeBrief } from '@/types/planning';
 import { SeriesView } from '../SeriesSidebar';
 import type { SeriesWorkflowSnapshot, WorkflowSaveState } from "@/types/seriesWorkflow";
+import type { StoryExpansionOptions } from "@/types/storyExpansion";
 
 // Panels
 import { SourceMaterialPanel } from "../novel/SourceMaterialPanel";
@@ -20,6 +22,8 @@ import { SeriesOutlinePanel } from "./SeriesOutlinePanel";
 import { EpisodePlanningPanel } from "./EpisodePlanningPanel";
 import { EpisodeListPanel } from "./EpisodeListPanel";
 import { EditBriefDialog, type EditBriefDialogHandle } from "./EditBriefDialog";
+import { ExpandStoryOptionsDialog } from "./ExpandStoryOptionsDialog";
+import { StoryPreviewDialog } from "./StoryPreviewDialog";
 
 interface SeriesProductionContainerProps {
     seriesId: string;
@@ -43,6 +47,7 @@ export function SeriesProductionContainer({
     const { success, error: showError } = useToast();
     const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
     const [editingBrief, setEditingBrief] = useState<EpisodeBrief | null>(null);
+    const [briefForExpandOptions, setBriefForExpandOptions] = useState<EpisodeBrief | null>(null);
     const [saveState, setSaveState] = useState<WorkflowSaveState>({ status: "idle" });
     const [isEditingBriefDirty, setIsEditingBriefDirty] = useState(false);
     const editBriefDialogRef = useRef<EditBriefDialogHandle>(null);
@@ -122,6 +127,9 @@ export function SeriesProductionContainer({
         updateBrief,
         deleteBrief,
         createEpisodeFromBrief,
+        expandBriefToStory,
+        updateEpisodeStory,
+        refreshBriefs,
     } = useEpisodeBriefs({ seriesId });
 
     // Planning actions hook
@@ -145,6 +153,21 @@ export function SeriesProductionContainer({
         isPlanningEpisodes,
         hasUnsavedChanges: isEditingBriefDirty,
         saveState,
+    });
+
+    const {
+        expandingBrief,
+        isExpanding,
+        expandedStory,
+        handleExpandToStory,
+        handleAcceptStory,
+        handleRegenerateStory,
+        handleCloseStoryPreview,
+    } = useStoryGeneration({
+        createEpisodeFromBrief,
+        expandBriefToStory,
+        updateEpisodeStory,
+        refreshBriefs,
     });
 
     useEffect(() => {
@@ -253,8 +276,8 @@ export function SeriesProductionContainer({
             if (onViewChange) onViewChange("planning");
         } catch (error) {
             console.error('Episode planning failed:', error);
-            showError('分集规划失败，请重试');
-            setSaveState({ status: "error", message: "分集规划失败", updatedAt: new Date().toISOString() });
+            const message = error instanceof Error ? error.message : "分集规划失败，请稍后重试";
+            setSaveState({ status: "error", message, updatedAt: new Date().toISOString() });
             throw error;
         }
     };
@@ -312,6 +335,13 @@ export function SeriesProductionContainer({
         } else {
             setSaveState({ status: "error", message: "新增分集失败", updatedAt: new Date().toISOString() });
         }
+    };
+
+    const handleExpandOptionsConfirm = async (options: StoryExpansionOptions) => {
+        const targetBrief = briefForExpandOptions;
+        if (!targetBrief) return;
+        setBriefForExpandOptions(null);
+        await handleExpandToStory(targetBrief, options);
     };
 
     const handleBulkCreateEpisodes = async (briefIds: string[]) => {
@@ -389,6 +419,7 @@ export function SeriesProductionContainer({
                                 onEditBrief={handleEditBrief}
                                 onDeleteBrief={handleDeleteBrief}
                                 onCreateEpisode={handleCreateEpisode}
+                                onExpandToStory={setBriefForExpandOptions}
                                 onBulkCreate={handleBulkCreateEpisodes}
                                 onAddBrief={handleAddBrief}
                                 onGoToProduction={() => onViewChange?.("production")}
@@ -402,6 +433,24 @@ export function SeriesProductionContainer({
                                 onOpenChange={(open) => !open && setEditingBrief(null)}
                                 onSave={handleSaveBrief}
                                 onDirtyChange={setIsEditingBriefDirty}
+                            />
+                            <ExpandStoryOptionsDialog
+                                open={!!briefForExpandOptions}
+                                briefTitle={briefForExpandOptions?.title || undefined}
+                                episodeNumber={briefForExpandOptions?.episodeNumber || 1}
+                                isSubmitting={isExpanding}
+                                onCancel={() => setBriefForExpandOptions(null)}
+                                onConfirm={handleExpandOptionsConfirm}
+                            />
+                            <StoryPreviewDialog
+                                isOpen={!!expandingBrief}
+                                onClose={handleCloseStoryPreview}
+                                briefTitle={expandingBrief?.title || undefined}
+                                episodeNumber={expandingBrief?.episodeNumber || 1}
+                                story={expandedStory || undefined}
+                                isLoading={isExpanding}
+                                onAccept={handleAcceptStory}
+                                onRegenerate={handleRegenerateStory}
                             />
                         </>
                     )}

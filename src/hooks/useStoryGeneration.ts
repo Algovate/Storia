@@ -52,6 +52,7 @@ export function useStoryGeneration({
 
     const handleAcceptStory = async (rawText: string, analysis?: unknown) => {
         if (!expandingBrief) return;
+        let loadingToastId: string | null = null;
 
         try {
             let episodeId = expandingBrief.episodeId;
@@ -64,17 +65,21 @@ export function useStoryGeneration({
             }
 
             if (episodeId && typeof episodeId === 'string') {
-                const loadingToastId = loading("正在保存剧本内容...");
+                loadingToastId = loading("正在保存剧本内容...");
                 try {
                     const isSuccess = await updateEpisodeStory(episodeId, rawText, analysis);
-                    dismiss(loadingToastId);
+                    dismiss(loadingToastId ?? undefined);
+                    loadingToastId = null;
                     if (isSuccess) {
                         success("剧集已创建，剧本已保存");
                         handleCloseStoryPreview();
                         refreshBriefs();
+                    } else {
+                        error("保存剧本失败，请重试");
                     }
                 } catch (err) {
-                    dismiss(loadingToastId);
+                    dismiss(loadingToastId ?? undefined);
+                    loadingToastId = null;
                     throw err;
                 }
             } else {
@@ -82,7 +87,10 @@ export function useStoryGeneration({
             }
         } catch (err) {
             console.error("Failed to create/update episode:", err);
-            dismiss();
+            if (loadingToastId) {
+                dismiss(loadingToastId);
+            }
+            error("保存剧本失败，请重试");
         }
     };
 
