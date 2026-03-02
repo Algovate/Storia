@@ -3,6 +3,7 @@ import { FileText, Play, Edit, Trash2, Plus, CheckCircle } from 'lucide-react';
 import { StatusCard } from '../StatusCard';
 import { Button } from '@/components/ui/Button';
 import { EpisodeBrief } from '@/types/planning';
+import { getLinkedEpisodeId, hasLinkedEpisode } from "@/lib/utils/episodeBriefLink";
 
 interface EpisodePlanningStepProps {
     selectedArcId?: string;
@@ -102,7 +103,7 @@ export function EpisodePlanningStep({
     }
 
     // Has briefs
-    const createdCount = briefs.filter(b => b.episodeId).length;
+    const createdCount = briefs.filter((brief) => hasLinkedEpisode(brief)).length;
     const pendingCount = briefs.length - createdCount;
 
     return (
@@ -116,7 +117,7 @@ export function EpisodePlanningStep({
                 actions={
                     <>
                         {pendingCount > 0 && (
-                            <Button onClick={() => onBulkCreate?.(briefs.filter(b => !b.episodeId).map(b => b.id))}>
+                            <Button onClick={() => onBulkCreate?.(briefs.filter((brief) => !hasLinkedEpisode(brief)).map((brief) => brief.id))}>
                                 <CheckCircle className="w-4 h-4 mr-2" />
                                 批量创建剧集 ({pendingCount})
                             </Button>
@@ -140,7 +141,8 @@ export function EpisodePlanningStep({
             {/* Brief Cards */}
             <div className="space-y-3">
                 {briefs.map((brief) => {
-                    const isCreated = !!brief.episodeId;
+                    const isCreated = hasLinkedEpisode(brief);
+                    const linkedEpisodeId = getLinkedEpisodeId(brief);
 
                     return (
                         <div
@@ -207,7 +209,7 @@ export function EpisodePlanningStep({
                                     <Button
                                         size="sm"
                                         variant="outline"
-                                        onClick={() => brief.episodeId && window.open(`/episodes/${brief.episodeId}`, '_blank')}
+                                        onClick={() => linkedEpisodeId && window.open(`/episodes/${linkedEpisodeId}`, '_blank')}
                                     >
                                         查看剧集
                                     </Button>

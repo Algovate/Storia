@@ -4,6 +4,7 @@ import { Plus, FileText } from "lucide-react";
 import { Button } from "@/components/ui";
 import { EpisodeBriefCard } from "./EpisodeBriefCard";
 import type { EpisodeBrief } from "@/types/planning";
+import { hasLinkedEpisode } from "@/lib/utils/episodeBriefLink";
 
 interface EpisodeBriefGridProps {
     briefs: EpisodeBrief[];
@@ -29,7 +30,7 @@ export function EpisodeBriefGrid({
     onExpandToStory,
 }: EpisodeBriefGridProps) {
     // Count briefs without episodes
-    const unboundBriefs = briefs.filter((b) => !b.episodeId);
+    const unboundBriefs = briefs.filter((brief) => !hasLinkedEpisode(brief));
     const unboundCount = unboundBriefs.length;
 
     // Empty State
@@ -79,7 +80,7 @@ export function EpisodeBriefGrid({
                         arcName={brief.arcId && arcMap ? arcMap[brief.arcId] : undefined}
                         onEdit={onEditBrief}
                         onDelete={onDeleteBrief}
-                        onCreateEpisode={!brief.episodeId ? () => onCreateEpisode(brief) : undefined}
+                        onCreateEpisode={!hasLinkedEpisode(brief) ? () => onCreateEpisode(brief) : undefined}
                         onExpandToStory={onExpandToStory ? () => onExpandToStory(brief) : undefined}
                     />
                 ))}

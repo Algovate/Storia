@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { EpisodeBrief } from '@/types/planning';
 import { StoryArc } from '@/lib/ai/story/types';
 import { cn } from '@/lib/infra/utils';
+import { hasLinkedEpisode } from "@/lib/utils/episodeBriefLink";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -69,7 +70,7 @@ export function EpisodePlanningPanel({
             briefs: filteredBriefs
         }].filter((g) => !!g.arc);
 
-    const createdCount = useMemo(() => briefs.filter((brief) => Boolean(brief.episodeId)).length, [briefs]);
+    const createdCount = useMemo(() => briefs.filter((brief) => hasLinkedEpisode(brief)).length, [briefs]);
     const pendingCount = Math.max(briefs.length - createdCount, 0);
 
     if (arcs.length === 0) {
@@ -157,8 +158,8 @@ export function EpisodePlanningPanel({
                 {groupedBriefs.map(({ arc, briefs: arcBriefs }) => {
                     if (!arc) return null;
 
-                    const createdCount = arcBriefs.filter(b => b.episodeId).length;
-                    const pendingBriefs = arcBriefs.filter(b => !b.episodeId);
+                    const createdCount = arcBriefs.filter((brief) => hasLinkedEpisode(brief)).length;
+                    const pendingBriefs = arcBriefs.filter((brief) => !hasLinkedEpisode(brief));
 
                     return (
                         <div key={arc.id} className="space-y-3">
@@ -268,7 +269,7 @@ function BriefCard({
     synopsisExpanded: boolean;
     onToggleSynopsis: () => void;
 }) {
-    const isCreated = !!brief.episodeId;
+    const isCreated = hasLinkedEpisode(brief);
 
     return (
         <div className={cn(

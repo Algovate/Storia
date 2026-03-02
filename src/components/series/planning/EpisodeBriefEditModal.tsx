@@ -14,6 +14,7 @@ import {
     Textarea,
 } from "@/components/ui";
 import type { EpisodeBrief, EpisodeBriefStatus } from "@/types/planning";
+import { getLinkedEpisodeId, hasLinkedEpisode } from "@/lib/utils/episodeBriefLink";
 
 interface EpisodeBriefEditModalProps {
     brief: EpisodeBrief | null;
@@ -43,6 +44,7 @@ export function EpisodeBriefEditModal({
         status: "draft" as EpisodeBriefStatus,
     });
     const [isSaving, setIsSaving] = useState(false);
+    const linkedEpisodeId = brief ? getLinkedEpisodeId(brief) : null;
 
     // Sync form state when brief changes
     useEffect(() => {
@@ -140,9 +142,9 @@ export function EpisodeBriefEditModal({
                         )}
 
                         {/* Episode Link */}
-                        {brief.episodeId && (
+                        {brief && hasLinkedEpisode(brief) && linkedEpisodeId && (
                             <a
-                                href={`/episodes/${brief.episodeId}/panels`}
+                                href={`/episodes/${linkedEpisodeId}/panels`}
                                 className="text-xs text-primary hover:underline flex items-center gap-1"
                                 target="_blank"
                                 rel="noopener noreferrer"

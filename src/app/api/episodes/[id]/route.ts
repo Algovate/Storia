@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { z } from "zod";
-import { deletePublicFile } from "@/lib/image/operations";
+import { deleteEpisodeAndCleanup } from "@/lib/episodes/deleteEpisode";
 import {
     getEpisodeId,
     handleApiError,
@@ -509,22 +509,7 @@ export async function DELETE(
         const authResult = await requireEpisodeOwnership(id);
         if (authResult instanceof NextResponse) return authResult;
 
-        // Get episode to check for thumbnail
-        const episode = await prisma.episode.findUnique({
-            where: { id },
-            select: { thumbnailUrl: true },
-        });
-
-        // Delete thumbnail file if exists
-        if (episode?.thumbnailUrl?.startsWith("/")) {
-            try {
-                await deletePublicFile(episode.thumbnailUrl);
-            } catch (fileError) {
-                console.error("Failed to delete thumbnail file:", fileError);
-            }
-        }
-
-        await prisma.episode.delete({ where: { id } });
+        await deleteEpisodeAndCleanup(id);
 
         return noContentResponse();
     } catch (error) {

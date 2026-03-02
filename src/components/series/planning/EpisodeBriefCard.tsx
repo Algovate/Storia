@@ -3,6 +3,7 @@
 import { Edit, Trash2, Play, Link2, Sparkles, GripVertical, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui";
 import type { EpisodeBrief } from "@/types/planning";
+import { getLinkedEpisodeId, hasLinkedEpisode } from "@/lib/utils/episodeBriefLink";
 
 interface EpisodeBriefCardProps {
     brief: EpisodeBrief;
@@ -50,8 +51,9 @@ export function EpisodeBriefCard({
     style,
 }: EpisodeBriefCardProps) {
     const statusStyle = STATUS_STYLES[brief.status] || STATUS_STYLES.draft;
-    const hasEpisode = !!brief.episodeId;
     const linkedEpisode = brief.linkedEpisode;
+    const hasEpisode = hasLinkedEpisode(brief);
+    const linkedEpisodeId = getLinkedEpisodeId(brief);
     const episodeStatusStyle = linkedEpisode?.status ? EPISODE_STATUS_STYLES[linkedEpisode.status] : null;
 
     const handleCardClick = () => {
@@ -128,9 +130,9 @@ export function EpisodeBriefCard({
             <div className="flex items-center justify-between pt-3 border-t border-border/50">
                 {/* Left: Actions */}
                 <div className="flex items-center gap-3">
-                    {hasEpisode && (
+                    {hasEpisode && linkedEpisodeId && (
                         <a
-                            href={`/episodes/${brief.episodeId}/panels`}
+                            href={`/episodes/${linkedEpisodeId}/panels`}
                             onClick={(e) => e.stopPropagation()}
                             className="text-xs text-primary hover:underline flex items-center gap-1"
                         >

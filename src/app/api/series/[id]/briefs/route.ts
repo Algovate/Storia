@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, errorResponse } from "@/lib/api/utils";
+import { listSeriesBriefsWithLinkedEpisodes } from "@/lib/episodes/briefs";
 import { z } from "zod";
 
 const createBriefSchema = z.object({
@@ -23,31 +24,8 @@ export async function GET(
 ) {
     const { id: seriesId } = await params;
     try {
-        const briefs = await prisma.episodeBrief.findMany({
-            where: { seriesId },
-            orderBy: { episodeNumber: "asc" },
-        });
-
-        // Fetch linked episodes info
-        const episodeIds = briefs
-            .map(b => b.episodeId)
-            .filter((id): id is string => !!id);
-
-        const episodes = episodeIds.length > 0
-            ? await prisma.episode.findMany({
-                where: { id: { in: episodeIds } },
-                select: { id: true, status: true, thumbnailUrl: true }
-            })
-            : [];
-
-        const episodeMap = new Map(episodes.map(e => [e.id, e]));
-
-        const briefsWithEpisode = briefs.map(brief => ({
-            ...brief,
-            linkedEpisode: brief.episodeId ? episodeMap.get(brief.episodeId) || null : null
-        }));
-
-        return successResponse(briefsWithEpisode);
+        const { briefs } = await listSeriesBriefsWithLinkedEpisodes(seriesId);
+        return successResponse(briefs);
     } catch (error) {
         return handleApiError(error, "fetch episode briefs");
     }

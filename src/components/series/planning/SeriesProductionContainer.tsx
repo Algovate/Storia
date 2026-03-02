@@ -12,6 +12,7 @@ import { useSeriesWorkflowState } from "@/hooks/useSeriesWorkflowState";
 import { useToast } from '@/components/ui/Toast';
 import { Loader2 } from 'lucide-react';
 import { EpisodeBrief } from '@/types/planning';
+import { getLinkedEpisodeId, hasLinkedEpisode } from "@/lib/utils/episodeBriefLink";
 import { SeriesView } from '../SeriesSidebar';
 import type { SeriesWorkflowSnapshot, WorkflowSaveState } from "@/types/seriesWorkflow";
 import type { StoryExpansionOptions } from "@/types/storyExpansion";
@@ -207,9 +208,9 @@ export function SeriesProductionContainer({
     // Get episodes from briefs that have been created
     const episodes = useMemo(() => {
         return briefs
-            .filter(brief => brief.episodeId)
-            .map(brief => ({
-                id: brief.episodeId!,
+            .filter((brief) => hasLinkedEpisode(brief))
+            .map((brief) => ({
+                id: getLinkedEpisodeId(brief)!,
                 title: brief.title || '未命名剧集',
                 seriesId,
                 status: brief.linkedEpisode?.status || 'draft',
