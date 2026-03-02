@@ -151,6 +151,7 @@ export async function exportSeriesCharacters(
         appearance: sc.appearance,
         clothing: sc.clothing,
         colors: sc.colors,
+        personality: sc.personality ?? null,
         threeViewImageUrl: sc.imageUrl,
         faceSheetImageUrl: null,
         order: 0,
@@ -166,6 +167,7 @@ export async function exportSeriesCharacters(
       appearance: sc.appearance,
       clothing: sc.clothing,
       colors: sc.colors,
+      personality: sc.personality ?? null,
       threeViewImageUrl: sc.imageUrl,
       faceSheetImageUrl: null,
       order: 0,
@@ -326,6 +328,7 @@ async function prepareExportData(
         appearance: form.appearance,
         clothing: form.clothing,
         colors: form.colors,
+        personality: (form as any).personality ?? null,
         order: form.order,
         referenceImages: {
           threeView: images.has('three_view') ? `three_view${path.extname(images.get('three_view')!)}` : null,

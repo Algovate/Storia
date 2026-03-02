@@ -190,6 +190,7 @@ export interface BaseCharacterForm {
     appearance: string;
     clothing: string;
     colors: string;
+    personality?: string | null;
     order: number;
     // Reference Images
     threeViewImageUrl: string | null;

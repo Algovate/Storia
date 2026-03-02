@@ -23,6 +23,7 @@ export function BaseCharacterInfo({
     const appearance = currentForm?.appearance || character.appearance;
     const clothing = currentForm?.clothing || character.clothing;
     const colors = currentForm?.colors || character.colors;
+    const personality = currentForm?.personality || character.personality;
 
     if (mode === 'compact') {
         return (
@@ -48,9 +49,7 @@ export function BaseCharacterInfo({
                     <div className="space-y-1">
                         <div className="flex items-center gap-1.5 text-muted-foreground">
                             <Sparkles className="w-3 h-3" />
-                            <span className="text-[10px] font-bold uppercase tracking-wider">
-                                {currentForm?.name ? `${currentForm.name}外貌` : "外貌描写"}
-                            </span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider">外貌描写</span>
                         </div>
                         <p className="text-xs text-foreground/80 leading-relaxed bg-muted/10 p-2 rounded-md border border-border/30">
                             {appearance}
@@ -88,9 +87,7 @@ export function BaseCharacterInfo({
                         <div className="space-y-1">
                             <div className="flex items-center gap-1.5 text-muted-foreground">
                                 <Sparkles className="w-3 h-3" />
-                                <span className="text-[10px] font-bold uppercase tracking-wider">
-                                    {currentForm?.name ? `${currentForm.name}外貌` : "外貌描写"}
-                                </span>
+                                <span className="text-[10px] font-bold uppercase tracking-wider">外貌描写</span>
                             </div>
                             <p className="text-xs text-foreground/80 leading-relaxed bg-muted/10 p-2 rounded-md border border-border/30">
                                 {appearance}
@@ -102,9 +99,7 @@ export function BaseCharacterInfo({
                         <div className="space-y-1">
                             <div className="flex items-center gap-1.5 text-muted-foreground">
                                 <Shirt className="w-3 h-3" />
-                                <span className="text-[10px] font-bold uppercase tracking-wider">
-                                    {currentForm?.name ? `${currentForm.name}服装` : "常用服装"}
-                                </span>
+                                <span className="text-[10px] font-bold uppercase tracking-wider">常用服装</span>
                             </div>
                             <p className="text-xs text-foreground/80 leading-relaxed bg-muted/10 p-2 rounded-md border border-border/30">
                                 {clothing}
@@ -115,13 +110,13 @@ export function BaseCharacterInfo({
 
                 {/* Secondary Grid */}
                 <div className="grid grid-cols-2 gap-4">
-                    {character.personality && (
+                    {personality && (
                         <div className="space-y-1">
                             <div className="flex items-center gap-1.5 text-muted-foreground">
                                 <User className="w-3 h-3" />
                                 <span className="text-[10px] font-bold uppercase tracking-wider">性格特征</span>
                             </div>
-                            <p className="text-xs text-foreground/80 leading-relaxed">{character.personality}</p>
+                            <p className="text-xs text-foreground/80 leading-relaxed">{personality}</p>
                         </div>
                     )}
                     {colors && (

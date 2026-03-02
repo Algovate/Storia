@@ -120,9 +120,12 @@ ${sections.join('\n\n')}
   1) **只提取一个角色条目**
   2) **name** - 保持剧本中的实际称呼（如剧本写"狐狸"就用"狐狸"）
   3) **seriesCharacterRef** - 必须填写系列角色的完整名称（如"狐狸书生"）
-  4) **seriesCharacterForm** - 填写对应的具体形态名称（如"狐形"），必须与系列资产中的形态名称完全一致
-  5) **示例**: 剧本中提到"狐狸偷喝酒"，应输出 {name: "狐狸", seriesCharacterRef: "狐狸书生", seriesCharacterForm: "狐形"}
-  6) **绝对不要**为同一角色创建多个条目
+  4) **seriesCharacterForms** - 若剧情有形态切换，填写出现过的形态数组（如["狐形","书生形态"]），名称必须与系列资产完全一致
+  5) **seriesCharacterForm** - 仅在单一形态时填写（兼容字段）
+  6) **示例**:
+     - 单形态: {name: "狐狸", seriesCharacterRef: "狐狸书生", seriesCharacterForm: "狐形"}
+     - 多形态: {name: "狐狸", seriesCharacterRef: "狐狸书生", seriesCharacterForms: ["狐形","书生形态"]}
+  7) **绝对不要**为同一角色创建多个条目
 - 只有确认完全无关的新元素，才无需设置 ref 字段。
 `;
             }

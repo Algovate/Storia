@@ -41,6 +41,7 @@ export function CharacterDetailView({ character, onImageClick, onEdit }: Charact
 
     // Determine the current form to display
     const currentForm = forms?.find(f => f.id === selectedFormId) || defaultForm || undefined;
+    const displayDescription = currentForm?.description || character.description;
 
     // Check if linked to series character
     const isLinked = !!(character as Character).seriesCharacterId;
@@ -86,7 +87,7 @@ export function CharacterDetailView({ character, onImageClick, onEdit }: Charact
     return (
         <ResourceDetailLayout
             title={character.name}
-            description={character.description}
+            description={displayDescription}
             isLinked={isLinked}
             onEdit={onEdit}
             showImageSection={false}

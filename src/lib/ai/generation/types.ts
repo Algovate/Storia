@@ -23,6 +23,7 @@ export interface CharacterReferenceInput {
         appearance: string;
         clothing: string;
         colors: string;
+        personality?: string | null;
         isDefault?: boolean; // Added isDefault
         referenceImages: {
             data: string;
@@ -34,6 +35,7 @@ export interface CharacterReferenceInput {
         appearance: string;
         clothing: string;
         colors: string;
+        personality?: string | null;
         referenceImages: {
             data: string;
             type: string;

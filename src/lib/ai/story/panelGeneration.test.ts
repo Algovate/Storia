@@ -122,4 +122,36 @@ describe('generatePanelsForAllScenes', () => {
         expect(result.get(1)?.panels).toHaveLength(1);
         expect(result.get(1)?.panels[0].action).toBe('S2P1 Array');
     });
+
+    it('should auto-fix charactersOnScreen when dialogueSpeakerName is missing from it', async () => {
+        const mockResponse = {
+            scene_1: {
+                panels: [
+                    {
+                        action: 'S1 dialogue mismatch',
+                        dialogue: '你好',
+                        dialogueSpeakerName: '婴宁',
+                        charactersOnScreen: ['王子服'],
+                        startFrame: { description: 'S1P1 Frame' },
+                        estimatedDuration: 5
+                    }
+                ]
+            },
+            scene_2: {
+                panels: [
+                    { action: 'S2P1', startFrame: { description: 'S2P1 Frame' }, estimatedDuration: 5 }
+                ]
+            }
+        };
+
+        (unifiedAI.models.generateContent as any).mockResolvedValue({
+            text: JSON.stringify(mockResponse)
+        });
+
+        const result = await generatePanelsForAllScenes(mockScenes, mockOptions);
+        const s1 = result.get(0)?.panels[0];
+
+        expect(s1).toBeDefined();
+        expect(s1?.charactersOnScreen).toEqual(['王子服', '婴宁']);
+    });
 });

@@ -19,7 +19,22 @@ export async function fetchSeriesContext(
         const [seriesCharacters, seriesLocations, seriesItems] = await Promise.all([
             prisma.seriesCharacter.findMany({
                 where: { seriesId: seriesId },
-                select: { name: true, description: true, appearance: true }
+                select: {
+                    name: true,
+                    description: true,
+                    appearance: true,
+                    forms: {
+                        select: {
+                            name: true,
+                            description: true,
+                            appearance: true,
+                            clothing: true,
+                            colors: true,
+                            isDefault: true,
+                        },
+                        orderBy: { order: "asc" }
+                    }
+                }
             }),
             prisma.seriesLocation.findMany({
                 where: { seriesId: seriesId },

@@ -18,6 +18,7 @@ interface UseCharacterEditProps {
         gender: string;
         ageRange: string;
         voiceConfig: VoiceConfig;
+        personality?: string;
     };
     onEditDataChange: (data: UseCharacterEditProps['editData']) => void;
     ttsModel?: string;
@@ -45,7 +46,7 @@ export function useCharacterEdit({ editData, onEditDataChange, ttsModel = "volce
                     name: editData.name,
                     gender: editData.gender,
                     ageRange: editData.ageRange,
-                    personality: editData.description,
+                    personality: editData.personality || "",
                     description: `${editData.appearance} ${editData.clothing}`,
                     ttsEngine: ttsModel.startsWith("minimax") ? "minimax" : "volcengine",
                 }),

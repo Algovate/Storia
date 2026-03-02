@@ -11,6 +11,7 @@ const updateFormSchema = z.object({
     appearance: z.string().min(1).optional(),
     clothing: z.string().min(1).optional(),
     colors: z.string().min(1).optional(),
+    personality: z.string().optional().nullable(),
     order: z.number().optional(),
 }).partial();
 

@@ -27,9 +27,10 @@ const generateReferenceSchema = z.object({
     improvementNote: z.string().optional(),
     dryRun: z.boolean().optional(),
     formId: z.string().optional(), // New: target specific form
+    generateAllForms: z.boolean().optional(), // Generate references for all forms when no formId is provided
 });
 
-type CharacterWithForm = Prisma.CharacterGetPayload<{
+type CharacterWithDefaultForm = Prisma.CharacterGetPayload<{
     include: { defaultForm: true }
 }>;
 
@@ -47,7 +48,8 @@ export async function POST(
         const character = await prisma.character.findFirst({
             where: { id: charId, episodeId },
             include: {
-                defaultForm: true
+                defaultForm: true,
+                forms: true,
             },
         });
 
@@ -136,7 +138,7 @@ export async function POST(
             });
 
             // Helper: Get ALL confirmed images for a character (from new direct fields)
-            const getConfirmedImages = (c: CharacterWithForm) => {
+            const getConfirmedImages = (c: CharacterWithDefaultForm) => {
                 const f = c.defaultForm;
                 if (!f) return [];
                 const imgs = [];
@@ -275,8 +277,16 @@ export async function POST(
             }
         }
 
-        // Create async task
-        const task = await prisma.asyncTask.create({
+        const generateAllForms = !!requestData.generateAllForms && !requestData.formId;
+
+        const createTask = async (payload: {
+            targetFormId?: string;
+            targetAppearance: string;
+            targetClothing: string;
+            targetColors: string;
+            targetCharacterName: string;
+            hasExistingRef: boolean;
+        }) => prisma.asyncTask.create({
             data: {
                 episodeId,
                 type: AsyncTaskType.IMAGE_GENERATION,
@@ -284,29 +294,86 @@ export async function POST(
                 metadata: JSON.stringify({
                     subType: "CHARACTER_REF",
                     characterId: charId,
-                    characterName,
-                    appearance,
-                    clothing,
-                    colors,
+                    characterName: payload.targetCharacterName,
+                    appearance: payload.targetAppearance,
+                    clothing: payload.targetClothing,
+                    colors: payload.targetColors,
                     improvementNote,
                     styleReferenceImageUrls,
                     styleRefCharId,
                     isMain: character.isMain,
-                    hasExistingRef: character.defaultForm && (
-                        !!character.defaultForm.faceSheetImageUrl ||
-                        !!character.defaultForm.threeViewImageUrl
-                    ),
+                    hasExistingRef: payload.hasExistingRef,
                     imageGenModel: episode?.series?.imageGenModel || undefined,
                     imageType: "three_view",
-                    formId: requestData.formId // Pass formId to task
+                    formId: payload.targetFormId,
                 }),
             },
         });
 
-        return successResponse({
-            taskId: task.id,
-            message: "Character reference generation started",
-        }, 202);
+        if (generateAllForms) {
+            const forms = character.forms || [];
+            if (forms.length === 0) {
+                const task = await createTask({
+                    targetAppearance: appearance,
+                    targetClothing: clothing,
+                    targetColors: colors,
+                    targetCharacterName: characterName,
+                    hasExistingRef: !!(
+                        character.defaultForm &&
+                        (character.defaultForm.faceSheetImageUrl || character.defaultForm.threeViewImageUrl)
+                    ),
+                });
+                return successResponse({
+                    taskId: task.id,
+                    taskIds: [task.id],
+                    generatedForms: 1,
+                    message: "Character reference generation started",
+                }, 202);
+            }
+
+            const tasks = await Promise.all(
+                forms.map((form) =>
+                    createTask({
+                        targetFormId: form.id,
+                        targetAppearance: form.appearance || appearance,
+                        targetClothing: form.clothing || clothing,
+                        targetColors: form.colors || colors,
+                        targetCharacterName: characterName,
+                        hasExistingRef: !!(form.faceSheetImageUrl || form.threeViewImageUrl),
+                    })
+                )
+            );
+
+            return successResponse({
+                taskId: tasks[0]?.id,
+                taskIds: tasks.map((t) => t.id),
+                generatedForms: tasks.length,
+                message: "Character reference generation started for all forms",
+            }, 202);
+        }
+
+        // Single task mode (legacy/default with optional specific formId)
+        const task = await createTask({
+            targetFormId: requestData.formId,
+            targetAppearance: appearance,
+            targetClothing: clothing,
+            targetColors: colors,
+            targetCharacterName: characterName,
+            hasExistingRef: !!(
+                character.defaultForm &&
+                (character.defaultForm.faceSheetImageUrl || character.defaultForm.threeViewImageUrl)
+            ),
+        });
+
+        return successResponse(
+            {
+                taskId: task.id,
+                taskIds: [task.id],
+                generatedForms: 1,
+                message: "Character reference generation started",
+            },
+            202
+        );
     } catch (error) {
         return handleApiError(error, "generate reference image");
     }

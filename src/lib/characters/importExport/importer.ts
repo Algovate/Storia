@@ -301,6 +301,7 @@ async function importCharacters(
               appearance: formData.data.appearance,
               clothing: formData.data.clothing,
               colors: formData.data.colors,
+              personality: formData.data.personality ?? null,
               order: formData.data.order,
               threeViewImageUrl: uploadedImages.get(`${formData.id}_three_view`) || null,
               faceSheetImageUrl: uploadedImages.get(`${formData.id}_face_sheet`) || null,

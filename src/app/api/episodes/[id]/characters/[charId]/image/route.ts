@@ -81,6 +81,7 @@ export async function POST(
                     appearance: character.appearance,
                     clothing: character.clothing,
                     colors: character.colors,
+                    personality: character.personality,
                     order: 0,
                 }
             });

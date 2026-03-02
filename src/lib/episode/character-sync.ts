@@ -39,6 +39,7 @@ export async function syncCharacterFormsFromSeries(
                 appearance: form.appearance || "",
                 clothing: form.clothing || "",
                 colors: form.colors || "",
+                personality: form.personality || null,
                 order: form.order,
                 isDefault: form.isDefault || false,  // Track which form is the default
                 images: {
@@ -89,6 +90,7 @@ export async function syncCharacterFormsFromSeries(
             appearance: seriesCharacter.appearance,
             clothing: seriesCharacter.clothing,
             colors: seriesCharacter.colors,
+            personality: seriesCharacter.personality,
             order: 0,
             images: formImages
         });
@@ -113,6 +115,7 @@ export async function syncCharacterFormsFromSeries(
             appearance: formData.appearance,
             clothing: formData.clothing,
             colors: formData.colors,
+            personality: formData.personality || null,
             order: formData.order,
             faceSheetImageUrl: images.faceSheet || null,
             threeViewImageUrl: images.threeView || null,

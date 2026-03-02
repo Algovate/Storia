@@ -51,6 +51,7 @@ export function FormCard({
         appearance: form.appearance,
         clothing: form.clothing,
         colors: form.colors,
+        personality: form.personality || "",
     });
 
     const toast = useToast();
@@ -64,6 +65,7 @@ export function FormCard({
             appearance: form.appearance,
             clothing: form.clothing,
             colors: form.colors,
+            personality: form.personality || "",
         });
     }, [form]);
 

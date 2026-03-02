@@ -57,9 +57,16 @@ function buildCharacterContext(characters: AnalyzedCharacter[]): string {
     if (characters.length === 0) {
         return "";
     }
-    const charList = characters.map(c =>
-        `- **${c.name}**: ${c.description} (外貌: ${c.appearance})`
-    ).join('\n');
+    const charList = characters.map(c => {
+        const forms = [
+            ...(c.seriesCharacterForms || []),
+            ...(c.seriesCharacterForm ? [c.seriesCharacterForm] : []),
+        ].filter(Boolean);
+        const formsNote = forms.length > 0
+            ? `；可用形态: ${Array.from(new Set(forms)).join("、")}`
+            : "";
+        return `- **${c.name}**: ${c.description} (外貌: ${c.appearance}${formsNote})`;
+    }).join('\n');
     return `
     **【可用角色列表】**：
     ${charList}
@@ -151,42 +158,66 @@ function buildQuantityInstruction(
 /**
  * Validate and clamp panel durations to maximum 10 seconds
  */
+function normalizeDialogueConsistency(
+    panel: AnalyzedPanel,
+    logPrefix: string
+): { dialogueSpeakerName?: string | null; charactersOnScreen?: string[] } {
+    const hasDialogue = !!panel.dialogue && panel.dialogue.trim().length > 0;
+    const speaker = panel.dialogueSpeakerName?.trim();
+
+    if (hasDialogue && !speaker) {
+        throw new Error(`${logPrefix} Missing dialogueSpeakerName for dialogue panel: ${panel.action.slice(0, 40)}...`);
+    }
+    if (!hasDialogue && speaker) {
+        throw new Error(`${logPrefix} dialogueSpeakerName must be null/empty when dialogue is empty.`);
+    }
+
+    let normalizedCharactersOnScreen = Array.isArray(panel.charactersOnScreen)
+        ? [...panel.charactersOnScreen]
+        : [];
+
+    if (hasDialogue && speaker) {
+        if (normalizedCharactersOnScreen.length === 0) {
+            logger.warn(
+                `${logPrefix} Auto-fixing empty charactersOnScreen by injecting dialogueSpeakerName "${speaker}".`,
+                { action: panel.action.slice(0, 80) }
+            );
+            normalizedCharactersOnScreen = [speaker];
+        }
+
+        if (!normalizedCharactersOnScreen.includes(speaker)) {
+            logger.warn(
+                `${logPrefix} Auto-fixing charactersOnScreen by appending dialogueSpeakerName "${speaker}".`,
+                {
+                    action: panel.action.slice(0, 80),
+                    originalCharactersOnScreen: normalizedCharactersOnScreen,
+                }
+            );
+            normalizedCharactersOnScreen = [...normalizedCharactersOnScreen, speaker];
+        }
+    }
+
+    return {
+        dialogueSpeakerName: speaker || null,
+        charactersOnScreen: normalizedCharactersOnScreen.length > 0 ? normalizedCharactersOnScreen : undefined,
+    };
+}
+
 function validatePanelDurations(panels: AnalyzedPanel[], logPrefix: string = "[validatePanelDurations]"): AnalyzedPanel[] {
-    return panels.map(p => {
-        const hasDialogue = !!p.dialogue && p.dialogue.trim().length > 0;
-        const speaker = p.dialogueSpeakerName?.trim();
-        if (hasDialogue && !speaker) {
-            throw new Error(`${logPrefix} Missing dialogueSpeakerName for dialogue panel: ${p.action.slice(0, 40)}...`);
-        }
-        if (!hasDialogue && speaker) {
-            throw new Error(`${logPrefix} dialogueSpeakerName must be null/empty when dialogue is empty.`);
-        }
-        if (hasDialogue && speaker) {
-            if (!Array.isArray(p.charactersOnScreen) || p.charactersOnScreen.length === 0) {
-                throw new Error(
-                    `${logPrefix} charactersOnScreen must be a non-empty array when dialogue and dialogueSpeakerName are provided.`
-                );
-            }
-
-            const isSpeakerOnScreen = p.charactersOnScreen.includes(speaker);
-            if (!isSpeakerOnScreen) {
-                throw new Error(
-                    `${logPrefix} dialogueSpeakerName "${speaker}" is not in charactersOnScreen: [${p.charactersOnScreen.join(", ")}]`
-                );
-            }
-        }
-
-        const originalDuration = p.estimatedDuration || 10;
+    return panels.map((panel) => {
+        const normalizedDialogue = normalizeDialogueConsistency(panel, logPrefix);
+        const originalDuration = panel.estimatedDuration || 10;
         let finalDuration = originalDuration;
 
         if (finalDuration > 10) {
-            logger.warn(`${logPrefix} Clamping panel duration from ${finalDuration}s to 10s. Action: ${p.action.slice(0, 20)}...`);
+            logger.warn(`${logPrefix} Clamping panel duration from ${finalDuration}s to 10s. Action: ${panel.action.slice(0, 20)}...`);
             finalDuration = 10;
         }
 
         return {
-            ...p,
-            estimatedDuration: finalDuration
+            ...panel,
+            ...normalizedDialogue,
+            estimatedDuration: finalDuration,
         };
     });
 }

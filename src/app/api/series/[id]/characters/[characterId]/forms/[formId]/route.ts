@@ -75,6 +75,7 @@ export async function PATCH(
             appearance,
             clothing,
             colors,
+            personality,
             order,
             isDefault,
         } = body;
@@ -98,6 +99,7 @@ export async function PATCH(
                 ...(appearance !== undefined && { appearance }),
                 ...(clothing !== undefined && { clothing }),
                 ...(colors !== undefined && { colors }),
+                ...(personality !== undefined && { personality }),
                 ...(order !== undefined && { order }),
                 ...(isDefault !== undefined && { isDefault }),
             },

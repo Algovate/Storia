@@ -11,6 +11,7 @@ const createFormSchema = z.object({
     appearance: z.string().min(1, "Appearance is required"),
     clothing: z.string().min(1, "Clothing is required"),
     colors: z.string().min(1, "Colors is required"),
+    personality: z.string().optional().nullable(),
     order: z.number().optional().default(0),
 });
 
@@ -114,6 +115,7 @@ export async function POST(
                 appearance: validated.appearance,
                 clothing: validated.clothing,
                 colors: validated.colors,
+                personality: validated.personality || null,
                 order: validated.order,
             },
             select: characterFormQuery().select,

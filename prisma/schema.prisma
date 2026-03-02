@@ -639,6 +639,7 @@ model SeriesCharacterForm {
   appearance String // Physical appearance for this form
   clothing   String // Outfit for this form
   colors     String // Color palette for this form (JSON)
+  personality String? // Optional personality traits specific to this form
 
   // Reference Images - Direct Storage (One per type)
   threeViewImageUrl    String? // 三视图: Full body multi-angle
@@ -713,6 +714,7 @@ model CharacterForm {
   appearance String // Physical appearance for this form
   clothing   String // Outfit for this form
   colors     String // Color palette for this form (JSON)
+  personality String? // Optional personality traits specific to this form
 
   // Reference Images - Direct Storage (One per type)
   threeViewImageUrl    String? // 三视图: Full body multi-angle

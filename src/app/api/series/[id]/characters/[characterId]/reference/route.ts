@@ -372,6 +372,7 @@ export async function POST(
                         appearance,
                         clothing,
                         colors,
+                        personality: character.personality ?? null,
                         isDefault: true,
                         threeViewImageUrl: threeViewImageUrl,
                         faceSheetImageUrl: faceImageUrl,

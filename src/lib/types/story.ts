@@ -15,6 +15,8 @@ export interface ParsedCharacter {
     storyRole?: string | null;
     personality?: string | null;
     seriesCharacterRef?: string | null; // Reference to SeriesCharacter name for binding
+    seriesCharacterForm?: string | null; // Legacy single-form reference for compatibility
+    seriesCharacterForms?: string[] | null; // Multi-form reference when story includes phase changes
 }
 
 export interface ParsedItem {

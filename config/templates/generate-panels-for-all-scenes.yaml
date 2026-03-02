@@ -33,6 +33,11 @@ template: |
           },
           "estimatedDuration": 5,
           "charactersOnScreen": ["角色名"],
+          "characterConstraints": {
+            "characterForms": {
+              "角色名": "形态名称"
+            }
+          },
           "itemsOnScreen": ["物品名1", "物品名2"], 
           "dialogue": "对话内容（可选）",
           "dialogueSpeakerName": "说话角色名（当 dialogue 非空时必填；必须来自 charactersOnScreen）",

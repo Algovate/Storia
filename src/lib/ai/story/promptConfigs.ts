@@ -15,7 +15,8 @@ export const CHARACTER_SCHEMA = `  "characters": [
       "storyRole": "剧情定位（可选，从描述和剧情推断）",
       "personality": "性格特征（可选，从描述中提取）",
       "seriesCharacterRef": "系列角色名（可选，如匹配系列角色则填写）",
-      "seriesCharacterForm": "系列角色形态（可选，如该角色有多种形态且匹配特定形态，则填写形态名称）"
+      "seriesCharacterForm": "系列角色形态（可选，兼容旧字段；若有多形态请优先用 seriesCharacterForms）",
+      "seriesCharacterForms": ["系列角色形态A", "系列角色形态B"]
     }
   ]`;
 
@@ -30,10 +31,13 @@ export const CHARACTER_REQUIREMENTS = `**角色分析：**
    - **关键规则**: 无论角色以何种形态或称呼出现，都应该提取为**同一个角色条目**，并通过以下字段进行系列关联：
      * **name**: 保持剧本中的实际称呼（如剧本写"狐狸"就用"狐狸"，写"狐狸书生"就用"狐狸书生"）
      * **seriesCharacterRef**: 必须填写**系列角色的完整名称**（如"狐狸书生"），用于系统关联
-     * **seriesCharacterForm**: 填写该角色在剧情中对应的**具体形态名称**（如"狐形"或"书生形态"），必须与系列资产中的形态名称完全一致
-   - **示例**: 剧本中提到"一只狐狸"，应输出 {name: "狐狸", seriesCharacterRef: "狐狸书生", seriesCharacterForm: "狐形"}
+     * **seriesCharacterForms**: 当剧情中存在形态切换时，填写该角色在剧情中出现过的**形态名称数组**（如["狐形","书生形态"]），必须与系列资产中的形态名称完全一致
+     * **seriesCharacterForm**: 仅在确定单一形态时填写；若已填写 \`seriesCharacterForms\`，可省略该字段
+   - **示例**:
+     * 单形态：{name: "狐狸", seriesCharacterRef: "狐狸书生", seriesCharacterForm: "狐形"}
+     * 多形态：{name: "狐狸", seriesCharacterRef: "狐狸书生", seriesCharacterForms: ["狐形", "书生形态"]}
    - **禁止**: 绝对不要为同一角色的不同形态或不同称呼创建多个角色条目。
-   - 如果角色在剧情中会在多个形态间切换，选择**出场最多的形态**或**默认形态**作为 seriesCharacterForm 的值。
+   - 如果角色在剧情中会在多个形态间切换，必须尽量完整列出 \`seriesCharacterForms\`，按剧情出现顺序排列。不要退化为只保留一个形态。 
 7. 如果某字段无法确定，请返回 null。`;
 
 export const LOCATION_SCHEMA = `  "locations": [

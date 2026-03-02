@@ -8,8 +8,9 @@ interface FormCardContentProps {
         appearance: string;
         clothing: string;
         colors: string;
+        personality: string;
     };
-    onFormDataChange: (updates: Partial<{ appearance: string; clothing: string; colors: string }>) => void;
+    onFormDataChange: (updates: Partial<{ appearance: string; clothing: string; colors: string; personality: string }>) => void;
     isEditing: boolean;
     isGenerating: boolean;
     generatedPrompt: string | null;

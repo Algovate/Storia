@@ -8,6 +8,7 @@ interface CharacterData {
     appearance?: string | null;
     clothing?: string | null;
     colors?: string | null;
+    personality?: string | null;
     imageUrl?: string | null;
 }
 
@@ -127,7 +128,8 @@ export function useCharacterActions<T extends CharacterData, F extends Character
                     isDefault: true,
                     appearance: currentFormData.appearance || "",
                     clothing: currentFormData.clothing || "",
-                    colors: currentFormData.colors || ""
+                    colors: currentFormData.colors || "",
+                    personality: currentFormData.personality || ""
                 })
             });
             if (res.ok) {

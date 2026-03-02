@@ -138,12 +138,27 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             throw new Error("Failed to load reference image");
         }
 
-        // Build Description
-        let characterDescription = `${mainCharacter.name}: ${mainCharacter.appearance}. Wearing ${mainCharacter.clothing}. Colors: ${mainCharacter.colors}`;
+        // Parse character forms mapping from panel constraints
+        const { parseCharacterForms } = await import("@/lib/characters/forms");
+        const characterForms = parseCharacterForms(panel.characterConstraints);
+        const mappedMainFormName = characterForms?.[mainCharacter.name];
+        const mappedMainForm = mappedMainFormName
+            ? mainCharacter.forms?.find((f: any) => f.name === mappedMainFormName)
+            : null;
+        const activeMainForm = mappedMainForm || mainCharacter.defaultForm;
+
+        // Build Description (form-first)
+        const mainAppearance = activeMainForm?.appearance || mainCharacter.appearance;
+        const mainClothing = activeMainForm?.clothing || mainCharacter.clothing;
+        const mainColors = activeMainForm?.colors || mainCharacter.colors;
+        const mainPersonality = activeMainForm?.personality || mainCharacter.personality;
+        const mainDescription = activeMainForm?.description || mainCharacter.description;
+
+        let characterDescription = `${mainCharacter.name}: ${mainAppearance}. Wearing ${mainClothing}. Colors: ${mainColors}`;
         if (mainCharacter.profession) characterDescription += `. Profession: ${mainCharacter.profession}`;
         if (mainCharacter.storyRole) characterDescription += `. Story role: ${mainCharacter.storyRole}`;
-        if (mainCharacter.personality) characterDescription += `. Personality: ${mainCharacter.personality}`;
-        if (mainCharacter.description) characterDescription += `. ${mainCharacter.description}`;
+        if (mainPersonality) characterDescription += `. Personality: ${mainPersonality}`;
+        if (mainDescription) characterDescription += `. ${mainDescription}`;
 
         // Config
         const aspectRatio = episode.aspectRatio || "16:9";
@@ -167,10 +182,6 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
                 // Ignore parse error
             }
         }
-
-        // Parse character forms mapping from panel constraints
-        const { parseCharacterForms, buildAllFormsData } = await import("@/lib/characters/forms");
-        const characterForms = parseCharacterForms(panel.characterConstraints);
 
         // Collect all character reference images for multi-character consistency
         // Uses shared logic from context.ts (Base64 mode by default)

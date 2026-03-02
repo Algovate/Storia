@@ -9,6 +9,7 @@ interface CharacterLike {
     appearance?: string | null;
     clothing?: string | null;
     colors?: string | null;
+    personality?: string | null;
     [key: string]: any;
 }
 
@@ -80,6 +81,7 @@ export function useCharacterFormManagement<T extends FormLike>({
                         appearance: character.appearance || "待补充",
                         clothing: character.clothing || "待补充",
                         colors: character.colors || "待补充",
+                        personality: character.personality || "",
                         isDefault: isFirstForm, // Use local check
                         order: forms.length,
                     }),

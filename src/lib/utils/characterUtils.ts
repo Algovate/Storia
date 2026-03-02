@@ -32,5 +32,11 @@ export function hasCharacterImage(character: Character | SeriesCharacter): boole
  * Get character description with fallback
  */
 export function getCharacterDescription(character: Character | SeriesCharacter): string {
+    if ('defaultForm' in character && character.defaultForm?.description) {
+        return character.defaultForm.description;
+    }
+    if ('forms' in character && character.forms?.length && character.forms[0].description) {
+        return character.forms[0].description || character.description || character.appearance || "暂无描述";
+    }
     return character.description || character.appearance || "暂无描述";
 }

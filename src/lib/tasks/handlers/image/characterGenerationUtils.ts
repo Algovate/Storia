@@ -29,6 +29,7 @@ export async function ensureTargetForm(
                 appearance: character.appearance,
                 clothing: character.clothing,
                 colors: character.colors,
+                personality: character.personality || null,
                 order: 0,
             }
         });

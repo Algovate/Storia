@@ -70,6 +70,7 @@ export interface CharacterFormExportData {
   appearance?: string | null;
   clothing?: string | null;
   colors?: string | null;
+  personality?: string | null;
   order: number;
   referenceImages: ReferenceImages;
 }

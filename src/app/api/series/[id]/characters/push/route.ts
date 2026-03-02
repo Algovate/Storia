@@ -119,6 +119,7 @@ export async function POST(
                         appearance: f.appearance,
                         clothing: f.clothing,
                         colors: f.colors,
+                        personality: f.personality || null,
                         order: f.order,
                         isDefault: f.id === episodeCharacter.defaultFormId,
                         faceSheetImageUrl: f.faceSheetImageUrl || null,

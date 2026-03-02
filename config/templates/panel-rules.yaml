@@ -7,6 +7,7 @@ template: |
   4. 区分对话和旁白：dialogue 和 narration 互斥。
   5. {narrationInstruction}
   6. 确保 `charactersOnScreen` 是【可用角色列表】的子集。
+  6.2. 当角色存在多形态时，尽量输出 `characterConstraints.characterForms`，格式为 `{ "角色名": "形态名" }`。形态名必须来自角色可用形态。
   6.5. 确保 `itemsOnScreen` 是【可用物品列表】的子集（如果提供了物品列表）。
   7. {quantityInstruction}
   8. **短镜头策略 (Short Cuts)**：由于视频模型限制（Max 10s），**请勿设计长镜头**。对于连续发生的动作，请拆分为多个连续的短镜头（Panels），每个控制在 5-8秒。避免单个分镜承载过多剧情。
@@ -46,7 +47,7 @@ template: |
      - **允许超出**：为了保证每个分镜的质量（10s时长 + 丰富细节），**完全允许超出此预算**。
      - **优先级**：优先保证分镜的叙事完整性和视觉丰富度，**不要**为了凑时长而强制压缩。
   12. **Total Duration**: Must be **<= 10.0 seconds** (Hard Max) per panel.
-  13. 可选字段（dialogue/narration/emotion/itemsOnScreen）如无内容请显式返回 null 或空数组，避免缺失字段。
+  13. 可选字段（dialogue/narration/emotion/itemsOnScreen/characterConstraints）如无内容请显式返回 null 或空数组/空对象，避免缺失字段。
   13.5. **对白说话人约束**：当 `dialogue` 非空时，必须输出 `dialogueSpeakerName`，且其值必须来自 `charactersOnScreen`；当 `dialogue` 为空时，`dialogueSpeakerName` 必须为 null。
   14. 保持分镜之间的连贯性和一致性，考虑整体叙事节奏。
   15. 只输出严格 JSON（双引号、无尾逗号），不要其他解释。

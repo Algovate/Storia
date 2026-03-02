@@ -8,6 +8,7 @@ interface ViewModeContentProps {
         appearance: string;
         clothing: string;
         colors: string;
+        personality: string;
     };
 }
 
@@ -20,6 +21,7 @@ export function ViewModeContent({ form, formData }: ViewModeContentProps) {
                 <span className="font-medium">颜色：</span>
                 <ColorDisplay colors={formData.colors} />
             </div>
+            <div><span className="font-medium">性格：</span>{formData.personality || "未填写"}</div>
             {(() => {
                 const count = [
                     form.faceSheetImageUrl,

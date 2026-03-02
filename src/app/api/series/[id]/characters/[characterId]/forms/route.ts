@@ -75,6 +75,7 @@ export async function POST(
             appearance,
             clothing,
             colors,
+            personality,
             order = 0,
             isDefault = false,
         } = body;
@@ -103,6 +104,7 @@ export async function POST(
                 appearance,
                 clothing,
                 colors,
+                personality: personality ?? null,
                 order,
                 isDefault,
             },

@@ -12,8 +12,9 @@ interface EditModeContentProps {
         appearance: string;
         clothing: string;
         colors: string;
+        personality: string;
     };
-    onFormDataChange: (updates: Partial<{ appearance: string; clothing: string; colors: string }>) => void;
+    onFormDataChange: (updates: Partial<{ appearance: string; clothing: string; colors: string; personality: string }>) => void;
     isGenerating: boolean;
     generatedPrompt: string | null;
     onClearPrompt: () => void;
@@ -98,6 +99,15 @@ export function EditModeContent({
                             </p>
                         </div>
                     </div>
+                    <div className="space-y-2">
+                        <Label className="text-xs">性格特征</Label>
+                        <Textarea
+                            value={formData.personality}
+                            onChange={(e) => onFormDataChange({ personality: e.target.value })}
+                            placeholder="此形态的性格特征"
+                            className="text-xs min-h-[60px]"
+                        />
+                    </div>
                 </>
             ) : (
                 <div className="grid grid-cols-2 gap-4 text-xs">
@@ -114,6 +124,10 @@ export function EditModeContent({
                         <div className="bg-muted/20 p-2 rounded">
                             <ColorDisplay colors={formData.colors} />
                         </div>
+                    </div>
+                    <div className="col-span-2 space-y-1">
+                        <span className="font-medium text-muted-foreground">性格：</span>
+                        <p className="leading-relaxed bg-muted/20 p-2 rounded">{formData.personality || "未填写"}</p>
                     </div>
                 </div>
             )}

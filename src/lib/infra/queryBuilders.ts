@@ -278,6 +278,7 @@ export function characterFormQuery() {
             appearance: true,
             clothing: true,
             colors: true,
+            personality: true,
             order: true,
             // Direct image URL fields
             threeViewImageUrl: true,
@@ -303,6 +304,7 @@ export function defaultFormQuery() {
             appearance: true,
             clothing: true,
             colors: true,
+            personality: true,
             order: true,
             // Direct image URL fields
             threeViewImageUrl: true,

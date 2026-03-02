@@ -230,6 +230,7 @@ export function buildFormData(
     appearance: string;
     clothing: string;
     colors: string;
+    personality?: string | null;
     referenceImages: Array<{ data: string; type: string; label?: string }>;
 } {
     return {
@@ -237,6 +238,7 @@ export function buildFormData(
         appearance: form.appearance,
         clothing: form.clothing,
         colors: form.colors,
+        personality: form.personality || null,
         referenceImages: formImages.length > 0 ? formImages : fallbackImages,
     };
 }
@@ -256,6 +258,7 @@ export async function buildAllFormsData(
     appearance: string;
     clothing: string;
     colors: string;
+    personality?: string | null;
     referenceImages: Array<{ data: string; type: string; label?: string }>;
 }>> {
     // Helper to load images from direct fields
@@ -289,6 +292,7 @@ export async function buildAllFormsData(
         appearance: string;
         clothing: string;
         colors: string;
+        personality?: string | null;
         referenceImages: Array<{ data: string; type: string; label?: string }>;
     }> = [];
 

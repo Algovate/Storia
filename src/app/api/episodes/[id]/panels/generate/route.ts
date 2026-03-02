@@ -258,6 +258,21 @@ export async function POST(
             // 6. Parse character constraints (including characterForms)
             const { parseCharacterConstraints } = await import("@/lib/characters/forms");
             const parsedCharacterConstraints = parseCharacterConstraints(panel.characterConstraints);
+            const mappedMainFormName = parsedCharacterConstraints?.characterForms?.[mainCharacter.name];
+            const mappedMainForm = mappedMainFormName
+                ? mainCharacter.forms?.find((f: any) => f.name === mappedMainFormName)
+                : null;
+            const activeMainForm = mappedMainForm || mainCharacter.defaultForm;
+            const dryRunCharacterDescription = [
+                `${mainCharacter.name}: ${activeMainForm?.appearance || mainCharacter.appearance}.`,
+                `Wearing ${activeMainForm?.clothing || mainCharacter.clothing}.`,
+                `Colors: ${activeMainForm?.colors || mainCharacter.colors}.`,
+                mainCharacter.storyRole ? `Story role: ${mainCharacter.storyRole}.` : "",
+                (activeMainForm?.personality || mainCharacter.personality)
+                    ? `Personality: ${activeMainForm?.personality || mainCharacter.personality}.`
+                    : "",
+                (activeMainForm?.description || mainCharacter.description) || "",
+            ].filter(Boolean).join(" ");
 
             // 7. Generate Prompt Context
             // Use startFrameDescription for image generation (static scene), consistent with generation.ts
@@ -272,7 +287,7 @@ export async function POST(
                 panel.cameraType || null,
                 panel.cameraAngle || null,
                 panel.dialogue || null,
-                (panel as any).characterDescription || "",
+                dryRunCharacterDescription,
                 selectedImageUrl, // referenceImageData (Main Legacy fallback)
                 sceneReferenceImageUrl, // sceneReferenceImageData (with fallback to episodeLocation)
                 undefined, // prevPanel (Skip for speed)

@@ -110,6 +110,13 @@ export interface AnalyzedPanel {
     charactersOnScreen?: string[];
     /** Item names visible in this panel */
     itemsOnScreen?: string[];
+    /** Character constraints for image generation (including form mapping) */
+    characterConstraints?: {
+        includeOnly?: string[] | null;
+        exclude?: string[] | null;
+        characterReferenceId?: string | null;
+        characterForms?: Record<string, string> | null;
+    } | null;
     /** Image generation prompt constraints */
     promptConstraints?: {
         /** Positive prompt additions */
@@ -171,6 +178,8 @@ export interface AnalyzedCharacter {
     seriesCharacterRef?: string | null;
     /** Reference to specific form of series character if applicable */
     seriesCharacterForm?: string | null;
+    /** References to multiple forms of a series character when story spans different phases */
+    seriesCharacterForms?: string[] | null;
 }
 
 /**

@@ -16,6 +16,7 @@ export async function PATCH(
         const {
             name, description, appearance, clothing, colors, gender, ageRange,
             profession, storyRole, background,
+            personality,
             voiceConfig
         } = body;
 
@@ -31,6 +32,7 @@ export async function PATCH(
             profession?: string | null;
             storyRole?: string | null;
             background?: string | null;
+            personality?: string | null;
             voiceConfig?: string;
         } = {};
         if (name !== undefined) updateData.name = name;
@@ -43,6 +45,7 @@ export async function PATCH(
         if (profession !== undefined) updateData.profession = profession;
         if (storyRole !== undefined) updateData.storyRole = storyRole;
         if (background !== undefined) updateData.background = background;
+        if (personality !== undefined) updateData.personality = personality;
 
         // Handle voice configuration
         if (voiceConfig !== undefined) {

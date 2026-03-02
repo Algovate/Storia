@@ -37,7 +37,14 @@ export function useCharacters({
             const character = characters.find(c => c.id === characterId);
 
             // Prepare request body with latest appearance data if available
-            const requestBody: { regenerate?: boolean; appearance?: string; clothing?: string; colors?: string; characterName?: string } = {
+            const requestBody: {
+                regenerate?: boolean;
+                appearance?: string;
+                clothing?: string;
+                colors?: string;
+                characterName?: string;
+                generateAllForms?: boolean;
+            } = {
                 regenerate: true,
             };
 
@@ -55,7 +62,11 @@ export function useCharacters({
                 requestBody.characterName = character.name;
             }
 
-            const result = await apiPost<{ taskId?: string; panelsCleared?: number; warning?: string }>(
+            // Default behavior: generate references for all character forms (if available).
+            // FormCard flow passes explicit formId and does not use this hook.
+            requestBody.generateAllForms = true;
+
+            const result = await apiPost<{ taskId?: string; taskIds?: string[]; generatedForms?: number; panelsCleared?: number; warning?: string }>(
                 `/api/episodes/${episodeId}/characters/${characterId}/reference`,
                 requestBody
             );
@@ -67,12 +78,19 @@ export function useCharacters({
             const data = result.data || {};
 
             // Handle async task response (202)
-            if (result.status === 202 && data.taskId) {
-                toast.info("正在生成角色母图...");
+            if (result.status === 202 && (data.taskId || (data.taskIds && data.taskIds.length > 0))) {
+                const taskIds = data.taskIds && data.taskIds.length > 0
+                    ? data.taskIds
+                    : data.taskId
+                        ? [data.taskId]
+                        : [];
+                const formCount = data.generatedForms || taskIds.length || 1;
+
+                toast.info(formCount > 1 ? `正在为 ${formCount} 个形态生成角色母图...` : "正在生成角色母图...");
                 if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
-                await waitForTask(data.taskId);
+                await Promise.all(taskIds.map((taskId) => waitForTask(taskId)));
                 onUpdate?.();
-                toast.success("角色母图生成成功");
+                toast.success(formCount > 1 ? `角色多形态母图生成成功（${formCount} 个）` : "角色母图生成成功");
             } else {
                 // Legacy sync response handling
                 onUpdate?.();

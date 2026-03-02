@@ -20,6 +20,173 @@ import { analyzeResources } from "./story/resourceAnalysis";
 import type { SeriesContext, SeriesContextCharacter, SeriesContextLocation } from "./story/types";
 export type { SeriesContext, SeriesContextCharacter, SeriesContextLocation };
 
+const FORM_ALIAS_SPLIT_REGEX = /[\/、,，\s()（）]+/;
+
+function normalizeText(value: string | null | undefined): string {
+  return (value || "").toLowerCase().replace(/\s+/g, "");
+}
+
+function dedupeStrings(values: Array<string | null | undefined>): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const value of values) {
+    const normalized = (value || "").trim();
+    if (!normalized) continue;
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    result.push(normalized);
+  }
+  return result;
+}
+
+function collectFormCandidates(
+  character: {
+    name: string;
+    seriesCharacterRef?: string | null;
+    seriesCharacterForm?: string | null;
+    seriesCharacterForms?: string[] | null;
+  },
+  seriesContext?: SeriesContext
+): string[] {
+  const fromCharacter = dedupeStrings([
+    ...(character.seriesCharacterForms || []),
+    character.seriesCharacterForm,
+  ]);
+
+  if (!seriesContext || seriesContext.characters.length === 0) {
+    return fromCharacter;
+  }
+
+  const targetSeriesName = (character.seriesCharacterRef || "").trim();
+  if (!targetSeriesName) {
+    return fromCharacter;
+  }
+
+  const matched = seriesContext.characters.find((c) => c.name === targetSeriesName);
+  if (!matched || !matched.forms || matched.forms.length === 0) {
+    return fromCharacter;
+  }
+
+  return dedupeStrings([
+    ...fromCharacter,
+    ...matched.forms.map((f) => f.name),
+  ]);
+}
+
+function chooseBestFormForPanel(formNames: string[], panelText: string): string | null {
+  if (formNames.length === 0) return null;
+  if (formNames.length === 1) return formNames[0];
+
+  const text = normalizeText(panelText);
+  if (!text) return null;
+
+  let best: { form: string; score: number } | null = null;
+
+  for (const formName of formNames) {
+    const aliases = dedupeStrings([
+      formName,
+      ...formName.split(FORM_ALIAS_SPLIT_REGEX),
+      formName.replace(/形态|状态|阶段/g, ""),
+    ]).map(normalizeText).filter(Boolean);
+
+    let score = 0;
+    for (const alias of aliases) {
+      if (alias.length < 2) continue;
+      if (text.includes(alias)) {
+        score = Math.max(score, alias.length + 5);
+      }
+    }
+
+    // Phase-aware fallback for common "前期/后期" transitions.
+    const earlyHints = ["前期", "初期", "早期", "起初", "最初"];
+    const lateHints = ["后期", "末期", "后段", "后来", "黑化", "觉醒", "变身", "最终"];
+    const earlyFormHints = ["前", "初", "早", "常态", "普通", "人形", "少女"];
+    const lateFormHints = ["后", "末", "终", "黑化", "觉醒", "变身", "战斗", "魔化"];
+    const normalizedForm = normalizeText(formName);
+
+    if (earlyHints.some((h) => text.includes(normalizeText(h))) && earlyFormHints.some((h) => normalizedForm.includes(normalizeText(h)))) {
+      score = Math.max(score, 4);
+    }
+    if (lateHints.some((h) => text.includes(normalizeText(h))) && lateFormHints.some((h) => normalizedForm.includes(normalizeText(h)))) {
+      score = Math.max(score, 4);
+    }
+
+    if (score > 0 && (!best || score > best.score)) {
+      best = { form: formName, score };
+    }
+  }
+
+  return best?.form || null;
+}
+
+function applyCharacterFormDecomposition(
+  scenes: AnalyzedScene[],
+  characters: Array<{
+    name: string;
+    seriesCharacterRef?: string | null;
+    seriesCharacterForm?: string | null;
+    seriesCharacterForms?: string[] | null;
+  }>,
+  seriesContext?: SeriesContext
+): AnalyzedScene[] {
+  if (!scenes.length || !characters.length) return scenes;
+
+  const characterMap = new Map(characters.map((char) => [char.name, char]));
+
+  return scenes.map((scene) => {
+    const panels = scene.panels || [];
+    if (panels.length === 0) return scene;
+
+    const updatedPanels = panels.map((panel) => {
+      const namesOnScreen = dedupeStrings([
+        ...(panel.charactersOnScreen || []),
+        panel.dialogueSpeakerName || undefined,
+      ]);
+      if (namesOnScreen.length === 0) return panel;
+
+      const panelText = [
+        scene.name,
+        scene.description,
+        panel.action,
+        panel.dialogue,
+      ].filter(Boolean).join(" ");
+
+      const mapping: Record<string, string> = {};
+
+      for (const name of namesOnScreen) {
+        const character = characterMap.get(name);
+        if (!character) continue;
+
+        const formCandidates = collectFormCandidates(character, seriesContext);
+        const matchedForm = chooseBestFormForPanel(formCandidates, panelText);
+        if (matchedForm) {
+          mapping[name] = matchedForm;
+        }
+      }
+
+      if (Object.keys(mapping).length === 0) {
+        return panel;
+      }
+
+      return {
+        ...panel,
+        characterConstraints: {
+          ...(panel.characterConstraints || {}),
+          characterForms: {
+            ...(panel.characterConstraints?.characterForms || {}),
+            ...mapping,
+          },
+        },
+      };
+    });
+
+    return {
+      ...scene,
+      panels: updatedPanels,
+    };
+  });
+}
+
 // Assuming ParsedStoryData and ScriptResult are defined elsewhere or will be defined.
 // For the purpose of this edit, I'll add placeholder types if they don't exist in the provided context.
 // If they exist in the full document, this would be redundant.
@@ -153,10 +320,16 @@ export async function parseStory(
     });
   }
 
+  const scenesWithFormDecomposition = applyCharacterFormDecomposition(
+    scenesWithPanels,
+    characters,
+    options?.seriesContext
+  );
+
   return {
     characters,
     items,
-    scenes: scenesWithPanels
+    scenes: scenesWithFormDecomposition
   };
 }
 export interface SeriesTemplateConstraints {
