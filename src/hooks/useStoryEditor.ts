@@ -344,7 +344,10 @@ export function useStoryEditor({
             }
 
             pendingVideoModeRef.current = null;
-            setVideoModeState(previousMode);
+            // Only roll back if parent state has not already converged to target mode.
+            if (initialVideoMode !== mode) {
+                setVideoModeState(previousMode);
+            }
             toast.error(getUserFriendlyErrorMessage(err, "叙事模式保存失败"));
         }
     }, [episodeId, initialVideoMode, toast, videoMode]);
