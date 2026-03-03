@@ -69,6 +69,8 @@ export function useStoryEditor({
     });
     const parseTaskIdRef = useRef<string | null>(null);
     const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const pendingVideoModeRef = useRef<"dialogue" | "narrative" | null>(null);
+    const videoModeRequestSeqRef = useRef(0);
 
     const handleParseProgressUpdate = useCallback((payload: TaskUpdatePayload) => {
         if (parseTaskIdRef.current !== payload.taskId) return;
@@ -117,7 +119,18 @@ export function useStoryEditor({
     }, [initialText]);
 
     useEffect(() => {
-        setVideoModeState(initialVideoMode);
+        const pendingMode = pendingVideoModeRef.current;
+
+        // Ignore stale parent values while an optimistic mode update is pending.
+        if (pendingMode && initialVideoMode !== pendingMode) {
+            return;
+        }
+
+        if (pendingMode === initialVideoMode) {
+            pendingVideoModeRef.current = null;
+        }
+
+        setVideoModeState((prev) => (prev === initialVideoMode ? prev : initialVideoMode));
     }, [initialVideoMode]);
 
     // Update script preview when initialScript changes
@@ -309,6 +322,9 @@ export function useStoryEditor({
         if (mode === videoMode) return;
 
         const previousMode = videoMode;
+        const requestId = videoModeRequestSeqRef.current + 1;
+        videoModeRequestSeqRef.current = requestId;
+        pendingVideoModeRef.current = mode;
         setVideoModeState(mode);
 
         try {
@@ -316,11 +332,22 @@ export function useStoryEditor({
             if (!result.success) {
                 throw new Error(result.error || "保存失败");
             }
+
+            // If parent already synced to the same mode, clear pending marker.
+            if (videoModeRequestSeqRef.current === requestId && initialVideoMode === mode) {
+                pendingVideoModeRef.current = null;
+            }
         } catch (err) {
+            // A newer request is in flight/completed; ignore older failures.
+            if (videoModeRequestSeqRef.current !== requestId) {
+                return;
+            }
+
+            pendingVideoModeRef.current = null;
             setVideoModeState(previousMode);
             toast.error(getUserFriendlyErrorMessage(err, "叙事模式保存失败"));
         }
-    }, [episodeId, toast, videoMode]);
+    }, [episodeId, initialVideoMode, toast, videoMode]);
 
     const handleSmartGenerate = useCallback(async (type: "create" | "improve") => {
         if (!smartPrompt.trim()) {
