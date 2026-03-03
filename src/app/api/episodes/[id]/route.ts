@@ -92,6 +92,7 @@ const updateEpisodeSchema = z.object({
     referenceStrategy: z.enum(["SINGLE_FRAME", "SMART_GRID", "OMNI_REF", "MULTI_REFERENCE"]).optional(), // Legacy reference strategy (兼容字段)
     productionStrategy: z.string().optional(), // Production strategy (e.g., "cost-saving")
     styleReferenceImages: z.string().nullable().optional(), // JSON: array of image URLs (priority > Series)
+    videoMode: z.enum(["dialogue", "narrative"]).optional(), // Narrative mode: dialogue(剧情) | narrative(解说)
 }).strip(); // Strip unknown fields (safer for PATCH endpoints)
 
 interface EpisodeConfigFields {

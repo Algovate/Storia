@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { z } from "zod";
 import {
@@ -35,6 +35,14 @@ export async function POST(
             return notFoundResponse("Episode");
         }
 
+        // Persist selected mode to episode so UI record/display stays consistent.
+        if (videoMode && episode.videoMode !== videoMode) {
+            await prisma.episode.update({
+                where: { id: episodeId },
+                data: { videoMode },
+            });
+        }
+
         // Determine parameters from episode settings
         const narrationPreference = (episode.narrationPreference === "auto" ||
             episode.narrationPreference === "low" ||
@@ -57,7 +65,7 @@ export async function POST(
                     rawText,
                     detailLevel: detailLevel || "medium",
                     narrationPreference,
-                    videoMode,
+                    videoMode: videoMode || episode.videoMode || "narrative",
                     targetDuration,
                     panelCountRange,
                     editingBuffer: editingBuffer || 1.0,

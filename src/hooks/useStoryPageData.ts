@@ -118,6 +118,7 @@ export function useStoryPageData(episodeId: string) {
     const storyEditor = useStoryEditor({
         episodeId,
         initialText: episode?.story?.rawText || "",
+        initialVideoMode: episode?.videoMode || "narrative",
         initialScript,
         onParseSuccess: (data) => {
             setParseResult({

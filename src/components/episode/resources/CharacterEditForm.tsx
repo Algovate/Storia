@@ -21,7 +21,9 @@ interface CharacterEditFormProps {
 }
 
 export function CharacterEditForm({ character, onUpdate, episodeId, ttsModel }: CharacterEditFormProps) {
-    const effectiveTtsModel = ttsModel || "volcengine";
+    if (!ttsModel) {
+        throw new Error("TTS Model is required for character editing");
+    }
     const {
         formData,
         handleChange,
@@ -67,7 +69,7 @@ export function CharacterEditForm({ character, onUpdate, episodeId, ttsModel }: 
                 handleChange("voiceConfig", newData.voiceConfig);
             }
         },
-        ttsModel: effectiveTtsModel,
+        ttsModel,
     });
 
     return (
@@ -130,7 +132,7 @@ export function CharacterEditForm({ character, onUpdate, episodeId, ttsModel }: 
                     <CharacterVoiceForm
                         voiceConfig={formData.voiceConfig || { voiceId: "", speed: "normal" }}
                         onChange={(newConfig) => handleChange("voiceConfig", newConfig)}
-                        ttsModel={effectiveTtsModel}
+                        ttsModel={ttsModel}
                         onAIRecommend={handleAIRecommend}
                         onPreview={handleVoicePreview}
                         isRecommending={isRecommending}

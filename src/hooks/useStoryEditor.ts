@@ -48,11 +48,18 @@ type ParseStoryResponse = ParseSuccessData & { taskId?: string };
 interface UseStoryEditorOptions {
     episodeId: string;
     initialText?: string;
+    initialVideoMode?: "dialogue" | "narrative";
     initialScript?: ScriptResult | null;
     onParseSuccess?: (data: ParseSuccessData) => void;
 }
 
-export function useStoryEditor({ episodeId, initialText = "", initialScript = null, onParseSuccess }: UseStoryEditorOptions) {
+export function useStoryEditor({
+    episodeId,
+    initialText = "",
+    initialVideoMode = "narrative",
+    initialScript = null,
+    onParseSuccess
+}: UseStoryEditorOptions) {
     // All custom hooks first
     const toast = useToast();
     const { detailLevel, setDetailLevel } = useScriptDetailLevel(episodeId);
@@ -95,7 +102,7 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
     const [scriptPreview, setScriptPreview] = useState<ScriptResult | null>(initialScript);
     const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
     const [selectedLength, setSelectedLength] = useState("standard");
-    const [videoMode, setVideoMode] = useState<"dialogue" | "narrative">("narrative");
+    const [videoMode, setVideoModeState] = useState<"dialogue" | "narrative">(initialVideoMode);
 
     // Derived state
     const isDirty = storyText !== lastSavedText;
@@ -108,6 +115,10 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
             setLastSavedText(initialText);
         }
     }, [initialText]);
+
+    useEffect(() => {
+        setVideoModeState(initialVideoMode);
+    }, [initialVideoMode]);
 
     // Update script preview when initialScript changes
     useEffect(() => {
@@ -293,6 +304,23 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
             setIsParsing(false);
         }
     }, [storyText, episodeId, toast, onParseSuccess, waitForTask, detailLevel, isConnected, videoMode]);
+
+    const setVideoMode = useCallback(async (mode: "dialogue" | "narrative") => {
+        if (mode === videoMode) return;
+
+        const previousMode = videoMode;
+        setVideoModeState(mode);
+
+        try {
+            const result = await apiPatch(`/api/episodes/${episodeId}`, { videoMode: mode });
+            if (!result.success) {
+                throw new Error(result.error || "保存失败");
+            }
+        } catch (err) {
+            setVideoModeState(previousMode);
+            toast.error(getUserFriendlyErrorMessage(err, "叙事模式保存失败"));
+        }
+    }, [episodeId, toast, videoMode]);
 
     const handleSmartGenerate = useCallback(async (type: "create" | "improve") => {
         if (!smartPrompt.trim()) {

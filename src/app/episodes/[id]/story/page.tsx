@@ -183,6 +183,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                 highlightId={state.inspectLocationId}
                 highlightCharacterId={state.inspectCharacterId}
                 highlightItemId={state.inspectItemId}
+                ttsModel={episode?.ttsModel}
             />
 
             <CharacterImageModal

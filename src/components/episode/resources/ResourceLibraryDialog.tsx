@@ -409,6 +409,7 @@ export function ResourceLibraryDialog({
                     onUpdateLocation={onUpdateLocation}
                     onUpdateItem={onUpdateItem}
                     characters={characters}
+                    ttsModel={ttsModel}
                     onResourceUpdated={(updatedItem) => {
                         if (selectedItem?.id === updatedItem.id) {
                             setSelectedItem((prev: InspectableItem | null) => prev ? { ...prev, ...updatedItem } as InspectableItem : null);

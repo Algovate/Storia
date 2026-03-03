@@ -25,6 +25,7 @@ interface EditResourceDialogProps {
     onUpdateLocation: (id: string, updates: Partial<EpisodeLocation>) => Promise<any>;
     onUpdateItem?: (id: string, updates: Partial<EpisodeItem>) => Promise<any>;
     characters: ReturnType<typeof useCharacters>;
+    ttsModel?: string;
     // Callback to let parent know an update happened (for selectedItem refresh if needed)
     onResourceUpdated?: (item: InspectableItem) => void;
 }
@@ -38,6 +39,7 @@ export function EditResourceDialog({
     onUpdateLocation,
     onUpdateItem,
     characters,
+    ttsModel,
     onResourceUpdated
 }: EditResourceDialogProps) {
     const toast = useToast();
@@ -312,6 +314,7 @@ export function EditResourceDialog({
                                     }
                                 }}
                                 episodeId={episodeId}
+                                ttsModel={ttsModel}
                             />
                         </div>
                     ) : (
