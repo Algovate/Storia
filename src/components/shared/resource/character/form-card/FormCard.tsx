@@ -1,12 +1,9 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useToast } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
 import type { BaseCharacterForm, FormReferenceImages } from "@/types/episode";
-
-
-
-import { FormCardHeader } from "./FormCardHeader";
 import { FormCardContent } from "./FormCardContent";
+import { FormCardHeader } from "./FormCardHeader";
 
 export interface FormCardProps {
     form: BaseCharacterForm;
@@ -96,10 +93,13 @@ export function FormCard({
                 setGeneratedPrompt(result.data.prompt);
                 toast.success("提示词生成成功");
             } else if (!isDryRun) {
+                const taskId: string | undefined = result.data?.taskId || result.taskId;
                 // Check if synchronous result returned images (Standard for Series, optional for Episode)
                 if (result.data?.images || result.data?.imageUrl) {
                     toast.success("生成完成");
                     onImageUpdate?.(result.data?.images || {});
+                } else if (taskId) {
+                    toast.success(`生成任务已提交（任务ID：${taskId.slice(0, 8)}...）`);
                 } else {
                     toast.success("生成任务已提交，请稍后查看结果");
                 }
@@ -117,10 +117,12 @@ export function FormCard({
     };
 
     return (
-        <div className={cn(
-            "border rounded-lg p-4 space-y-3",
-            isDefault && "border-primary/50 bg-primary/5"
-        )}>
+        <div
+            className={cn(
+                "border rounded-lg p-4 space-y-3",
+                isDefault && "border-primary/50 bg-primary/5"
+            )}
+        >
             <FormCardHeader
                 form={form}
                 isDefault={isDefault}

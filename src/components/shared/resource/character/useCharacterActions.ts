@@ -69,6 +69,7 @@ export function useCharacterActions<T extends CharacterData, F extends Character
                 toast.success("提示词已生成");
             } else if (!isDryRun) {
                 const newImageUrl = result.data?.imageUrl;
+                const taskId: string | undefined = result.data?.taskId || result.taskId;
 
                 if (newImageUrl) {
                     const newData = { ...currentFormData, imageUrl: newImageUrl };
@@ -99,7 +100,11 @@ export function useCharacterActions<T extends CharacterData, F extends Character
                         imageUrl: currentFormData.imageUrl || null
                     };
                     onSave(cleanData as unknown as Partial<T>);
-                    toast.success("生成任务已提交，请稍后查看结果");
+                    if (taskId) {
+                        toast.success(`生成任务已提交（任务ID：${taskId.slice(0, 8)}...）`);
+                    } else {
+                        toast.success("生成任务已提交，请稍后查看结果");
+                    }
                 }
             }
         } catch (error) {

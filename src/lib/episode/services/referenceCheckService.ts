@@ -225,6 +225,7 @@ export async function checkMainCharacterReference(episodeId: string): Promise<Ma
 /**
  * Recompute episode reference readiness and promote status to REF_READY when all
  * characters have at least one confirmed reference image on default form.
+ * Note: an episode with zero characters is NOT reference-ready.
  *
  * Returns whether all characters are ready.
  */
@@ -241,10 +242,12 @@ export async function recomputeEpisodeReferenceReadiness(episodeId: string): Pro
         },
     });
 
-    const allConfirmed = characters.every((char) => {
+    const hasCharacters = characters.length > 0;
+    const allCharactersConfirmed = characters.every((char) => {
         const f = char.defaultForm;
         return !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl));
     });
+    const allConfirmed = hasCharacters && allCharactersConfirmed;
 
     if (allConfirmed) {
         await prisma.episode.update({
