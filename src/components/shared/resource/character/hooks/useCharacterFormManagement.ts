@@ -82,7 +82,6 @@ export function useCharacterFormManagement<T extends FormLike>({
                         clothing: character.clothing || "待补充",
                         colors: character.colors || "待补充",
                         personality: character.personality || "",
-                        isDefault: isFirstForm, // Use local check
                         order: forms.length,
                     }),
                 }
@@ -111,7 +110,7 @@ export function useCharacterFormManagement<T extends FormLike>({
         }
     };
 
-    const handleUpdateForm = async (formId: string, updates: Partial<T> & { isDefault?: boolean }) => {
+    const handleUpdateForm = async (formId: string, updates: Partial<T>) => {
         setIsSaving(true);
         try {
             const response = await fetch(
@@ -128,11 +127,6 @@ export function useCharacterFormManagement<T extends FormLike>({
             const data = await response.json();
             const updatedForm = data.form || data; // Extract form from response
 
-            // If setting as default, update local activeDefaultId
-            if (updates.isDefault) {
-                setActiveDefaultId(formId);
-            }
-
             // Sync forms list
             const newFormsList = forms.map(f => f.id === formId ? updatedForm : f);
 
@@ -144,6 +138,17 @@ export function useCharacterFormManagement<T extends FormLike>({
         } finally {
             setIsSaving(false);
         }
+    };
+
+    const setDefaultForm = async (formId: string) => {
+        const response = await fetch(`${baseApiUrl}/forms/${formId}/default`, {
+            method: "POST",
+        });
+        if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            throw new Error(data.message || data.error || "Failed to set default form");
+        }
+        setActiveDefaultId(formId);
     };
 
     const handleDeleteForm = async (formId: string) => {
@@ -169,7 +174,7 @@ export function useCharacterFormManagement<T extends FormLike>({
 
             if (wasDefault && updatedForms.length > 0) {
                 const newDefaultId = updatedForms[0].id;
-                await handleUpdateForm(newDefaultId, { isDefault: true } as any); // Sync to server & local
+                await setDefaultForm(newDefaultId);
                 setActiveDefaultId(newDefaultId);
             } else if (wasDefault && updatedForms.length === 0) {
                 setActiveDefaultId(null);
@@ -184,7 +189,14 @@ export function useCharacterFormManagement<T extends FormLike>({
     };
 
     const handleSetDefault = async (formId: string) => {
-        await handleUpdateForm(formId, { isDefault: true } as any);
+        setIsSaving(true);
+        try {
+            await setDefaultForm(formId);
+        } catch (error) {
+            console.error("Failed to set default form:", error);
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     const handleImageUpdate = (formId: string, newImages: FormReferenceImages) => {

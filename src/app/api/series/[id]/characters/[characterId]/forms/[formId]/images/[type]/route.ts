@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/infra/db";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 
 // Reference image types
 type ImageType = 'three_view' | 'face_sheet';
@@ -19,6 +20,8 @@ export async function PUT(
 ) {
     try {
         const { id: seriesId, characterId, formId, type } = await params;
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof Response) return authResult;
 
         // Validate image type
         const fieldName = IMAGE_FIELD_MAP[type as ImageType];
@@ -89,6 +92,8 @@ export async function DELETE(
 ) {
     try {
         const { id: seriesId, characterId, formId, type } = await params;
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof Response) return authResult;
 
         // Validate image type
         const fieldName = IMAGE_FIELD_MAP[type as ImageType];

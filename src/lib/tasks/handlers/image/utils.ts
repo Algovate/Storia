@@ -3,9 +3,9 @@
  */
 
 import prisma from "@/lib/infra/db";
+import { logger } from "@/lib/infra/logger";
 import { loadPublicImageAsBase64, saveImageToFile, generateThumbnail } from "@/lib/image/operations";
 import { redactMetadataPrompt } from "@/lib/ai/generationSanitizer";
-import type { ImageGenerationResult } from "@/lib/ai/config";
 import { getStyleContext } from "@/lib/style/composer";
 import type { RepresentationType } from "@/lib/style/profiles";
 
@@ -14,6 +14,69 @@ export const MAX_STYLE_REFERENCE_IMAGES = 5; // Limit to prevent excessive API p
 interface StyleReferenceImageSource {
     imageUrl: string;
     thumbnailUrl?: string | null;
+}
+
+/**
+ * Convert DB styleReferenceImages value into JSON string accepted by loaders.
+ */
+export function toStyleReferenceImagesJson(rawStyleReferenceImages: unknown): string | null {
+    if (typeof rawStyleReferenceImages === "string") return rawStyleReferenceImages;
+    if (Array.isArray(rawStyleReferenceImages)) return JSON.stringify(rawStyleReferenceImages);
+    return null;
+}
+
+/**
+ * Extract style reference image URLs from DB value.
+ */
+export function extractStyleReferenceImageUrls(
+    rawStyleReferenceImages: unknown,
+    context: string
+): string[] | undefined {
+    if (!rawStyleReferenceImages) return undefined;
+
+    try {
+        let parsedImages: StyleReferenceImageSource[] | null = null;
+        if (typeof rawStyleReferenceImages === "string") {
+            parsedImages = JSON.parse(rawStyleReferenceImages) as StyleReferenceImageSource[];
+        } else if (Array.isArray(rawStyleReferenceImages)) {
+            parsedImages = rawStyleReferenceImages.filter(
+                (item): item is StyleReferenceImageSource =>
+                    !!item &&
+                    typeof item === "object" &&
+                    "imageUrl" in item &&
+                    typeof (item as { imageUrl?: unknown }).imageUrl === "string"
+            );
+        }
+
+        if (!parsedImages || parsedImages.length === 0) return undefined;
+        return parsedImages.map((img) => img.imageUrl);
+    } catch (error) {
+        logger.warn("Failed to parse styleReferenceImages", {
+            context,
+            error: error instanceof Error ? error.message : String(error),
+        });
+        return undefined;
+    }
+}
+
+/**
+ * Guard against text/tts models being used for image generation.
+ */
+export function normalizeImageGenerationModel(
+    model: string | null | undefined,
+    context: string,
+    resourceId?: string
+): string | null {
+    if (!model) return null;
+    if (model.includes("tts") || model.includes("text") || model.includes("flash-preview")) {
+        logger.warn("Invalid image model for image generation, fallback to default", {
+            context,
+            resourceId,
+            model,
+        });
+        return null;
+    }
+    return model;
 }
 
 /**
@@ -49,7 +112,10 @@ export async function loadStyleReferenceImages(
                 // console.log(`[${context}] Using Episode style reference images (${styleReferenceImageUrls.length})`);
             }
         } catch (e) {
-            console.error(`[${context}] Failed to parse episode styleReferenceImages:`, e);
+            logger.error("Failed to parse episode styleReferenceImages", {
+                context,
+                error: e instanceof Error ? e.message : String(e),
+            });
         }
     }
 
@@ -62,7 +128,10 @@ export async function loadStyleReferenceImages(
                 styleReferenceImageUrls = seriesRefImages.map(img => img.imageUrl);
             }
         } catch (e) {
-            console.error(`[${context}] Failed to parse series styleReferenceImages:`, e);
+            logger.error("Failed to parse series styleReferenceImages", {
+                context,
+                error: e instanceof Error ? e.message : String(e),
+            });
             // Continue without style references rather than failing the entire task
         }
     }
@@ -77,12 +146,12 @@ export async function loadStyleReferenceImages(
         .filter(url => {
             // Validate URL format
             if (!url || typeof url !== 'string') {
-                console.warn(`[${context}] Invalid style reference image URL: ${url}`);
+                logger.warn("Invalid style reference image URL", { context, url });
                 return false;
             }
             // Only accept public URLs (starting with /)
             if (!url.startsWith('/')) {
-                console.warn(`[${context}] Style reference image URL must be a public path: ${url}`);
+                logger.warn("Style reference image URL must be a public path", { context, url });
                 return false;
             }
             return true;
@@ -90,7 +159,11 @@ export async function loadStyleReferenceImages(
         .slice(0, MAX_STYLE_REFERENCE_IMAGES); // Limit to prevent excessive payloads
 
     if (validRefImageUrls.length < styleReferenceImageUrls.length) {
-        console.warn(`[${context}] Filtered ${styleReferenceImageUrls.length - validRefImageUrls.length} invalid style reference images. Using ${validRefImageUrls.length} valid image(s).`);
+        logger.warn("Filtered invalid style reference images", {
+            context,
+            filteredCount: styleReferenceImageUrls.length - validRefImageUrls.length,
+            validCount: validRefImageUrls.length,
+        });
     }
 
     // Load all valid reference images as base64
@@ -100,16 +173,23 @@ export async function loadStyleReferenceImages(
             if (base64Data) {
                 styleReferenceImageDataArray.push(base64Data);
             } else {
-                console.warn(`[${context}] Failed to load style reference image: ${url}`);
+                logger.warn("Failed to load style reference image", { context, url });
             }
         } catch (error) {
-            console.error(`[${context}] Error loading style reference image ${url}:`, error);
+            logger.error("Error loading style reference image", {
+                context,
+                url,
+                error: error instanceof Error ? error.message : String(error),
+            });
             // Continue with other images even if one fails
         }
     }
 
     if (styleReferenceImageDataArray.length === 0 && validRefImageUrls.length > 0) {
-        console.warn(`[${context}] No style reference images could be loaded, but ${validRefImageUrls.length} valid URL(s) were provided. Generation will continue without style references.`);
+        logger.warn("No style reference images could be loaded, continuing without style references", {
+            context,
+            validCount: validRefImageUrls.length,
+        });
     }
 
     return styleReferenceImageDataArray;
@@ -150,7 +230,10 @@ export async function saveImageWithThumbnail(
     try {
         thumbnailUrl = await generateThumbnail(imageData, filename, "public/images", 400, 300);
     } catch (e) {
-        console.error(`[${context}] Thumbnail generation failed:`, e);
+        logger.error("Thumbnail generation failed", {
+            context,
+            error: e instanceof Error ? e.message : String(e),
+        });
     }
 
     return { savedImageUrl, thumbnailUrl };
@@ -231,7 +314,12 @@ export async function handleResourceNotFound(
     resourceId: string,
     context: string
 ): Promise<{ taskId: string; status: "FAILED"; error: string; updated: true }> {
-    console.warn(`[${context}] ${resourceType} ${resourceId} not found, aborting task`);
+    logger.warn("Resource not found, aborting task", {
+        context,
+        resourceType,
+        resourceId,
+        taskId,
+    });
     await prisma.asyncTask.update({
         where: { id: taskId },
         data: { status: "FAILED", error: `${resourceType} not found (deleted)` },

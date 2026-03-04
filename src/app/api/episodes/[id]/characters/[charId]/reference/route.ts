@@ -8,9 +8,11 @@ import {
     successResponse,
     notFoundResponse,
 } from "@/lib/api/utils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 import { getStyleContext } from "@/lib/style/composer";
 import type { RepresentationType } from "@/lib/style/profiles";
 import { loadStyleReferenceImages } from "@/lib/tasks/handlers/image/utils";
+import { recomputeEpisodeReferenceReadiness } from "@/lib/episode/services/referenceCheckService";
 
 const confirmReferenceSchema = z.object({
     isConfirmed: z.boolean(),
@@ -41,6 +43,8 @@ export async function POST(
 ) {
     try {
         const { id: episodeId, charId } = await getRouteParams(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
 
         const body = await request.json().catch(() => ({})); // Allow empty body for backward compatibility
         const requestData = generateReferenceSchema.parse(body);
@@ -386,6 +390,8 @@ export async function PATCH(
 ) {
     try {
         const { id: episodeId, charId } = await getRouteParams(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
         const body = await request.json();
         const { isConfirmed, imageId } = confirmReferenceSchema.parse(body);
 
@@ -393,27 +399,7 @@ export async function PATCH(
         // "Confirm" essentially just triggers the check for episode readiness.
 
         if (isConfirmed) {
-            const allCharacters = await prisma.character.findMany({
-                where: { episodeId },
-                include: {
-                    defaultForm: true
-                },
-            });
-
-            // Check if ALL characters have AT LEAST ONE confirmed image (one of the valid fields set)
-            const allConfirmed = allCharacters.every(c => {
-                const f = c.defaultForm;
-                if (!f) return false;
-                return !!(f.faceSheetImageUrl ||
-                    f.threeViewImageUrl);
-            });
-
-            if (allConfirmed) {
-                await prisma.episode.update({
-                    where: { id: episodeId },
-                    data: { status: "REF_READY" },
-                });
-            }
+            await recomputeEpisodeReferenceReadiness(episodeId);
         }
 
         return successResponse({
@@ -435,24 +421,26 @@ export async function DELETE(
 ) {
     try {
         const { id: episodeId, charId } = await getRouteParams(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
         const { searchParams } = new URL(request.url);
-        const imageId = searchParams.get("imageId");
+        const imageType = searchParams.get("imageType") || searchParams.get("imageId");
 
-        if (!imageId) {
-            return new Response(JSON.stringify({ error: "imageId is required" }), {
+        if (!imageType) {
+            return new Response(JSON.stringify({ error: "imageType is required" }), {
                 status: 400,
                 headers: { "Content-Type": "application/json" },
             });
         }
 
-        // Map imageId (which is now imageType or generic ID) to field
+        // Map imageType to field
         const typeToFieldMap: Record<string, string> = {
             sheet: "faceSheetImageUrl",
             three_view: "threeViewImageUrl",
         };
-        const fieldName = typeToFieldMap[imageId];
+        const fieldName = typeToFieldMap[imageType];
         if (!fieldName) {
-            return new Response(JSON.stringify({ error: `invalid imageId: ${imageId}` }), {
+            return new Response(JSON.stringify({ error: `invalid imageType: ${imageType}` }), {
                 status: 400,
                 headers: { "Content-Type": "application/json" },
             });
@@ -472,9 +460,11 @@ export async function DELETE(
             });
         }
 
+        await recomputeEpisodeReferenceReadiness(episodeId);
+
         return successResponse({
             message: "Reference image deleted successfully",
-            imageId,
+            imageType,
         });
     } catch (error) {
         return handleApiError(error, "delete reference image");

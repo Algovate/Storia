@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/infra/db";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 
 /**
  * GET /api/series/[id]/characters/[characterId]/forms
@@ -11,6 +12,8 @@ export async function GET(
 ) {
     try {
         const { id: seriesId, characterId } = await params;
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof Response) return authResult;
 
         // Verify character belongs to series
         const character = await prisma.seriesCharacter.findFirst({
@@ -52,6 +55,8 @@ export async function POST(
 ) {
     try {
         const { id: seriesId, characterId } = await params;
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof Response) return authResult;
         const body = await request.json();
 
         // Verify character belongs to series
@@ -88,8 +93,13 @@ export async function POST(
             );
         }
 
-        // If this is set as default, unset other defaults
-        if (isDefault) {
+        const existingCount = await prisma.seriesCharacterForm.count({
+            where: { characterId },
+        });
+        const shouldSetDefault = isDefault || existingCount === 0;
+
+        // If this form should be default, unset other defaults first
+        if (shouldSetDefault) {
             await prisma.seriesCharacterForm.updateMany({
                 where: { characterId },
                 data: { isDefault: false },
@@ -106,12 +116,12 @@ export async function POST(
                 colors,
                 personality: personality ?? null,
                 order,
-                isDefault,
+                isDefault: shouldSetDefault,
             },
         });
 
         // If this is the first form or set as default, update character defaultFormId
-        if (isDefault) {
+        if (shouldSetDefault) {
             await prisma.seriesCharacter.update({
                 where: { id: characterId },
                 data: { defaultFormId: form.id },

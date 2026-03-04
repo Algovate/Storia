@@ -216,6 +216,7 @@ model Series {
   updatedAt            DateTime            @updatedAt
 
   episodes       Episode[]
+  seriesAsyncTasks SeriesAsyncTask[]
   characters     SeriesCharacter[]
   locations      SeriesLocation[]
   items          SeriesItem[]
@@ -931,6 +932,27 @@ model AsyncTask {
 
   @@index([episodeId])
   @@index([panelId])
+  @@index([status])
+  @@index([type, status])
+}
+
+// Series async task - tracks background jobs scoped to series
+model SeriesAsyncTask {
+  id         String          @id @default(cuid())
+  seriesId   String
+  series     Series          @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  type       AsyncTaskType
+  externalId String? // External task ID (e.g., provider task ID)
+  model      String? // Model used
+  status     AsyncTaskStatus @default(PENDING)
+  progress   Int? // Progress percentage (0-100)
+  resultUrl  String? // Result URL when completed
+  error      String? // Error message if failed
+  metadata   String? // JSON: additional task metadata
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([seriesId])
   @@index([status])
   @@index([type, status])
 }

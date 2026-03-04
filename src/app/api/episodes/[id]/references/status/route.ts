@@ -4,6 +4,7 @@ import {
     handleApiError,
     successResponse,
 } from "@/lib/api/utils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 import { checkReferenceStatus } from "@/lib/episode/services/referenceCheckService";
 
 // GET /api/episodes/[id]/references/status - Get reference image status
@@ -13,6 +14,8 @@ export async function GET(
 ) {
     try {
         const episodeId = await getRouteParams(params).then((p) => p.id);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
         const status = await checkReferenceStatus(episodeId);
         return successResponse(status);
     } catch (error) {

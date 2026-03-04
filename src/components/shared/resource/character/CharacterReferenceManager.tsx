@@ -78,7 +78,7 @@ export function CharacterReferenceManager({
             if (!res.ok) throw new Error("Upload failed");
 
             const result = await res.json();
-            const imageUrl = result.data?.imageUrl || result.imageUrl;
+            const imageUrl = result.data?.imageUrl;
 
             // Update local state
             onImagesChange({
@@ -101,7 +101,7 @@ export function CharacterReferenceManager({
         setDeletingType(type);
         try {
             const res = await fetch(
-                `${baseApiUrl}/reference-images?imageId=${type}`,
+                `${baseApiUrl}/reference-images?imageType=${type}`,
                 { method: "DELETE" }
             );
 

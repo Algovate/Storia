@@ -8,6 +8,8 @@ import {
     notFoundResponse,
     badRequestResponse,
 } from "@/lib/api/utils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
+import { recomputeEpisodeReferenceReadiness } from "@/lib/episode/services/referenceCheckService";
 
 // POST /api/episodes/[id]/characters/[charId]/image - Upload character reference image
 export async function POST(
@@ -16,6 +18,8 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
         const { charId } = await params;
 
         // Verify episode exists
@@ -105,26 +109,7 @@ export async function POST(
 
         const newImage = { id: formId, imageUrl, thumbnailUrl, isConfirmed: true }; // Mock response object
 
-        // Check if all characters now have confirmed images to update episode status
-        // Since we just confirmed one for this character, we only need to check OTHER characters
-        const allCharacters = await prisma.character.findMany({
-            where: { episodeId },
-            include: {
-                defaultForm: true
-            } as any,
-        });
-
-        const allConfirmed = allCharacters.every(c => {
-            const f = c.defaultForm as any;
-            return f && (f.faceSheetImageUrl || f.threeViewImageUrl);
-        });
-
-        if (allConfirmed) {
-            await prisma.episode.update({
-                where: { id: episodeId },
-                data: { status: "REF_READY" },
-            });
-        }
+        await recomputeEpisodeReferenceReadiness(episodeId);
 
         return successResponse({
             imageUrl: newImage.imageUrl,

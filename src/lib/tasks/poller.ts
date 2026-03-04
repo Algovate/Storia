@@ -1,25 +1,20 @@
 import prisma from "@/lib/infra/db";
+import type { BaseTaskResult, SeriesTaskResult, TaskPollResult } from "@/lib/tasks/types";
 import { AsyncTaskType, AsyncTaskStatus } from "@prisma/client";
 import {
     handleAudioTaskExecution,
     handleQueuedVideoTask,
-    handleSunoTaskPoll,
     handleVideoTaskPoll,
 } from "@/lib/tasks/handlers";
 
-export interface TaskPollResult {
-    updatedCount: number;
-    results: Array<{ taskId: string; status: string; error?: string }>;
-}
-
 export async function processEpisodeTasks(episodeId: string): Promise<TaskPollResult> {
     let updatedCount = 0;
-    const results: Array<{ taskId: string; status: string; error?: string }> = [];
+    const results: BaseTaskResult[] = [];
     const now = Date.now();
 
     const getStaleCutoff = (minutes: number) => new Date(now - minutes * 60 * 1000);
 
-    const recordResult = (result?: { taskId: string; status: string; error?: string; updated?: boolean } | null) => {
+    const recordResult = (result?: BaseTaskResult | null) => {
         if (!result) return;
         updatedCount += result.updated ? 1 : 0;
         results.push(result);
@@ -27,7 +22,7 @@ export async function processEpisodeTasks(episodeId: string): Promise<TaskPollRe
 
     const processTasks = async <T>(
         tasks: T[],
-        handler: (task: T) => Promise<{ taskId: string; status: string; error?: string; updated?: boolean } | null>
+        handler: (task: T) => Promise<BaseTaskResult | null>
     ) => {
         for (const task of tasks) {
             const result = await handler(task);
@@ -348,4 +343,33 @@ export async function processEpisodeTasks(episodeId: string): Promise<TaskPollRe
         updatedCount,
         results,
     };
+}
+
+export async function processSeriesTasks(seriesId: string): Promise<TaskPollResult<SeriesTaskResult>> {
+    let updatedCount = 0;
+    const results: SeriesTaskResult[] = [];
+
+    const tasks = await prisma.seriesAsyncTask.findMany({
+        where: {
+            seriesId,
+            type: AsyncTaskType.IMAGE_GENERATION,
+            status: { in: ["PENDING", "RUNNING"] },
+        },
+        orderBy: { createdAt: "asc" },
+        take: 3,
+    });
+
+    if (tasks.length === 0) {
+        return { updatedCount, results };
+    }
+
+    const { handleQueuedSeriesTask } = await import("@/lib/tasks/handlers/seriesQueue");
+    for (const task of tasks) {
+        const result = await handleQueuedSeriesTask(task);
+        if (!result) continue;
+        updatedCount += result.updated ? 1 : 0;
+        results.push(result);
+    }
+
+    return { updatedCount, results };
 }

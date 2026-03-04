@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/infra/db";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 
 /**
  * GET /api/series/[id]/characters/[characterId]/forms/[formId]
@@ -11,6 +12,8 @@ export async function GET(
 ) {
     try {
         const { id: seriesId, characterId, formId } = await params;
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof Response) return authResult;
 
         const form = await prisma.seriesCharacterForm.findFirst({
             where: {
@@ -49,6 +52,8 @@ export async function PATCH(
 ) {
     try {
         const { id: seriesId, characterId, formId } = await params;
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof Response) return authResult;
         const body = await request.json();
 
         // Verify form exists and belongs to character
@@ -133,6 +138,8 @@ export async function DELETE(
 ) {
     try {
         const { id: seriesId, characterId, formId } = await params;
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof Response) return authResult;
 
         // Verify form exists and belongs to character
         const existingForm = await prisma.seriesCharacterForm.findFirst({

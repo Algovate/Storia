@@ -9,6 +9,7 @@ import {
     badRequestResponse,
 } from "@/lib/api/utils";
 import { requireEpisodeOwnership } from "@/lib/auth/utils";
+import { recomputeEpisodeReferenceReadiness } from "@/lib/episode/services/referenceCheckService";
 
 // Mapping from client imageType to characterForm field name
 const typeToFieldMap: Record<string, string> = {
@@ -90,32 +91,14 @@ export async function POST(
             }
         });
 
-        // Update episode status if all characters have references
-        const allCharacters = await prisma.character.findMany({
-            where: { episodeId },
-            include: {
-                defaultForm: true
-            }
-        });
-
-        const allConfirmed = allCharacters.every(c => {
-            const f = c.defaultForm;
-            return f && (
-                f.faceSheetImageUrl ||
-                f.threeViewImageUrl
-            );
-        });
-
-        if (allConfirmed) {
-            await prisma.episode.update({
-                where: { id: episodeId },
-                data: { status: "REF_READY" },
-            });
-        }
+        await recomputeEpisodeReferenceReadiness(episodeId);
 
         return successResponse({
-            imageUrl,
-            thumbnailUrl,
+            data: {
+                imageUrl,
+                thumbnailUrl,
+                imageType,
+            },
             message: "Reference image uploaded successfully",
         });
     } catch (error) {
@@ -131,17 +114,17 @@ export async function DELETE(
     try {
         const { id: episodeId, charId, formId } = await getRouteParams(params);
         const { searchParams } = new URL(request.url);
-        const imageId = searchParams.get("imageId"); // In component it's called imageId but it's the type
+        const imageType = searchParams.get("imageType") || searchParams.get("imageId");
 
-        if (!imageId || !typeToFieldMap[imageId]) {
-            return badRequestResponse(`Invalid or missing imageId: ${imageId}`);
+        if (!imageType || !typeToFieldMap[imageType]) {
+            return badRequestResponse(`Invalid or missing imageType: ${imageType}`);
         }
 
         // Check episode ownership
         const authResult = await requireEpisodeOwnership(episodeId);
         if (authResult instanceof Response) return authResult;
 
-        const fieldName = typeToFieldMap[imageId];
+        const fieldName = typeToFieldMap[imageType];
 
         // Update the form
         await prisma.characterForm.update({
@@ -151,9 +134,11 @@ export async function DELETE(
             }
         });
 
+        await recomputeEpisodeReferenceReadiness(episodeId);
+
         return successResponse({
             message: "Reference image deleted successfully",
-            imageId,
+            imageType,
         });
     } catch (error) {
         return handleApiError(error, "delete character form reference image");

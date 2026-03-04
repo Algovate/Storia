@@ -4,7 +4,6 @@ import type {
     ReferenceStatus,
     ResourceReferenceStatus,
     MainCharacterReferenceCheck,
-    MissingResource,
 } from "@/types/reference";
 
 /**
@@ -122,7 +121,7 @@ export async function checkReferenceStatus(episodeId: string): Promise<Reference
                 characters: {
                     include: {
                         defaultForm: true,
-                    } as any,
+                    },
                     orderBy: [{ isMain: "desc" }, { name: "asc" }],
                 },
                 story: {
@@ -190,21 +189,23 @@ export async function checkMainCharacterReference(episodeId: string): Promise<Ma
                 episodeId,
                 isMain: true,
             },
-            include: {
+            select: {
+                id: true,
+                name: true,
                 defaultForm: {
                     select: {
                         faceSheetImageUrl: true,
                         threeViewImageUrl: true,
-                    }
-                }
-            } as any,
+                    },
+                },
+            },
         });
 
         if (!mainCharacter) {
             return { hasReference: false };
         }
 
-        const form = (mainCharacter as any).defaultForm;
+        const form = mainCharacter.defaultForm;
         const hasRef = form ? (
             !!form.faceSheetImageUrl ||
             !!form.threeViewImageUrl
@@ -219,4 +220,38 @@ export async function checkMainCharacterReference(episodeId: string): Promise<Ma
         logger.error(`[ReferenceCheck] Failed to check main character reference for episode ${episodeId}:`, error as Error);
         throw error;
     }
+}
+
+/**
+ * Recompute episode reference readiness and promote status to REF_READY when all
+ * characters have at least one confirmed reference image on default form.
+ *
+ * Returns whether all characters are ready.
+ */
+export async function recomputeEpisodeReferenceReadiness(episodeId: string): Promise<boolean> {
+    const characters = await prisma.character.findMany({
+        where: { episodeId },
+        select: {
+            defaultForm: {
+                select: {
+                    faceSheetImageUrl: true,
+                    threeViewImageUrl: true,
+                },
+            },
+        },
+    });
+
+    const allConfirmed = characters.every((char) => {
+        const f = char.defaultForm;
+        return !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl));
+    });
+
+    if (allConfirmed) {
+        await prisma.episode.update({
+            where: { id: episodeId },
+            data: { status: "REF_READY" },
+        });
+    }
+
+    return allConfirmed;
 }

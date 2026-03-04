@@ -76,8 +76,6 @@ export async function POST(
         const imageUrl = await saveImageToFile(base64Data, filename, "public/images/characters");
 
         // Generate thumbnail
-        const thumbnailFilename = `series_char_${characterId}_form_${formId}_${imageType}_${timestamp}`;
-        // generateThumbnail adds _thumb.png
         const thumbnailUrl = await generateThumbnail(
             base64Data,
             filename,
@@ -95,8 +93,11 @@ export async function POST(
         });
 
         return successResponse({
-            imageUrl,
-            thumbnailUrl,
+            data: {
+                imageUrl,
+                thumbnailUrl,
+                imageType,
+            },
             message: "Reference image uploaded successfully",
         });
     } catch (error) {
@@ -117,13 +118,13 @@ export async function DELETE(
 
     try {
         const { searchParams } = request.nextUrl;
-        const imageId = searchParams.get("imageId"); // In component it's called imageId but it's the type
+        const imageType = searchParams.get("imageType") || searchParams.get("imageId");
 
-        if (!imageId || !typeToFieldMap[imageId]) {
-            return badRequestResponse(`Invalid or missing imageId: ${imageId}`);
+        if (!imageType || !typeToFieldMap[imageType]) {
+            return badRequestResponse(`Invalid or missing imageType: ${imageType}`);
         }
 
-        const fieldName = typeToFieldMap[imageId];
+        const fieldName = typeToFieldMap[imageType];
 
         // Update the form
         const form = await prisma.seriesCharacterForm.update({
@@ -139,7 +140,7 @@ export async function DELETE(
 
         return successResponse({
             message: "Reference image deleted successfully",
-            imageId,
+            imageType,
         });
     } catch (error) {
         return handleApiError(error, "delete series character form reference image");

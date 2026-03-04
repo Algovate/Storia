@@ -68,7 +68,7 @@ export function useCharacterActions<T extends CharacterData, F extends Character
                 setGeneratedPrompt(prompt);
                 toast.success("提示词已生成");
             } else if (!isDryRun) {
-                const newImageUrl = result.imageUrl || result.data?.imageUrl;
+                const newImageUrl = result.data?.imageUrl;
 
                 if (newImageUrl) {
                     const newData = { ...currentFormData, imageUrl: newImageUrl };
@@ -125,7 +125,6 @@ export function useCharacterActions<T extends CharacterData, F extends Character
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     name: "默认形态",
-                    isDefault: true,
                     appearance: currentFormData.appearance || "",
                     clothing: currentFormData.clothing || "",
                     colors: currentFormData.colors || "",

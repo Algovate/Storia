@@ -19,7 +19,7 @@ import { SocketEventType } from "../types/socket";
 import { setSocketIO } from "../lib/ws";
 import { getAppConfig, getEnvInt } from "../lib/config/server";
 import prisma from "../lib/infra/db";
-import { processEpisodeTasks } from "../lib/tasks/poller";
+import { processEpisodeTasks, processSeriesTasks } from "../lib/tasks/poller";
 import { preloadUuid } from "../lib/utils/uuid";
 
 // Load config from YAML with env var overrides
@@ -159,6 +159,16 @@ app.prepare().then(async () => {
 
             for (const { episodeId } of episodes) {
                 await processEpisodeTasks(episodeId);
+            }
+
+            const seriesList = await prisma.seriesAsyncTask.findMany({
+                where: { status: { in: ["PENDING", "RUNNING"] } },
+                select: { seriesId: true },
+                distinct: ["seriesId"],
+            });
+
+            for (const { seriesId } of seriesList) {
+                await processSeriesTasks(seriesId);
             }
         } catch (error: any) {
             // P2021 = Table does not exist - this is expected during initial setup

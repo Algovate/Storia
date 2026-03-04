@@ -8,6 +8,7 @@ import {
     successResponse,
     badRequestResponse,
 } from "@/lib/api/utils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 import { getSceneLocationSetting } from "@/lib/scene/utils";
 
 const batchGenerateSchema = z.object({
@@ -217,6 +218,8 @@ export async function POST(
 ) {
     try {
         const episodeId = await getRouteParams(params).then((p) => p.id);
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof Response) return authResult;
         const body = await request.json();
         const requestData = batchGenerateSchema.parse(body);
 
