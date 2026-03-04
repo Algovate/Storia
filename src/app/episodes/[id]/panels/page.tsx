@@ -46,7 +46,7 @@ import { useLocations } from "@/hooks/useLocations";
 import { useItems } from "@/hooks/useItems";
 import { PanelPreviewCard, PanelListView, PanelCardView } from "@/components/episode/panels";
 import { useCharacters } from "@/hooks/useCharacters";
-import { getSingleClipModeFromEpisode } from "@/lib/video/utils/videoConfigUtils";
+import { getGenerationEngineFromEpisode } from "@/lib/video/utils/videoConfigUtils";
 import { DubbingScriptView } from "@/components/episode/audio/DubbingScriptView";
 import { DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
 import { useDirectorActionMode } from "@/hooks/useDirectorActionMode";
@@ -941,7 +941,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     targetDuration={targetDuration}
                                                     isPlaying={isVideoPlaying}
                                                     onPlayChange={setIsVideoPlaying}
-                                                    singleClipMode={getSingleClipModeFromEpisode(episode)}
+                                                    generationEngine={getGenerationEngineFromEpisode(episode)}
                                                     onPanelUpdate={updatePanelViaAPI}
                                                     panels={panels}
                                                     setPanels={setPanels}

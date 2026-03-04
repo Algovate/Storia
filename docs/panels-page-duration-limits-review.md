@@ -23,18 +23,18 @@
   - ✅ **阈值标记**: 显示红色竖线标记模型最大时长限制（第 94-107 行）
   - ✅ **离散时长标记**: 显示小圆点标记支持的离散时长值（第 82-92 行）
   - ✅ **超出限制警告**: 当时长超过模型上限时显示警告提示（第 113-125 行）
-    - `singleClipMode` 下：红色警告 "超过模型上限 Xs (无法生成)"
-    - 非 `singleClipMode` 下：黄色警告 "超过模型上限 Xs (将分段生成)"
+    - `generationEngine = native` 下：红色警告 "超过模型上限 Xs (无法生成)"
+    - `generationEngine = stitched` 下：黄色警告 "超过模型上限 Xs (将分段生成)"
 
 #### 3. 时长自动调整
 - **位置**: `src/components/episode/panel-detail/DurationSlider.tsx`
 - **实现**: 
   ```typescript
-  if (singleClipMode && allowedDurations) {
+  if (generationEngine === "native" && allowedDurations) {
       val = snapToAllowed(val);
   }
   ```
-- **状态**: ✅ 在 `singleClipMode` 下自动调整到最接近的支持值
+- **状态**: ✅ 在 `generationEngine = native` 下自动调整到最接近的支持值
 
 #### 4. 后端时长处理
 - **位置**: `src/lib/video/contextBuilder.ts` (第 244-248 行)
@@ -49,12 +49,12 @@
 
 ## 发现的问题
 
-### ⚠️ 问题 1: 非 singleClipMode 下不强制调整离散时长
+### ⚠️ 问题 1: `generationEngine = stitched` 下不强制调整离散时长
 
 **位置**: `src/components/episode/panel-detail/DurationSlider.tsx` (第 39-51 行)
 
 **问题**:
-- 当 `singleClipMode` 为 `false` 时，即使用户输入了不支持的值（如 7.5 秒），也不会自动调整
+- 当 `generationEngine` 为 `"stitched"` 时，即使用户输入了不支持的值（如 7.5 秒），也不会自动调整
 - 虽然后端会使用 `snapDuration` 调整，但前端显示的时长和实际生成的时长可能不一致
 - 用户可能困惑为什么设置的时长和实际生成的时长不同
 
@@ -64,7 +64,7 @@
 
 **建议修复**:
 ```typescript
-// 即使不在 singleClipMode，也应该在用户停止输入后调整为最接近的支持值
+// 即使 generationEngine = stitched，也应该在用户停止输入后调整为最接近的支持值
 // 或者在 onChange 时提供实时反馈，但不阻止用户输入中间值
 ```
 
@@ -114,7 +114,7 @@
 
 **问题**:
 - 当用户拖动滑块到不支持的值时，没有实时显示"将调整为 X 秒"的提示
-- 只有在 `singleClipMode` 下才会自动调整，但调整过程对用户不透明
+- 只有在 `generationEngine = native` 下才会自动调整，但调整过程对用户不透明
 
 **建议改进**:
 - 添加实时预览：显示"将调整为 X 秒"的提示
@@ -163,7 +163,7 @@
 
 ### 4. 一致性改进
 - 确保前端和后端的时长调整逻辑一致
-- 在非 `singleClipMode` 下也提供调整建议（但不强制）
+- 在 `generationEngine = stitched` 下也提供调整建议（但不强制）
 
 ## 测试建议
 
@@ -190,7 +190,7 @@
 ## 优先级建议
 
 ### 高优先级
-1. **修复非 singleClipMode 下的时长调整** - 影响用户体验和数据一致性
+1. **修复 `generationEngine = stitched` 下的时长调整** - 影响用户体验和数据一致性
 2. **增强模型选择器的信息显示** - 帮助用户做出正确选择
 
 ### 中优先级
@@ -206,10 +206,10 @@
 - ✅ 基本的时长限制功能已实现
 - ✅ 视觉反馈（标记、警告）已实现
 - ✅ 后端时长调整逻辑正确
-- ✅ `singleClipMode` 下的自动调整工作正常
+- ✅ `generationEngine = native` 下的自动调整工作正常
 
 ### 需要改进
-- ⚠️ 非 `singleClipMode` 下的时长调整不够完善
+- ⚠️ `generationEngine = stitched` 下的时长调整不够完善
 - ⚠️ 模型选择器缺少时长限制信息
 - ⚠️ 离散时长标记不够明显
 - ⚠️ 缺少实时反馈和调整建议

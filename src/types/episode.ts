@@ -376,8 +376,8 @@ export interface GenerationHistory {
 export interface EpisodeVideoGenerationConfig {
     enableModelAudio?: boolean;
     transitionDuration?: number;
-    /** 单片段模式：true 表示单个分镜生成连续的单视频片段，false 表示允许分段拼接 */
-    singleClipMode?: boolean;
+    /** Video generation engine: native single-clip or stitched multi-segment */
+    generationEngine?: "native" | "stitched";
     /** Set to true to prepend a black frame in the generated reference grid (top-left) */
     gridIncludeBlackFrame?: boolean;
     /** Prompt strategy for online video generation */

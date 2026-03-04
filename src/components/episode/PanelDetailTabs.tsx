@@ -21,6 +21,7 @@ import { ArtifactHistoryDialog } from "@/components/artifacts";
 import { usePanelItems } from "@/hooks/usePanelItems";
 import { useVideoModelCapabilities } from "@/hooks/useVideoModelCapabilities";
 import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
+import type { GenerationEngine } from "@/lib/video/utils/videoConfigUtils";
 
 interface PanelDetailTabsProps {
     panel: Panel;
@@ -74,7 +75,7 @@ interface PanelDetailTabsProps {
     // Playback state
     isPlaying?: boolean;
     onPlayChange?: (playing: boolean) => void;
-    singleClipMode?: boolean;
+    generationEngine?: GenerationEngine;
     // Split panel
     panels?: Panel[];
     setPanels?: React.Dispatch<React.SetStateAction<Panel[]>>;
@@ -127,7 +128,7 @@ export function PanelDetailTabs({
     onGridDryRun,
     shotTimelinePlan,
     shotTimelineGridImage,
-    singleClipMode,
+    generationEngine,
     // panels, setPanels, etc removed from destructuring as they were commented out
     onInsertPanel,
     onInspectCharacter,
@@ -223,7 +224,7 @@ export function PanelDetailTabs({
                 modelCapabilities={modelCapabilities ?? null}
                 targetDuration={videoConfig?.targetDuration ?? null}
                 onTargetDurationChange={handleTargetDurationChange}
-                singleClipMode={singleClipMode}
+                generationEngine={generationEngine}
             />
             {modelCapabilities?.supportsAudio && onPanelUpdate && (
                 <Button
@@ -406,7 +407,7 @@ export function PanelDetailTabs({
                             onPanelUpdate={onPanelUpdate}
                             onGenerateVideo={onGenerateVideo}
                             isGeneratingVideo={isGeneratingVideo}
-                            singleClipMode={singleClipMode}
+                            generationEngine={generationEngine}
                             onOpenImageLightbox={onOpenImageLightbox}
                             characters={characters}
                             items={episodeItems}

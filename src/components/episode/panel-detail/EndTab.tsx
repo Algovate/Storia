@@ -16,6 +16,7 @@ import type { VideoModelCapabilities } from "@/lib/modelCapabilities/types";
 import { usePanelModelUpdate } from "@/hooks/usePanelModelUpdate";
 import { parseShotTimelinePlan } from "@/hooks/panels/useShotTimelineStateSync";
 import { hasCameraMotionConflict } from "@/lib/video/utils/cameraMotionConflict";
+import type { GenerationEngine } from "@/lib/video/utils/videoConfigUtils";
 
 // Include VideoConfig
 interface VideoConfig {
@@ -48,7 +49,7 @@ interface EndTabProps {
     // Generation & other actions
     onGenerateVideo?: (model: string) => Promise<void>;
     isGeneratingVideo?: boolean;
-    singleClipMode?: boolean;
+    generationEngine?: GenerationEngine;
 
     // Visual Reference: End Frame
     onStartFrameChange?: (url: string | null) => void; // Required if End uses it occasionally? End Frame doesn't need this, but IsolatedReferenceFrame props expects it.
@@ -82,7 +83,6 @@ export function EndTab({
     onPanelUpdate,
     onGenerateVideo,
     isGeneratingVideo,
-    singleClipMode,
     onOpenImageLightbox,
     characters,
     items,

@@ -349,14 +349,19 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                         </div>
 
                         <div className="space-y-2 pt-1">
-                            <SwitchRow
-                                icon={Square}
-                                label={`单片段模式${seriesLocks.lockSingleClipMode ? " (锁定)" : ""}`}
-                                description="强制单个分镜生成连续的单视频片段"
-                                checked={formState.singleClipMode}
-                                onCheckedChange={(v) => updateField("singleClipMode", v)}
-                                disabled={!!seriesLocks.lockSingleClipMode || isVideoDisabled}
-                            />
+                            <div className="space-y-1">
+                                <label className="text-xs font-medium">生成引擎 {seriesLocks.lockGenerationEngine && <LockedBadge />}</label>
+                                <CompactSelect
+                                    label=""
+                                    value={formState.generationEngine}
+                                    options={[
+                                        { value: "native", label: "原生单段", description: "单分镜生成单段视频" },
+                                        { value: "stitched", label: "分段拼接", description: "允许分段生成后拼接" }
+                                    ]}
+                                    onChange={(v) => updateField("generationEngine", v as "native" | "stitched")}
+                                    disabled={!!seriesLocks.lockGenerationEngine || isVideoDisabled}
+                                />
+                            </div>
                             {!isVideoDisabled && supportsAudio(formState.videoModel) && (
                                 <SwitchRow
                                     icon={Volume2}

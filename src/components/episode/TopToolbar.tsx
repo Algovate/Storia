@@ -5,7 +5,7 @@ import type { Episode, Panel, BatchProgress } from "@/types/episode";
 import type { ExportFormat } from "@/lib/config/constants";
 import type { VideoExportMode } from "@/components/episode/toolbar/VideoAssetsExportModal";
 import { Square, CheckSquare, Scan, List, Grid3x3, ChevronLeft, FileText } from "lucide-react";
-import { getSingleClipModeFromEpisode } from "@/lib/video/utils/videoConfigUtils";
+import { getGenerationEngineFromEpisode } from "@/lib/video/utils/videoConfigUtils";
 import { Button } from "@/components/ui/Button";
 import Link from "next/link";
 
@@ -138,18 +138,18 @@ export function TopToolbar({
 
                     <div className="h-6 w-px bg-border/50 mx-1" />
 
-                    {/* Single Clip Mode Indicator */}
+                    {/* Generation Engine Indicator */}
                     {episode && (
                         <div className="flex items-center gap-1.5 px-2 py-1 rounded text-xs border bg-background">
-                            {getSingleClipModeFromEpisode(episode) ? (
+                            {getGenerationEngineFromEpisode(episode) === "native" ? (
                                 <>
                                     <CheckSquare className="h-3 w-3 text-primary" />
-                                    <span className="text-primary font-medium whitespace-nowrap">单片段模式</span>
+                                    <span className="text-primary font-medium whitespace-nowrap">原生单段引擎</span>
                                 </>
                             ) : (
                                 <>
                                     <Square className="h-3 w-3 text-muted-foreground" />
-                                    <span className="text-muted-foreground whitespace-nowrap">分段拼接模式</span>
+                                    <span className="text-muted-foreground whitespace-nowrap">分段拼接引擎</span>
                                 </>
                             )}
                         </div>

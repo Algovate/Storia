@@ -6,7 +6,7 @@ import { Clock, AlertTriangle } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import { DurationSlider } from "./DurationSlider";
 import { getMaxDuration, getDiscreteDurations } from "@/lib/video/modelCapabilities";
-import { isSingleClipModeActive } from "@/lib/video/utils/videoConfigUtils";
+import { isNativeGenerationEngine, type GenerationEngine } from "@/lib/video/utils/videoConfigUtils";
 import { useActiveModels } from "@/hooks/useActiveModels";
 
 interface PanelTimelineSectionProps {
@@ -17,7 +17,7 @@ interface PanelTimelineSectionProps {
     };
     videoModel?: string | null;
     onVideoConfigChange?: (field: string, value: string | number | boolean) => void;
-    singleClipMode?: boolean;
+    generationEngine?: GenerationEngine;
 }
 
 export function PanelTimelineSection({
@@ -25,7 +25,7 @@ export function PanelTimelineSection({
     videoConfig,
     videoModel,
     onVideoConfigChange,
-    singleClipMode,
+    generationEngine,
 }: PanelTimelineSectionProps) {
     // Fetch video models with capabilities from API
     const { models: videoModels } = useActiveModels("video", { withCapabilities: true });
@@ -61,9 +61,9 @@ export function PanelTimelineSection({
     const modelMinDuration = modelCapabilities?.minDuration;
     const allowedDurations = modelCapabilities?.supportedDurations ?? null;
     
-    // Check if target duration exceeds model limit in single clip mode
+    // Check if target duration exceeds model limit in native engine mode
     const targetDuration = videoConfig?.duration;
-    const isActive = isSingleClipModeActive(singleClipMode);
+    const isActive = isNativeGenerationEngine(generationEngine);
     const exceedsModelLimit = isActive 
         && modelMaxDuration !== undefined 
         && modelMaxDuration > 0
@@ -81,7 +81,7 @@ export function PanelTimelineSection({
     return (
         <div className="border-t bg-background">
             <div className="px-3 py-2">
-                {/* Single row layout: Title + Single Clip Mode + Duration Slider */}
+                {/* Single row layout: Title + Generation Engine + Duration Slider */}
                 <div className="flex items-center gap-3">
                     {/* Left: Title */}
                     <div className="flex items-center gap-2 shrink-0">
@@ -100,14 +100,14 @@ export function PanelTimelineSection({
                             modelMinDuration={modelMinDuration}
                             onDurationChange={(value) => onVideoConfigChange?.("duration", value)}
                             onDurationLockedChange={(checked) => onVideoConfigChange?.("durationLocked", checked)}
-                            singleClipMode={singleClipMode}
+                            generationEngine={generationEngine}
                             allowedDurations={allowedDurations}
                             inline
                         />
                     </div>
                 </div>
 
-                {/* Warning: Target duration exceeds model limit in singleClipMode */}
+                {/* Warning: Target duration exceeds model limit in native engine */}
                 {exceedsModelLimit && (
                     <div className="mt-2 animate-in fade-in slide-in-from-top-2">
                         <div className={cn(
@@ -125,7 +125,7 @@ export function PanelTimelineSection({
                                     但模型最大支持 <span className="font-mono font-bold text-red-900 dark:text-red-100">{modelMaxDuration}秒</span>。
                                     {isActive && (
                                         <span className="block mt-1 text-[10px] font-medium bg-red-100/50 dark:bg-red-900/30 px-2 py-1 rounded border border-red-200 dark:border-red-700">
-                                            在单片段模式下，超出部分将无法生成或被截断。请将时长调整为 {modelMaxDuration}秒 以内。
+                                            在原生单段引擎下，超出部分将无法生成或被截断。请将时长调整为 {modelMaxDuration}秒 以内。
                                         </span>
                                     )}
                                 </p>

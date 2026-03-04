@@ -4,10 +4,9 @@ import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/components/ui";
 import type { Episode, VoiceConfig, Series } from "@/types/episode";
 import type { RepresentationType } from "@/lib/style/profiles";
-import { getSingleClipMode, DEFAULT_SINGLE_CLIP_MODE } from "@/lib/video/utils/videoConfigUtils";
+import { getGenerationEngine, DEFAULT_GENERATION_ENGINE, type GenerationEngine } from "@/lib/video/utils/videoConfigUtils";
 import { parseProductionLocks } from "@/lib/utils/productionLocks";
 import { parseStyleLocks } from "@/lib/style/styleLocks";
-import type { StyleLocks } from "@/types/style";
 import { apiGet, apiPatch, apiPost } from "@/lib/utils/apiClient";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 import { DEFAULT_IMAGE_MODEL, DEFAULT_TTS_MODEL } from "@/lib/config/constants";
@@ -39,7 +38,7 @@ export interface SettingsFormState {
     singleImageSource: "RAW_FRAME" | "SMART_GRID";
     frameConstraintsPreference: "NONE" | "START_ONLY" | "START_END";
     mediaReferencePolicy: "IMAGE_ONLY" | "MULTI_MODAL";
-    singleClipMode: boolean;
+    generationEngine: GenerationEngine;
     gridIncludeBlackFrame: boolean;
     styleReferenceImages: string | null;
 }
@@ -71,7 +70,7 @@ const defaultFormState: SettingsFormState = {
     singleImageSource: "RAW_FRAME",
     frameConstraintsPreference: "START_ONLY",
     mediaReferencePolicy: "MULTI_MODAL",
-    singleClipMode: DEFAULT_SINGLE_CLIP_MODE,
+    generationEngine: DEFAULT_GENERATION_ENGINE,
     gridIncludeBlackFrame: true,
     styleReferenceImages: null,
 };
@@ -102,7 +101,7 @@ function buildFormStateFromEpisode(data: Episode): SettingsFormState {
         narratorVoiceConfig: data.narratorVoiceConfig || null,
         enableModelAudio: data.videoGenerationConfig?.enableModelAudio ?? false,
         transitionDuration: data.videoGenerationConfig?.transitionDuration ?? 0.35,
-        singleClipMode: getSingleClipMode(data.videoGenerationConfig),
+        generationEngine: getGenerationEngine(data.videoGenerationConfig),
         gridIncludeBlackFrame: data.videoGenerationConfig?.gridIncludeBlackFrame ?? true,
         targetDuration: data.targetDuration || EPISODE_DEFAULTS.targetDuration,
         narrationPreference: (data.narrationPreference && ["auto", "low", "none"].includes(data.narrationPreference)
@@ -185,18 +184,18 @@ function buildEpisodeUpdateBody(
         mediaReferencePolicy: formState.mediaReferencePolicy,
     };
 
-    if (!seriesLocks?.lockSingleClipMode) {
-        videoConfig.singleClipMode = formState.singleClipMode;
+    if (!seriesLocks?.lockGenerationEngine) {
+        videoConfig.generationEngine = formState.generationEngine;
     }
 
     // Also check for grid lock if it exists in the future
     if (seriesLocks && 'lockGridIncludeBlackFrame' in seriesLocks && seriesLocks.lockGridIncludeBlackFrame) {
-        // If locked, we might want to exclude it too, but route.ts only explicitly checks lockSingleClipMode for now.
+        // If locked, we might want to exclude it too, but route.ts only explicitly checks lockGenerationEngine for now.
         // We'll leave it included unless we confirm it's validated strictly.
         // Based on check_series_locks.ts output, lockGridIncludeBlackFrame exists. 
-        // But route.ts line 138 only checks lockSingleClipMode. 
+        // But route.ts line 138 only checks lockGenerationEngine. 
         // Detailed check: route.ts validateProductionLocks only checks 3 things.
-        // So we only exclude singleClipMode from videoConfig.
+        // So we only exclude generationEngine from videoConfig.
     }
 
     body.videoGenerationConfig = videoConfig;
@@ -421,7 +420,7 @@ export function useEpisodeSettings(episodeId: string) {
         } finally {
             setIsSaving(false);
         }
-    }, [formState, episodeId, toast]);
+    }, [formState, seriesLocks, episodeId, toast]);
 
     // Discard changes
     const discard = useCallback(() => {

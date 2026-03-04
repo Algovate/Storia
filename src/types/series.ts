@@ -1,4 +1,5 @@
 import type { RepresentationType } from "@/lib/style/profiles";
+import type { GenerationEngine } from "@/lib/video/utils/videoConfigUtils";
 
 export interface SeriesFormState {
     name: string;
@@ -32,8 +33,8 @@ export interface SeriesFormState {
     lockAspectRatio: boolean;
     productionStrategy: string;
     lockProductionStrategy: boolean;
-    singleClipMode: boolean;
-    lockSingleClipMode: boolean;
+    generationEngine: GenerationEngine;
+    lockGenerationEngine: boolean;
     gridIncludeBlackFrame: boolean;
     lockGridIncludeBlackFrame: boolean;
 }

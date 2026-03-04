@@ -4,13 +4,14 @@ import { useState, useEffect } from "react";
 import { Clock, Check, ChevronDown, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import type { VideoModelCapabilities } from "@/lib/modelCapabilities/types";
+import { isNativeGenerationEngine, type GenerationEngine } from "@/lib/video/utils/videoConfigUtils";
 
 interface PanelTargetDurationSelectorProps {
     videoModel?: string | null;
     modelCapabilities: VideoModelCapabilities | null;
     targetDuration: number | null;
     onTargetDurationChange?: (duration: number | null) => void;
-    singleClipMode?: boolean;
+    generationEngine?: GenerationEngine;
 }
 
 export function PanelTargetDurationSelector({
@@ -18,7 +19,7 @@ export function PanelTargetDurationSelector({
     modelCapabilities,
     targetDuration,
     onTargetDurationChange,
-    singleClipMode,
+    generationEngine,
 }: PanelTargetDurationSelectorProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [isUpdating, setIsUpdating] = useState(false);
@@ -29,8 +30,8 @@ export function PanelTargetDurationSelector({
     const defaultDuration = modelCapabilities?.maxDuration ?? 12; // Use max as default
     const supportedDurations = modelCapabilities?.supportedDurations;
     
-    // Check if single clip mode is active (follows same logic as PanelTimelineSection)
-    const isSingleClipModeActive = singleClipMode !== false; // true if true or undefined
+    // Check if native engine is active (follows same logic as PanelTimelineSection)
+    const isNativeEngine = isNativeGenerationEngine(generationEngine);
 
     // Generate duration options
     const durationOptions = supportedDurations && supportedDurations.length > 0
@@ -82,8 +83,8 @@ export function PanelTargetDurationSelector({
     const displayDuration = targetDuration ?? defaultDuration;
     const durationLabel = `${displayDuration}s`;
     
-    // Check if target duration exceeds model limit in single clip mode
-    const exceedsModelLimit = isSingleClipModeActive 
+    // Check if target duration exceeds model limit in native engine mode
+    const exceedsModelLimit = isNativeEngine
         && maxDuration !== undefined 
         && maxDuration > 0
         && displayDuration !== undefined
@@ -167,11 +168,11 @@ export function PanelTargetDurationSelector({
                 )}
             </div>
             
-            {/* Warning Icon - Show when target duration exceeds model limit in single clip mode */}
+            {/* Warning Icon - Show when target duration exceeds model limit in native engine */}
             {exceedsModelLimit && (
                 <div 
                     className="group relative"
-                    title={`设定的目标时长为 ${displayDuration}秒，但模型最大支持 ${maxDuration}秒。在单片段模式下，超出部分将无法生成或被截断。`}
+                    title={`设定的目标时长为 ${displayDuration}秒，但模型最大支持 ${maxDuration}秒。在原生单段引擎下，超出部分将无法生成或被截断。`}
                 >
                     <AlertTriangle className="h-4 w-4 text-red-600 dark:text-red-400 animate-pulse" />
                 </div>

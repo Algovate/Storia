@@ -36,7 +36,7 @@ const voiceConfigSchema = z.object({
 const videoGenerationConfigSchema = z.object({
     enableModelAudio: z.boolean().optional(),
     transitionDuration: z.number().min(0).max(2).optional(),
-    singleClipMode: z.boolean().optional(),
+    generationEngine: z.enum(["native", "stitched"]).optional(),
     gridIncludeBlackFrame: z.boolean().optional(),
     promptStrategy: z.enum(["AUTO_TEMPLATE", "OMNI_REF"]).optional(),
     referenceInputMode: z.enum(["SINGLE_IMAGE", "MULTI_IMAGE"]).optional(),
@@ -119,7 +119,7 @@ function parseEpisodeConfigFields(episode: EpisodeConfigFields): {
 interface ProductionLocks {
     imageGenModel?: boolean;
     videoModel?: boolean;
-    lockSingleClipMode?: boolean;
+    lockGenerationEngine?: boolean;
 }
 
 /**
@@ -141,10 +141,10 @@ function validateProductionLocks(
         lockedFields.push("videoModel");
     }
 
-    // Check for singleClipMode lock inside videoGenerationConfig
-    if (locks.lockSingleClipMode && validatedData.videoGenerationConfig !== undefined) {
-        if (validatedData.videoGenerationConfig?.singleClipMode !== undefined) {
-            lockedFields.push("singleClipMode");
+    // Check for generationEngine lock inside videoGenerationConfig
+    if (locks.lockGenerationEngine && validatedData.videoGenerationConfig !== undefined) {
+        if (validatedData.videoGenerationConfig?.generationEngine !== undefined) {
+            lockedFields.push("generationEngine");
         }
     }
 

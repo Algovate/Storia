@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { Slider } from "@/components/ui";
 import { Clock, Video as VideoIcon, Lock, Unlock } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
+import { isNativeGenerationEngine, type GenerationEngine } from "@/lib/video/utils/videoConfigUtils";
 
 interface DurationSliderProps {
     duration: number;
@@ -14,7 +15,7 @@ interface DurationSliderProps {
     modelMinDuration?: number;
     onDurationChange?: (value: number) => void;
     onDurationLockedChange?: (locked: boolean) => void;
-    singleClipMode?: boolean;
+    generationEngine?: GenerationEngine;
     allowedDurations?: number[] | null;
     inline?: boolean; // When true, hide icon/label and make it more compact for single-row layout
 }
@@ -28,11 +29,12 @@ export function DurationSlider({
     modelMinDuration,
     onDurationChange,
     onDurationLockedChange,
-    singleClipMode,
+    generationEngine,
     allowedDurations,
     inline = false,
 }: DurationSliderProps) {
-    const showHint = !singleClipMode && duration >= 30;
+    const isNativeEngine = isNativeGenerationEngine(generationEngine);
+    const showHint = !isNativeEngine && duration >= 30;
     
     // Slider configuration constants - use model min if provided, otherwise default to 1
     const sliderMin = modelMinDuration && modelMinDuration > 0 ? modelMinDuration : 1;
@@ -206,11 +208,11 @@ export function DurationSlider({
                     <div className="flex items-center gap-2 flex-wrap">
                         <span className={cn(
                             "text-xs px-2 py-1 rounded border font-medium animate-in fade-in whitespace-nowrap",
-                            singleClipMode
+                            isNativeEngine
                                 ? "text-red-600 bg-red-50 border-red-200"
                                 : "text-amber-600 bg-amber-50 border-amber-200"
                         )}>
-                            {singleClipMode
+                            {isNativeEngine
                                 ? `超过模型上限 ${modelMaxDuration}s (无法生成)`
                                 : `超过模型上限 ${modelMaxDuration}s (将分段生成)`}
                         </span>

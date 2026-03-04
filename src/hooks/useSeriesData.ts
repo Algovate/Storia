@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast"; // Updated import to use named export if needed, or default
 import type { Series } from "@/types/episode";
 import type { SeriesFormState } from "@/types/series";
-import { DEFAULT_SINGLE_CLIP_MODE } from "@/lib/video/utils/videoConfigUtils";
+import {
+    DEFAULT_GENERATION_ENGINE,
+    type GenerationEngine
+} from "@/lib/video/utils/videoConfigUtils";
 import { parseProductionLocks } from "@/lib/utils/productionLocks";
 import { apiGet, apiPatch, apiDelete } from "@/lib/utils/apiClient";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
@@ -28,21 +31,21 @@ function parseJsonField<T>(value: unknown): T | null {
     return value as T;
 }
 
-// Helper function to extract singleClipMode from data or productionLocks
-function extractSingleClipMode(
+// Helper function to extract generationEngine from productionLocks
+function extractGenerationEngine(
     data: Series,
     locks: Record<string, unknown>
-): boolean {
-    // Check if data has singleClipMode as a direct field (extracted by API)
-    // Use unknown cast to safely check for optional property
-    const dataWithOptionalSingleClipMode = data as unknown as { singleClipMode?: boolean };
-    if (typeof dataWithOptionalSingleClipMode.singleClipMode === 'boolean') {
-        return dataWithOptionalSingleClipMode.singleClipMode;
+): GenerationEngine {
+    const dataWithOptionalGenerationEngine = data as unknown as { generationEngine?: GenerationEngine };
+    if (
+        dataWithOptionalGenerationEngine.generationEngine === "native" ||
+        dataWithOptionalGenerationEngine.generationEngine === "stitched"
+    ) {
+        return dataWithOptionalGenerationEngine.generationEngine;
     }
-    // Otherwise read from parsed productionLocks
-    return typeof locks.singleClipMode === 'boolean'
-        ? locks.singleClipMode
-        : DEFAULT_SINGLE_CLIP_MODE;
+    return locks.generationEngine === "native" || locks.generationEngine === "stitched"
+        ? locks.generationEngine
+        : DEFAULT_GENERATION_ENGINE;
 }
 
 // Helper function to parse color palette to string format
@@ -72,12 +75,12 @@ function buildProductionLocks(formState: SeriesFormState): Record<string, string
     if (formState.lockAspectRatio) locks.aspectRatio = true;
     if (formState.lockProductionStrategy) locks.productionStrategy = true;
 
-    // Special handling for singleClipMode
-    // Store lockSingleClipMode explicitly to distinguish between default (undefined) and unlocked (false)
-    locks.lockSingleClipMode = formState.lockSingleClipMode;
+    // Special handling for generationEngine
+    // Store lockGenerationEngine explicitly to distinguish between default (undefined) and unlocked (false)
+    locks.lockGenerationEngine = formState.lockGenerationEngine;
 
-    // Store singleClipMode value in productionLocks since it's not a column
-    locks.singleClipMode = formState.singleClipMode;
+    // Store generationEngine value in productionLocks since it's not a column
+    locks.generationEngine = formState.generationEngine;
 
     // Special handling for gridIncludeBlackFrame
     locks.lockGridIncludeBlackFrame = formState.lockGridIncludeBlackFrame;
@@ -155,8 +158,8 @@ const DEFAULT_FORM_STATE: SeriesFormState = {
     lockAspectRatio: false,
     productionStrategy: "cost-saving",
     lockProductionStrategy: true,
-    singleClipMode: DEFAULT_SINGLE_CLIP_MODE,
-    lockSingleClipMode: true,
+    generationEngine: DEFAULT_GENERATION_ENGINE,
+    lockGenerationEngine: true,
     gridIncludeBlackFrame: false,
     lockGridIncludeBlackFrame: false,
 };
@@ -190,8 +193,8 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 data.productionLocks as string | Record<string, unknown> | null | undefined
             );
 
-            // Extract singleClipMode (configuration value, not a lock flag)
-            const singleClipModeValue = extractSingleClipMode(data, locks);
+            // Extract generationEngine (configuration value, not a lock flag)
+            const generationEngineValue = extractGenerationEngine(data, locks);
 
             // Parse color palette
             const colorPaletteStr = parseColorPaletteToString(data.colorPalette);
@@ -229,9 +232,9 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 lockAspectRatio: isLockEnabled(locks.aspectRatio),
                 productionStrategy: data.productionStrategy || "cost-saving",
                 lockProductionStrategy: isLockEnabled(locks.productionStrategy),
-                singleClipMode: singleClipModeValue,
-                lockSingleClipMode: typeof locks.lockSingleClipMode === 'boolean'
-                    ? locks.lockSingleClipMode
+                generationEngine: generationEngineValue,
+                lockGenerationEngine: typeof locks.lockGenerationEngine === 'boolean'
+                    ? locks.lockGenerationEngine
                     : true,
                 gridIncludeBlackFrame: typeof locks.gridIncludeBlackFrame === 'boolean'
                     ? locks.gridIncludeBlackFrame

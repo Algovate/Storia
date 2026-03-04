@@ -1,47 +1,44 @@
 import type { Episode, EpisodeVideoGenerationConfig } from '@/types/episode';
 
 /**
- * Default value for single clip mode
- * When undefined, single clip mode is enabled by default
+ * Default generation engine.
+ * When undefined, native generation is enabled by default.
  */
-export const DEFAULT_SINGLE_CLIP_MODE = true;
+export const DEFAULT_GENERATION_ENGINE = "native" as const;
+export type GenerationEngine = "native" | "stitched";
 
 /**
- * Get the effective single clip mode value from episode configuration
- * Returns true if single clip mode is enabled (default behavior)
- * Returns false if explicitly disabled
- * 
+ * Get the effective generation engine value from episode configuration.
+ *
  * @param config - Video generation configuration from episode
- * @returns true if single clip mode is active, false otherwise
+ * @returns generation engine, defaults to native
  */
-export function getSingleClipMode(
+export function getGenerationEngine(
     config?: EpisodeVideoGenerationConfig | null
-): boolean {
-    return config?.singleClipMode ?? DEFAULT_SINGLE_CLIP_MODE;
+): GenerationEngine {
+    return config?.generationEngine ?? DEFAULT_GENERATION_ENGINE;
 }
 
 /**
- * Get the effective single clip mode value from episode
- * Convenience function that extracts config from episode
- * 
+ * Get the effective generation engine from episode.
+ *
  * @param episode - Episode object
- * @returns true if single clip mode is active, false otherwise
+ * @returns generation engine, defaults to native
  */
-export function getSingleClipModeFromEpisode(
+export function getGenerationEngineFromEpisode(
     episode?: Episode | null
-): boolean {
-    return getSingleClipMode(episode?.videoGenerationConfig);
+): GenerationEngine {
+    return getGenerationEngine(episode?.videoGenerationConfig);
 }
 
 /**
- * Check if single clip mode is active
- * This is a more explicit check that handles undefined values
- * 
- * @param singleClipMode - The single clip mode value (may be undefined)
- * @returns true if single clip mode is active, false if explicitly disabled
+ * Check if current generation engine is native single-clip mode.
+ *
+ * @param generationEngine - generation engine value (may be undefined)
+ * @returns true when using native engine, false for stitched
  */
-export function isSingleClipModeActive(
-    singleClipMode?: boolean | null
+export function isNativeGenerationEngine(
+    generationEngine?: GenerationEngine | null
 ): boolean {
-    return singleClipMode !== false; // true if true or undefined
+    return (generationEngine ?? DEFAULT_GENERATION_ENGINE) === "native";
 }

@@ -200,21 +200,22 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
                         </div>
 
                         <div className="pt-2 space-y-2">
-                            <SwitchRow
-                                icon={Square}
-                                label="单片段模式"
-                                description="强制单分镜输出单片段"
-                                checked={formState.singleClipMode}
-                                onCheckedChange={(v) => updateField("singleClipMode", v)}
+                            <CompactSelect
+                                label="生成引擎"
+                                value={formState.generationEngine}
+                                options={[
+                                    { value: "native", label: "原生单段", description: "单分镜输出单视频片段" },
+                                    { value: "stitched", label: "分段拼接", description: "允许分段生成并自动拼接" }
+                                ]}
+                                onChange={(v) => updateField("generationEngine", v as "native" | "stitched")}
                                 disabled={isVideoDisabled}
-                                size="sm"
                             />
                             <SwitchRow
                                 icon={Lock}
                                 label="锁定"
                                 description=""
-                                checked={formState.lockSingleClipMode}
-                                onCheckedChange={(v) => updateField("lockSingleClipMode", v)}
+                                checked={formState.lockGenerationEngine}
+                                onCheckedChange={(v) => updateField("lockGenerationEngine", v)}
                                 disabled={isVideoDisabled}
                                 size="sm"
                             />

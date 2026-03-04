@@ -1,6 +1,6 @@
 
 import { z } from "zod";
-import { DEFAULT_SINGLE_CLIP_MODE } from "@/lib/video/utils/videoConfigUtils";
+import { DEFAULT_GENERATION_ENGINE } from "@/lib/video/utils/videoConfigUtils";
 
 /**
  * Default values for new episode creation
@@ -11,7 +11,7 @@ export const EPISODE_DEFAULTS = {
     videoGenerationConfig: {
         enableModelAudio: false,
         transitionDuration: 0.35,
-        singleClipMode: DEFAULT_SINGLE_CLIP_MODE,
+        generationEngine: DEFAULT_GENERATION_ENGINE,
         gridIncludeBlackFrame: false,
         promptStrategy: "AUTO_TEMPLATE",
         referenceInputMode: "SINGLE_IMAGE",

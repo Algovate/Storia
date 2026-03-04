@@ -132,7 +132,7 @@
 **问题**:
 - UI 中设置了 7.5 秒，但 `yunwu-sora-2-openai` 只支持 `[4, 8, 12]`
 - `DurationSlider` 组件有 `allowedDurations` 属性，但需要确保在所有情况下都正确传递
-- 在 `singleClipMode` 下会自动调整为最接近的支持值，但需要验证
+- 在 `generationEngine = native` 下会自动调整为最接近的支持值，但需要验证
 
 **状态**: 
 - ✅ `DurationSlider` 已实现自动调整（`snapToAllowed`）
@@ -186,7 +186,7 @@
 
 ### UI 验证
 - ✅ `DurationSlider` 组件已支持 `allowedDurations` 属性
-- ✅ 在 `singleClipMode` 下自动调整到最接近的支持值
+- ✅ 在 `generationEngine = native` 下自动调整到最接近的支持值
 - ✅ 显示允许时长的标记点
 - ⚠️ 需要验证：当用户输入 7.5 秒时，是否自动调整为 8 秒
 
