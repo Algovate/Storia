@@ -256,9 +256,10 @@ export async function analyzeImageForVideoAndAudioParams(
 ): Promise<CombinedVisualParams> {
     const modelName = getVideoPerceptionModel();
 
-    // 获取配置的最大面板时长 (默认15s)
+    // 获取配置的最大面板时长（默认15s），不再硬编码上限为15
     const analysisConfig = getAnalysisConfig();
-    const maxTargetDuration = Math.min(15, analysisConfig.ai_analysis.max_panel_duration || 15);
+    const configuredMaxDuration = analysisConfig.ai_analysis.max_panel_duration || 15;
+    const maxTargetDuration = Math.max(10, configuredMaxDuration);
 
     const prompt = `
 你是一个专业的影视视听分析专家。你需要详细分析这两张连拍的关键帧图片，提取出高质量的视频生成和音效设计参数。
