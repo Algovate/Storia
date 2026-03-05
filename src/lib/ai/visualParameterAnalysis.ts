@@ -272,7 +272,7 @@ export async function analyzeImageForVideoAndAudioParams(
   "video": {
     "cameraMotion": "zoom_in|zoom_out|pan_left|pan_right|shake|static",
     "cameraAngle": "eye-level|high-angle|low-angle|dutch|bird-eye|worm-eye|null",
-    "duration": 数字 (2-8秒),
+    "duration": 数字 (10-15秒),
     "rhythmTag": "slow|normal|fast|dramatic|pause|null",
     "transitionType": "cut|fade|dissolve|wipe",
     "confidence": 0.0-1.0,

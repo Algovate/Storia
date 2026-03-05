@@ -141,7 +141,7 @@ function buildQuantityInstruction(
     let maxShots = 6;
 
     if (sceneEffectiveDuration > 0) {
-        const targetShots = Math.max(1, Math.round(sceneEffectiveDuration / 10));
+        const targetShots = Math.max(1, Math.round(sceneEffectiveDuration / 15));
         minShots = Math.max(1, targetShots - 1);
         maxShots = Math.max(minShots + 2, targetShots + 2); // Ensure some range
 
@@ -156,7 +156,7 @@ function buildQuantityInstruction(
 }
 
 /**
- * Validate and clamp panel durations to maximum 10 seconds
+ * Validate and clamp panel durations to maximum 15 seconds
  */
 function normalizeDialogueConsistency(
     panel: AnalyzedPanel,
@@ -206,12 +206,12 @@ function normalizeDialogueConsistency(
 function validatePanelDurations(panels: AnalyzedPanel[], logPrefix: string = "[validatePanelDurations]"): AnalyzedPanel[] {
     return panels.map((panel) => {
         const normalizedDialogue = normalizeDialogueConsistency(panel, logPrefix);
-        const originalDuration = panel.estimatedDuration || 10;
+        const originalDuration = panel.estimatedDuration || 15;
         let finalDuration = originalDuration;
 
-        if (finalDuration > 10) {
-            logger.warn(`${logPrefix} Clamping panel duration from ${finalDuration}s to 10s. Action: ${panel.action.slice(0, 20)}...`);
-            finalDuration = 10;
+        if (finalDuration > 15) {
+            logger.warn(`${logPrefix} Clamping panel duration from ${finalDuration}s to 15s. Action: ${panel.action.slice(0, 20)}...`);
+            finalDuration = 15;
         }
 
         return {
@@ -263,8 +263,8 @@ export async function generatePanelsForScene(
     const scriptContext = buildScriptContext(options.storySummary, options.storyText);
 
     // Calculate per-panel target duration
-    // User requested explicit default to 10s
-    const targetPanelDuration = 10;
+    // Panel duration aligned with model max capability (15s)
+    const targetPanelDuration = 15;
 
     const scenesList = `场景 1：
   - 名称：${scene.name || "场景 1"}
@@ -550,7 +550,7 @@ export async function generatePanelsForAllScenes(
     const characterContext = buildCharacterContext(characters);
     const itemContext = buildItemContext(options.items || []);
     const scriptContext = buildScriptContext(options.storySummary, options.storyText);
-    const targetPanelDuration = 10;
+    const targetPanelDuration = 15;
 
     // Build scenes list
     const scenesList = scenes.map((scene, index) => {
