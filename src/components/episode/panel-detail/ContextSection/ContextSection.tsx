@@ -42,7 +42,7 @@ export function ContextSection({
     onInspectCharacter,
     onInspectItem
 }: ContextSectionProps) {
-    const [expanded, setExpanded] = useState(false); // Default to collapsed
+    const [expanded, setExpanded] = useState(true); // Default to expanded
     const [editMode, setEditMode] = useState(false);
 
     // Context Helpers
