@@ -1,6 +1,6 @@
 import { buildContentArray } from "../config";
 import { unifiedAI as genAI } from "../unifiedClient";
-import { getEffectiveModel } from "@/lib/config/server";
+import { getEffectiveModel, getAnalysisConfig } from "@/lib/config/server";
 import { getModelsConfig } from "@/lib/config/loader";
 import { getTemplate, buildPrompt } from "./templateUtils";
 import { logger } from "@/lib/infra/logger";
@@ -131,17 +131,18 @@ function calculateSceneDurations(
  */
 function buildQuantityInstruction(
     sceneEffectiveDuration: number,
+    maxPanelDuration: number,
     isSingleScene: boolean = false
 ): { instruction: string; minShots: number; maxShots: number } {
     const defaultInstruction = isSingleScene
-        ? "场景内的分镜数量应适中（通常 1-6 个），足以讲清楚该场景的情节。"
-        : "每个场景内的分镜数量应适中（通常 1-6 个），足以讲清楚该场景的情节。";
+        ? "本场景参考分镜数：1 - 6 个（软性建议，请根据叙事节奏自由分配）。"
+        : "每个场景参考分镜数：1 - 6 个（软性建议，请根据叙事节奏自由分配）。";
 
     let minShots = 1;
     let maxShots = 6;
 
     if (sceneEffectiveDuration > 0) {
-        const targetShots = Math.max(1, Math.round(sceneEffectiveDuration / 15));
+        const targetShots = Math.max(1, Math.round(sceneEffectiveDuration / maxPanelDuration));
         minShots = Math.max(1, targetShots - 1);
         maxShots = Math.max(minShots + 2, targetShots + 2); // Ensure some range
 
@@ -156,7 +157,7 @@ function buildQuantityInstruction(
 }
 
 /**
- * Validate and clamp panel durations to maximum 15 seconds
+ * Validate and clamp panel durations to configured maximum
  */
 function normalizeDialogueConsistency(
     panel: AnalyzedPanel,
@@ -203,15 +204,15 @@ function normalizeDialogueConsistency(
     };
 }
 
-function validatePanelDurations(panels: AnalyzedPanel[], logPrefix: string = "[validatePanelDurations]"): AnalyzedPanel[] {
+function validatePanelDurations(panels: AnalyzedPanel[], maxPanelDuration: number, logPrefix: string = "[validatePanelDurations]"): AnalyzedPanel[] {
     return panels.map((panel) => {
         const normalizedDialogue = normalizeDialogueConsistency(panel, logPrefix);
-        const originalDuration = panel.estimatedDuration || 15;
+        const originalDuration = panel.estimatedDuration || maxPanelDuration;
         let finalDuration = originalDuration;
 
-        if (finalDuration > 15) {
-            logger.warn(`${logPrefix} Clamping panel duration from ${finalDuration}s to 15s. Action: ${panel.action.slice(0, 20)}...`);
-            finalDuration = 15;
+        if (finalDuration > maxPanelDuration) {
+            logger.warn(`${logPrefix} Clamping panel duration from ${finalDuration}s to ${maxPanelDuration}s. Action: ${panel.action.slice(0, 20)}...`);
+            finalDuration = maxPanelDuration;
         }
 
         return {
@@ -220,6 +221,16 @@ function validatePanelDurations(panels: AnalyzedPanel[], logPrefix: string = "[v
             estimatedDuration: finalDuration,
         };
     });
+}
+
+/**
+ * Adds a unique ID to each panel.
+ */
+function addPanelIds(panels: AnalyzedPanel[]): AnalyzedPanel[] {
+    return panels.map((panel, index) => ({
+        ...panel,
+        id: panel.id || `panel-${Date.now()}-${index}`, // Generate a simple unique ID if not present
+    }));
 }
 
 
@@ -245,14 +256,19 @@ export async function generatePanelsForScene(
         editingBuffer
     );
 
+    // Get configured max panel duration
+    const analysisConfig = getAnalysisConfig();
+    const maxPanelDuration = analysisConfig.ai_analysis.max_panel_duration || 15;
+
     // Build quantity instruction
     const { instruction: quantityInstruction, minShots, maxShots } = buildQuantityInstruction(
         sceneEffectiveDuration,
+        maxPanelDuration,
         true // isSingleScene
     );
 
     if (sceneEffectiveDuration > 0) {
-        logger.debug(`[generatePanelsForScene] Scene Pacing Guide: ${sceneEffectiveDuration}s (Soft Limit) for scene "${scene.name}". Suggesting ${minShots}-${maxShots} shots.`);
+        logger.debug(`[generatePanelsForScene] Scene Pacing Guide: ${sceneEffectiveDuration}s (Soft Limit) for scene "${scene.name}". Max Panel Duration: ${maxPanelDuration}s. Suggesting ${minShots}-${maxShots} shots.`);
     } else {
         logger.debug(`[generatePanelsForScene] No duration guidance. Effective: ${sceneEffectiveDuration}, Target: ${baseTargetDuration}`);
     }
@@ -263,8 +279,8 @@ export async function generatePanelsForScene(
     const scriptContext = buildScriptContext(options.storySummary, options.storyText);
 
     // Calculate per-panel target duration
-    // Panel duration aligned with model max capability (15s)
-    const targetPanelDuration = 15;
+    // Panel duration aligned with model max capability or configured param
+    const targetPanelDuration = maxPanelDuration;
 
     const scenesList = `场景 1：
   - 名称：${scene.name || "场景 1"}
@@ -289,6 +305,7 @@ export async function generatePanelsForScene(
         sceneCount: totalScenes.toString(),
         sceneEffectiveDuration: sceneEffectiveDuration.toString(),
         targetPanelDuration: targetPanelDuration.toString(),
+        maxPanelDuration: maxPanelDuration.toString(), // Pass maxPanelDuration
         panelRules: panelRules
     });
 
@@ -322,13 +339,15 @@ export async function generatePanelsForScene(
         const root = resolvePanelsRoot(parsed);
         const extracted = extractDataFromSceneData(root, "scene_1");
         if (extracted && extracted.panels) {
-            return validatePanelDurations(extracted.panels, "[generatePanelsForScene] scene_1");
+            const validatedPanels = validatePanelDurations(extracted.panels, maxPanelDuration, "[generatePanelsForScene] scene_1");
+            return addPanelIds(validatedPanels);
         }
 
         if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
-            const legacyPanels = (parsed as { panels?: AnalyzedPanel[] }).panels;
-            if (Array.isArray(legacyPanels)) {
-                return validatePanelDurations(legacyPanels, "[generatePanelsForScene] panels");
+            const parsedData = parsed as { panels?: AnalyzedPanel[] };
+            if (parsedData.panels && Array.isArray(parsedData.panels)) {
+                const validatedPanels = validatePanelDurations(parsedData.panels, maxPanelDuration, `[generatePanelsForScene][${scene.name}]`);
+                return addPanelIds(validatedPanels);
             }
         }
 
@@ -381,6 +400,7 @@ export async function generatePanelsForScene(
                     sceneCount: totalScenes.toString(),
                     sceneEffectiveDuration: sceneEffectiveDuration.toString(),
                     targetPanelDuration: targetPanelDuration.toString(),
+                    maxPanelDuration: maxPanelDuration.toString(), // Pass maxPanelDuration
                     panelRules: sanitizedPanelRules
                 });
                 const retryContents = buildContentArray(sanitizedPrompt);
@@ -395,12 +415,14 @@ export async function generatePanelsForScene(
                 const retryRoot = resolvePanelsRoot(parsedRetry);
                 const retryExtracted = extractDataFromSceneData(retryRoot, "scene_1");
                 if (retryExtracted && retryExtracted.panels) {
-                    return validatePanelDurations(retryExtracted.panels, "[generatePanelsForScene] retry scene_1");
+                    const validatedPanels = validatePanelDurations(retryExtracted.panels, maxPanelDuration, "[generatePanelsForScene] retry scene_1");
+                    return addPanelIds(validatedPanels);
                 }
                 if (typeof parsedRetry === "object" && parsedRetry !== null && !Array.isArray(parsedRetry)) {
                     const legacyPanels = (parsedRetry as { panels?: AnalyzedPanel[] }).panels;
                     if (Array.isArray(legacyPanels)) {
-                        return validatePanelDurations(legacyPanels, "[generatePanelsForScene] retry panels");
+                        const validatedPanels = validatePanelDurations(legacyPanels, maxPanelDuration, "[generatePanelsForScene] retry panels");
+                        return addPanelIds(validatedPanels);
                     }
                 }
                 return [];
@@ -533,16 +555,19 @@ export async function generatePanelsForAllScenes(
     const baseTargetDuration = options.targetDuration || 0;
     const totalScenes = scenes.length;
 
+    // Get configured max panel duration
+    const analysisConfig = getAnalysisConfig();
+    const maxPanelDuration = analysisConfig.ai_analysis.max_panel_duration || 15;
+
     // Calculate scene duration budgets
     const { sceneEffectiveDuration } = calculateSceneDurations(
         baseTargetDuration,
         totalScenes,
         editingBuffer
     );
-
-    // Build quantity instruction
     const { instruction: quantityInstruction } = buildQuantityInstruction(
         sceneEffectiveDuration,
+        maxPanelDuration, // Pass maxPanelDuration
         false // isSingleScene
     );
 
@@ -550,7 +575,7 @@ export async function generatePanelsForAllScenes(
     const characterContext = buildCharacterContext(characters);
     const itemContext = buildItemContext(options.items || []);
     const scriptContext = buildScriptContext(options.storySummary, options.storyText);
-    const targetPanelDuration = 15;
+    const targetPanelDuration = maxPanelDuration; // Aligned with configured max
 
     // Build scenes list
     const scenesList = scenes.map((scene, index) => {
@@ -579,6 +604,7 @@ export async function generatePanelsForAllScenes(
         sceneCount: totalScenes.toString(),
         sceneEffectiveDuration: sceneEffectiveDuration.toString(),
         targetPanelDuration: targetPanelDuration.toString(),
+        maxPanelDuration: maxPanelDuration.toString(), // Pass maxPanelDuration
         panelRules: panelRules
     });
 
@@ -652,13 +678,23 @@ export async function generatePanelsForAllScenes(
             const extracted = extractDataFromSceneData(root, sceneKey);
             if (extracted !== null) {
                 try {
-                    const validatedPanels = validatePanelDurations(
-                        extracted.panels,
-                        `[generatePanelsForAllScenes] scene_${i + 1}`
-                    );
-                    // Store validated panels back
-                    extracted.panels = validatedPanels;
-                    resultMap.set(i, extracted);
+                    // Extract and validate panels
+                    const rawPanels = extracted.panels || [];
+                    if (!Array.isArray(rawPanels)) {
+                        logger.warn(`[generatePanelsForAllScenes] Scene ${sceneKey} panels is not an array`);
+                        resultMap.set(i, { panels: [] });
+                        failed.push({
+                            sceneKey,
+                            sceneData: extracted,
+                            reason: "Panels property is not an array",
+                            type: "missing_or_invalid_scene",
+                        });
+                        continue;
+                    }
+
+                    const validatedPanels = validatePanelDurations(rawPanels, maxPanelDuration, `[generatePanelsForAllScenes][${sceneKey}]`);
+                    const panelsWithIds = addPanelIds(validatedPanels);
+                    resultMap.set(i, { panels: panelsWithIds, narrationSegments: extracted.narrationSegments });
                 } catch (validationError) {
                     const message = validationError instanceof Error ? validationError.message : String(validationError);
                     logger.warn(`[generatePanelsForAllScenes] Validation failed for ${sceneKey}, using empty panels`, {

@@ -22,6 +22,11 @@ vi.mock('@/lib/config/server', () => ({
             generatePanelsForAllScenes: 'Start Template... {scenesList} ...End Template',
             panelRules: 'Rules...'
         }
+    }),
+    getAnalysisConfig: vi.fn().mockReturnValue({
+        ai_analysis: {
+            max_panel_duration: 15
+        }
     })
 }));
 

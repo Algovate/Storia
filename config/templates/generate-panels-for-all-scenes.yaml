@@ -7,7 +7,7 @@ template: |
   - 目标剪辑时长：{targetDuration}秒
   - 实际分配时长：{effectiveDuration}秒 (含 {editingBuffer}x 剪辑缓冲)
   - 场景数量：{sceneCount}个
-  - 单个分镜建议时长：{targetPanelDuration}秒（上限 15 秒）
+  - 单个分镜建议时长：{targetPanelDuration}秒（上限 {maxPanelDuration} 秒）
 
   表现类型：{representationLabel}
   {characterContext}
@@ -24,7 +24,7 @@ template: |
       "panels": [
         {
           "id": 0, // 分镜索引 (0-based) - 必须输出以便引用
-          "action": "分镜1 视频描述：... (Duration <= 15s)",
+          "action": "分镜1 视频描述：... (Duration <= {maxPanelDuration}s)",
           "startFrame": {
             "description": "首帧静态画面：角色站在门口，手放门把手上。晨光从门缝透入...",
             "timeOfDay": "blue_hour",

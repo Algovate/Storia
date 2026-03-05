@@ -10,8 +10,8 @@ template: |
   6.2. 当角色存在多形态时，尽量输出 `characterConstraints.characterForms`，格式为 `{ "角色名": "形态名" }`。形态名必须来自角色可用形态。
   6.5. 确保 `itemsOnScreen` 是【可用物品列表】的子集（如果提供了物品列表）。
   7. {quantityInstruction}
-  8. **镜头策略 (Shot Design)**：视频模型最长支持 15s，请充分利用模型时长能力。对于连续发生的动作，每个分镜控制在 **10-15秒**。避免不必要的拆分，优先保证叙事连贯性。
-  8.5. **时长约束**：`estimatedDuration` 必须是数字且 <= 15（每个分镜独立约束）。
+  8. **镜头策略 (Shot Design)**：视频模型最长支持 {maxPanelDuration}s，请充分利用模型时长能力。对于连续发生的动作，每个分镜控制在 **10-{maxPanelDuration}秒**。避免不必要的拆分，优先保证叙事连贯性。
+  8.5. **时长约束**：`estimatedDuration` 必须是数字且 <= {maxPanelDuration}（每个分镜独立约束）。
   9. **镜头推断 (Camera Inference)**：**必须**为每个分镜推断并填充 `cameraType` 和 `cameraAngle` 字段：
      - **cameraType（景别）**：根据 action 描述自动推断合适的景别类型
        - `close-up`：特写镜头，用于表现角色表情、情绪细节、重要物品
@@ -46,7 +46,7 @@ template: |
   11. **软性时间参考 (Soft Budget)**：每个场景的参考时长约为 {sceneEffectiveDuration}s。
      - **允许超出**：为了保证每个分镜的质量（10s时长 + 丰富细节），**完全允许超出此预算**。
      - **优先级**：优先保证分镜的叙事完整性和视觉丰富度，**不要**为了凑时长而强制压缩。
-  12. **Total Duration**: Must be **<= 15.0 seconds** (Hard Max) per panel.
+  12. **Total Duration**: Must be **<= {maxPanelDuration}.0 seconds** (Hard Max) per panel.
   13. 可选字段（dialogue/narration/emotion/itemsOnScreen/characterConstraints）如无内容请显式返回 null 或空数组/空对象，避免缺失字段。
   13.5. **对白说话人约束**：当 `dialogue` 非空时，必须输出 `dialogueSpeakerName`，且其值必须来自 `charactersOnScreen`；当 `dialogue` 为空时，`dialogueSpeakerName` 必须为 null。
   14. 保持分镜之间的连贯性和一致性，考虑整体叙事节奏。

@@ -1,5 +1,5 @@
 import { unifiedAI } from "./unifiedClient";
-import { getEffectiveModel } from "@/lib/config/server";
+import { getEffectiveModel, getAnalysisConfig } from "@/lib/config/server";
 import { parseAIResponse, clamp, isValidEnum } from "./aiResponseParser";
 import { logDirectorAudit } from "@/lib/audit/directorAudit";
 import { getTemplate, buildPrompt } from "./story/templateUtils";
@@ -256,7 +256,12 @@ export async function analyzeImageForVideoAndAudioParams(
 ): Promise<CombinedVisualParams> {
     const modelName = getVideoPerceptionModel();
 
-    const prompt = `你是一位专业的动态漫画视频导演兼音频设计师。分析这张分镜画面，分别给出视频与音频参数。
+    // 获取配置的最大面板时长 (默认15s)
+    const analysisConfig = getAnalysisConfig();
+    const maxTargetDuration = Math.min(15, analysisConfig.ai_analysis.max_panel_duration || 15);
+
+    const prompt = `
+你是一个专业的影视视听分析专家。你需要详细分析这两张连拍的关键帧图片，提取出高质量的视频生成和音效设计参数。
 
 ## 画面信息
 - 动作描述: ${panelContext.action}
@@ -272,7 +277,7 @@ export async function analyzeImageForVideoAndAudioParams(
   "video": {
     "cameraMotion": "zoom_in|zoom_out|pan_left|pan_right|shake|static",
     "cameraAngle": "eye-level|high-angle|low-angle|dutch|bird-eye|worm-eye|null",
-    "duration": 数字 (10-15秒),
+    "duration": 数字 (10-${maxTargetDuration}秒),
     "rhythmTag": "slow|normal|fast|dramatic|pause|null",
     "transitionType": "cut|fade|dissolve|wipe",
     "confidence": 0.0-1.0,

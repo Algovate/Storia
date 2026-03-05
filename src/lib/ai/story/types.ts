@@ -89,6 +89,8 @@ export interface AnalyzedScene {
  * Panel (shot) structure parsed from scene by AI
  */
 export interface AnalyzedPanel {
+    /** Unique identifier for the panel */
+    id?: string;
     /** Visual action description (excludes dialogue) */
     action: string;
     /** Emotional tone of the panel */

@@ -490,6 +490,7 @@ export interface ScriptDetailLevelsConfig {
 export interface AIAnalysisConfig {
     batch_size: number;
     concurrency: number;
+    max_panel_duration: number;
     skip_dialogue: boolean;
     min_dialogue_len: number;
     enable_visual_analysis: boolean;
@@ -661,6 +662,10 @@ export function getAnalysisConfig(): AnalysisConfig {
                 format: "jpeg",
                 quality: 65,
             };
+        }
+
+        if (!cfg.max_panel_duration) {
+            cfg.max_panel_duration = 15;
         }
     }
     return _analysisConfig;
