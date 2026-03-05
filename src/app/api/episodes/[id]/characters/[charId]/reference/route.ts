@@ -101,11 +101,31 @@ export async function POST(
         });
 
         // Use appearance data from request body if provided (latest from frontend),
-        // otherwise fall back to database values (backward compatibility)
-        const appearance = requestData.appearance !== undefined ? requestData.appearance : character.appearance;
-        const clothing = requestData.clothing !== undefined ? requestData.clothing : character.clothing;
-        const colors = requestData.colors !== undefined ? requestData.colors : character.colors;
-        const characterName = requestData.characterName !== undefined ? requestData.characterName : character.name;
+        // otherwise fall back to form-specific values (if formId given) or character values
+        let resolvedAppearance = requestData.appearance !== undefined ? requestData.appearance : character.appearance;
+        let resolvedClothing = requestData.clothing !== undefined ? requestData.clothing : character.clothing;
+        let resolvedColors = requestData.colors !== undefined ? requestData.colors : character.colors;
+        let resolvedCharacterName = requestData.characterName !== undefined ? requestData.characterName : character.name;
+        let resolvedFormName: string | undefined;
+
+        // If formId specified without explicit appearance/clothing, load from the form
+        if (requestData.formId && (requestData.appearance === undefined || requestData.clothing === undefined || requestData.colors === undefined)) {
+            const targetForm = await prisma.characterForm.findFirst({
+                where: { id: requestData.formId, characterId: charId },
+            });
+            if (targetForm) {
+                if (requestData.appearance === undefined) resolvedAppearance = targetForm.appearance;
+                if (requestData.clothing === undefined) resolvedClothing = targetForm.clothing;
+                if (requestData.colors === undefined) resolvedColors = targetForm.colors;
+                resolvedFormName = targetForm.name; // e.g. "战损形态"
+            }
+        }
+
+        const appearance = resolvedAppearance;
+        const clothing = resolvedClothing;
+        const colors = resolvedColors;
+        const characterName = resolvedCharacterName;
+        const formName = resolvedFormName;
         const improvementNote = requestData.improvementNote;
 
         // Find style reference images
@@ -285,6 +305,7 @@ export async function POST(
             targetClothing: string;
             targetColors: string;
             targetCharacterName: string;
+            targetFormName?: string;
             hasExistingRef: boolean;
         }) => prisma.asyncTask.create({
             data: {
@@ -306,6 +327,7 @@ export async function POST(
                     imageGenModel: episode?.series?.imageGenModel || undefined,
                     imageType: "three_view",
                     formId: payload.targetFormId,
+                    formName: payload.targetFormName,
                 }),
             },
         });
@@ -359,6 +381,7 @@ export async function POST(
             targetClothing: clothing,
             targetColors: colors,
             targetCharacterName: characterName,
+            targetFormName: formName,
             hasExistingRef: !!(
                 character.defaultForm &&
                 (character.defaultForm.threeViewImageUrl)

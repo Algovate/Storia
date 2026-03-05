@@ -109,6 +109,7 @@ export async function generateReferenceImage(
     options?: {
         referenceType?: "style" | "character";
         outputInstruction?: string;
+        stateName?: string;
     }
 ): Promise<ImageGenerationResult> {
     const style = await composeStylePrompt(styleContext);
@@ -151,7 +152,8 @@ export async function generateReferenceImage(
         strength,
         featureExclusion,
         options?.referenceType,
-        options?.outputInstruction
+        options?.outputInstruction,
+        options?.stateName
     );
 
     const targetModel = getTargetModel(imageGenModel);

@@ -75,11 +75,31 @@ export async function POST(
         }
 
         // Use appearance data from request body if provided (latest from frontend),
-        // otherwise fall back to database values
-        const appearance = requestData.appearance !== undefined ? requestData.appearance : character.appearance || "";
-        const clothing = requestData.clothing !== undefined ? requestData.clothing : character.clothing || "";
-        const colors = requestData.colors !== undefined ? requestData.colors : character.colors || "";
-        const characterName = requestData.characterName !== undefined ? requestData.characterName : character.name;
+        // otherwise fall back to form-specific values (if formId given) or character values
+        let resolvedAppearance = requestData.appearance !== undefined ? requestData.appearance : character.appearance || "";
+        let resolvedClothing = requestData.clothing !== undefined ? requestData.clothing : character.clothing || "";
+        let resolvedColors = requestData.colors !== undefined ? requestData.colors : character.colors || "";
+        let resolvedCharacterName = requestData.characterName !== undefined ? requestData.characterName : character.name;
+        let resolvedFormName: string | undefined;
+
+        // If formId specified without explicit appearance/clothing, load from the form
+        if (requestData.formId && (requestData.appearance === undefined || requestData.clothing === undefined || requestData.colors === undefined)) {
+            const targetForm = await prisma.seriesCharacterForm.findFirst({
+                where: { id: requestData.formId, characterId: characterId },
+            });
+            if (targetForm) {
+                if (requestData.appearance === undefined) resolvedAppearance = targetForm.appearance;
+                if (requestData.clothing === undefined) resolvedClothing = targetForm.clothing;
+                if (requestData.colors === undefined) resolvedColors = targetForm.colors;
+                resolvedFormName = targetForm.name;
+            }
+        }
+
+        const appearance = resolvedAppearance;
+        const clothing = resolvedClothing;
+        const colors = resolvedColors;
+        const characterName = resolvedCharacterName;
+        const formName = resolvedFormName;
         const improvementNote = requestData.improvementNote;
 
         // Model selection priority: referenceImageGenModel > imageGenModel > default
@@ -193,6 +213,7 @@ export async function POST(
                     styleReferenceImageUrls,
                     imageGenModel: imageGenModel || undefined,
                     formId: requestData.formId,
+                    formName,
                 }),
             },
         });

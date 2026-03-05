@@ -14,13 +14,15 @@ export function buildCharacterReferencePrompt(
     strength: "light" | "medium" | "strong" = "light",
     featureExclusion: boolean = true,
     referenceType: "style" | "character" = "style",
-    outputInstruction?: string
+    outputInstruction?: string,
+    stateName?: string
 ): string {
     let prompt = `Create a character reference sheet.
-Name: ${name}
+Name: ${name}${stateName ? `\nCharacter State: ${stateName}` : ""}
 Appearance: ${appearance}
 Clothing: ${clothing}
 Colors: ${colors}`;
+
 
     if (hasReferences) {
         if (referenceType === "character") {

@@ -21,6 +21,7 @@ interface SeriesCharacterRefTaskMetadata {
     imageGenModel?: string;
     styleReferenceImageUrls?: string[];
     formId?: string;
+    formName?: string; // Optional: name of the form/state for prompt context (e.g. "战损形态")
     [key: string]: unknown;
 }
 
@@ -51,6 +52,7 @@ export async function processSeriesCharacterRefTask(
         imageGenModel,
         styleReferenceImageUrls,
         formId,
+        formName,
     } = metadata as SeriesCharacterRefTaskMetadata;
 
     if (!seriesId || !characterId) {
@@ -131,7 +133,8 @@ export async function processSeriesCharacterRefTask(
         improvementNote,
         undefined,
         {
-            referenceType: "character"
+            referenceType: "character",
+            ...(formName ? { stateName: formName } : {})
         }
     );
 
@@ -187,9 +190,9 @@ export async function processSeriesCharacterRefTask(
             where: { id: targetFormId },
             data: {
                 threeViewImageUrl: threeViewImageUrl,
-                appearance,
-                clothing,
-                colors,
+                // Note: appearance/clothing/colors are NOT overwritten here.
+                // The API route already updated the form's fields before queuing this task.
+                // Overwriting here would risk using stale task metadata data.
             },
         });
     } else {

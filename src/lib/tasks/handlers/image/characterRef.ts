@@ -19,6 +19,7 @@ interface CharacterRefTaskMetadata {
     imageEditModel?: string;
     imageType?: string;
     formId?: string; // Optional: target specific form
+    formName?: string; // Optional: name of the form/state for prompt context (e.g. "战损形态")
     [key: string]: unknown;
 }
 
@@ -37,7 +38,8 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         imageEditModel,
         styleReferenceImageUrls: metadataStyleReferenceImageUrls,
         imageType: metadataImageType,
-        formId: metadataFormId
+        formId: metadataFormId,
+        formName: metadataFormName,
     } = metadata as unknown as CharacterRefTaskMetadata;
 
     if (!characterId) {
@@ -139,7 +141,8 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
             styleReferenceImageDataArray.length > 0 ? styleReferenceImageDataArray : undefined,
             imageGenModel,
             improvementNote,
-            task.episodeId
+            task.episodeId,
+            metadataFormName ? { stateName: metadataFormName } : undefined
         );
     }
 
