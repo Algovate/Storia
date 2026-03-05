@@ -212,10 +212,7 @@ export async function POST(
                 styleContext,
                 processedStyleReferenceImages.length > 0 ? processedStyleReferenceImages : undefined,
                 episode.series?.imageGenModel || undefined,
-                improvementNote,
-                {
-                    outputInstruction: "Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference. High quality."
-                }
+                improvementNote
             );
 
             return successResponse({

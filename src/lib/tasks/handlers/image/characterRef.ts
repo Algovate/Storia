@@ -139,10 +139,7 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
             styleReferenceImageDataArray.length > 0 ? styleReferenceImageDataArray : undefined,
             imageGenModel,
             improvementNote,
-            task.episodeId,
-            {
-                outputInstruction: "Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference. High quality."
-            }
+            task.episodeId
         );
     }
 

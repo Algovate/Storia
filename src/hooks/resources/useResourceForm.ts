@@ -1,5 +1,5 @@
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useToast } from "@/components/ui";
 import { useResourceImage } from "@/hooks/resources/useResourceImage";
 
@@ -28,6 +28,13 @@ export function useResourceForm<T>({
     const toast = useToast();
     const [formData, setFormData] = useState<T>(initialData);
     const [isSaving, setIsSaving] = useState(false);
+
+    // Sync formData with initialData if it changes externally
+    // This is crucial for things like background image generation completing
+    // and the parent re-rendering with new character data
+    useEffect(() => {
+        setFormData(initialData);
+    }, [initialData]);
 
     // Image Hook Integration
     const imageState = useResourceImage({

@@ -131,9 +131,7 @@ export async function processSeriesCharacterRefTask(
         improvementNote,
         undefined,
         {
-            referenceType: "character",
-            outputInstruction:
-                "Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference. High quality.",
+            referenceType: "character"
         }
     );
 
