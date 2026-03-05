@@ -170,15 +170,11 @@ export function SeriesCharacterEditForm({
                                         ) : forms.length === 1 ? (
                                             <CharacterReferenceManager
                                                 baseApiUrl={`/api/series/${character.seriesId}/characters/${character.id}/forms/${forms[0].id}`}
-                                                images={{
-                                                    three_view: forms[0].threeViewImageUrl || null,
-                                                    sheet: forms[0].faceSheetImageUrl || null,
-                                                }}
-                                                onImagesChange={(newImages) => {
+                                                threeViewImageUrl={forms[0].threeViewImageUrl || null}
+                                                onImageChange={(newUrl) => {
                                                     const updatedForm = {
                                                         ...forms[0],
-                                                        threeViewImageUrl: newImages.three_view,
-                                                        faceSheetImageUrl: newImages.sheet,
+                                                        threeViewImageUrl: newUrl,
                                                     };
                                                     const newForms = [...forms];
                                                     newForms[0] = updatedForm;

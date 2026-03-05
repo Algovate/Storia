@@ -53,10 +53,7 @@ export async function runCharactersCommand(episodeId: string, options: Character
             noDataSuggestion: 'Run "storia parse" to extract characters from the story.',
             mapping: (char) => {
                 const f = char.defaultForm;
-                const hasReferenceImage = f && (
-                    !!f.faceSheetImageUrl ||
-                    !!f.threeViewImageUrl
-                );
+                const hasReferenceImage = f && !!f.threeViewImageUrl;
                 return {
                     name: char.name,
                     isMain: char.isMain,
@@ -75,10 +72,7 @@ export async function runCharactersCommand(episodeId: string, options: Character
             },
             printItem: (char, detailed) => {
                 const f = char.defaultForm;
-                const hasReferenceImage = f && (
-                    !!f.faceSheetImageUrl ||
-                    !!f.threeViewImageUrl
-                );
+                const hasReferenceImage = f && !!f.threeViewImageUrl;
                 const role = char.isMain ? '★' : ' ';
                 const source = char.seriesCharacterId ? '(Series)' : '(Ep)';
                 const hasRef = hasReferenceImage ? '🖼️' : ' ';

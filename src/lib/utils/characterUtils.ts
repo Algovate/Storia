@@ -2,20 +2,19 @@ import type { SeriesCharacter, Character } from "@/types/episode";
 
 /**
  * Get the primary image URL from a character or series character
- * Priority: Face Sheet > Three View > Outfit Design > Action Pose > Item Design
+ * Uses threeViewImageUrl only.
  */
 export function getCharacterImageUrl(character: Character | SeriesCharacter): string | null {
     // For SeriesCharacter
     if ('forms' in character && character.forms?.[0]) {
         const form = character.forms[0];
-        return form.faceSheetImageUrl || form.threeViewImageUrl || null;
+        return form.threeViewImageUrl || null;
     }
 
     // For Character with defaultForm
     if ('defaultForm' in character && character.defaultForm) {
         const form = character.defaultForm;
-        return form.faceSheetImageUrl || form.threeViewImageUrl
-            || null;
+        return form.threeViewImageUrl || null;
     }
 
     return null;

@@ -155,6 +155,7 @@ export async function generateReferenceImage(
     );
 
     const targetModel = getTargetModel(imageGenModel);
+    const aspectRatio = getAIConfig().image_generation.reference_sheet_aspect_ratio;
 
     return generateImageWithAudit(
         async () => {
@@ -162,7 +163,8 @@ export async function generateReferenceImage(
                 prompt,
                 referenceImages,
                 usageContext: "character_reference",
-                modelOverride: targetModel
+                modelOverride: targetModel,
+                aspectRatio
             });
 
             return {

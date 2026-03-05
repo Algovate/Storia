@@ -194,17 +194,11 @@ export interface BaseCharacterForm {
     order: number;
     // Reference Images
     threeViewImageUrl: string | null;
-    faceSheetImageUrl: string | null;
     referenceVideoUrl?: string | null;
     createdAt: Date;
     updatedAt: Date;
 }
 
-// Character form reference images collection
-export type FormReferenceImages = {
-    three_view: string | null;
-    sheet: string | null;
-};
 
 // Series Character Form - Multiple visual appearances per series character
 export interface SeriesCharacterForm extends BaseCharacterForm {

@@ -627,7 +627,6 @@ function generateCharacterSection(panels: Panel[], characters: Character[]): str
 
                 if (targetForm) {
                     if (targetForm.threeViewImageUrl) refs.push(`@${baseRefPath}_threeView.jpg (三视图)`);
-                    if (targetForm.faceSheetImageUrl) refs.push(`@${baseRefPath}_face.jpg (面部特写)`);
                 }
             }
 

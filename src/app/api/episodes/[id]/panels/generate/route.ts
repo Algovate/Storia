@@ -166,7 +166,7 @@ export async function POST(
         let selectedImageUrl: string | undefined;
         const df = mainCharacter.defaultForm as any;
         if (df) {
-            selectedImageUrl = df.faceSheetImageUrl || df.threeViewImageUrl;
+            selectedImageUrl = df.threeViewImageUrl;
         }
 
         if (!selectedImageUrl) {

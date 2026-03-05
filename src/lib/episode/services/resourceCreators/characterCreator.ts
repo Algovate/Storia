@@ -341,7 +341,6 @@ async function upsertCharacter(
                 colors: formSpec.colors,
                 personality: formSpec.personality,
                 order: formSpec.order,
-                faceSheetImageUrl: images.faceSheet || null,
                 threeViewImageUrl: images.threeView || null,
             }))
             : [{
@@ -352,7 +351,6 @@ async function upsertCharacter(
                 colors: data.colors,
                 personality: data.personality,
                 order: 0,
-                faceSheetImageUrl: images.faceSheet || null,
                 threeViewImageUrl: images.threeView || null,
             }];
 

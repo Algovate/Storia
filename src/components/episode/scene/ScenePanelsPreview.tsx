@@ -213,7 +213,7 @@ function PanelListRow({
                     <div className="flex flex-wrap gap-1 mt-0.5">
                         {matchedCharacters.length > 0 && matchedCharacters.map(char => {
                             const f = char.defaultForm;
-                            const hasRefImage = !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl));
+                            const hasRefImage = !!(f && f.threeViewImageUrl);
                             const isConfirmed = hasRefImage;
                             return (
                                 <div

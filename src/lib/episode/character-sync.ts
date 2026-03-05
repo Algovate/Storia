@@ -43,7 +43,6 @@ export async function syncCharacterFormsFromSeries(
                 order: form.order,
                 isDefault: form.isDefault || false,  // Track which form is the default
                 images: {
-                    faceSheet: form.faceSheetImageUrl || null,
                     threeView: form.threeViewImageUrl || null,
                 }
             };
@@ -80,7 +79,6 @@ export async function syncCharacterFormsFromSeries(
         const formImages: SerializedCharacterImages = { ...defaultImages };
 
         if (sc.defaultForm) {
-            if (sc.defaultForm.faceSheetImageUrl) formImages.faceSheet = sc.defaultForm.faceSheetImageUrl;
             if (sc.defaultForm.threeViewImageUrl) formImages.threeView = sc.defaultForm.threeViewImageUrl;
         }
 
@@ -117,7 +115,6 @@ export async function syncCharacterFormsFromSeries(
             colors: formData.colors,
             personality: formData.personality || null,
             order: formData.order,
-            faceSheetImageUrl: images.faceSheet || null,
             threeViewImageUrl: images.threeView || null,
         };
 

@@ -112,10 +112,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
 
         // Check if any of the new direct URL fields are populated
         // We consider the character ready for generation if at least one reference image exists
-        const hasReferenceImage = defaultForm && (
-            !!defaultForm.faceSheetImageUrl ||
-            !!defaultForm.threeViewImageUrl
-        );
+        const hasReferenceImage = defaultForm && !!defaultForm.threeViewImageUrl;
 
         if (!mainCharacter || !hasReferenceImage) {
             // Check if we can proceed without main character images if specific constraints allow it?
@@ -123,9 +120,8 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             throw new Error("Main character reference image missing");
         }
 
-        // Use the first available image as primary for consistency check (prioritizing face/sheet)
-        const primaryImageUrl = defaultForm?.faceSheetImageUrl ||
-            defaultForm?.threeViewImageUrl;
+        // Use three-view image as primary reference
+        const primaryImageUrl = defaultForm?.threeViewImageUrl;
 
         if (!primaryImageUrl) {
             // Should not happen given hasReferenceImage check

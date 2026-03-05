@@ -104,7 +104,7 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
 
                 // Get best image from fields
                 const f = projChar.defaultForm;
-                const imageUrl = f?.faceSheetImageUrl || f?.threeViewImageUrl || null;
+                const imageUrl = f?.threeViewImageUrl || null;
 
                 // Create series character
                 const seriesChar = await prisma.seriesCharacter.create({

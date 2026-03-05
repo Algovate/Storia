@@ -33,11 +33,10 @@ export async function POST(
         if (!form) return notFoundResponse("Character form");
 
         // Ensure we have a source image
-        // Priority: Three View > Face Sheet
-        const sourceImageUrl = form.threeViewImageUrl || form.faceSheetImageUrl;
+        const sourceImageUrl = form.threeViewImageUrl;
 
         if (!sourceImageUrl) {
-            return badRequestResponse("A static reference image (Three View or Face Sheet) is required to generate a reference video.");
+            return badRequestResponse("A Three View reference image is required to generate a character reference video.");
         }
 
         // Create task

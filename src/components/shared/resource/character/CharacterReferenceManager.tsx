@@ -6,12 +6,6 @@ import { X, Loader2, Image as ImageIcon, Plus, Eye } from "lucide-react";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
 
-// Types for the new schema
-export interface ReferenceImages {
-    three_view: string | null;
-    sheet: string | null;
-}
-
 export interface CharacterReferenceManagerProps {
     /**
      * Base URL for the API endpoint (without /reference-images)
@@ -24,202 +18,156 @@ export interface CharacterReferenceManagerProps {
     /** If true, disables upload/delete actions */
     readOnly?: boolean;
 
-    // Direct field values
-    images: ReferenceImages;
-    onImagesChange?: (newImages: ReferenceImages) => void;
+    /** Current three-view image URL */
+    threeViewImageUrl: string | null;
+
+    /** Called when the image changes (upload or delete) */
+    onImageChange?: (newUrl: string | null) => void;
 }
-
-const CATEGORIES = [
-    { id: "sheet", label: "面部特写", desc: "正面/侧面大头照 (用于 AI 学习五官)", needsMetadata: false },
-    { id: "three_view", label: "三视图", desc: "全身/多角度视图 (用于 AI 学习体态)", needsMetadata: false },
-] as const;
-
-type ImageType = typeof CATEGORIES[number]["id"];
 
 export function CharacterReferenceManager({
     baseApiUrl,
     readOnly = false,
-    images,
-    onImagesChange
+    threeViewImageUrl,
+    onImageChange,
 }: CharacterReferenceManagerProps) {
-    const [uploadingType, setUploadingType] = useState<ImageType | null>(null);
-    const [deletingType, setDeletingType] = useState<ImageType | null>(null);
-    const [pendingType, setPendingType] = useState<ImageType | null>(null);
+    const [uploading, setUploading] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    // Get current image URL for a type
-    const getImageUrl = (type: ImageType): string | null => images[type];
-
-    const handleUploadClick = (type: ImageType) => {
-        setPendingType(type);
-        setTimeout(() => fileInputRef.current?.click(), 0);
-    };
-
-    const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file || !pendingType) return;
-        e.target.value = "";
-        handleUpload(file, pendingType);
-    };
-
-    const handleUpload = async (file: File, type: ImageType) => {
-        if (readOnly || !baseApiUrl || !onImagesChange) return;
-        setUploadingType(type);
+    const handleUpload = async (file: File) => {
+        if (readOnly || !baseApiUrl || !onImageChange) return;
+        setUploading(true);
         const formData = new FormData();
         formData.append("file", file);
-        formData.append("imageType", type);
+        formData.append("imageType", "three_view");
 
         try {
             const res = await fetch(`${baseApiUrl}/reference-images`, {
                 method: "POST",
                 body: formData,
             });
-
             if (!res.ok) throw new Error("Upload failed");
-
             const result = await res.json();
-            const imageUrl = result.data?.imageUrl;
-
-            // Update local state
-            onImagesChange({
-                ...images,
-                [type]: imageUrl
-            });
-
-            setPendingType(null);
+            onImageChange(result.data?.imageUrl ?? null);
         } catch (error) {
             console.error("Upload failed", error);
         } finally {
-            setUploadingType(null);
+            setUploading(false);
         }
     };
 
-    const handleDelete = async (type: ImageType) => {
-        if (readOnly || !baseApiUrl || !onImagesChange) return;
+    const handleDelete = async () => {
+        if (readOnly || !baseApiUrl || !onImageChange) return;
         if (!confirm("确定要删除这张参考图吗？")) return;
 
-        setDeletingType(type);
+        setDeleting(true);
         try {
             const res = await fetch(
-                `${baseApiUrl}/reference-images?imageType=${type}`,
+                `${baseApiUrl}/reference-images?imageType=three_view`,
                 { method: "DELETE" }
             );
-
             if (!res.ok) throw new Error("Delete failed");
-
-            onImagesChange({
-                ...images,
-                [type]: null
-            });
+            onImageChange(null);
         } catch (error) {
             console.error("Delete failed", error);
         } finally {
-            setDeletingType(null);
+            setDeleting(false);
         }
     };
 
+    const busy = uploading || deleting;
+
     return (
-        <div className="space-y-4">
+        <div
+            className="relative flex flex-col aspect-video rounded-lg border bg-muted/10 overflow-hidden hover:shadow-md transition-all hover:border-primary/50 group"
+        >
+            {/* Header Label */}
+            <div className="absolute top-0 left-0 right-0 p-1.5 bg-gradient-to-b from-black/60 to-transparent z-10">
+                <span className="text-[10px] font-medium text-white">三视图</span>
+            </div>
+
+            {/* Content */}
+            <div className="flex-1 relative">
+                {threeViewImageUrl ? (
+                    <>
+                        <Image
+                            src={threeViewImageUrl}
+                            alt="三视图"
+                            fill
+                            className="object-contain"
+                        />
+                        {/* Hover Actions */}
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-2">
+                            {readOnly ? (
+                                <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    className="h-7 text-xs w-full"
+                                    onClick={() => window.open(threeViewImageUrl, "_blank")}
+                                >
+                                    <Eye className="h-3 w-3 mr-1" /> 查看
+                                </Button>
+                            ) : (
+                                <>
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        className="h-7 text-xs w-full"
+                                        onClick={() => fileInputRef.current?.click()}
+                                        disabled={busy}
+                                    >
+                                        <ImageIcon className="h-3 w-3 mr-1" /> 替换
+                                    </Button>
+                                    <Button
+                                        variant="destructive"
+                                        size="sm"
+                                        className="h-7 text-xs w-full"
+                                        onClick={handleDelete}
+                                        disabled={busy}
+                                    >
+                                        {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3 mr-1" />}
+                                        删除
+                                    </Button>
+                                </>
+                            )}
+                        </div>
+                    </>
+                ) : (
+                    /* Empty State */
+                    <div
+                        className={cn(
+                            "absolute inset-0 flex flex-col items-center justify-center transition-colors",
+                            !readOnly ? "cursor-pointer hover:bg-muted/30" : "cursor-default"
+                        )}
+                        onClick={() => !readOnly && !busy && fileInputRef.current?.click()}
+                    >
+                        {uploading ? (
+                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                        ) : (
+                            <>
+                                <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+                                    <Plus className="h-5 w-5 text-muted-foreground" />
+                                </div>
+                                <span className="text-[10px] text-muted-foreground text-center px-2">
+                                    正面、侧面、背面全身视图
+                                </span>
+                            </>
+                        )}
+                    </div>
+                )}
+            </div>
+
             <input
                 type="file"
                 ref={fileInputRef}
                 className="hidden"
                 accept="image/*"
-                onChange={handleFileSelect}
+                onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) { e.target.value = ""; handleUpload(file); }
+                }}
             />
-
-            <div className="grid grid-cols-2 gap-3">
-                {CATEGORIES.map((category) => {
-                    const imageUrl = getImageUrl(category.id);
-                    const isUploading = uploadingType === category.id;
-                    const isDeleting = deletingType === category.id;
-
-                    return (
-                        <div
-                            key={category.id}
-                            className="relative flex flex-col aspect-[3/4] rounded-lg border bg-muted/10 overflow-hidden hover:shadow-md transition-all hover:border-primary/50 group"
-                        >
-                            {/* Header Label */}
-                            <div className="absolute top-0 left-0 right-0 p-1.5 bg-gradient-to-b from-black/60 to-transparent z-10">
-                                <span className="text-[10px] font-medium text-white">
-                                    {category.label}
-                                </span>
-                            </div>
-
-                            {/* Content */}
-                            <div className="flex-1 relative">
-                                {imageUrl ? (
-                                    <>
-                                        <Image
-                                            src={imageUrl}
-                                            alt={category.label}
-                                            fill
-                                            className="object-cover"
-                                        />
-                                        {/* Hover Actions */}
-                                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-2">
-                                            {readOnly ? (
-                                                <Button
-                                                    variant="secondary"
-                                                    size="sm"
-                                                    className="h-7 text-xs w-full"
-                                                    onClick={() => window.open(imageUrl, '_blank')}
-                                                >
-                                                    <Eye className="h-3 w-3 mr-1" /> 查看
-                                                </Button>
-                                            ) : (
-                                                <>
-                                                    <Button
-                                                        variant="secondary"
-                                                        size="sm"
-                                                        className="h-7 text-xs w-full"
-                                                        onClick={() => handleUploadClick(category.id)}
-                                                        disabled={isUploading || isDeleting}
-                                                    >
-                                                        <ImageIcon className="h-3 w-3 mr-1" /> 替换
-                                                    </Button>
-                                                    <Button
-                                                        variant="destructive"
-                                                        size="sm"
-                                                        className="h-7 text-xs w-full"
-                                                        onClick={() => handleDelete(category.id)}
-                                                        disabled={isUploading || isDeleting}
-                                                    >
-                                                        {isDeleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3 mr-1" />}
-                                                        删除
-                                                    </Button>
-                                                </>
-                                            )}
-                                        </div>
-                                    </>
-                                ) : (
-                                    /* Empty State */
-                                    <div
-                                        className={cn(
-                                            "absolute inset-0 flex flex-col items-center justify-center transition-colors",
-                                            !readOnly ? "cursor-pointer hover:bg-muted/30" : "cursor-default"
-                                        )}
-                                        onClick={() => !readOnly && !isUploading && handleUploadClick(category.id)}
-                                    >
-                                        {isUploading ? (
-                                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                                        ) : (
-                                            <>
-                                                <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
-                                                    <Plus className="h-5 w-5 text-muted-foreground" />
-                                                </div>
-                                                <span className="text-[10px] text-muted-foreground text-center px-2 line-clamp-2">
-                                                    {category.desc}
-                                                </span>
-                                            </>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
         </div>
     );
 }

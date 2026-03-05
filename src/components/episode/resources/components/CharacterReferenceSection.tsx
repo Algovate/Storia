@@ -45,16 +45,9 @@ export function CharacterReferenceSection({
             ) : forms.length === 1 ? (
                 <CharacterReferenceManager
                     baseApiUrl={`/api/episodes/${episodeId}/characters/${characterId}/forms/${forms[0].id}`}
-                    images={{
-                        three_view: forms[0].threeViewImageUrl || null,
-                        sheet: forms[0].faceSheetImageUrl || null,
-                    }}
-                    onImagesChange={(newImages) => {
-                        const updatedForm = {
-                            ...forms[0],
-                            threeViewImageUrl: newImages.three_view,
-                            faceSheetImageUrl: newImages.sheet,
-                        };
+                    threeViewImageUrl={forms[0].threeViewImageUrl || null}
+                    onImageChange={(newUrl) => {
+                        const updatedForm = { ...forms[0], threeViewImageUrl: newUrl };
                         const newForms = [...forms];
                         newForms[0] = updatedForm;
                         onFormsChange(newForms);

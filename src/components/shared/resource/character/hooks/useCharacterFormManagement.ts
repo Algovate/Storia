@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import type { FormReferenceImages } from "@/types/episode";
 
 // Generic interface for Character (Episode or Series)
 interface CharacterLike {
@@ -24,7 +23,6 @@ interface FormLike {
     // isDefault: boolean; // Removed to support CharacterForm (which lacks this prop in type)
     order: number;
     threeViewImageUrl?: string | null;
-    faceSheetImageUrl?: string | null;
     updatedAt?: Date | string;
     [key: string]: any;
 }
@@ -199,11 +197,10 @@ export function useCharacterFormManagement<T extends FormLike>({
         }
     };
 
-    const handleImageUpdate = (formId: string, newImages: FormReferenceImages) => {
+    const handleImageUpdate = (formId: string, newUrl: string | null) => {
         const updatedForms = forms.map(f => f.id === formId ? {
             ...f,
-            threeViewImageUrl: newImages.three_view,
-            faceSheetImageUrl: newImages.sheet,
+            threeViewImageUrl: newUrl,
             updatedAt: new Date()
         } : f);
         setForms(updatedForms);

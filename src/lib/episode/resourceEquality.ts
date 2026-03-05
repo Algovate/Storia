@@ -14,8 +14,8 @@ export function latestCharacterRefImage(
     const f = char.defaultForm;
     if (!f) return null;
 
-    // Priority: face_sheet > three_view
-    const imgUrl = f.faceSheetImageUrl || f.threeViewImageUrl;
+    // Use three-view image only
+    const imgUrl = f.threeViewImageUrl;
 
     if (!imgUrl) return null;
     return { id: f.id, imageUrl: imgUrl };

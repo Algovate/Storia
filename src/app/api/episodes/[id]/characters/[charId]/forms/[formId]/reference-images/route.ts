@@ -14,7 +14,6 @@ import { recomputeEpisodeReferenceReadiness } from "@/lib/episode/services/refer
 // Mapping from client imageType to characterForm field name
 const typeToFieldMap: Record<string, string> = {
     three_view: "threeViewImageUrl",
-    sheet: "faceSheetImageUrl",
 };
 
 // POST /api/episodes/[id]/characters/[charId]/forms/[formId]/reference-images

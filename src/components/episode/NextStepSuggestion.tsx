@@ -21,7 +21,6 @@ interface NextStepSuggestionProps {
             name: string;
             defaultForm?: {
                 threeViewImageUrl?: string | null;
-                faceSheetImageUrl?: string | null;
             } | null;
         }>;
         items?: Array<{
@@ -45,7 +44,7 @@ export function NextStepSuggestion({ episodeId, episode }: NextStepSuggestionPro
         const charactersWithConfirmedRefs =
             episode.characters?.filter((c) => {
                 const f = c.defaultForm;
-                return !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl));
+                return !!(f && f.threeViewImageUrl);
             }) || [];
         const hasAllCharacterRefs =
             episode.characters && episode.characters.length > 0

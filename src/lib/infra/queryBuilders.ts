@@ -282,7 +282,6 @@ export function characterFormQuery() {
             order: true,
             // Direct image URL fields
             threeViewImageUrl: true,
-            faceSheetImageUrl: true,
             createdAt: true,
             updatedAt: true,
             // Legacy relation removed
@@ -308,7 +307,6 @@ export function defaultFormQuery() {
             order: true,
             // Direct image URL fields
             threeViewImageUrl: true,
-            faceSheetImageUrl: true,
             createdAt: true,
             updatedAt: true,
         },

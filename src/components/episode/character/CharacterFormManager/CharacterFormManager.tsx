@@ -79,7 +79,7 @@ export function CharacterFormManager({
                             onSetDefault={() => handleSetDefault(form.id)}
                             generateApiUrl={`/api/episodes/${episodeId}/characters/${character.id}/reference`}
                             formsApiBaseUrl={`/api/episodes/${episodeId}/characters/${character.id}/forms`}
-                            onImageUpdate={(images) => handleImageUpdate(form.id, images)}
+                            onImageUpdate={(url) => handleImageUpdate(form.id, url)}
                         />
                     ))}
                 </div>

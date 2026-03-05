@@ -23,10 +23,8 @@ function determineImageLabel(
     // Check if it's a character reference
     const character = episode.characters.find(
         (c) =>
-            c.defaultForm && (
-                c.defaultForm.faceSheetImageUrl === url ||
-                c.defaultForm.threeViewImageUrl === url
-            )
+            c.defaultForm &&
+            c.defaultForm.threeViewImageUrl === url
     );
     if (character) {
         return `character:${character.name || 'unknown'}`;
@@ -154,10 +152,7 @@ export async function generateGridAction(
             if (episode?.characters) {
                 for (const char of episode.characters) {
                     const f = char.defaultForm;
-                    const bestImage = f && (
-                        f.faceSheetImageUrl ||
-                        f.threeViewImageUrl
-                    );
+                    const bestImage = f && f.threeViewImageUrl;
                     if (bestImage && referenceImageUrls.includes(bestImage)) {
                         characterUrls.add(bestImage);
                     }

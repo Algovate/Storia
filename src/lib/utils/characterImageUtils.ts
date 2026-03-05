@@ -2,7 +2,7 @@ import type { SeriesCharacter, SeriesCharacterForm } from "@/types/episode";
 
 /**
  * Get the display image from character forms
- * Priority: faceSheetImageUrl > threeViewImageUrl
+ * Uses threeViewImageUrl only.
  * 
  * @param forms - Array of character forms
  * @returns Image URL or null if no image available
@@ -17,12 +17,12 @@ export function getCharacterDisplayImage(
     // Try default form first
     const defaultForm = forms.find(f => f.isDefault);
     if (defaultForm) {
-        return defaultForm.faceSheetImageUrl || defaultForm.threeViewImageUrl || null;
+        return defaultForm.threeViewImageUrl || null;
     }
 
     // Fallback to first form
     const firstForm = forms[0];
-    return firstForm.faceSheetImageUrl || firstForm.threeViewImageUrl || null;
+    return firstForm.threeViewImageUrl || null;
 }
 
 /**

@@ -519,7 +519,6 @@ model SeriesCharacterForm {
   clothing          String
   colors            String
   threeViewImageUrl String?
-  faceSheetImageUrl String?
   order             Int              @default(0)
   isDefault         Boolean          @default(false)
   createdAt         DateTime         @default(now())
@@ -573,7 +572,6 @@ model CharacterForm {
   clothing          String
   colors            String
   threeViewImageUrl String?
-  faceSheetImageUrl String?
   order             Int        @default(0)
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt

@@ -180,7 +180,7 @@ export function DubbingScriptView({
         // 2. Check Forms (use first form's three-view or face-sheet)
         if (character.forms && character.forms.length > 0) {
             const form = character.forms[0];
-            return form.faceSheetImageUrl || form.threeViewImageUrl || null;
+            return form.threeViewImageUrl || null;
         }
 
         return null;

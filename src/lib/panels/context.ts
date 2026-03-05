@@ -140,7 +140,6 @@ export async function resolveCharacterReferences(
         // Load images from direct fields (new schema)
         const imageFieldMap: { field: string | null | undefined; type: string; label: string }[] = [
             { field: form?.threeViewImageUrl, type: "three_view", label: "three-view" },
-            { field: form?.faceSheetImageUrl, type: "sheet", label: "face sheet" },
         ];
 
         for (const { field: imageUrl, type, label } of imageFieldMap) {

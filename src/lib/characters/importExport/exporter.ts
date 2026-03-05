@@ -153,7 +153,6 @@ export async function exportSeriesCharacters(
         colors: sc.colors,
         personality: sc.personality ?? null,
         threeViewImageUrl: sc.imageUrl,
-        faceSheetImageUrl: null,
         order: 0,
         createdAt: sc.createdAt,
         updatedAt: sc.updatedAt,
@@ -169,7 +168,6 @@ export async function exportSeriesCharacters(
       colors: sc.colors,
       personality: sc.personality ?? null,
       threeViewImageUrl: sc.imageUrl,
-      faceSheetImageUrl: null,
       order: 0,
       createdAt: sc.createdAt,
       updatedAt: sc.updatedAt,
@@ -238,7 +236,6 @@ async function prepareExportData(
       colors: string;
       order: number;
       threeViewImageUrl: string | null;
-      faceSheetImageUrl: string | null;
     }>;
   }>,
   onProgress?: ProgressCallback
@@ -300,7 +297,6 @@ async function prepareExportData(
       const images = new Map<string, string>();
       const imageTypes = [
         { key: 'three_view', url: form.threeViewImageUrl },
-        { key: 'face_sheet', url: form.faceSheetImageUrl },
       ];
 
       for (const { key, url } of imageTypes) {

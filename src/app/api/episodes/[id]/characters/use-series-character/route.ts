@@ -172,7 +172,6 @@ export async function POST(
                             colors: f.colors,
                             personality: f.personality ?? seriesCharacter.personality ?? null,
                             order: index,
-                            faceSheetImageUrl: f.images?.faceSheet || null,
                             threeViewImageUrl: f.images?.threeView || null,
                         })) : [{
                             name: "默认形态",
@@ -182,7 +181,6 @@ export async function POST(
                             colors: seriesCharacter.colors,
                             personality: seriesCharacter.personality,
                             order: 0,
-                            faceSheetImageUrl: images.faceSheet || null,
                             threeViewImageUrl: images.threeView || null,
                         }]
                     }

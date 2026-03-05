@@ -119,8 +119,8 @@ export async function processSeriesCharacterRefTask(
     const { generateReferenceImage } = await import("@/lib/ai/imageGenerator");
     const { saveImageToFile } = await import("@/lib/image/operations");
 
-    // Step 1: face sheet
-    const faceResult = await generateReferenceImage(
+    // Generate three-view sheet directly
+    const threeViewResult = await generateReferenceImage(
         characterName,
         appearance,
         clothing,
@@ -131,38 +131,9 @@ export async function processSeriesCharacterRefTask(
         improvementNote,
         undefined,
         {
-            outputInstruction:
-                "Create a detailed face close-up character reference sheet. Focus on facial features and expression. Front view portrait. High quality.",
-        }
-    );
-
-    if (!faceResult.imageData) {
-        throw new Error("Face sheet generation failed");
-    }
-
-    const faceFilename = `series_${seriesId}_char_${characterId}_face_${Date.now()}.png`;
-    const faceImageUrl = await saveImageToFile(faceResult.imageData, faceFilename, "public/images/characters");
-
-    if (await isSeriesTaskCancelled(task.id)) {
-        return cancelledSeriesTaskResult(task.id);
-    }
-
-    // Step 2: three-view sheet based on face sheet
-    const faceRefImage = `data:image/png;base64,${faceResult.imageData}`;
-    const threeViewResult = await generateReferenceImage(
-        characterName,
-        appearance,
-        clothing,
-        colors,
-        styleContext,
-        [faceRefImage],
-        effectiveImageModel || undefined,
-        improvementNote,
-        undefined,
-        {
             referenceType: "character",
             outputInstruction:
-                "Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference. Maintain character consistency with the reference image.",
+                "Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference. High quality.",
         }
     );
 
@@ -176,6 +147,10 @@ export async function processSeriesCharacterRefTask(
         threeViewFilename,
         "public/images/characters"
     );
+
+    if (await isSeriesTaskCancelled(task.id)) {
+        return cancelledSeriesTaskResult(task.id);
+    }
 
     let targetFormId = formId;
     if (targetFormId) {
@@ -213,7 +188,6 @@ export async function processSeriesCharacterRefTask(
         await prisma.seriesCharacterForm.update({
             where: { id: targetFormId },
             data: {
-                faceSheetImageUrl: faceImageUrl,
                 threeViewImageUrl: threeViewImageUrl,
                 appearance,
                 clothing,
@@ -232,7 +206,6 @@ export async function processSeriesCharacterRefTask(
                 personality: seriesCharacter.personality ?? null,
                 isDefault: true,
                 order: 0,
-                faceSheetImageUrl: faceImageUrl,
                 threeViewImageUrl: threeViewImageUrl,
             },
             select: { id: true },

@@ -182,8 +182,7 @@ export async function prepareVideoGenerationContext(
             const match = ep.characters.find((c: any) => {
                 const f = c.defaultForm;
                 if (!f) return c.seriesCharacter?.imageUrl === characterReferenceUrl;
-                return (f.faceSheetImageUrl === characterReferenceUrl ||
-                    f.threeViewImageUrl === characterReferenceUrl ||
+                return (f.threeViewImageUrl === characterReferenceUrl ||
                     c.seriesCharacter?.imageUrl === characterReferenceUrl
                 );
             });
@@ -206,9 +205,7 @@ export async function prepareVideoGenerationContext(
                 // Prioritize characters that appear early in the text or are 'main' (heuristic: first match)
                 for (const char of uniqueChars) {
                     const f = char.defaultForm;
-                    // Prioritize face sheet or three view
-                    const url = f?.faceSheetImageUrl ||
-                        f?.threeViewImageUrl ||
+                    const url = f?.threeViewImageUrl ||
                         char.seriesCharacter?.imageUrl;
 
                     if (url) {

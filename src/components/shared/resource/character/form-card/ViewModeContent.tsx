@@ -24,7 +24,6 @@ export function ViewModeContent({ form, formData }: ViewModeContentProps) {
             <div><span className="font-medium">性格：</span>{formData.personality || "未填写"}</div>
             {(() => {
                 const count = [
-                    form.faceSheetImageUrl,
                     form.threeViewImageUrl,
                 ].filter(Boolean).length;
 

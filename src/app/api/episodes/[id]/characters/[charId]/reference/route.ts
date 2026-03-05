@@ -146,7 +146,6 @@ export async function POST(
                 const f = c.defaultForm;
                 if (!f) return [];
                 const imgs = [];
-                if (f.faceSheetImageUrl) imgs.push({ imageUrl: f.faceSheetImageUrl });
                 if (f.threeViewImageUrl) imgs.push({ imageUrl: f.threeViewImageUrl });
                 return imgs;
             };
@@ -215,14 +214,14 @@ export async function POST(
                 episode.series?.imageGenModel || undefined,
                 improvementNote,
                 {
-                    outputInstruction: "Create a detailed face close-up character reference sheet. Focus on facial features and expression. Front view portrait. High quality."
+                    outputInstruction: "Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference. High quality."
                 }
             );
 
             return successResponse({
                 dryRun: true,
                 prompt: context.prompt,
-                systemPrompt: "注意：角色生成包含两个步骤。\n步骤 1 (当前预览): 生成角色面部特写 (Face Sheet)。\n步骤 2: 基于生成的面部特写，生成角色三视图 (Three-View Sheet)。此步骤将自动执行，并使用步骤 1 的结果作为参考图以保持一致性。",
+                systemPrompt: "角色三视图参考图生成预览。将生成正面、侧面、背面全身三视图参考图。",
                 model: context.model,
                 referenceImages: context.referenceImages,
                 inputs: context.inputs,
@@ -233,7 +232,7 @@ export async function POST(
                     episodeTitle: episode.name,
                     characterName: characterName,
                     generationType: '角色参考图生成',
-                    imageType: '面部特写 (Face Sheet)',
+                    imageType: '三视图 (Three-View)',
                 }
             });
         }
@@ -324,7 +323,7 @@ export async function POST(
                     targetCharacterName: characterName,
                     hasExistingRef: !!(
                         character.defaultForm &&
-                        (character.defaultForm.faceSheetImageUrl || character.defaultForm.threeViewImageUrl)
+                        character.defaultForm.threeViewImageUrl
                     ),
                 });
                 return successResponse({
@@ -343,7 +342,7 @@ export async function POST(
                         targetClothing: form.clothing || clothing,
                         targetColors: form.colors || colors,
                         targetCharacterName: characterName,
-                        hasExistingRef: !!(form.faceSheetImageUrl || form.threeViewImageUrl),
+                        hasExistingRef: !!(form.threeViewImageUrl),
                     })
                 )
             );
@@ -365,7 +364,7 @@ export async function POST(
             targetCharacterName: characterName,
             hasExistingRef: !!(
                 character.defaultForm &&
-                (character.defaultForm.faceSheetImageUrl || character.defaultForm.threeViewImageUrl)
+                (character.defaultForm.threeViewImageUrl)
             ),
         });
 
@@ -435,7 +434,6 @@ export async function DELETE(
 
         // Map imageType to field
         const typeToFieldMap: Record<string, string> = {
-            sheet: "faceSheetImageUrl",
             three_view: "threeViewImageUrl",
         };
         const fieldName = typeToFieldMap[imageType];

@@ -56,8 +56,7 @@ export function CharacterPicker({ characters, selectedCharacterId, onSelect, mod
                     const getRefImageUrl = () => {
                         const f = char.defaultForm;
                         if (!f) return null;
-                        return f.faceSheetImageUrl ||
-                            f.threeViewImageUrl;
+                        return f.threeViewImageUrl || null;
                     };
                     const refImageUrl = getRefImageUrl();
                     const imageUrl = refImageUrl || char.seriesCharacter?.imageUrl;

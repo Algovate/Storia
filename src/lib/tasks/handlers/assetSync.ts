@@ -63,7 +63,7 @@ export async function handleAssetSyncBulkTask(task: AsyncTask) {
 
                 // Get reference image from default form fields
                 const f = character.defaultForm;
-                const imageUrl = f?.faceSheetImageUrl || f?.threeViewImageUrl || null;
+                const imageUrl = f?.threeViewImageUrl || null;
 
                 if (direction === "to-series") {
                     // Sync episode character data to series character

@@ -25,9 +25,7 @@ export function CharacterImageModal({
     const getDisplayImage = () => {
         const f = currentCharacter?.defaultForm;
         if (!f) return null;
-        return f.faceSheetImageUrl ||
-            f.threeViewImageUrl ||
-            null;
+        return f.threeViewImageUrl || null;
     };
 
     const imageUrl = getDisplayImage();

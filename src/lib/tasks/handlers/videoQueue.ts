@@ -538,9 +538,7 @@ export async function handleQueuedVideoTask(task: {
                     if (character) {
                         const f = character.defaultForm;
                         if (f) {
-                            // Prioritize face sheet or three view for AI video gen
-                            characterReferenceUrl = f.faceSheetImageUrl ||
-                                f.threeViewImageUrl ||
+                            characterReferenceUrl = f.threeViewImageUrl ||
                                 character.seriesCharacter?.imageUrl || undefined;
 
                             if (characterReferenceUrl) {

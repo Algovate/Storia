@@ -13,7 +13,6 @@ import { requireSeriesOwnership } from "@/lib/auth/utils";
 // Mapping from client imageType to SeriesCharacterForm field name
 const typeToFieldMap: Record<string, string> = {
     three_view: "threeViewImageUrl",
-    sheet: "faceSheetImageUrl",
 };
 
 // POST /api/series/[id]/characters/[characterId]/forms/[formId]/reference-images

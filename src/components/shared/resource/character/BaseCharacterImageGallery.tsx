@@ -38,15 +38,6 @@ export function BaseCharacterImageGallery({
     const referenceImages: ReferenceImageDisplay[] = [];
 
     if (currentForm) {
-        if (currentForm.faceSheetImageUrl) {
-            referenceImages.push({
-                id: "sheet",
-                imageUrl: currentForm.faceSheetImageUrl,
-                imageType: "sheet",
-                thumbnailUrl: null,
-                createdAt: currentForm.updatedAt
-            });
-        }
         if (currentForm.threeViewImageUrl) {
             referenceImages.push({
                 id: "three_view",
@@ -119,18 +110,21 @@ export function BaseCharacterImageGallery({
                         </span>
                     </div>
 
-                    <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
+                    <div className={referenceImages.length === 1 ? "w-full" : "grid grid-cols-2 gap-2"}>
                         {referenceImages.map((img, idx) => (
                             <button
                                 key={img.id}
                                 onClick={() => onImageClick?.(referenceImages, idx, character.name)}
-                                className="relative aspect-[3/4] rounded-md overflow-hidden bg-muted/30 group hover:ring-2 hover:ring-primary/50 transition-all"
+                                className={`relative rounded-md overflow-hidden bg-muted/30 group hover:ring-2 hover:ring-primary/50 transition-all w-full ${referenceImages.length === 1
+                                    ? "aspect-video"
+                                    : "aspect-[3/4]"
+                                    }`}
                             >
                                 <Image
                                     src={img.imageUrl || img.thumbnailUrl || ''}
                                     alt={img.imageType || "Ref"}
                                     fill
-                                    className="object-cover"
+                                    className="object-contain"
                                 />
                                 <div className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5">
                                     <span className="text-[8px] text-white/90 block text-center truncate px-1">

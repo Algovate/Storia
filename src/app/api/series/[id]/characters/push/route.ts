@@ -77,18 +77,12 @@ export async function POST(
 
         // Handle Images
         const images = {
-            faceSheet: df.faceSheetImageUrl,
             threeView: df.threeViewImageUrl,
         };
 
-        const primaryImage =
-            df.faceSheetImageUrl ||
-            df.threeViewImageUrl;
+        const primaryImage = df.threeViewImageUrl;
 
-        const imageType =
-            df.faceSheetImageUrl ? 'faceSheet' :
-                df.threeViewImageUrl ? 'threeView' :
-                    null;
+        const imageType = df.threeViewImageUrl ? 'threeView' : null;
 
         if (primaryImage) {
             updateData.imageType = imageType;
@@ -122,7 +116,6 @@ export async function POST(
                         personality: f.personality || null,
                         order: f.order,
                         isDefault: f.id === episodeCharacter.defaultFormId,
-                        faceSheetImageUrl: f.faceSheetImageUrl || null,
                         threeViewImageUrl: f.threeViewImageUrl || null,
                         referenceVideoUrl: f.referenceVideoUrl || null,
                     }

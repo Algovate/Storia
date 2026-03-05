@@ -4,7 +4,7 @@ import { cn } from "@/lib/infra/utils";
 import { Button, Input, Textarea, Label, ScrollArea } from "@/components/ui";
 import { CharacterReferenceManager } from "@/components/shared/resource/character/CharacterReferenceManager";
 import { ColorDisplay } from "../ColorDisplay";
-import type { BaseCharacterForm, FormReferenceImages } from "@/types/episode";
+import type { BaseCharacterForm } from "@/types/episode";
 
 interface EditModeContentProps {
     form: BaseCharacterForm;
@@ -20,7 +20,7 @@ interface EditModeContentProps {
     onClearPrompt: () => void;
     onGenerate: (isDryRun: boolean) => void;
     baseApiUrl: string;
-    onImageUpdate: (images: FormReferenceImages) => void;
+    onImageUpdate: (newUrl: string | null) => void;
     readOnly?: boolean;
 }
 
@@ -192,14 +192,11 @@ export function EditModeContent({
             )}
 
             <div className="pt-2 border-t">
-                <Label className="text-xs mb-2 block">参考图 (分类管理)</Label>
+                <Label className="text-xs mb-2 block">三视图参考图</Label>
                 <CharacterReferenceManager
                     baseApiUrl={baseApiUrl}
-                    images={{
-                        three_view: form.threeViewImageUrl,
-                        sheet: form.faceSheetImageUrl,
-                    }}
-                    onImagesChange={(newImages) => onImageUpdate(newImages)}
+                    threeViewImageUrl={form.threeViewImageUrl}
+                    onImageChange={(newUrl) => onImageUpdate(newUrl)}
                     readOnly={readOnly}
                 />
             </div>
@@ -213,7 +210,7 @@ export function EditModeContent({
                                 src={form.referenceVideoUrl}
                                 controls
                                 className="w-full h-full object-contain"
-                                poster={form.faceSheetImageUrl || form.threeViewImageUrl || undefined} // Fallback to char images
+                                poster={form.threeViewImageUrl || undefined}
                             />
                             {!readOnly && (
                                 <Button
@@ -239,15 +236,15 @@ export function EditModeContent({
                                     size="sm"
                                     variant="secondary" // Changed from outline to secondary for better visibility
                                     onClick={handleGenerateVideo}
-                                    disabled={isVideoGenerating || !(form.threeViewImageUrl || form.faceSheetImageUrl)}
+                                    disabled={isVideoGenerating || !form.threeViewImageUrl}
                                     className="h-8"
                                 >
                                     {isVideoGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Video className="h-3.5 w-3.5 mr-1.5" />}
                                     生成参考视频
                                 </Button>
                             )}
-                            {(!readOnly && !form.threeViewImageUrl && !form.faceSheetImageUrl) && (
-                                <p className="text-[10px] text-destructive mt-1">需先上传三视图或面部特写</p>
+                            {(!readOnly && !form.threeViewImageUrl) && (
+                                <p className="text-[10px] text-destructive mt-1">需先上传三视图</p>
                             )}
                         </div>
                     )}

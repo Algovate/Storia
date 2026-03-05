@@ -62,21 +62,13 @@ export async function promoteCharacterToSeries(
             return { success: false, characterId, error: "Character must have a default form" };
         }
 
-        // Collect all images
         const images = {
-            faceSheet: df.faceSheetImageUrl,
             threeView: df.threeViewImageUrl,
         };
 
-        // Determine primary image and type
-        const primaryImage =
-            df.faceSheetImageUrl ||
-            df.threeViewImageUrl;
-
-        const imageType =
-            df.faceSheetImageUrl ? 'faceSheet' :
-                df.threeViewImageUrl ? 'threeView' :
-                    null;
+        // Determine primary image
+        const primaryImage = df.threeViewImageUrl;
+        const imageType = df.threeViewImageUrl ? 'threeView' : null;
 
         // Serialize all forms
         const formsData = episodeCharacter.forms.map((f: any) => ({
@@ -87,7 +79,6 @@ export async function promoteCharacterToSeries(
             colors: f.colors,
             order: f.order,
             images: {
-                faceSheet: f.faceSheetImageUrl,
                 threeView: f.threeViewImageUrl,
             }
         }));

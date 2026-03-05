@@ -395,9 +395,6 @@ function getCharacterReferenceAssets(episode: EpisodeWithRelations, panel: Panel
                         if (targetForm.threeViewImageUrl) {
                             assets.push({ url: targetForm.threeViewImageUrl, path: `${baseRefPath}_threeView.jpg` });
                         }
-                        if (targetForm.faceSheetImageUrl) {
-                            assets.push({ url: targetForm.faceSheetImageUrl, path: `${baseRefPath}_face.jpg` });
-                        }
                     }
                 }
             }

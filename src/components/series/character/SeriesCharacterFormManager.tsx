@@ -75,7 +75,7 @@ export function SeriesCharacterFormManager({
                         onSave={(updates) => handleUpdateForm(form.id, updates)}
                         onDelete={() => handleDeleteForm(form.id)}
                         onSetDefault={() => handleSetDefault(form.id)}
-                        onImageUpdate={(images) => handleImageUpdate(form.id, images)}
+                        onImageUpdate={(url) => handleImageUpdate(form.id, url)}
                     />
                 ))}
             </div>

@@ -14,7 +14,6 @@ function checkCharactersReferenceStatus(
         id: string;
         name: string;
         defaultForm?: {
-            faceSheetImageUrl: string | null;
             threeViewImageUrl: string | null;
         } | null;
     }>
@@ -27,8 +26,7 @@ function checkCharactersReferenceStatus(
 
     for (const char of characters) {
         const f = char.defaultForm;
-        const hasRef = f && (f.faceSheetImageUrl ||
-            f.threeViewImageUrl);
+        const hasRef = f && f.threeViewImageUrl;
 
         if (hasRef) {
             status.withConfirmedRef++;
@@ -194,7 +192,6 @@ export async function checkMainCharacterReference(episodeId: string): Promise<Ma
                 name: true,
                 defaultForm: {
                     select: {
-                        faceSheetImageUrl: true,
                         threeViewImageUrl: true,
                     },
                 },
@@ -206,10 +203,7 @@ export async function checkMainCharacterReference(episodeId: string): Promise<Ma
         }
 
         const form = mainCharacter.defaultForm;
-        const hasRef = form ? (
-            !!form.faceSheetImageUrl ||
-            !!form.threeViewImageUrl
-        ) : false;
+        const hasRef = form ? !!form.threeViewImageUrl : false;
 
         return {
             hasReference: hasRef,
@@ -235,7 +229,6 @@ export async function recomputeEpisodeReferenceReadiness(episodeId: string): Pro
         select: {
             defaultForm: {
                 select: {
-                    faceSheetImageUrl: true,
                     threeViewImageUrl: true,
                 },
             },
@@ -245,7 +238,7 @@ export async function recomputeEpisodeReferenceReadiness(episodeId: string): Pro
     const hasCharacters = characters.length > 0;
     const allCharactersConfirmed = characters.every((char) => {
         const f = char.defaultForm;
-        return !!(f && (f.faceSheetImageUrl || f.threeViewImageUrl));
+        return !!(f && f.threeViewImageUrl);
     });
     const allConfirmed = hasCharacters && allCharactersConfirmed;
 

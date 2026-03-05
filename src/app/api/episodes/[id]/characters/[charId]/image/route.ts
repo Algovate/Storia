@@ -97,9 +97,9 @@ export async function POST(
         }
 
         // Update default form with the new image
-        // Default to faceSheetImageUrl for generic upload
+        // Default to threeViewImageUrl for generic upload
         const updateData: any = {
-            faceSheetImageUrl: imageUrl
+            threeViewImageUrl: imageUrl
         };
 
         await prisma.characterForm.update({

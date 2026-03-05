@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
-import type { BaseCharacterForm, FormReferenceImages } from "@/types/episode";
+import type { BaseCharacterForm } from "@/types/episode";
 import { FormCardContent } from "./FormCardContent";
 import { FormCardHeader } from "./FormCardHeader";
 
@@ -21,7 +21,7 @@ export interface FormCardProps {
     onSave: (updates: Partial<BaseCharacterForm>) => void;
     onDelete: () => void;
     onSetDefault: () => void;
-    onImageUpdate: (images: FormReferenceImages) => void;
+    onImageUpdate: (newUrl: string | null) => void;
 }
 
 export function FormCard({
@@ -94,10 +94,10 @@ export function FormCard({
                 toast.success("提示词生成成功");
             } else if (!isDryRun) {
                 const taskId: string | undefined = result.data?.taskId || result.taskId;
-                // Check if synchronous result returned images (Standard for Series, optional for Episode)
-                if (result.data?.images || result.data?.imageUrl) {
+                // Check if synchronous result returned an image URL
+                if (result.data?.threeViewImageUrl || result.data?.imageUrl) {
                     toast.success("生成完成");
-                    onImageUpdate?.(result.data?.images || {});
+                    onImageUpdate?.(result.data?.threeViewImageUrl || result.data?.imageUrl || null);
                 } else if (taskId) {
                     toast.success(`生成任务已提交（任务ID：${taskId.slice(0, 8)}...）`);
                 } else {

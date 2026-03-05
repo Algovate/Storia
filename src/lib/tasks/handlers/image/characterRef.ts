@@ -2,7 +2,7 @@ import prisma from "@/lib/infra/db";
 import type { AsyncTask } from "@prisma/client";
 import type { ImageGenerationResult } from "@/lib/ai/config";
 import { loadStyleReferenceImages, isTaskCancelled, saveImageWithThumbnail, completeImageTask, handleResourceNotFound, loadEpisodeWithSeries, getEpisodeStyleContext } from "./utils";
-import { ensureTargetForm, generateAndSaveThreeView } from "./characterGenerationUtils";
+import { ensureTargetForm } from "./characterGenerationUtils";
 
 interface CharacterRefTaskMetadata {
     characterId: string;
@@ -94,7 +94,7 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         const form = await prisma.characterForm.findUnique({ where: { id: targetFormId } });
         if (!form) throw new Error(`Target form ${targetFormId} not found`);
 
-        const currentImageUrl = form.faceSheetImageUrl || form.threeViewImageUrl; // Fallback
+        const currentImageUrl = form.threeViewImageUrl; // Use three-view only
 
         if (!currentImageUrl) {
             throw new Error("Cannot edit: no existing reference image found on target form despite hasExistingRef=true");
@@ -128,7 +128,7 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
     } else {
         console.log(`[processCharacterRefTask] Using standard image GENERATION model`);
 
-        // Standard generation flow - START WITH FACE SHEET
+        // Standard generation flow - Generate Three-View directly
         const { generateReferenceImage } = await import("@/lib/ai/imageGenerator");
         result = await generateReferenceImage(
             characterName,
@@ -141,7 +141,7 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
             improvementNote,
             task.episodeId,
             {
-                outputInstruction: "Create a detailed face close-up character reference sheet. Focus on facial features and expression. Front view portrait. High quality."
+                outputInstruction: "Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference. High quality."
             }
         );
     }
@@ -186,42 +186,9 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
     // targetFormId logic handled above in Block 5.1
     const formId = targetFormId;
 
-    // Map image type to field name
-    const typeToFieldMap: Record<string, string> = {
-        sheet: "faceSheetImageUrl",
-        three_view: "threeViewImageUrl",
-        facial_expression: "faceSheetImageUrl"
-    };
-
-    const targetField = typeToFieldMap[imageType] || "faceSheetImageUrl";
-
-    // Update the direct field on CharacterForm
-    // 'result' is now the FACE SHEET
+    // Update the threeViewImageUrl field on CharacterForm
     const updateData: any = {};
-    updateData["faceSheetImageUrl"] = savedImageUrl as string;
-
-    // --- SEQUENTIAL GENERATION: Three-View based on Face ---
-    if (imageType === "three_view" && result.imageData) {
-        const threeViewUrl = await generateAndSaveThreeView({
-            characterName,
-            appearance,
-            clothing,
-            colors,
-            episode,
-            faceSheetImageData: result.imageData,
-            imageGenModel,
-            improvementNote,
-            task,
-            characterId,
-            isMain,
-            metadata
-        });
-
-        if (threeViewUrl) {
-            updateData["threeViewImageUrl"] = threeViewUrl;
-        }
-    }
-    // ---------------------------------------------------
+    updateData["threeViewImageUrl"] = savedImageUrl as string;
 
     await prisma.characterForm.update({
         where: { id: formId },

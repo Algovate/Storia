@@ -644,7 +644,6 @@ model SeriesCharacterForm {
 
   // Reference Images - Direct Storage (One per type)
   threeViewImageUrl    String? // 三视图: Full body multi-angle
-  faceSheetImageUrl    String? // 面部特写: Face close-up
   referenceVideoUrl    String? // 动态参考: Dynamic character reference video
 
   // Form metadata
@@ -719,7 +718,6 @@ model CharacterForm {
 
   // Reference Images - Direct Storage (One per type)
   threeViewImageUrl    String? // 三视图: Full body multi-angle
-  faceSheetImageUrl    String? // 面部特写: Face close-up
   referenceVideoUrl    String? // 动态参考: Dynamic character reference video
 
   // Form metadata

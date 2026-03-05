@@ -3,11 +3,10 @@ import { prisma } from "@/lib/infra/db";
 import { requireSeriesOwnership } from "@/lib/auth/utils";
 
 // Reference image types
-type ImageType = 'three_view' | 'face_sheet';
+type ImageType = 'three_view';
 
 const IMAGE_FIELD_MAP: Record<ImageType, string> = {
     three_view: 'threeViewImageUrl',
-    face_sheet: 'faceSheetImageUrl',
 };
 
 /**
@@ -27,7 +26,7 @@ export async function PUT(
         const fieldName = IMAGE_FIELD_MAP[type as ImageType];
         if (!fieldName) {
             return NextResponse.json(
-                { error: `Invalid image type: ${type}. Must be one of: three_view, face_sheet` },
+                { error: `Invalid image type: ${type}. Must be: three_view` },
                 { status: 400 }
             );
         }

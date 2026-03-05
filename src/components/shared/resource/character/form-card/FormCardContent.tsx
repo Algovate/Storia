@@ -1,4 +1,4 @@
-import type { BaseCharacterForm, FormReferenceImages } from "@/types/episode";
+import type { BaseCharacterForm } from "@/types/episode";
 import { ViewModeContent } from "./ViewModeContent";
 import { EditModeContent } from "./EditModeContent";
 
@@ -19,7 +19,7 @@ interface FormCardContentProps {
     episodeId?: string;
     characterId?: string;
     baseApiUrl: string;
-    onImageUpdate: (images: FormReferenceImages) => void;
+    onImageUpdate: (newUrl: string | null) => void;
     readOnly?: boolean;
 }
 

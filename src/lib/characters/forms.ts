@@ -153,12 +153,8 @@ export function getDefaultForm(character: CharacterWithForms): CharacterForm | n
  * Select the best reference image for a character, considering form-specific images
  * 
  * Priority:
- * 1. Form-specific confirmed portrait image
- * 2. Form-specific confirmed image (any type)
- * 3. Form-specific image (any)
- * 4. Default form confirmed portrait image (fallback)
- * 5. Default form confirmed image (any type) (fallback)
- * 6. Default form image (any) (fallback)
+ * 1. Specified form's threeViewImageUrl
+ * 2. Default form's threeViewImageUrl (fallback)
  * 
  * @param character - Character with forms and reference images
  * @param formName - Optional form name to use
@@ -169,9 +165,7 @@ export function selectCharacterReferenceImage(
     formName?: string | null
 ): FormImageResult {
     const getFormBestImageUrl = (form: CharacterForm): string | null => {
-        return form.faceSheetImageUrl ||
-            form.threeViewImageUrl ||
-            null;
+        return form.threeViewImageUrl || null;
     };
 
     // Try form-specific images first
@@ -268,7 +262,6 @@ export async function buildAllFormsData(
         const images: Array<{ data: string; type: string; label?: string }> = [];
         const imageFieldMap: { field: string | null | undefined; type: string; label: string }[] = [
             { field: form.threeViewImageUrl, type: "three_view", label: "three-view" },
-            { field: form.faceSheetImageUrl, type: "sheet", label: "face sheet" },
         ];
 
         for (const { field: imageUrl, type, label } of imageFieldMap) {
