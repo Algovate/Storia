@@ -12,8 +12,8 @@ models:
   video_prompt_generation: gemini-3-flash
   content_sanitizer: gemini-3-flash
   shot_timeline_analysis: gemini-3-flash
-  image_generation: doubao-seedream-4-5
-  high_fidelity_image_generation: doubao-seedream-4-5
+  image_generation: doubao-seedream-5-0
+  high_fidelity_image_generation: doubao-seedream-5-0
   image_edit: doubao-seededit-3-0-i2i
   video_generation: seedance-1-5-pro
   character_ref_video: seedance-1-5-pro

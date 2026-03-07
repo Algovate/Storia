@@ -180,7 +180,7 @@ export const TTS_MODELS: { value: string; label: string; badge?: string; descrip
 ];
 
 export const DEFAULT_VIDEO_MODEL = "seedance-1-5-pro";
-export const DEFAULT_IMAGE_MODEL = "doubao-seedream-4-5";
+export const DEFAULT_IMAGE_MODEL = "doubao-seedream-5-0";
 export const DEFAULT_IMAGE_EDIT_MODEL = "doubao-seededit-3-0-i2i";
 export const DEFAULT_TTS_MODEL = "minimax-tts";
 
