@@ -150,10 +150,16 @@ export class VolcengineProvider implements AIProvider {
             throw new Error("VOLCENGINE_ARK_API_KEY is not set");
         }
 
-        // Get default model from config if not provided (dynamic import to avoid client bundling)
-        const { getProvidersConfig } = await import("@/lib/config/server");
+        // Resolve default image model from ai.yaml + models.yaml first.
+        // Keep providers.yaml default_model only as fallback for legacy/direct calls.
+        const { getProvidersConfig, getEffectiveModel } = await import("@/lib/config/server");
+        const { resolveModelProvider } = await import("@/lib/ai/modelRegistry");
         const volcengineImageConfig = getProvidersConfig().volcengine.image;
-        const DEFAULT_MODEL = volcengineImageConfig.default_model;
+        const configuredImageModel = getEffectiveModel("image_generation");
+        const resolvedConfiguredModel = resolveModelProvider(configuredImageModel);
+        const DEFAULT_MODEL = resolvedConfiguredModel.providerId === "volcengine"
+            ? resolvedConfiguredModel.realModelId
+            : volcengineImageConfig.default_model;
         const DOUBAO_API_BASE = volcengineImageConfig.api_url; // Use URL from config for images
 
         const { prompt, referenceImages, aspectRatio, size } = input;

@@ -9,7 +9,7 @@ interface ContextLocationProps {
 export function ContextLocation({ location }: ContextLocationProps) {
     return (
         <div className="flex flex-col gap-1.5 w-full group">
-            <div className="relative h-[60px] w-full rounded-md overflow-hidden bg-muted/40 border border-border/60 flex items-center justify-center shrink-0 transition-all group-hover:border-foreground/40 group-hover:shadow-sm">
+            <div className="relative h-[60px] w-[106px] rounded-md overflow-hidden bg-muted/40 border border-border/60 flex items-center justify-center shrink-0 transition-all group-hover:border-foreground/40 group-hover:shadow-sm">
                 {location.imageUrl ? (
                     <Image
                         src={location.imageUrl}

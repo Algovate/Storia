@@ -18,13 +18,13 @@ export function ContextCharacterList({
                     <div
                         key={i}
                         className={cn(
-                            "flex flex-col items-center gap-1.5 w-[60px] shrink-0",
+                            "flex flex-col items-center gap-1.5 w-[106px] shrink-0",
                             !!char.id && "cursor-pointer group"
                         )}
                         onClick={() => char.id && onInspectCharacter?.(char.id)}
                     >
                         <div className={cn(
-                            "relative h-[60px] w-[60px] rounded-md overflow-hidden bg-muted flex items-center justify-center shrink-0 border",
+                            "relative h-[60px] w-[106px] rounded-md overflow-hidden bg-muted flex items-center justify-center shrink-0 border",
                             char.isMain ? "border-emerald-500 ring-1 ring-emerald-500/30" : "border-border/60",
                             "transition-all group-hover:border-foreground/40 group-hover:shadow-sm"
                         )}>

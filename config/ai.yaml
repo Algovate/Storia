@@ -41,7 +41,7 @@ similarity:
   continuity_color_threshold: 0.5
   relaxed_threshold_multiplier: 0.7
 image_generation:
-  default_aspect_ratio: '1:1'
+  default_aspect_ratio: '16:9'
   reference_sheet_aspect_ratio: '16:9'
   default_edit_model: doubao-seededit-3-0-i2i
   limits:

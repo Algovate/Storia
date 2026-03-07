@@ -12,9 +12,9 @@ interface CharacterThumbnailProps {
 }
 
 const sizeClasses = {
-    sm: "w-10 h-10",
-    md: "w-14 h-14",
-    lg: "w-20 h-20"
+    sm: "w-[71px] h-10",
+    md: "w-[100px] h-14",
+    lg: "w-[142px] h-20"
 };
 
 const iconSizes = {
@@ -24,9 +24,9 @@ const iconSizes = {
 };
 
 const imageSizes = {
-    sm: "40px",
-    md: "56px",
-    lg: "80px"
+    sm: "71px",
+    md: "100px",
+    lg: "142px"
 };
 
 /**

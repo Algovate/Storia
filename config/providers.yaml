@@ -25,7 +25,7 @@ volcengine:
   # 图像生成 (Doubao/Seedream)
   image:
     api_url: https://ark.cn-beijing.volces.com
-    default_model: doubao-seedream-4-5-251128
+    default_model: doubao-seedream-5-0-260128  # Fallback only; primary default comes from ai.yaml + models.yaml
     min_pixels: 3686400
     # Resolution mappings (optimized within API constraints)
     # Volcengine requires minimum 3,686,400 pixels per image

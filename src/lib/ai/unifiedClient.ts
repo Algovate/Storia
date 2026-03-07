@@ -2,7 +2,6 @@
 import { resolveModelProvider } from "./modelRegistry";
 import { getProvider } from "./providers";
 import type { GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput } from "./providers/types";
-import { DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
 import { logAIRequest, extractPromptFromParams, getCallerFromStack, type AIRequestInfo, type ConfigSource } from "@/lib/cli/utils/aiRequestLogger";
 import { resolveImageResolution } from "./resolutionResolver";
 
@@ -67,7 +66,7 @@ export class UnifiedAIClient {
 
         generateImage: async (input: ImageGenerationInput): Promise<ImageGenerationOutput> => {
             // Determine model to use
-            const requestedModel = input.modelOverride || DEFAULT_IMAGE_MODEL;
+            const requestedModel = input.modelOverride || (await import("@/lib/config/server")).getEffectiveModel("image_generation");
             const { providerId, realModelId, modelName } = resolveModelProvider(requestedModel);
 
             // Resolve resolution/size with priority: explicit > model default

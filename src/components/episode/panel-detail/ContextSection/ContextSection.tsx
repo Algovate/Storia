@@ -127,7 +127,7 @@ export function ContextSection({
                 <div className="px-4 pb-4 pt-1 space-y-5 animate-in slide-in-from-top-1 duration-200">
                     <div className="flex gap-6 overflow-x-auto scrollbar-hide pb-2">
                         {/* 1. SCENE / LOCATION context (Top Priority) */}
-                        <div className="shrink-0 w-[140px] flex flex-col">
+                        <div className="shrink-0 w-[106px] flex flex-col">
                             <div className="flex items-center justify-between mb-2">
                                 <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold flex items-center gap-1.5">
                                     <MapPin className="h-3 w-3" />
