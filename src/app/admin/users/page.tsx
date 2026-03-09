@@ -9,7 +9,8 @@ import {
     Shield,
     ShieldAlert,
     MoreVertical,
-    User as UserIcon
+    User as UserIcon,
+    Plus
 } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/components/ui/Toast";
@@ -33,6 +34,15 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter
+} from "@/components/ui/Dialog";
+import { Label } from "@/components/ui/Label";
 
 interface User {
     id: string;
@@ -56,7 +66,7 @@ interface Pagination {
 
 export default function UserManagementPage() {
     const { isLoading: isVerifying } = useRequireAdmin();
-    
+
     const [users, setUsers] = useState<User[]>([]);
     const [pagination, setPagination] = useState<Pagination | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -71,6 +81,16 @@ export default function UserManagementPage() {
     };
     // Extract stable error method to avoid recreating fetchUsers on every toast event
     const showError = toast.error;
+
+    // Add User State
+    const [isAddOpen, setIsAddOpen] = useState(false);
+    const [isAdding, setIsAdding] = useState(false);
+    const [newUserForm, setNewUserForm] = useState({
+        email: "",
+        password: "",
+        name: "",
+        role: "user"
+    });
 
     // Search debounce
     useEffect(() => {
@@ -145,6 +165,34 @@ export default function UserManagementPage() {
         }
     };
 
+    const handleAddUser = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!newUserForm.email || !newUserForm.password) {
+            toast.error("邮箱和密码为必填项");
+            return;
+        }
+        setIsAdding(true);
+        try {
+            const res = await fetch("/api/users", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(newUserForm),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.error || "创建用户失败");
+            }
+            toast.success("用户创建成功");
+            setIsAddOpen(false);
+            setNewUserForm({ email: "", password: "", name: "", role: "user" });
+            fetchUsers();
+        } catch (error) {
+            toast.error((error as Error).message);
+        } finally {
+            setIsAdding(false);
+        }
+    };
+
     // State for confirm dialog
     const [deleteId, setDeleteId] = useState<string | null>(null);
 
@@ -172,14 +220,17 @@ export default function UserManagementPage() {
                         <div className="flex items-center gap-2">
                             <div className="relative w-64">
                                 <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                                    <Input
-                                        placeholder="搜索用户..."
-
+                                <Input
+                                    placeholder="搜索用户..."
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
                                     className="pl-8"
                                 />
                             </div>
+                            <Button onClick={() => setIsAddOpen(true)}>
+                                <Plus className="h-4 w-4 mr-2" />
+                                添加用户
+                            </Button>
                         </div>
                     </div>
                 </CardHeader>
@@ -326,6 +377,75 @@ export default function UserManagementPage() {
                 confirmText="删除用户"
                 variant="destructive"
             />
+
+            <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>添加新用户</DialogTitle>
+                        <DialogDescription>
+                            填写以下信息以创建新用户，密码将使用 bcrypt 加密保存。
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handleAddUser}>
+                        <div className="space-y-4 my-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="email">邮箱</Label>
+                                <Input
+                                    id="email"
+                                    type="email"
+                                    placeholder="user@example.com"
+                                    value={newUserForm.email}
+                                    onChange={(e) => setNewUserForm({ ...newUserForm, email: e.target.value })}
+                                    required
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="password">密码</Label>
+                                <Input
+                                    id="password"
+                                    type="password"
+                                    placeholder="不少于 6 个字符"
+                                    value={newUserForm.password}
+                                    onChange={(e) => setNewUserForm({ ...newUserForm, password: e.target.value })}
+                                    required
+                                    minLength={6}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="name">显示名称</Label>
+                                <Input
+                                    id="name"
+                                    placeholder="（选填）"
+                                    value={newUserForm.name}
+                                    onChange={(e) => setNewUserForm({ ...newUserForm, name: e.target.value })}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="role">角色</Label>
+                                <select
+                                    id="role"
+                                    className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                    value={newUserForm.role}
+                                    onChange={(e) => setNewUserForm({ ...newUserForm, role: e.target.value })}
+                                >
+                                    <option value="user">用户</option>
+                                    <option value="editor">编辑</option>
+                                    <option value="admin">管理员</option>
+                                </select>
+                            </div>
+                        </div>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)}>
+                                取消
+                            </Button>
+                            <Button type="submit" disabled={isAdding}>
+                                {isAdding ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                                {isAdding ? "创建中..." : "保存创建"}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
