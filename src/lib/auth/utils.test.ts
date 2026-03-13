@@ -174,7 +174,7 @@ describe("Ownership Verification", () => {
 
             const result = await checkResourceOwnership("episode", "ep123", "user123");
 
-            expect(result).toBe(false);
+            expect(result).toEqual({ exists: false, authorized: false });
             expect(prisma.episode.findUnique).toHaveBeenCalledWith({
                 where: { id: "ep123" },
                 select: { userId: true },
@@ -188,7 +188,7 @@ describe("Ownership Verification", () => {
 
             const result = await checkResourceOwnership("episode", "ep123", "user123");
 
-            expect(result).toBe(true);
+            expect(result).toEqual({ exists: true, authorized: true });
         });
 
         it("should return false when user does not own episode", async () => {
@@ -198,7 +198,7 @@ describe("Ownership Verification", () => {
 
             const result = await checkResourceOwnership("episode", "ep123", "user123");
 
-            expect(result).toBe(false);
+            expect(result).toEqual({ exists: true, authorized: false });
         });
 
         it("should return true for episode with null userId (legacy data)", async () => {
@@ -208,7 +208,7 @@ describe("Ownership Verification", () => {
 
             const result = await checkResourceOwnership("episode", "ep123", "user123");
 
-            expect(result).toBe(true);
+            expect(result).toEqual({ exists: true, authorized: true });
         });
 
         it("should return false when series not found", async () => {
@@ -216,7 +216,7 @@ describe("Ownership Verification", () => {
 
             const result = await checkResourceOwnership("series", "ser123", "user123");
 
-            expect(result).toBe(false);
+            expect(result).toEqual({ exists: false, authorized: false });
             expect(prisma.series.findUnique).toHaveBeenCalledWith({
                 where: { id: "ser123" },
                 select: { userId: true },
@@ -230,7 +230,7 @@ describe("Ownership Verification", () => {
 
             const result = await checkResourceOwnership("series", "ser123", "user123");
 
-            expect(result).toBe(true);
+            expect(result).toEqual({ exists: true, authorized: true });
         });
 
         it("should return false on database error", async () => {
@@ -238,7 +238,7 @@ describe("Ownership Verification", () => {
 
             const result = await checkResourceOwnership("episode", "ep123", "user123");
 
-            expect(result).toBe(false);
+            expect(result).toEqual({ exists: false, authorized: false });
         });
     });
 
@@ -331,7 +331,7 @@ describe("Ownership Verification", () => {
             const result = await requireOwnership("episode", "ep123");
 
             expect(result).toBeInstanceOf(NextResponse);
-            expect((result as NextResponse).status).toBe(403);
+            expect((result as NextResponse).status).toBe(404);
         });
     });
 
@@ -421,7 +421,7 @@ describe("Authorization Scenarios", () => {
             const result = await requireEpisodeOwnership("random-id-guess");
 
             expect(result).toBeInstanceOf(NextResponse);
-            expect((result as NextResponse).status).toBe(403);
+            expect((result as NextResponse).status).toBe(404);
         });
     });
 

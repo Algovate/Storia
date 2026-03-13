@@ -82,7 +82,6 @@ model ApiToken {
   name             String
   tokenHash        String    @unique
   tokenPrefix      String
-  tokenPlaintext   String
   userId           String
   createdByUserId  String
   isActive         Boolean   @default(true)

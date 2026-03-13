@@ -69,7 +69,6 @@ describe("POST /api/admin/api-tokens", () => {
             id: "token_1",
             name: "LTX Token",
             tokenPrefix: "st_raw_tok",
-            tokenPlaintext: "st_raw_token",
             isActive: true,
             expiresAt: null,
             createdAt: new Date("2026-01-01T00:00:00.000Z"),

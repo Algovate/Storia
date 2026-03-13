@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, RefreshCw, Eye, Trash2, Power, PowerOff } from "lucide-react";
+import { Loader2, RefreshCw, Trash2, Power, PowerOff } from "lucide-react";
 import { useRequireAdmin } from "@/hooks/useRequireAdmin";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { useToast } from "@/components/ui/Toast";
@@ -166,22 +166,6 @@ export default function ApiTokensAdminPage() {
         }
     }, [fetchTokens, toast]);
 
-    const handleReveal = useCallback(async (tokenId: string) => {
-        try {
-            const response = await fetch(`/api/admin/api-tokens/${tokenId}/secret`);
-            const payload = await response.json();
-            if (!response.ok) {
-                throw new Error(payload.error || "读取明文 token 失败");
-            }
-            if (typeof payload.plaintextToken === "string") {
-                setRevealedById((prev) => ({ ...prev, [tokenId]: payload.plaintextToken }));
-                toast.success("已显示明文 token");
-            }
-        } catch (error) {
-            toast.error(error instanceof Error ? error.message : "读取明文 token 失败");
-        }
-    }, [toast]);
-
     const mappedUsers = useMemo(
         () => users.map((u) => ({ ...u, label: `${u.name || "Unnamed"} (${u.email})` })),
         [users],
@@ -218,6 +202,9 @@ export default function ApiTokensAdminPage() {
 
             <div className="rounded-lg border p-4 space-y-3">
                 <h2 className="text-lg font-semibold">创建 Token</h2>
+                <p className="text-sm text-muted-foreground">
+                    出于安全原因，明文 token 只会在创建后显示一次，之后无法再次读取。
+                </p>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div className="space-y-1">
                         <Label htmlFor="token-name">名称</Label>
@@ -300,14 +287,6 @@ export default function ApiTokensAdminPage() {
                                 </td>
                                 <td className="px-4 py-2">
                                     <div className="flex items-center gap-2">
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            onClick={() => void handleReveal(token.id)}
-                                            title="查看明文 token"
-                                        >
-                                            <Eye className="h-4 w-4" />
-                                        </Button>
                                         <Button
                                             size="sm"
                                             variant="outline"
