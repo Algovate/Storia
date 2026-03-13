@@ -4,9 +4,11 @@
  * 提供 API 路由中获取当前用户的便捷方法
  */
 import { auth } from "@/lib/auth";
+import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { notFoundResponse } from "@/lib/api/utils";
+import { parseApiTokenFromAuthorizationHeader, resolveApiTokenPrincipal } from "@/lib/auth/apiToken";
 
 /**
  * 当前用户信息
@@ -25,14 +27,39 @@ export interface CurrentUser {
 export async function getCurrentUser(): Promise<CurrentUser | null> {
     const session = await auth();
     if (!session?.user?.id) {
+        // Continue to bearer token fallback for API clients.
+    } else {
+        return {
+            id: session.user.id,
+            email: session.user.email,
+            name: session.user.name,
+            role: session.user.role,
+        };
+    }
+
+    try {
+        const requestHeaders = await headers();
+        const authorization = requestHeaders.get("authorization");
+        const rawToken = parseApiTokenFromAuthorizationHeader(authorization);
+        if (!rawToken) {
+            return null;
+        }
+
+        const principal = await resolveApiTokenPrincipal(rawToken);
+        if (!principal) {
+            return null;
+        }
+
+        return {
+            id: principal.user.id,
+            email: principal.user.email,
+            name: principal.user.name,
+            role: principal.user.role,
+        };
+    } catch {
+        // `headers()` may not be available in certain test/runtime contexts.
         return null;
     }
-    return {
-        id: session.user.id,
-        email: session.user.email,
-        name: session.user.name,
-        role: session.user.role,
-    };
 }
 
 /**

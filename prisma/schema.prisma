@@ -30,6 +30,8 @@ model User {
   sessions Session[]
   episodes Episode[]
   series   Series[]
+  createdApiTokens ApiToken[] @relation("ApiTokenCreator")
+  ownedApiTokens   ApiToken[] @relation("ApiTokenOwner")
 }
 
 // OAuth 账户关联
@@ -72,6 +74,29 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+// API token for external integrations (e.g. LTX Desktop)
+model ApiToken {
+  id               String    @id @default(cuid())
+  name             String
+  tokenHash        String    @unique
+  tokenPrefix      String
+  tokenPlaintext   String
+  userId           String
+  createdByUserId  String
+  isActive         Boolean   @default(true)
+  expiresAt        DateTime?
+  lastUsedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user        User @relation("ApiTokenOwner", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy   User @relation("ApiTokenCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isActive])
+  @@index([expiresAt])
 }
 
 // Episode status enum - tracks workflow progression

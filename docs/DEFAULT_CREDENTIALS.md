@@ -16,3 +16,20 @@ npx prisma db seed
 ```
 
 This command executes `prisma/seed.ts` which creates these default users.
+
+## API Token for Integrations
+
+Storia now supports API token authentication for protected API routes.
+
+1. Sign in with an admin account.
+2. Open `/admin/api-tokens`.
+3. Create a token and map it to a specific user.
+4. Use it in requests:
+
+```http
+Authorization: Bearer <your-token>
+```
+
+Notes:
+- Tokens can be enabled/disabled or revoked from the admin page.
+- Token access follows the mapped user's role/ownership permissions.

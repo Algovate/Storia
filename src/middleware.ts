@@ -18,6 +18,8 @@ const publicPaths = [
 
 export default auth((req) => {
     const { pathname } = req.nextUrl;
+    const authorization = req.headers.get("authorization") || "";
+    const hasBearerToken = authorization.toLowerCase().startsWith("bearer ");
 
     // 设置 pathname 头以便在布局中使用（在所有响应中设置）
     const setPathnameHeader = (response: NextResponse) => {
@@ -37,6 +39,12 @@ export default auth((req) => {
     }
 
     if (isPublicPath) {
+        return setPathnameHeader(NextResponse.next());
+    }
+
+    // Allow API requests carrying a bearer token to continue.
+    // Route-level auth utilities will validate token integrity and authorization.
+    if (pathname.startsWith("/api") && hasBearerToken) {
         return setPathnameHeader(NextResponse.next());
     }
 

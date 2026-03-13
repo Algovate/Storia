@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { LayoutDashboard, ListCheck, Settings, ShieldAlert, Database, Play, ChevronLeft, ChevronRight, Users, Sparkles } from "lucide-react";
+import { LayoutDashboard, ListCheck, Settings, ShieldAlert, Database, Play, ChevronLeft, ChevronRight, Users, Sparkles, KeyRound } from "lucide-react";
 import { UserMenu } from "@/components/auth/UserMenu";
 import { cn } from "@/lib/infra/utils";
 
@@ -120,6 +120,14 @@ export default function AdminLayout({
                     >
                         <Users className="h-4 w-4 shrink-0" />
                         {!isCollapsed && <span>用户管理</span>}
+                    </Link>
+                    <Link
+                        href="/admin/api-tokens"
+                        className="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted transition-colors text-foreground/80 hover:text-foreground"
+                        title={isCollapsed ? "API Token" : ""}
+                    >
+                        <KeyRound className="h-4 w-4 shrink-0" />
+                        {!isCollapsed && <span>API Token</span>}
                     </Link>
                 </nav>
 
