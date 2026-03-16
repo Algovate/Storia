@@ -628,7 +628,7 @@ video_models:
       - "3:2"
       - "1:1"
     default_aspect_ratio: "3:2"
-    supports_multi_shot_narrative: false
+    supports_multi_shot_narrative: true
 
   # Volcengine Seedance 1.0 Pro
   seedance-1-0-pro:
