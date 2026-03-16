@@ -185,7 +185,6 @@ const MODEL_MAPPING: Record<string, string> = {
     'yunwu-sora-2-storyboard': 'sora-2',
     'yunwu-grok': 'grok-video-3-15s',
     'sora-2-all': 'sora-2-all', // Handle resolved ID
-    'grok-video-3': 'grok-video-3',
     'grok-video-3-15s': 'grok-video-3-15s',
 } as const;
 
@@ -363,5 +362,4 @@ registerAdapter('yunwu-sora-2-openai', createYunwuAdapter);
 registerAdapter('yunwu-sora-2-storyboard', createYunwuAdapter);
 registerAdapter('sora-2-all', createYunwuAdapter);
 registerAdapter('yunwu-grok', createYunwuAdapter);
-registerAdapter('grok-video-3', createYunwuAdapter);
 registerAdapter('grok-video-3-15s', createYunwuAdapter);

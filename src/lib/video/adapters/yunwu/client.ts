@@ -79,11 +79,6 @@ export const YUNWU_MODELS: Record<string, YunwuModelConfig> = {
         sizeStrategy: 'veo-pro',
         defaultDuration: 5
     },
-    'grok-video-3': {
-        upstreamId: 'grok-video-3',
-        sizeStrategy: 'grok',
-        defaultDuration: 5
-    },
     'grok-video-3-15s': {
         upstreamId: 'grok-video-3-15s',
         sizeStrategy: 'grok',

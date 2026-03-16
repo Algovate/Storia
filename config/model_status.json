@@ -75,6 +75,5 @@
   "doubao-tts": false,
   "gemini-2-5-flash-tts": false,
   "jimeng-4.5": true,
-  "jimeng-5.0": false,
-  "grok-video-3": false
+  "jimeng-5.0": false
 }

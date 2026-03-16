@@ -13,7 +13,6 @@ export const MODEL_MAX_DURATIONS: Record<string, number> = {
     "wan2.6-i2v": 15,
     "wan2.6-t2v": 15,
     "seedance-1-5-pro": 12,
-    "grok-video-3": 15,
     "yunwu-grok": 15,
     "seedance-1-0-pro": 10,
     "seedance-pro-fast": 6,
@@ -333,11 +332,6 @@ export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = {
         "16:9",
         "9:16"
     ],
-    "grok-video-3": [
-        "2:3",
-        "3:2",
-        "1:1"
-    ],
     "yunwu-grok": [
         "2:3",
         "3:2",
@@ -535,7 +529,6 @@ export const MODEL_FAMILIES: Record<string, string> = {
     "wan2.6-i2v": "other",
     "wan2.6-t2v": "other",
     "seedance-1-5-pro": "seedance",
-    "grok-video-3": "grok",
     "yunwu-grok": "grok",
     "seedance-1-0-pro": "seedance",
     "seedance-pro-fast": "seedance",
