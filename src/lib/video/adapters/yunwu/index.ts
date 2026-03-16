@@ -8,7 +8,7 @@ import { getSizeForAspectRatio } from '@/lib/video/utils/resolutionResolver';
 import * as path from 'path';
 import { collectReferenceImageUrls } from '../utils/referenceInputs';
 
-const ADAPTER_NAME = 'yunwu-sora-2';
+const ADAPTER_NAME = 'yunwu';
 const CLIENT = new YunwuClient();
 
 // Default style for Yunwu API
@@ -16,7 +16,7 @@ const DEFAULT_STYLE = 'anime';
 
 /**
  * Snap duration up to the next supported discrete value (ceil behavior)
- * For yunwu-sora-2 with [4, 8, 12]:
+ * For Yunwu models with [4, 8, 12]:
  * - 5s -> 8s (up)
  * - 8s -> 8s (exact match)
  * - 9s -> 12s (up)
@@ -183,14 +183,22 @@ const MODEL_MAPPING: Record<string, string> = {
     'yunwu-sora-2': 'sora-2',
     'yunwu-sora-2-openai': 'sora-2-all',
     'yunwu-sora-2-storyboard': 'sora-2',
+    'yunwu-grok': 'grok-video-3-15s',
     'sora-2-all': 'sora-2-all', // Handle resolved ID
+    'grok-video-3': 'grok-video-3',
+    'grok-video-3-15s': 'grok-video-3-15s',
 } as const;
 
 // Models that require multipart upload (OpenAI wrapper)
 const OPENAI_MODELS = new Set(['yunwu-sora-2-openai', 'sora-2-all']);
 
 function getUpstreamModelId(modelName: string): string {
-    return MODEL_MAPPING[modelName] || 'sora-2';
+    const upstreamModelId = MODEL_MAPPING[modelName];
+    if (!upstreamModelId) {
+        const supportedModels = Object.keys(MODEL_MAPPING).join(', ');
+        throw new Error(`[${ADAPTER_NAME}] Unsupported Yunwu model: "${modelName}". Supported models: ${supportedModels}`);
+    }
+    return upstreamModelId;
 }
 
 export function createYunwuAdapter(): VideoAdapter {
@@ -354,3 +362,6 @@ registerAdapter('yunwu-sora-2', createYunwuAdapter);
 registerAdapter('yunwu-sora-2-openai', createYunwuAdapter);
 registerAdapter('yunwu-sora-2-storyboard', createYunwuAdapter);
 registerAdapter('sora-2-all', createYunwuAdapter);
+registerAdapter('yunwu-grok', createYunwuAdapter);
+registerAdapter('grok-video-3', createYunwuAdapter);
+registerAdapter('grok-video-3-15s', createYunwuAdapter);

@@ -17,7 +17,6 @@ import './apimart/apimartHailuoAdapter';
 import './apimart/apimartSeedanceAdapter';
 import './apimart/apimartDoubaoAdapter';
 import './yunwu/runwayAdapter';
-import './yunwu/runwayAdapter';
 import './yunwu/veoAdapter';
 import './tencentAdapter';
 import './jimengAdapter';

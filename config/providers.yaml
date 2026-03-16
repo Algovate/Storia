@@ -112,6 +112,15 @@ apimart:
     default_duration: 5
     default_aspect_ratio: "16:9"
 
+# ------------------------------------------------------------------------------
+# Grok Video
+# ------------------------------------------------------------------------------
+grok:
+  api_url: https://yunwu.ai/v1/video/create
+  default_resolution: 720p
+  default_duration: 5
+  default_aspect_ratio: "16:9"
+
 # GPT-4o Image Generation
 apimart_image:
   api_url: https://api.apimart.ai/v1/images/generations

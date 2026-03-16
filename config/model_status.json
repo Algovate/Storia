@@ -1,6 +1,6 @@
 {
   "seedance-1-5-pro": true,
-  "yunwu-sora-2-openai": true,
+  "yunwu-sora-2-openai": false,
   "gemini-3-pro": true,
   "gemini-3-pro-preview": false,
   "gemini-3-pro-image-preview": true,
@@ -75,5 +75,6 @@
   "doubao-tts": false,
   "gemini-2-5-flash-tts": false,
   "jimeng-4.5": true,
-  "jimeng-5.0": false
+  "jimeng-5.0": false,
+  "grok-video-3": false
 }

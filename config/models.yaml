@@ -603,6 +603,60 @@ video_models:
     supported_aspect_ratios: null  # null = 支持所有常见比例
     default_aspect_ratio: "16:9"
 
+  # Grok Video 3
+  grok-video-3:
+    name: "Grok Video 3"
+    provider: "grok"
+    model_id: "grok-video-3"
+    model_family: "grok"
+    description: "Grok Video 3 生成模型，支持图生视频，提供 3:2 等不同比例以及 720P 分辨率"
+    supports_start_frame: false
+    supports_end_frame: false
+    supports_reference_image: true
+    max_reference_images: 1
+    min_duration: 5
+    max_duration: 10
+    default_duration: 5
+    async_generation: true
+    resolutions:
+      - "720p"
+    default_resolution: "720p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "3:2"
+      - "9:16"
+      - "1:1"
+    default_aspect_ratio: "16:9"
+    supports_multi_shot_narrative: false
+
+  # Yunwu Grok Video 3
+  yunwu-grok:
+    name: "Yunwu Grok Video 3"
+    provider: "yunwu"
+    model_id: "grok-video-3-15s"
+    model_family: "grok"
+    description: "Yunwu Grok Video 3 视频生成模型，支持参考图像，输出 720p. 垫图后视频尺寸跟着图片尺寸走"
+    supports_start_frame: false
+    supports_end_frame: false
+    supports_reference_image: true
+    max_reference_images: 5
+    min_duration: 15
+    max_duration: 15
+    default_duration: 15
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+    default_resolution: "720p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "2:3"
+      - "3:2"
+      - "1:1"
+    default_aspect_ratio: "3:2"
+    supports_multi_shot_narrative: false
+
   # Volcengine Seedance 1.0 Pro
   seedance-1-0-pro:
     name: "Seedance-1.0-Pro"
@@ -1965,6 +2019,8 @@ aliases:
   local-ffmpeg: local-ffmpeg
   yunwu-sora-2-openai: yunwu-sora-2-openai
   yunwu-sora-2-storyboard: yunwu-sora-2-storyboard
+  yunwu-grok: yunwu-grok
+  grok-video-3: yunwu-grok
 
   # TTS model aliases
   volcengine: doubao-tts

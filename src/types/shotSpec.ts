@@ -38,6 +38,7 @@ export type VideoModel =
     | 'gptproto-sora2-pro-reverse'// GPTProto Sora 2 Pro Reverse (10-25s)
     | 'yunwu-sora-2'              // Yunwu Sora 2
     | 'yunwu-sora-2-openai'       // Yunwu Sora 2 OpenAI
+    | 'yunwu-grok'                // Yunwu Grok Video 3
     | 'wan2.6-i2v'                // 阿里云通义万相图像转视频
     | 'wan2.6-t2v'                 // 阿里云通义万相文本转视频
     | 'veo-beta'                  // Google Veo (future)

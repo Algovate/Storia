@@ -45,7 +45,7 @@ export interface YunwuStatusResponse {
 }
 
 // Configuration Strategy Pattern
-type SizeStrategy = 'large-preset' | 'explicit-resolution' | 'veo-fast' | 'veo-pro';
+type SizeStrategy = 'large-preset' | 'explicit-resolution' | 'veo-fast' | 'veo-pro' | 'grok';
 
 interface YunwuModelConfig {
     upstreamId: string;
@@ -78,6 +78,16 @@ export const YUNWU_MODELS: Record<string, YunwuModelConfig> = {
         upstreamId: 'veo3.1-pro',
         sizeStrategy: 'veo-pro',
         defaultDuration: 5
+    },
+    'grok-video-3': {
+        upstreamId: 'grok-video-3',
+        sizeStrategy: 'grok',
+        defaultDuration: 5
+    },
+    'grok-video-3-15s': {
+        upstreamId: 'grok-video-3-15s',
+        sizeStrategy: 'grok',
+        defaultDuration: 15
     }
 };
 
@@ -119,10 +129,20 @@ export class YunwuClient {
         return error;
     }
 
+    private resolveModelConfig(requestedModel: string | undefined, defaultModel: string): YunwuModelConfig {
+        const modelKey = requestedModel || defaultModel;
+        const modelConfig = YUNWU_MODELS[modelKey];
+        if (!modelConfig) {
+            const supportedModels = Object.keys(YUNWU_MODELS).join(', ');
+            throw new Error(`[YunwuClient] Unsupported model "${modelKey}". Supported models: ${supportedModels}`);
+        }
+        return modelConfig;
+    }
+
     async generateVideo(params: YunwuGenerateParams): Promise<YunwuGenerateResponse> {
         // 1. Resolve Model Configuration
-        const requestedModel = params.model || 'sora-2';
-        const modelConfig = YUNWU_MODELS[requestedModel] || YUNWU_MODELS['sora-2'];
+        const requestedModel = params.model;
+        const modelConfig = this.resolveModelConfig(requestedModel, 'sora-2');
 
         // 2. Build Base Request
         const data: Record<string, unknown> = {
@@ -149,6 +169,16 @@ export class YunwuClient {
                 data.images = params.images;
             }
             // Remove fields that Veo might not support if needed, but 'size' is usually ignored or accepted
+        } else if (modelConfig.sizeStrategy === 'grok') {
+            data.size = "720P"; // Grok requires 720P currently
+            if (params.images && params.images.length > 0) {
+                delete data.image_url;
+                data.images = params.images;
+            }
+            // Add custom mode flag if it's not present
+            if (typeof data.prompt === 'string' && !data.prompt.includes('--mode=')) {
+                data.prompt = `${data.prompt} --mode=custom`;
+            }
         } else {
             data.size = params.size || "large";
         }
@@ -187,8 +217,12 @@ export class YunwuClient {
             this.log('ERROR', { message: (error as Error).message, response: errorResponse });
 
             if (axios.isAxiosError(error) && error.response) {
+                const responseData = error.response.data as { error?: string } | undefined;
+                const saturatedHint = responseData?.error === 'relay.group_upstream_saturated'
+                    ? " (upstream saturated, please retry later)"
+                    : "";
                 throw this.createDebugError(
-                    `Yunwu Generate API failed: ${error.response.status} ${JSON.stringify(error.response.data)}`,
+                    `Yunwu Generate API failed: ${error.response.status} ${JSON.stringify(error.response.data)}${saturatedHint}`,
                     'yunwu',
                     data,
                     error.response.data
@@ -203,8 +237,8 @@ export class YunwuClient {
         imageBuffers: { referenceImage?: Buffer }
     ): Promise<YunwuGenerateResponse> {
         // 1. Resolve Model Configuration
-        const requestedModel = params.model || 'sora-2-all';
-        const modelConfig = YUNWU_MODELS[requestedModel] || YUNWU_MODELS['sora-2-all'];
+        const requestedModel = params.model;
+        const modelConfig = this.resolveModelConfig(requestedModel, 'sora-2-all');
 
         // 2. Prepare FormData
         const formData = new FormData();
