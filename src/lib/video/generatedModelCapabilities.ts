@@ -275,6 +275,7 @@ export const MULTI_SHOT_NARRATIVE_SUPPORTED_MODELS: string[] = [
     "wan2.6-i2v",
     "wan2.6-t2v",
     "seedance-1-5-pro",
+    "yunwu-grok",
     "sora-2",
     "gptproto-sora-2",
     "gptproto-sora-2-pro",
@@ -305,7 +306,8 @@ export const MULTI_SHOT_NARRATIVE_SUPPORTED_MODELS: string[] = [
     "wan2.6-i2v",
     "wan2.6-t2v",
     "yunwu-sora-2-openai",
-    "yunwu-sora-2-storyboard"
+    "yunwu-sora-2-storyboard",
+    "yunwu-grok"
 ];
 
 export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = {

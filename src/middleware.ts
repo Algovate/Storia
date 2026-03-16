@@ -21,6 +21,12 @@ export default auth((req) => {
     const authorization = req.headers.get("authorization") || "";
     const hasBearerToken = authorization.toLowerCase().startsWith("bearer ");
 
+    // Never run auth gating for Next.js internals/static assets.
+    // If these are intercepted, chunk/HMR requests can fail with syntax/chunk-load errors.
+    if (pathname.startsWith("/_next/") || pathname === "/favicon.ico") {
+        return NextResponse.next();
+    }
+
     // 设置 pathname 头以便在布局中使用（在所有响应中设置）
     const setPathnameHeader = (response: NextResponse) => {
         response.headers.set("x-pathname", pathname);
@@ -72,16 +78,14 @@ export default auth((req) => {
 });
 
 export const config = {
-    // 匹配所有路径，除了静态资源
+    // Match all routes except Next.js internals and static/media files.
     matcher: [
         /*
          * Match all request paths except:
-         * - _next/static (static files)
-         * - _next/image (image optimization files)
+         * - _next/* (Next.js internals: static chunks, image, HMR, build manifests)
          * - favicon.ico (favicon file)
-         * - public folder
          * - media files (images, videos, audio)
          */
-        "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mp4|mp3|webm|ogg|wav)$).*)",
+        "/((?!_next/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mp4|mp3|webm|ogg|wav)$).*)",
     ],
 };

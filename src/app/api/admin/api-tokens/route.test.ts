@@ -61,7 +61,11 @@ describe("POST /api/admin/api-tokens", () => {
             email: "admin@example.com",
             role: "admin",
         });
-        mocks.mockFindUniqueUser.mockResolvedValue({ id: "user_1" });
+        mocks.mockFindUniqueUser.mockImplementation(async ({ where }: { where: { id: string } }) => {
+            if (where.id === "user_1") return { id: "user_1" };
+            if (where.id === "admin_1") return { id: "admin_1" };
+            return null;
+        });
         mocks.mockGenerate.mockReturnValue("st_raw_token");
         mocks.mockHash.mockReturnValue("hash_value");
         mocks.mockPrefix.mockReturnValue("st_raw_tok");
