@@ -624,10 +624,12 @@ video_models:
     default_resolution: "720p"
     supports_audio: false
     supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
       - "2:3"
       - "3:2"
       - "1:1"
-    default_aspect_ratio: "3:2"
+    default_aspect_ratio: "16:9"
     supports_multi_shot_narrative: true
 
   # Volcengine Seedance 1.0 Pro
