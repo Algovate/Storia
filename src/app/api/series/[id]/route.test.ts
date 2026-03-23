@@ -58,7 +58,6 @@ describe("PATCH /api/series/[id]", () => {
         mocks.mockSeriesFindUnique.mockResolvedValue({
             id: "series_1",
             highFidelityMode: false,
-            sandiaoMode: false,
         });
         mocks.mockSeriesUpdate.mockResolvedValue({
             id: "series_1",

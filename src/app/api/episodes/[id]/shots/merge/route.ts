@@ -159,12 +159,12 @@ export async function POST(
         const combinedDialogue = shots.map((s: Shot) => s.dialogue).filter(Boolean).join("\n---\n");
         const combinedEmotion = shots.map((s: Shot) => s.emotion).filter(Boolean).join(", ");
 
-        let allCharacters: string[] = [];
-        let allItems: string[] = [];
-        let allIncludeOnly: string[] = [];
-        let allExclude: string[] = [];
-        let allPositivePrompts: string[] = [];
-        let allNegativePrompts: string[] = [];
+        const allCharacters: string[] = [];
+        const allItems: string[] = [];
+        const allIncludeOnly: string[] = [];
+        const allExclude: string[] = [];
+        const allPositivePrompts: string[] = [];
+        const allNegativePrompts: string[] = [];
 
         shots.forEach((s: Shot) => {
             // Merge Characters

@@ -38,7 +38,6 @@ export const createEpisodeSchema = z.object({
     targetDuration: z.number().min(30).max(600).optional().default(EPISODE_DEFAULTS.targetDuration),
     editingBuffer: z.number().min(1.0).max(3.0).optional().default(1.0),
     aspectRatio: z.string().optional().default(EPISODE_DEFAULTS.aspectRatio),
-    sandiaoMode: z.boolean().optional().default(false),
     videoMode: z.enum(["dialogue", "narrative"]).optional().default("narrative"),
 });
 
@@ -64,7 +63,6 @@ export const updateEpisodeSchema = z.object({
     videoMode: z.enum(["dialogue", "narrative"]).optional(),
     globalNegativePrompt: z.string().optional(),
     skipConsistencyCheck: z.boolean().optional(),
-    sandiaoMode: z.boolean().optional(),
     enableModelAudio: z.boolean().optional(),
     transitionDuration: z.number().min(0).max(2).optional(),
     targetDuration: z.number().min(30).max(600).optional(),

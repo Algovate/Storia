@@ -162,7 +162,6 @@ model Episode {
   imageGenModel                String             @default("gemini") // Image generation model: "gemini" | "doubao"
   imageEditModel               String? // Image edit model for guided improvements (i2i): "doubao-seededit-3-0-i2i"
   targetDuration               Int?               @default(180) // Target video duration in seconds (default 3 min)
-  sandiaoMode                  Boolean            @default(false) // Long-strip comedy format (9-12 panels)
   seasonNumber                 Int? // Optional season number for virtual grouping
   arcName                      String? // Optional story arc name (e.g., "复仇篇")
   sanitizationConfig           String? // JSON: EpisodeSanitizationConfig - episode-level sanitize settings
@@ -231,7 +230,6 @@ model Series {
   highFidelityMode       Boolean             @default(false) // Enable high-fidelity multi-character consistency
   videoModel             String? // Preferred video generation model
   representationType     RepresentationType? // Optional default visual paradigm
-  sandiaoMode            Boolean             @default(false) // Long-strip comedy format (9-12 panels)
   sanitizationConfig     String? // JSON: SeriesSanitizationConfig - series-level sanitize settings
   productionStrategy     String? // Default optimization strategy for the series
   styleReferenceImages   String? // JSON: Array of style reference images [{ imageUrl: string, thumbnailUrl?: string }, ...]

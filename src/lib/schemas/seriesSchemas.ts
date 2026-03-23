@@ -33,7 +33,6 @@ export const createSeriesSchema = z.object({
     highFidelityMode: z.boolean().optional().default(false),
     videoModel: z.string().optional().nullable(),
     representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]).optional().default("three_d"),
-    sandiaoMode: z.boolean().optional().default(false),
     sanitizationConfig: z.object({
         enableLazySanitize: z.boolean().optional(),
         minLength: z.number().int().min(0).optional(),

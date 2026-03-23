@@ -1,5 +1,4 @@
 "use client";
-
 import { ToolbarStats, ToolbarActions } from "@/components/episode/toolbar";
 import type { Episode, Panel, BatchProgress } from "@/types/episode";
 import type { ExportFormat } from "@/lib/config/constants";
@@ -8,26 +7,21 @@ import { Square, CheckSquare, Scan, List, Grid3x3, ChevronLeft, FileText } from 
 import { getGenerationEngineFromEpisode } from "@/lib/video/utils/videoConfigUtils";
 import { Button } from "@/components/ui/Button";
 import Link from "next/link";
+import { useToolbarProgress } from "./toolbar/hooks/useToolbarProgress";
 
 interface TopToolbarProps {
     episode: Episode | null;
     panels: Panel[];
-
-    // Status
     isGenerating: boolean;
     currentGeneratingPanelOrder: number | null;
     isBatchOperating: boolean;
     batchProgress: BatchProgress;
     isAnalyzingVideo: boolean;
     isExporting: boolean;
-
-    // Batch Mode
     isBatchMode: boolean;
     selectedPanelIds: Set<string>;
     onToggleBatchMode: () => void;
     onSelectAll: () => void;
-
-    // Actions
     onRetryRejected: () => void;
     handleBatchGenerate: (type: 'image' | 'audio' | 'video', mode: 'fill' | 'force') => void;
     onSmartVideoAdjust: (scope?: "all" | "video" | "audio") => void;
@@ -36,8 +30,6 @@ interface TopToolbarProps {
     onDeleteSelected: () => void;
     onMergeSelected: () => void;
     onExport: (format: ExportFormat, options?: { panelIds?: string[], mode?: VideoExportMode, jsonOnly?: boolean }) => Promise<void>;
-
-    // View Mode
     viewMode: "focus" | "list" | "card";
     onViewModeChange: (mode: "focus" | "list" | "card") => void;
 }
@@ -69,20 +61,12 @@ export function TopToolbar({
     const rejectedPanelsCount = panels.filter(p => p.status === "REJECTED").length;
     const hasRejectedPanels = rejectedPanelsCount > 0;
 
-    // Helper to determine progress width
-    const getProgressWidth = () => {
-        if (isBatchOperating && batchProgress.total > 0) {
-            return (batchProgress.current / batchProgress.total) * 100;
-        }
-        // Show progress based on generated and approved panels when generating individually
-        if (isGenerating && panels.length > 0) {
-            const generatedCount = panels.filter(p => p.imageUrl && p.status === "APPROVED").length;
-            return (generatedCount / panels.length) * 100;
-        }
-        return 0;
-    };
-
-    const progress = getProgressWidth();
+    const progress = useToolbarProgress({
+        panels,
+        isGenerating,
+        isBatchOperating,
+        batchProgress,
+    });
 
     return (
         <div className="relative border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 shrink-0 z-50 shadow-sm">
@@ -193,7 +177,7 @@ export function TopToolbar({
                     <div className="absolute bottom-0 left-0 w-full h-[2px] bg-muted overflow-hidden">
                         <div
                             className="h-full bg-primary/80 transition-all duration-300 ease-out shadow-[0_0_8px_rgba(var(--primary),0.5)]"
-                            style={{ width: `${progress}% ` }}
+                            style={{ width: `${progress}%` }}
                         />
                     </div>
                 )

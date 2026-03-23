@@ -5,10 +5,10 @@ import type { Scene, EpisodeLocation, Character, EpisodeItem } from "@/types/epi
 import { getSceneLocationSetting, getSceneLocationName } from "@/lib/scene/utils";
 
 // Extracted Components & Hooks
-import { SceneCardHeader } from "./components/SceneCardHeader";
 import { useSceneUpload } from "./hooks/useSceneUpload";
+import { type SceneResource, SceneCardHeader } from "./components/SceneCardHeader";
 
-// Existing Sub-components (Kept as is for now)
+// Sub-components
 import { SceneLocationCard } from "../SceneLocationCard";
 import { SceneScriptSection } from "../SceneScriptSection";
 import { SceneShotsPreview } from "../SceneShotsPreview";
@@ -78,12 +78,11 @@ export function SceneCard({
     });
 
     // Transform scene to match ResourceCard's expected format
-    const resourceData = {
+    const resourceData: SceneResource = {
         ...scene,
+        order: index,
         name: scene.name || `场景 ${index + 1}`,
-        imageUrl: scene.referenceImage?.imageUrl || undefined,
-        thumbnailUrl: scene.referenceImage?.thumbnailUrl || undefined,
-        isConfirmed: false,
+        referenceImage: scene.referenceImage || null,
         setting: getSceneLocationSetting(scene) || getSceneLocationName(scene),
     };
 
@@ -104,9 +103,9 @@ export function SceneCard({
             editButtonLabel="编辑场景"
             uploadTooltip="上传场景氛围图"
             generateTooltip={hasRef ? "重新生成氛围图" : "生成场景氛围图"}
-            renderHeader={(res: any) => (
+            renderHeader={(res) => (
                 <SceneCardHeader
-                    resource={res}
+                    resource={res as SceneResource}
                     panelCount={panelCount}
                     generatedPanels={generatedPanels}
                     shotCount={shotCount}
@@ -115,8 +114,8 @@ export function SceneCard({
                     onInspectLocation={onInspectLocation}
                 />
             )}
-            renderDetails={(res: any) => {
-                const resource = res as any;
+            renderDetails={(res) => {
+                const resource = res as SceneResource;
                 return (
                     <div className="pt-2 flex flex-col gap-5">
                         {/* SECTION 1: SCRIPT (Name & Description) */}

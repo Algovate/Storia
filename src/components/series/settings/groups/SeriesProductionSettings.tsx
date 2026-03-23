@@ -48,8 +48,6 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
         : VIDEO_MODELS, [activeVideoModels]);
 
 
-    const isVideoDisabled = formState.sandiaoMode;
-
     // Get model capabilities for aspect ratio filtering
     const modelCapabilities = useVideoModelCapabilities(formState.videoModel);
     const supportedAspectRatios = modelCapabilities?.supportedAspectRatios;
@@ -174,29 +172,22 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
                         <Film className="h-3.5 w-3.5" />
                         视频生产规范
                     </div>
-                    <div className={`space-y-4 ${isVideoDisabled ? "opacity-70" : ""}`}>
+                    <div className="space-y-4">
                         <div className="space-y-2">
                             <CompactSelect
                                 label="视频生成模型"
                                 value={formState.videoModel}
                                 options={videoOptions}
                                 onChange={(v) => updateField("videoModel", v)}
-                                disabled={isVideoDisabled}
                             />
-                            {isVideoDisabled ? (
-                                <div className="text-[10px] text-amber-600 bg-amber-50 px-2 py-1 rounded">
-                                    沙雕漫模式禁用视频生成
-                                </div>
-                            ) : (
-                                <SwitchRow
-                                    icon={Lock}
-                                    label="锁定视频模型"
-                                    description=""
-                                    checked={formState.lockVideoModel}
-                                    onCheckedChange={(v) => updateField("lockVideoModel", v)}
-                                    size="sm"
-                                />
-                            )}
+                            <SwitchRow
+                                icon={Lock}
+                                label="锁定视频模型"
+                                description=""
+                                checked={formState.lockVideoModel}
+                                onCheckedChange={(v) => updateField("lockVideoModel", v)}
+                                size="sm"
+                            />
                         </div>
 
                         <div className="pt-2 space-y-2">
@@ -208,7 +199,6 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
                                     { value: "stitched", label: "分段拼接", description: "允许分段生成并自动拼接" }
                                 ]}
                                 onChange={(v) => updateField("generationEngine", v as "native" | "stitched")}
-                                disabled={isVideoDisabled}
                             />
                             <SwitchRow
                                 icon={Lock}
@@ -216,7 +206,6 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
                                 description=""
                                 checked={formState.lockGenerationEngine}
                                 onCheckedChange={(v) => updateField("lockGenerationEngine", v)}
-                                disabled={isVideoDisabled}
                                 size="sm"
                             />
                         </div>
@@ -228,7 +217,6 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
                                 description="左上角插入黑帧辅助生成"
                                 checked={formState.gridIncludeBlackFrame}
                                 onCheckedChange={(v) => updateField("gridIncludeBlackFrame", v)}
-                                disabled={isVideoDisabled}
                                 size="sm"
                             />
                             <SwitchRow
@@ -237,7 +225,6 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
                                 description=""
                                 checked={formState.lockGridIncludeBlackFrame}
                                 onCheckedChange={(v) => updateField("lockGridIncludeBlackFrame", v)}
-                                disabled={isVideoDisabled}
                                 size="sm"
                             />
                         </div>

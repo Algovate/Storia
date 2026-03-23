@@ -74,7 +74,6 @@ export async function POST(request: NextRequest) {
                     imageGenModel: true,
                     highFidelityMode: true,
                     videoModel: true,
-                    sandiaoMode: true,
                     targetDuration: true,
                     aspectRatio: true,
                 },
@@ -100,7 +99,6 @@ export async function POST(request: NextRequest) {
                 imageGenModel: series.imageGenModel ?? undefined,
                 highFidelityMode: series.highFidelityMode ?? undefined,
                 videoModel: series.videoModel ?? undefined,
-                sandiaoMode: series.sandiaoMode ?? undefined,
                 targetDuration: series.targetDuration ?? undefined,
                 aspectRatio: series.aspectRatio ?? undefined,
             };
@@ -155,7 +153,6 @@ export async function POST(request: NextRequest) {
                 editingBuffer: data.editingBuffer ?? 1.0,
                 aspectRatio: seriesDefaults.aspectRatio as string | undefined ?? EPISODE_DEFAULTS.aspectRatio ?? "16:9",
                 videoModel: seriesDefaults.videoModel as string | undefined ?? getEffectiveModel("video_generation"),
-                sandiaoMode: data.sandiaoMode ?? seriesDefaults.sandiaoMode as boolean | undefined ?? false,
                 videoMode: data.videoMode ?? "narrative",
                 videoGenerationConfig: JSON.stringify(EPISODE_DEFAULTS.videoGenerationConfig),
             },

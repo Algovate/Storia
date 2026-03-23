@@ -79,7 +79,7 @@ export async function POST(
         let resolvedAppearance = requestData.appearance !== undefined ? requestData.appearance : character.appearance || "";
         let resolvedClothing = requestData.clothing !== undefined ? requestData.clothing : character.clothing || "";
         let resolvedColors = requestData.colors !== undefined ? requestData.colors : character.colors || "";
-        let resolvedCharacterName = requestData.characterName !== undefined ? requestData.characterName : character.name;
+        const resolvedCharacterName = requestData.characterName !== undefined ? requestData.characterName : character.name;
         let resolvedFormName: string | undefined;
 
         // If formId specified without explicit appearance/clothing, load from the form

@@ -5,7 +5,6 @@ export interface SeriesFormState {
     name: string;
     description: string;
     representationType: RepresentationType | null;
-    sandiaoMode: boolean;
     stylePreset: string | null;
     styleDetail: string;
     globalNegativePrompt: string;

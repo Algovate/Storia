@@ -83,7 +83,6 @@ export interface Episode {
 
     videoGenerationConfig?: EpisodeVideoGenerationConfig | null; // Episode-level video settings
     targetDuration?: number | null; // Target video duration in seconds
-    sandiaoMode?: boolean; // Long-strip comedy format (9-12 panels)
     sanitizationConfig?: EpisodeSanitizationConfig | null; // Episode-level sanitization settings
     productionStrategy?: string | null; // Production strategy (e.g., "cost-saving")
     referenceStrategy?: string | null; // Legacy reference strategy (e.g., "SINGLE_FRAME", "SMART_GRID", "OMNI_REF", "MULTI_REFERENCE")
@@ -145,7 +144,6 @@ export interface Series {
     aspectRatio?: string | null;
     videoResolution?: string | null; // Default video resolution (e.g., "1280x720")
     representationType?: RepresentationType | null;
-    sandiaoMode?: boolean | null;
     productionStrategy?: string | null; // Production strategy (e.g., "cost-saving")
     sanitizationConfig?: SeriesSanitizationConfig | null; // Series-level sanitization settings
     styleReferenceImages?: Array<{ imageUrl: string; thumbnailUrl?: string | null }> | null; // Series-level style reference images

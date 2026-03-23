@@ -88,7 +88,6 @@ export async function runEpisodeCommand(episodeId: string, options: EpisodeComma
             // Features
             highFidelityMode: episode.highFidelityMode,
             imageResolution: episode.imageResolution,
-            sandiaoMode: episode.sandiaoMode,
             skipConsistencyCheck: episode.skipConsistencyCheck,
             autoExpandAction: episode.autoExpandAction,
 
@@ -137,7 +136,6 @@ export async function runEpisodeCommand(episodeId: string, options: EpisodeComma
 
                 const features: string[] = [];
                 if (episode.highFidelityMode) features.push(`HiFi(${episode.imageResolution})`);
-                if (episode.sandiaoMode) features.push('Sandiao');
                 if (features.length) console.log(`\x1b[36mFeatures:\x1b[0m ${features.join(', ')}`);
                 console.log();
 

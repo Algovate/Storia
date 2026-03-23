@@ -75,7 +75,6 @@ export async function POST(
                         imageResolution: series.imageResolution || "1K",
                         imageGenModel: series.imageGenModel || "gemini",
                         videoModel: series.videoModel || "local-ffmpeg",
-                        sandiaoMode: series.sandiaoMode || false,
 
                         // Initialize Story with brief synopsis
                         story: {

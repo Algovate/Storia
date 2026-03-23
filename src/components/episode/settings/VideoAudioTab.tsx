@@ -49,7 +49,6 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
     const [isRecommendingNarrator, setIsRecommendingNarrator] = useState(false);
     const [narratorRecommendReason, setNarratorRecommendReason] = useState("");
     const [previewingVoiceId, setPreviewingVoiceId] = useState<string | null>(null);
-    const isVideoDisabled = formState.sandiaoMode;
 
     // Resolve narrator voice engine from current episode model selection
     const narratorTtsEngine = useMemo<"minimax" | "volcengine">(
@@ -218,7 +217,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                     value={String(formState.targetDuration || EPISODE_DEFAULTS.targetDuration)}
                                     options={[...DURATION_OPTIONS]}
                                     onChange={(v) => updateField("targetDuration", parseInt(v, 10))}
-                                    disabled={!!seriesLocks.targetDuration || isVideoDisabled}
+                                    disabled={!!seriesLocks.targetDuration}
                                 />
                             </div>
                         </div>
@@ -228,7 +227,6 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                             <div className="flex items-center justify-between">
                                 <label className="text-xs font-medium">视频模型</label>
                                 <div className="flex items-center gap-1">
-                                    {isVideoDisabled && <span className="text-[9px] px-1 bg-muted rounded">沙雕漫禁用</span>}
                                     {seriesLocks.videoModel && <LockedBadge />}
                                 </div>
                             </div>
@@ -237,7 +235,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                 value={formState.videoModel}
                                 options={videoOptions}
                                 onChange={(v) => updateField("videoModel", v)}
-                                disabled={!!seriesLocks.videoModel || isVideoDisabled || isLoadingVideo}
+                                disabled={!!seriesLocks.videoModel || isLoadingVideo}
                             />
                         </div>
 
@@ -256,7 +254,6 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                         updateField("transitionDuration", safeValue);
                                     }}
                                     className="h-8 text-xs py-1"
-                                    disabled={isVideoDisabled}
                                 />
                                 <span className="text-[10px] text-muted-foreground whitespace-nowrap">0 = 关闭</span>
                             </div>
@@ -274,7 +271,6 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                     { value: "MULTI_REFERENCE", label: "多图参考", description: "多张独立参考图（模型支持时）" }
                                 ]}
                                 onChange={(v) => updateField("referenceStrategy", v)}
-                                disabled={isVideoDisabled}
                             />
                         </div>
 
@@ -289,7 +285,6 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                         { value: "OMNI_REF", label: "OmniRef", description: "使用 OmniRef 结构化提示词" }
                                     ]}
                                     onChange={(v) => updateField("promptStrategy", v as "AUTO_TEMPLATE" | "OMNI_REF")}
-                                    disabled={isVideoDisabled}
                                 />
                             </div>
                             <div className="space-y-1">
@@ -302,7 +297,6 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                         { value: "MULTI_IMAGE", label: "多图", description: "输入多张独立参考图（支持时）" }
                                     ]}
                                     onChange={(v) => updateField("referenceInputMode", v as "SINGLE_IMAGE" | "MULTI_IMAGE")}
-                                    disabled={isVideoDisabled}
                                 />
                             </div>
                         </div>
@@ -318,7 +312,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                         { value: "SMART_GRID", label: "智能拼图", description: "拼接为单图后输入" }
                                     ]}
                                     onChange={(v) => updateField("singleImageSource", v as "RAW_FRAME" | "SMART_GRID")}
-                                    disabled={isVideoDisabled || formState.referenceInputMode !== "SINGLE_IMAGE"}
+                                    disabled={formState.referenceInputMode !== "SINGLE_IMAGE"}
                                 />
                             </div>
                             <div className="space-y-1">
@@ -331,7 +325,6 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                         { value: "IMAGE_ONLY", label: "仅图像", description: "只使用图像参考" }
                                     ]}
                                     onChange={(v) => updateField("mediaReferencePolicy", v as "IMAGE_ONLY" | "MULTI_MODAL")}
-                                    disabled={isVideoDisabled}
                                 />
                             </div>
                         </div>
@@ -347,7 +340,6 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                 />
                             </div>
                         </div>
-
                         <div className="space-y-2 pt-1">
                             <div className="space-y-1">
                                 <label className="text-xs font-medium">生成引擎 {seriesLocks.lockGenerationEngine && <LockedBadge />}</label>
@@ -359,10 +351,10 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                         { value: "stitched", label: "分段拼接", description: "允许分段生成后拼接" }
                                     ]}
                                     onChange={(v) => updateField("generationEngine", v as "native" | "stitched")}
-                                    disabled={!!seriesLocks.lockGenerationEngine || isVideoDisabled}
+                                    disabled={!!seriesLocks.lockGenerationEngine}
                                 />
                             </div>
-                            {!isVideoDisabled && supportsAudio(formState.videoModel) && (
+                            {supportsAudio(formState.videoModel) && (
                                 <SwitchRow
                                     icon={Volume2}
                                     label="生成环境音效 (Seedance)"
@@ -377,7 +369,6 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                                 description="生成分镜时间轴网格时，在第一张参考图前插入黑色帧"
                                 checked={formState.gridIncludeBlackFrame}
                                 onCheckedChange={(v) => updateField("gridIncludeBlackFrame", v)}
-                                disabled={isVideoDisabled}
                             />
                         </div>
                     </div>

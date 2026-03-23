@@ -17,7 +17,7 @@ export function useNovelData({ seriesId, initialChapters = [], initialArcs = [],
     const [uploadStatus, setUploadStatus] = useState<string>("");
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [analysisStatus, setAnalysisStatus] = useState<string>("");
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     const [storyBible, setStoryBible] = useState<any>(null);
 
     // Sync with props

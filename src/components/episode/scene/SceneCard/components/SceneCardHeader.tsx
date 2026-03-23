@@ -2,10 +2,16 @@ import { Clapperboard, MapPin } from "lucide-react";
 import Image from "next/image";
 import { Badge } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
-import type { EpisodeLocation } from "@/types/episode";
+import type { EpisodeLocation, Scene } from "@/types/episode";
+
+export interface SceneResource extends Scene {
+    order: number;
+    name: string;
+    setting?: string | null;
+}
 
 interface SceneCardHeaderProps {
-    resource: any; // Using any to match the flexibility of ResourceCard's data resource
+    resource: SceneResource;
     panelCount: number;
     generatedPanels: number;
     shotCount?: number;

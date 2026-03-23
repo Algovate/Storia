@@ -30,7 +30,6 @@ export interface SettingsFormState {
 
     transitionDuration: number;
     targetDuration: number;
-    sandiaoMode: boolean;
     productionStrategy: string;
     referenceStrategy: string;
     promptStrategy: "AUTO_TEMPLATE" | "OMNI_REF";
@@ -62,7 +61,6 @@ const defaultFormState: SettingsFormState = {
 
     transitionDuration: 0.35,
     targetDuration: 90,
-    sandiaoMode: false,
     productionStrategy: "cost-saving",
     referenceStrategy: "SINGLE_FRAME",
     promptStrategy: "AUTO_TEMPLATE",
@@ -110,7 +108,6 @@ function buildFormStateFromEpisode(data: Episode): SettingsFormState {
         imageEditModel: data.imageEditModel || "doubao-seededit-3-0-i2i",
         skipConsistencyCheck: data.skipConsistencyCheck ?? true,
 
-        sandiaoMode: data.sandiaoMode ?? false,
         productionStrategy: data.productionStrategy || "cost-saving",
         referenceStrategy: legacyReferenceStrategy,
         promptStrategy: derivedPromptStrategy,

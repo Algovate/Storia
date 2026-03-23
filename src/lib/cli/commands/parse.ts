@@ -720,7 +720,6 @@ export async function runParseCommand(
 				},
 				narrationPreference: true,
 				targetDuration: true,
-				sandiaoMode: true,
 				representationType: true,
 				editingBuffer: true,
 			},
@@ -757,10 +756,6 @@ export async function runParseCommand(
 				: "auto";
 
 		const targetDuration = episode.targetDuration || EPISODE_DEFAULTS.targetDuration;
-		const panelCountRange =
-			episode.sandiaoMode && episode.representationType === "comic"
-				? { min: 9, max: 12 }
-				: undefined;
 
 		// Display Task Configuration
 		console.log(`\x1b[36mParsing Story for Episode [${episodeId}]\x1b[0m`);
@@ -776,9 +771,6 @@ export async function runParseCommand(
 		// Direct synchronous processing (no async task)
 		if (isVerbose()) {
 			verbose(`开始直接同步处理...`);
-			if (panelCountRange) {
-				verbose(`  - 分镜数量范围: ${panelCountRange.min}-${panelCountRange.max} (三调模式)`);
-			}
 		}
 
 		// Import the sync processing function
@@ -797,7 +789,6 @@ export async function runParseCommand(
 				detailLevel,
 				narrationPreference,
 				targetDuration,
-				panelCountRange,
 				editingBuffer,
 				representationType: episode.representationType,
 				clearExisting,

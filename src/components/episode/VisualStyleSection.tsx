@@ -12,8 +12,6 @@ interface VisualStyleSectionProps {
     onStylePresetChange: (preset: string | null) => void;
     styleDetail: string;
     onStyleDetailChange: (detail: string) => void;
-    sandiaoMode: boolean;
-    onSandiaoModeChange: (enabled: boolean) => void;
     disabled?: boolean;
 }
 
@@ -25,8 +23,6 @@ export function VisualStyleSection({
     onStylePresetChange,
     styleDetail,
     onStyleDetailChange,
-    sandiaoMode,
-    onSandiaoModeChange,
     disabled = false,
 }: VisualStyleSectionProps) {
     if (isSeriesInherited) {
@@ -36,7 +32,7 @@ export function VisualStyleSection({
                     <ShieldCheck className="h-3.5 w-3.5 text-primary" />
                     <span className="font-medium">继承系列设定</span>
                 </div>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                     <div className="p-2 rounded border bg-background/50">
                         <div className="text-[10px] text-muted-foreground mb-1">表现类型</div>
                         <div className="text-xs font-medium">
@@ -52,10 +48,6 @@ export function VisualStyleSection({
                     <div className="p-2 rounded border bg-background/50">
                         <div className="text-[10px] text-muted-foreground mb-1">细节</div>
                         <div className="text-xs font-medium truncate">{styleDetail || "暂无"}</div>
-                    </div>
-                    <div className="p-2 rounded border bg-background/50">
-                        <div className="text-[10px] text-muted-foreground mb-1">沙雕模式</div>
-                        <div className="text-xs font-medium">{sandiaoMode ? "开启" : "关闭"}</div>
                     </div>
                 </div>
             </div>
@@ -104,17 +96,6 @@ export function VisualStyleSection({
                     className="h-7 text-xs flex-1"
                 />
             </div>
-            <SwitchRow
-                icon={Laugh}
-                label="沙雕漫模式"
-                description={representationType === "comic" ? "长条 9–12 格" : "仅漫画可用"}
-                checked={sandiaoMode}
-                onCheckedChange={(checked) => {
-                    if (representationType !== "comic") return;
-                    onSandiaoModeChange(checked);
-                }}
-                compact
-            />
         </div>
     );
 }

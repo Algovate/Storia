@@ -1,6 +1,6 @@
 "use client";
 
-import { Laugh, Wand2, Palette, Settings2 } from "lucide-react";
+import { Wand2, Palette, Settings2 } from "lucide-react";
 import { ChipSelector, Separator, SwitchRow, CompactSelect, Input, Textarea } from "@/components/ui";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, getStylePreset, type RepresentationType } from "@/lib/style/profiles";
 import { isSoraFamilyModel } from "@/lib/video/modelCapabilities";
@@ -19,7 +19,6 @@ interface SeriesStyleSettingsProps {
 }
 
 export function SeriesStyleSettings({ formState, updateField, seriesId, series, onRefreshSeries }: SeriesStyleSettingsProps) {
-    const isVideoDisabled = formState.sandiaoMode; // sandiaoMode affects video options
     const isUsingReferencePreset = formState.stylePreset === 'use_reference';
     const isSoraFamily = isSoraFamilyModel(formState.videoModel);
 
@@ -60,15 +59,6 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, series, 
                     </div>
 
                     <div className="space-y-4">
-                        <SwitchRow
-                            icon={Laugh}
-                            label="沙雕漫模式（长条 9–12 格）"
-                            description="开启后，默认按长条节奏生成分镜（仅漫画生效）"
-                            checked={formState.sandiaoMode}
-                            onCheckedChange={(checked) => updateField("sandiaoMode", checked)}
-                            size="sm"
-                        />
-
                         <div className="grid grid-cols-2 gap-3">
                             <CompactSelect
                                 label="拍摄风格"

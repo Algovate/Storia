@@ -43,17 +43,7 @@ export async function POST(
             });
         }
 
-        // Determine parameters from episode settings
-        const narrationPreference = (episode.narrationPreference === "auto" ||
-            episode.narrationPreference === "low" ||
-            episode.narrationPreference === "none")
-            ? episode.narrationPreference as "auto" | "low" | "none"
-            : "auto";
-
         const targetDuration = episode.targetDuration || EPISODE_DEFAULTS.targetDuration;
-        const panelCountRange = episode.sandiaoMode && episode.representationType === "comic"
-            ? { min: 9, max: 12 }
-            : undefined;
 
         // Create Async Task
         const task = await prisma.asyncTask.create({
@@ -64,10 +54,9 @@ export async function POST(
                 metadata: JSON.stringify({
                     rawText,
                     detailLevel: detailLevel || "medium",
-                    narrationPreference,
+                    narrationPreference: episode.narrationPreference || "auto",
                     videoMode: videoMode || episode.videoMode || "narrative",
                     targetDuration,
-                    panelCountRange,
                     editingBuffer: editingBuffer || 1.0,
                 }),
             }

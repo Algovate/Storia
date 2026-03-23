@@ -44,8 +44,6 @@ export default function NewEpisodePage() {
         editingBuffer,
         setEditingBuffer,
         isTargetDurationLocked,
-        sandiaoMode,
-        setSandiaoMode,
         videoMode,
         setVideoMode,
         handleSubmit,
@@ -160,8 +158,6 @@ export default function NewEpisodePage() {
                                 onStylePresetChange={setStylePreset}
                                 styleDetail={styleDetail}
                                 onStyleDetailChange={setStyleDetail}
-                                sandiaoMode={sandiaoMode}
-                                onSandiaoModeChange={setSandiaoMode}
                                 disabled={isLoading}
                             />
                         </div>
