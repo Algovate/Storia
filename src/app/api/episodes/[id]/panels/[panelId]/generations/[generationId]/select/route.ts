@@ -1,10 +1,11 @@
-import type { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getRouteParams, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/api/utils";
 import { ImageArtifactService } from "@/lib/episode/services/imageArtifactService";
 import { VideoArtifactService } from "@/lib/episode/services/videoArtifactService";
 import prisma from "@/lib/infra/db";
 import { selectedImageGenerationSelect, selectedGenerationSelect } from "@/lib/infra/queryBuilders";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 const selectGenerationSchema = z.object({
     type: z.enum(["image", "video", "aiVideo"]),
@@ -22,6 +23,10 @@ export async function POST(
 ) {
     try {
         const { id: episodeId, panelId, generationId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
 
         // Verify panel exists and belongs to episode
         const panel = await prisma.panel.findFirst({

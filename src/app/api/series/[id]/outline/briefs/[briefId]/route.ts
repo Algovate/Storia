@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
+import { handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
 
 // GET /api/series/[id]/outline/briefs/[briefId] - Get single episode brief
 export async function GET(
@@ -7,7 +9,11 @@ export async function GET(
     { params }: { params: Promise<{ id: string; briefId: string }> }
 ) {
     try {
-        const { briefId } = await params;
+        const { id: seriesId, briefId } = await params;
+
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
 
         const brief = await prisma.episodeBrief.findUnique({
             where: { id: briefId },
@@ -36,7 +42,12 @@ export async function PATCH(
     { params }: { params: Promise<{ id: string; briefId: string }> }
 ) {
     try {
-        const { briefId } = await params;
+        const { id: seriesId, briefId } = await params;
+
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
 
         const existing = await prisma.episodeBrief.findUnique({
@@ -99,7 +110,11 @@ export async function DELETE(
     { params }: { params: Promise<{ id: string; briefId: string }> }
 ) {
     try {
-        const { briefId } = await params;
+        const { id: seriesId, briefId } = await params;
+
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
 
         const existing = await prisma.episodeBrief.findUnique({
             where: { id: briefId },

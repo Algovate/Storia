@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { saveImageToFile, generateThumbnail, deletePublicFile } from "@/lib/image/operations";
 import {
@@ -7,6 +7,7 @@ import {
     notFoundResponse,
     badRequestResponse,
 } from "@/lib/api/utils";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 
 // Helper function to safely delete item image files
 async function safeDeleteItemImageFiles(
@@ -32,6 +33,10 @@ export async function POST(
 ) {
     try {
         const { id: seriesId, itemId } = await params;
+
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
 
         // Verify series exists
         const series = await prisma.series.findUnique({

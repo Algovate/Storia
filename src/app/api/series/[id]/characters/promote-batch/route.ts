@@ -1,8 +1,9 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, errorResponse } from "@/lib/api/utils";
 import { z } from "zod";
 import { promoteCharacterToSeries } from "@/lib/series/characterPromotion";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 
 const batchPromoteSchema = z.object({
     characterIds: z.array(z.string()).min(1, "At least one character ID is required"),
@@ -18,6 +19,10 @@ export async function POST(
 ) {
     const { id: seriesId } = await params;
     try {
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const series = await prisma.series.findUnique({ where: { id: seriesId } });
         if (!series) {
             return errorResponse("Series not found", 404);

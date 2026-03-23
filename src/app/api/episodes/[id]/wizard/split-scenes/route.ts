@@ -1,8 +1,9 @@
-import type { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getEpisodeId, handleApiError, successResponse } from "@/lib/api/utils";
 import { splitScenes as splitScenesAI } from "@/lib/ai/story/sceneSegmentation";
 import type { AnalyzedCharacter } from "@/lib/ai/story/types";
 import { getEpisodeSceneConfig, buildSplitScenesOptions } from "@/lib/ai/story/sceneSegmentationUtils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 export async function POST(
     request: NextRequest,
@@ -10,6 +11,11 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const { storyText, characters } = await request.json();
 
         if (!storyText || typeof storyText !== "string") {

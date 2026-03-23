@@ -1,7 +1,7 @@
-
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 import { z } from "zod";
 
 const updateStorySchema = z.object({
@@ -15,6 +15,11 @@ export async function PATCH(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
         const { rawText, storySummary } = updateStorySchema.parse(body);
 

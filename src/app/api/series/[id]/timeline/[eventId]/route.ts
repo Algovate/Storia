@@ -1,7 +1,8 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, notFoundResponse, noContentResponse } from "@/lib/api/utils";
 import { z } from "zod";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 
 const updateEventSchema = z.object({
     eventTime: z.string().min(1).max(100).optional(),
@@ -23,6 +24,10 @@ export async function GET(
 ) {
     const { id: seriesId, eventId } = await params;
     try {
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const event = await prisma.timelineEvent.findFirst({
             where: { id: eventId, seriesId },
         });
@@ -47,6 +52,10 @@ export async function PATCH(
 ) {
     const { id: seriesId, eventId } = await params;
     try {
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const existing = await prisma.timelineEvent.findFirst({
             where: { id: eventId, seriesId },
         });
@@ -92,6 +101,10 @@ export async function DELETE(
 ) {
     const { id: seriesId, eventId } = await params;
     try {
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const existing = await prisma.timelineEvent.findFirst({
             where: { id: eventId, seriesId },
         });

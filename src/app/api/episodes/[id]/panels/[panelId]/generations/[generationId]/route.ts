@@ -1,8 +1,9 @@
-import type { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getRouteParams, handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
 import { ImageArtifactService } from "@/lib/episode/services/imageArtifactService";
 import { VideoArtifactService } from "@/lib/episode/services/videoArtifactService";
 import prisma from "@/lib/infra/db";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 /**
  * DELETE /api/episodes/[id]/panels/[panelId]/generations/[generationId]
@@ -16,6 +17,10 @@ export async function DELETE(
 ) {
     try {
         const { id: episodeId, panelId, generationId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
 
         // Verify panel exists and belongs to episode
         const panel = await prisma.panel.findFirst({

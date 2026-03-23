@@ -1,6 +1,7 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
-import { handleApiError, notFoundResponse, successResponse, noContentResponse, errorResponse } from "@/lib/api/utils";
+import { handleApiError, notFoundResponse, successResponse, noContentResponse, errorResponse, getRouteParams } from "@/lib/api/utils";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 import { updateSeriesLocationSchema } from "@/lib/schemas/seriesSchemas";
 
 // GET /api/series/[id]/locations/[locationId] - get series location with usage info
@@ -8,10 +9,15 @@ export async function GET(
     _request: NextRequest,
     { params }: { params: Promise<{ id: string; locationId: string }> }
 ) {
-    const { id, locationId } = await params;
     try {
+        const { id: seriesId, locationId } = await getRouteParams(params);
+        
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const location = await prisma.seriesLocation.findFirst({
-            where: { id: locationId, seriesId: id },
+            where: { id: locationId, seriesId },
         });
         if (!location) {
             return notFoundResponse("Series location");
@@ -65,13 +71,18 @@ export async function PATCH(
     request: NextRequest,
     { params }: { params: Promise<{ id: string; locationId: string }> }
 ) {
-    const { id, locationId } = await params;
     try {
+        const { id: seriesId, locationId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
         const data = updateSeriesLocationSchema.parse(body);
 
         const location = await prisma.seriesLocation.findFirst({
-            where: { id: locationId, seriesId: id },
+            where: { id: locationId, seriesId: seriesId },
         });
         if (!location) {
             return notFoundResponse("Series location");
@@ -104,10 +115,15 @@ export async function DELETE(
     _request: NextRequest,
     { params }: { params: Promise<{ id: string; locationId: string }> }
 ) {
-    const { id, locationId } = await params;
     try {
+        const { id: seriesId, locationId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const location = await prisma.seriesLocation.findFirst({
-            where: { id: locationId, seriesId: id },
+            where: { id: locationId, seriesId },
         });
         if (!location) {
             return notFoundResponse("Series location");

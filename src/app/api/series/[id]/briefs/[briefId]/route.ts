@@ -1,7 +1,8 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, errorResponse } from "@/lib/api/utils";
 import { z } from "zod";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 
 const updateBriefSchema = z.object({
     episodeNumber: z.number().int().min(1).optional(),
@@ -22,6 +23,10 @@ export async function PATCH(
 ) {
     const { id: seriesId, briefId } = await params;
     try {
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const existingBrief = await prisma.episodeBrief.findUnique({
             where: { id: briefId },
         });
@@ -61,6 +66,10 @@ export async function DELETE(
 ) {
     const { id: seriesId, briefId } = await params;
     try {
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const existingBrief = await prisma.episodeBrief.findUnique({
             where: { id: briefId },
         });

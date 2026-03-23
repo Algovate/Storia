@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { expandStoryForBrief } from "@/lib/story-expansion";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 
 interface RouteParams {
     params: Promise<{
@@ -22,6 +23,10 @@ export async function POST(
 ) {
     try {
         const { id: seriesId, briefId } = await params;
+
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
 
         // Parse request body
         const body = await request.json().catch(() => ({}));

@@ -3,8 +3,9 @@ import { isAudioEnabled } from "@/lib/config/server";
 import prisma from "@/lib/infra/db";
 import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
 import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
-
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 import { z } from "zod";
+
 // =============================================================================
 // Schema
 // =============================================================================
@@ -31,16 +32,6 @@ interface BatchQueueResult {
 
 /**
  * Batch generate audio for multiple panels
- * 
- * Request body:
- * - panelIds?: string[] - Specific panels to generate (defaults to all with dialogue/narration)
- * - skipExisting?: boolean - Skip panels that already have audio (default: true)
- * 
- * Response:
- * - taskId: string
- * - queued: number
- * - skipped: number
- * - results: Array<{ panelId, panelOrder, queued, reason? }>
  */
 export async function POST(
     request: NextRequest,
@@ -50,13 +41,15 @@ export async function POST(
         // Check if audio features are enabled
         const audioEnabled = await isAudioEnabled();
         if (!audioEnabled) {
-            return NextResponse.json(
-                { error: "音频功能已禁用，请联系管理员" },
-                { status: 403 }
-            );
+            return successResponse({ error: "音频功能已禁用，请联系管理员" }, 403);
         }
 
         const episodeId = await getEpisodeId(params);
+        
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
         const { panelIds, skipExisting } = batchGenerateSchema.parse(body);
 

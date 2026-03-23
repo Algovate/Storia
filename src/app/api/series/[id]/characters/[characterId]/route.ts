@@ -1,18 +1,9 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, notFoundResponse, successResponse, noContentResponse, errorResponse } from "@/lib/api/utils";
-import { updateSeriesCharacterSchema } from "@/lib/schemas/seriesSchemas";
-
-function toJsonString(value: unknown) {
-    if (value === undefined) return undefined;
-    if (value === null) return null;
-    if (typeof value === "string") return value;
-    try {
-        return JSON.stringify(value);
-    } catch {
-        return null;
-    }
-}
+import { updateSeriesCharacterSchema } from "@/lib/series/validation";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
+import { toJsonString } from "@/lib/utils/serialization";
 
 // GET /api/series/[id]/characters/[characterId] - get series character with usage info
 export async function GET(
@@ -21,6 +12,9 @@ export async function GET(
 ) {
     const { id, characterId } = await params;
     try {
+        const authResult = await requireSeriesOwnership(id);
+        if (authResult instanceof NextResponse) return authResult;
+
         const character = await prisma.seriesCharacter.findFirst({
             where: { id: characterId, seriesId: id },
             include: {
@@ -78,6 +72,9 @@ export async function PATCH(
 ) {
     const { id, characterId } = await params;
     try {
+        const authResult = await requireSeriesOwnership(id);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
         const data = updateSeriesCharacterSchema.parse(body);
 
@@ -101,6 +98,7 @@ export async function PATCH(
                 ageRange: data.ageRange,
                 storyRole: data.storyRole,
                 voiceConfig: toJsonString(data.voiceConfig),
+                defaultFormId: data.defaultFormId,
             },
         });
 
@@ -117,6 +115,9 @@ export async function DELETE(
 ) {
     const { id, characterId } = await params;
     try {
+        const authResult = await requireSeriesOwnership(id);
+        if (authResult instanceof NextResponse) return authResult;
+
         const character = await prisma.seriesCharacter.findFirst({
             where: { id: characterId, seriesId: id },
         });

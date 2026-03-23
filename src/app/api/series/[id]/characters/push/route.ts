@@ -1,7 +1,8 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, notFoundResponse, errorResponse, getRouteParams } from "@/lib/api/utils";
 import { z } from "zod";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 
 const pushCharacterSchema = z.object({
     episodeCharacterId: z.string(),
@@ -15,6 +16,11 @@ export async function POST(
 ) {
     try {
         const { id: seriesId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
         const { episodeCharacterId } = pushCharacterSchema.parse(body);
 

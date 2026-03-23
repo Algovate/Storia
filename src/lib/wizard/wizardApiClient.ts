@@ -56,6 +56,7 @@ export interface GeneratePanelsRequest {
     storySummary?: string; // Optional story summary (generated from scene splitting) - used as context reference
     characters: AnalyzedCharacter[];
     scenes: AnalyzedScene[];
+    selectedIndices?: number[]; // Indices of scenes to generate panels for (optional)
 }
 
 /**

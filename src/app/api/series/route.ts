@@ -1,29 +1,20 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getEffectiveModel } from "@/lib/config/loader";
-
-export const dynamic = "force-dynamic";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse } from "@/lib/api/utils";
-import { createSeriesSchema } from "@/lib/schemas/seriesSchemas";
+import { createSeriesSchema } from "@/lib/series/validation";
 import { getCurrentUser } from "@/lib/auth/utils";
+import { toJsonString } from "@/lib/utils/serialization";
+import { SeriesService } from "@/lib/series/service";
 
-function toJsonString(value: unknown) {
-    if (value === undefined) return undefined;
-    if (value === null) return null;
-    if (typeof value === "string") return value;
-    try {
-        return JSON.stringify(value);
-    } catch {
-        return null;
-    }
-}
+export const dynamic = "force-dynamic";
 
 // GET /api/series - List all series with basic counts (filtered by user)
 export async function GET() {
     try {
         const user = await getCurrentUser();
 
-        // 构建查询条件：已登录用户只看自己的，未登录或管理员看全部
+        // Build where clause: non-admins see only their own data or public data
         const whereClause = user && user.role !== "admin"
             ? { OR: [{ userId: user.id }, { userId: null }] }
             : {};
@@ -37,7 +28,8 @@ export async function GET() {
                 },
             },
         });
-        return successResponse(series);
+        
+        return successResponse(series.map(s => SeriesService.parseSeriesFields(s)));
     } catch (error) {
         return handleApiError(error, "fetch series");
     }
@@ -51,7 +43,6 @@ export async function POST(request: NextRequest) {
 
         try {
             user = await getCurrentUser();
-            // Verify user exists in DB to avoid FK violation (e.g. if DB was reset but session persists)
             if (user?.id) {
                 const dbUser = await prisma.user.findUnique({
                     where: { id: user.id },
@@ -59,13 +50,10 @@ export async function POST(request: NextRequest) {
                 });
                 if (dbUser) {
                     validUserId = dbUser.id;
-                } else {
-                    console.warn(`User ${user.id} from session not found in DB. treating as anonymous.`);
-                    user = undefined;
                 }
             }
         } catch (e) {
-            console.warn("Failed to get current user:", e);
+            console.warn("Failed to get current user for series creation:", e);
         }
 
         const body = await request.json();
@@ -75,7 +63,7 @@ export async function POST(request: NextRequest) {
             data: {
                 name: data.name,
                 description: data.description,
-                userId: validUserId, // Use verified user ID
+                userId: validUserId,
                 stylePreset: data.stylePreset,
                 styleDetail: data.styleDetail,
                 globalNegativePrompt: data.globalNegativePrompt,
@@ -103,12 +91,13 @@ export async function POST(request: NextRequest) {
                 representationType: data.representationType ?? undefined,
                 productionStrategy: data.productionStrategy ?? undefined,
                 sanitizationConfig: toJsonString(data.sanitizationConfig),
+                targetDuration: data.targetDuration ?? undefined,
+                aspectRatio: data.aspectRatio ?? undefined,
             },
         });
 
-        return successResponse(series, 201);
+        return successResponse(SeriesService.parseSeriesFields(series), 201);
     } catch (error) {
-        console.error("Error creating series:", error);
         return handleApiError(error, "create series");
     }
 }

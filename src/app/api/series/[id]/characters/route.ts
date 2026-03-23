@@ -1,20 +1,9 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
-import { handleApiError, notFoundResponse, successResponse } from "@/lib/api/utils";
-import {
-    createSeriesCharacterSchema,
-} from "@/lib/schemas/seriesSchemas";
-
-function toJsonString(value: unknown) {
-    if (value === undefined) return undefined;
-    if (value === null) return null;
-    if (typeof value === "string") return value;
-    try {
-        return JSON.stringify(value);
-    } catch {
-        return null;
-    }
-}
+import { handleApiError, successResponse } from "@/lib/api/utils";
+import { createSeriesCharacterSchema } from "@/lib/series/validation";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
+import { toJsonString } from "@/lib/utils/serialization";
 
 // GET /api/series/[id]/characters - list characters under a series
 export async function GET(
@@ -23,30 +12,29 @@ export async function GET(
 ) {
     const { id } = await params;
     try {
+        const authResult = await requireSeriesOwnership(id);
+        if (authResult instanceof NextResponse) return authResult;
+
         // Check if forms should be included
         const searchParams = request.nextUrl.searchParams;
         const include = searchParams.get('include');
         const includeForms = include?.includes('forms');
 
-        const series = await prisma.series.findUnique({
-            where: { id },
+        const characters = await prisma.seriesCharacter.findMany({
+            where: { seriesId: id },
             include: {
-                characters: includeForms ? {
-                    include: {
-                        forms: {
-                            orderBy: [
-                                { order: 'asc' },
-                                { createdAt: 'asc' }
-                            ]
-                        }
-                    }
-                } : true
+                forms: includeForms ? {
+                    orderBy: [
+                        { order: 'asc' },
+                        { createdAt: 'asc' }
+                    ]
+                } : false,
+                defaultForm: true
             },
+            orderBy: { createdAt: 'desc' }
         });
-        if (!series) {
-            return notFoundResponse("Series");
-        }
-        return successResponse(series.characters);
+
+        return successResponse(characters);
     } catch (error) {
         return handleApiError(error, "fetch series characters");
     }
@@ -56,10 +44,8 @@ export async function GET(
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
     try {
-        const series = await prisma.series.findUnique({ where: { id } });
-        if (!series) {
-            return notFoundResponse("Series");
-        }
+        const authResult = await requireSeriesOwnership(id);
+        if (authResult instanceof NextResponse) return authResult;
 
         const body = await request.json();
         const data = createSeriesCharacterSchema.parse(body);

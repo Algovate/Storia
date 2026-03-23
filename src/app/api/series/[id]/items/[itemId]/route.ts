@@ -1,6 +1,7 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
-import { handleApiError, notFoundResponse, successResponse, noContentResponse, errorResponse } from "@/lib/api/utils";
+import { handleApiError, notFoundResponse, successResponse, noContentResponse, errorResponse, getRouteParams } from "@/lib/api/utils";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 import { updateSeriesItemSchema } from "@/lib/schemas/seriesSchemas";
 
 // GET /api/series/[id]/items/[itemId] - get series item with usage info
@@ -8,10 +9,15 @@ export async function GET(
     _request: NextRequest,
     { params }: { params: Promise<{ id: string; itemId: string }> }
 ) {
-    const { id, itemId } = await params;
     try {
+        const { id: seriesId, itemId } = await getRouteParams(params);
+        
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const item = await prisma.seriesItem.findFirst({
-            where: { id: itemId, seriesId: id },
+            where: { id: itemId, seriesId },
         });
         if (!item) {
             return notFoundResponse("Series item");
@@ -85,13 +91,18 @@ export async function PATCH(
     request: NextRequest,
     { params }: { params: Promise<{ id: string; itemId: string }> }
 ) {
-    const { id, itemId } = await params;
     try {
+        const { id: seriesId, itemId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
         const data = updateSeriesItemSchema.parse(body);
 
         const item = await prisma.seriesItem.findFirst({
-            where: { id: itemId, seriesId: id },
+            where: { id: itemId, seriesId },
         });
         if (!item) {
             return notFoundResponse("Series item");
@@ -123,10 +134,15 @@ export async function DELETE(
     _request: NextRequest,
     { params }: { params: Promise<{ id: string; itemId: string }> }
 ) {
-    const { id, itemId } = await params;
     try {
+        const { id: seriesId, itemId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const item = await prisma.seriesItem.findFirst({
-            where: { id: itemId, seriesId: id },
+            where: { id: itemId, seriesId },
         });
         if (!item) {
             return notFoundResponse("Series item");

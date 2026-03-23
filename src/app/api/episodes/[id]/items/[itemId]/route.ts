@@ -1,6 +1,7 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, notFoundResponse, getRouteParams } from "@/lib/api/utils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 // GET /api/episodes/[id]/items/[itemId] - get episode item
 export async function GET(
@@ -9,6 +10,11 @@ export async function GET(
 ) {
     try {
         const { id: episodeId, itemId } = await getRouteParams(params);
+        
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const item = await prisma.episodeItem.findFirst({
             where: { id: itemId, episodeId },
             include: {
@@ -31,6 +37,11 @@ export async function PATCH(
 ) {
     try {
         const { id: episodeId, itemId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
         const { name, description, category, imageUrl, thumbnailUrl } = body;
 
@@ -75,6 +86,11 @@ export async function DELETE(
 ) {
     try {
         const { id: episodeId, itemId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const item = await prisma.episodeItem.findFirst({
             where: { id: itemId, episodeId },
         });

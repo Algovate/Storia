@@ -1,8 +1,9 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getEpisodeId, handleApiError, successResponse } from "@/lib/api/utils";
 import prisma from "@/lib/infra/db";
 import { StoryService } from "@/lib/episode/services/storyService";
 import { convertWizardData } from "@/lib/wizard/typeConversion";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 import type { AnalyzedCharacter, AnalyzedItem, AnalyzedScene } from "@/lib/ai/story/types";
 
 export async function POST(
@@ -11,7 +12,12 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
-        const { storyText, storySummary, characters, items, scenes } = await request.json();
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
+        const { storyText, storySummary, characters, items, scenes, selectedIndices } = await request.json();
 
         if (!storyText || typeof storyText !== "string") {
             return successResponse({ error: "故事内容不能为空" }, 400);
@@ -32,10 +38,16 @@ export async function POST(
         }
 
         // Process scenes to ensure they have panels
-        // If a scene has no panels, generate them using AI
+        // If a scene has no panels AND is selected, generate them using AI
         const processedScenes = await Promise.all(
-            (scenes as AnalyzedScene[]).map(async (scene) => {
+            (scenes as AnalyzedScene[]).map(async (scene, idx) => {
+                // Skip if scene already has panels
                 if (scene.panels && Array.isArray(scene.panels) && scene.panels.length > 0) {
+                    return scene;
+                }
+
+                // Skip if not in selectedIndices (if provided)
+                if (selectedIndices && !selectedIndices.includes(idx)) {
                     return scene;
                 }
 
@@ -47,8 +59,8 @@ export async function POST(
                             items: items as AnalyzedItem[] | undefined,
                             storyText: storyText,
                             storySummary: storySummary, // Use generated storySummary if available
-                            // Optional: Pass target duration or style preference if available in request
-                            // For now using defaults
+                            sceneIndex: idx,
+                            totalScenes: scenes.length,
                         })
                     );
                     return { ...scene, panels };

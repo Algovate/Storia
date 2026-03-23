@@ -1,19 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/infra/db";
 import { LocationService } from "@/lib/resources/locationService";
-import { errorResponse } from "@/lib/api/response";
+import { handleApiError, successResponse } from "@/lib/api/utils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 export async function GET(
-    req: NextRequest,
+    _req: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
         const { id: episodeId } = await params;
+        
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const locations = await LocationService.getEpisodeLocations(episodeId);
-        return NextResponse.json(locations);
+        return successResponse(locations);
     } catch (error) {
-        console.error("[Locations API]", error);
-        return errorResponse("Failed to fetch locations", 500);
+        return handleApiError(error, "fetch episode locations");
     }
 }
 
@@ -23,11 +28,16 @@ export async function POST(
 ) {
     try {
         const { id: episodeId } = await params;
+        
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await req.json();
         const { name, description, imageUrl, seriesLocationId } = body;
 
         if (!name) {
-            return errorResponse("Location name is required", 400);
+            return successResponse({ error: "Location name is required" }, 400);
         }
 
         // Use findOrCreate to avoid duplicates
@@ -47,12 +57,11 @@ export async function POST(
                 where: { id: location.id },
                 data: updates
             });
-            return NextResponse.json(updated);
+            return successResponse(updated);
         }
 
-        return NextResponse.json(location);
+        return successResponse(location);
     } catch (error) {
-        console.error("[Locations API]", error);
-        return errorResponse("Failed to create location", 500);
+        return handleApiError(error, "create episode location");
     }
 }

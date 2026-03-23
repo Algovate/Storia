@@ -1,8 +1,8 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { transformCharacter } from "@/lib/characters/utils";
 import { handleApiError, successResponse, notFoundResponse, getRouteParams } from "@/lib/api/utils";
-import { characterQuery } from "@/lib/infra/queryBuilders";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 // PATCH /api/episodes/[id]/characters/[charId] - Update character details
 export async function PATCH(
@@ -10,7 +10,11 @@ export async function PATCH(
     { params }: { params: Promise<{ id: string; charId: string }> }
 ) {
     try {
-        const { charId } = await getRouteParams(params);
+        const { id: episodeId, charId } = await getRouteParams(params);
+        
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
         const body = await request.json();
 
         const {
@@ -72,7 +76,11 @@ export async function GET(
     { params }: { params: Promise<{ id: string; charId: string }> }
 ) {
     try {
-        const { charId } = await getRouteParams(params);
+        const { id: episodeId, charId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
 
         const character = await prisma.character.findUnique({
             where: { id: charId },
@@ -106,7 +114,11 @@ export async function DELETE(
     { params }: { params: Promise<{ id: string; charId: string }> }
 ) {
     try {
-        const { charId } = await getRouteParams(params);
+        const { id: episodeId, charId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
 
         // Check if character exists before attempting delete
         const character = await prisma.character.findUnique({

@@ -220,15 +220,12 @@ export function useStoryWizard(episodeId: string) {
     const generatePanels = useCallback(async (sceneIndices?: number[]): Promise<boolean> => {
         setState((prev) => ({ ...prev, isGeneratingPanels: true, error: null }));
         try {
-            const scenesToGenerate = sceneIndices
-                ? sceneIndices.map((i) => state.scenes[i])
-                : state.scenes;
-
             const success = await wizardApi.generatePanels(episodeId, {
                 storyText: state.storyText,
                 storySummary: state.storySummary, // Use generated storySummary if available
                 characters: state.characters,
-                scenes: scenesToGenerate,
+                scenes: state.scenes, // Send ALL scenes to prevent data loss
+                selectedIndices: sceneIndices, // Tell backend which ones to generate panels for
             });
 
             setState((prev) => ({ ...prev, isGeneratingPanels: false }));

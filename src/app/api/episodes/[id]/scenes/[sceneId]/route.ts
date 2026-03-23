@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { z } from "zod";
 import {
@@ -7,6 +7,7 @@ import {
     successResponse,
     notFoundResponse,
 } from "@/lib/api/utils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 const updateSceneSchema = z.object({
     description: z.string().min(1, "场景描述不能为空").optional(),
@@ -25,6 +26,10 @@ export async function GET(
 ) {
     try {
         const { id: episodeId, sceneId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
 
         const scene = await prisma.scene.findFirst({
             where: {
@@ -53,6 +58,11 @@ export async function PATCH(
 ) {
     try {
         const { id: episodeId, sceneId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
         const updateData = updateSceneSchema.parse(body);
 

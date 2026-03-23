@@ -4,6 +4,8 @@ import { z } from "zod";
 import prisma from "@/lib/infra/db";
 import { AsyncTaskType, AsyncTaskStatus } from "@prisma/client";
 import { emitTaskUpdate } from "@/lib/ws";
+import { handleApiError, successResponse, getEpisodeId } from "@/lib/api/utils";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 const requestSchema = z.object({
     panelId: z.string(),
@@ -19,14 +21,15 @@ export async function POST(
         // Check if audio features are enabled
         const audioEnabled = await isAudioEnabled();
         if (!audioEnabled) {
-            return NextResponse.json(
-                { error: "音频服务暂未开启，请联系管理员启用该功能" },
-                { status: 403 }
-            );
+            return successResponse({ error: "音频服务暂未开启，请联系管理员启用该功能" }, 403);
         }
 
-        const resolvedParams = await params;
-        const episodeId = resolvedParams.id;
+        const episodeId = await getEpisodeId(params);
+        
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
         const { panelId, trackIds, forceRegenerate } = requestSchema.parse(body);
 
@@ -43,7 +46,6 @@ export async function POST(
                 metadata: JSON.stringify({
                     trackIds,
                     forceRegenerate,
-                    // If we wanted to support SFX here, we'd add generateSfx property
                 })
             }
         });
@@ -57,17 +59,13 @@ export async function POST(
             progress: 0,
         });
 
-        return NextResponse.json({
+        return successResponse({
             success: true,
             taskId: task.id,
             message: "Audio generation task queued"
-        }, { status: 202 });
+        }, 202);
 
     } catch (error) {
-        console.error("[Audio Generation API] Error:", error);
-        return NextResponse.json(
-            { error: error instanceof Error ? error.message : "Failed to generate audio" },
-            { status: 500 }
-        );
+        return handleApiError(error, "generate audio");
     }
 }

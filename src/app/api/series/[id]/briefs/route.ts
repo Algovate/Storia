@@ -1,8 +1,9 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, errorResponse } from "@/lib/api/utils";
 import { listSeriesBriefsWithLinkedEpisodes } from "@/lib/episodes/briefs";
 import { z } from "zod";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 
 const createBriefSchema = z.object({
     outlineId: z.string().min(1, "Outline ID is required"),
@@ -24,6 +25,10 @@ export async function GET(
 ) {
     const { id: seriesId } = await params;
     try {
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const { briefs } = await listSeriesBriefsWithLinkedEpisodes(seriesId);
         return successResponse(briefs);
     } catch (error) {
@@ -38,6 +43,10 @@ export async function POST(
 ) {
     const { id: seriesId } = await params;
     try {
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
 
         // If it's an array, handle bulk creation

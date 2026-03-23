@@ -1,9 +1,9 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { transformCharacter } from "@/lib/characters/utils";
 import { handleApiError, successResponse, getRouteParams, notFoundResponse } from "@/lib/api/utils";
 import { analyzeCharacter } from "@/lib/ai/story/characterAnalysis";
-import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 // POST /api/episodes/[id]/characters - Create a new character with AI extraction
 export async function POST(
@@ -12,6 +12,10 @@ export async function POST(
 ) {
     try {
         const { id: episodeId } = await getRouteParams(params);
+        
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
         const body = await request.json();
         const { name: characterName, referenceImageUrl } = body;
 

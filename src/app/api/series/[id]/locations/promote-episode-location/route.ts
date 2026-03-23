@@ -1,7 +1,8 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, notFoundResponse, successResponse, errorResponse } from "@/lib/api/utils";
 import { z } from "zod";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 
 const promoteEpisodeLocationSchema = z.object({
     episodeLocationId: z.string().min(1, "EpisodeLocation ID is required"),
@@ -17,6 +18,10 @@ export async function POST(
 ) {
     const { id: seriesId } = await params;
     try {
+        // Check ownership
+        const authResult = await requireSeriesOwnership(seriesId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const series = await prisma.series.findUnique({ where: { id: seriesId } });
         if (!series) {
             return notFoundResponse("Series");

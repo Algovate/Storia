@@ -1,12 +1,14 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import {
     handleApiError,
     successResponse,
-    badRequestResponse
+    badRequestResponse,
+    getRouteParams
 } from "@/lib/api/utils";
 import { AsyncTaskType } from "@prisma/client";
 import { z } from "zod";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 const batchExpandActionSchema = z.object({
     panelIds: z.array(z.string()).min(1, "至少选择一个分镜"),
@@ -18,7 +20,12 @@ export async function POST(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const { id: episodeId } = await params;
+        const { id: episodeId } = await getRouteParams(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
         const validation = batchExpandActionSchema.safeParse(body);
 

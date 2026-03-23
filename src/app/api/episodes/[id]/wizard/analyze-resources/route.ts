@@ -1,7 +1,8 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getEpisodeId, handleApiError, successResponse } from "@/lib/api/utils";
 import { analyzeResources } from "@/lib/ai/story/resourceAnalysis";
 import prisma from "@/lib/infra/db";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 export async function POST(
     request: NextRequest,
@@ -9,6 +10,11 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
+
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const { storyText } = await request.json();
 
         if (!storyText || typeof storyText !== "string" || storyText.length < 10) {

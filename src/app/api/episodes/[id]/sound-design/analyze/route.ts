@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAudioEnabled } from "@/lib/config/server";
 import prisma from "@/lib/infra/db";
-import { getEpisodeId, handleApiError, successResponse, badRequestResponse } from "@/lib/api/utils";
+import { handleApiError, successResponse, getEpisodeId, badRequestResponse } from "@/lib/api/utils";
 import { AsyncTaskType } from "@prisma/client";
 import { analyzePanelsSynchronously } from "@/lib/audio/soundDesignAnalysis";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 import { z } from "zod";
 
 const analyzeSchema = z.object({
@@ -24,13 +25,15 @@ export async function POST(
         // Check if audio features are enabled
         const audioEnabled = await isAudioEnabled();
         if (!audioEnabled) {
-            return NextResponse.json(
-                { error: "音频功能已禁用，请联系管理员" },
-                { status: 403 }
-            );
+            return successResponse({ error: "音频功能已禁用，请联系管理员" }, 403);
         }
 
         const episodeId = await getEpisodeId(params);
+        
+        // Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
         const { panelId, panelIds } = analyzeSchema.parse(body);
 
@@ -75,7 +78,7 @@ export async function POST(
                 episodeId,
                 type: AsyncTaskType.SOUND_DESIGN_ANALYSIS,
                 status: "PENDING",
-                metadata: JSON.stringify({ panelIds: targetPanels.map((p) => p.id) }),
+                metadata: JSON.stringify({ panelIds: targetPanels.map((p: { id: string }) => p.id) }),
             },
         });
 

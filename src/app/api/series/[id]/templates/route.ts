@@ -1,25 +1,9 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
-import { handleApiError, notFoundResponse, successResponse } from "@/lib/api/utils";
-import { z } from "zod";
-
-const createTemplateSchema = z.object({
-    name: z.string().min(1, "Name is required"),
-    description: z.string().optional(),
-    structure: z.any().optional(), // JSON object
-    requiredCharacters: z.array(z.string()).optional(),
-    forbiddenElements: z.array(z.string()).optional(),
-    toneGuidance: z.string().optional(),
-    lengthGuidance: z.string().optional(),
-    genre: z.string().optional(),
-    examplePrompt: z.string().optional(),
-});
-
-function toJsonString(value: unknown): string | null {
-    if (value === undefined || value === null) return null;
-    if (typeof value === "string") return value;
-    return JSON.stringify(value);
-}
+import { handleApiError, successResponse } from "@/lib/api/utils";
+import { createSeriesStoryTemplateSchema } from "@/lib/series/validation";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
+import { toJsonString } from "@/lib/utils/serialization";
 
 /**
  * GET /api/series/[id]/templates
@@ -31,14 +15,15 @@ export async function GET(
 ) {
     const { id } = await params;
     try {
-        const series = await prisma.series.findUnique({
-            where: { id },
-            include: { storyTemplates: { orderBy: { createdAt: "desc" } } },
+        const authResult = await requireSeriesOwnership(id);
+        if (authResult instanceof NextResponse) return authResult;
+
+        const templates = await prisma.seriesStoryTemplate.findMany({
+            where: { seriesId: id },
+            orderBy: { createdAt: "desc" }
         });
-        if (!series) {
-            return notFoundResponse("Series");
-        }
-        return successResponse(series.storyTemplates);
+        
+        return successResponse(templates);
     } catch (error) {
         return handleApiError(error, "fetch story templates");
     }
@@ -54,13 +39,11 @@ export async function POST(
 ) {
     const { id } = await params;
     try {
-        const series = await prisma.series.findUnique({ where: { id } });
-        if (!series) {
-            return notFoundResponse("Series");
-        }
+        const authResult = await requireSeriesOwnership(id);
+        if (authResult instanceof NextResponse) return authResult;
 
         const body = await request.json();
-        const data = createTemplateSchema.parse(body);
+        const data = createSeriesStoryTemplateSchema.parse(body);
 
         const template = await prisma.seriesStoryTemplate.create({
             data: {

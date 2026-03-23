@@ -1,9 +1,8 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
-import { handleApiError, notFoundResponse, successResponse } from "@/lib/api/utils";
-import {
-    createSeriesItemSchema,
-} from "@/lib/schemas/seriesSchemas";
+import { handleApiError, successResponse } from "@/lib/api/utils";
+import { createSeriesItemSchema } from "@/lib/series/validation";
+import { requireSeriesOwnership } from "@/lib/auth/utils";
 
 // GET /api/series/[id]/items - list items under a series
 export async function GET(
@@ -12,14 +11,15 @@ export async function GET(
 ) {
     const { id } = await params;
     try {
-        const series = await prisma.series.findUnique({
-            where: { id },
-            include: { items: true },
+        const authResult = await requireSeriesOwnership(id);
+        if (authResult instanceof NextResponse) return authResult;
+
+        const items = await prisma.seriesItem.findMany({
+            where: { seriesId: id },
+            orderBy: { createdAt: 'desc' }
         });
-        if (!series) {
-            return notFoundResponse("Series");
-        }
-        return successResponse(series.items);
+        
+        return successResponse(items);
     } catch (error) {
         return handleApiError(error, "fetch series items");
     }
@@ -29,10 +29,8 @@ export async function GET(
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
     try {
-        const series = await prisma.series.findUnique({ where: { id } });
-        if (!series) {
-            return notFoundResponse("Series");
-        }
+        const authResult = await requireSeriesOwnership(id);
+        if (authResult instanceof NextResponse) return authResult;
 
         const body = await request.json();
         const data = createSeriesItemSchema.parse(body);
