@@ -604,6 +604,11 @@ export function useVideoConfig({
         const panelToGenerate = targetPanel || selectedPanel;
         if (!panelToGenerate) return;
 
+        if (!panelToGenerate.imageUrl) {
+            toastRef.current.error("请先生成分镜图片");
+            return;
+        }
+
         const shotTimelinePlan = parseShotTimelinePlan(panelToGenerate.shotTimelinePlanJson);
         if (hasCameraMotionConflict(panelToGenerate.cameraMotion, shotTimelinePlan)) {
             toastRef.current.warning("检测到全局镜头运动与 Phase 运镜不一致；本次生成将优先参考 Phase 运镜。");

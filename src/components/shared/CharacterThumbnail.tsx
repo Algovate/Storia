@@ -9,6 +9,7 @@ interface CharacterThumbnailProps {
     size?: "sm" | "md" | "lg";
     overlay?: React.ReactNode;
     iconVariant?: "single" | "multiple";
+    priority?: boolean;
 }
 
 const sizeClasses = {
@@ -37,7 +38,8 @@ export const CharacterThumbnail = React.memo(({
     name,
     size = "md",
     overlay,
-    iconVariant = "single"
+    iconVariant = "single",
+    priority
 }: CharacterThumbnailProps) => {
     const Icon = iconVariant === "multiple" ? Users : User;
 
@@ -53,6 +55,7 @@ export const CharacterThumbnail = React.memo(({
                     fill
                     className="object-cover"
                     sizes={imageSizes[size]}
+                    priority={priority}
                 />
             ) : (
                 <Icon className={cn("text-muted-foreground/50", iconSizes[size])} />

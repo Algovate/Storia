@@ -25,6 +25,7 @@ export function PanelImageDisplay({
                         fill
                         className="object-cover"
                         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                        priority={order < 2}
                     />
                     {/* Dialogue overlay on image */}
                     {dialogue && !isEditing && (

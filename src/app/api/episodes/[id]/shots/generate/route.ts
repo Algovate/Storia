@@ -1,8 +1,9 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { getEpisodeId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/api/utils";
 import { z } from "zod";
 import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
+import { requireEpisodeOwnership } from "@/lib/auth/utils";
 
 // =============================================================================
 // Schema
@@ -11,7 +12,7 @@ import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
 const generateShotSchema = z.object({
     panelId: z.string().optional(),
     panelIds: z.array(z.string()).optional(),
-    model: z.string().optional(),
+    model: z.string().optional().nullable(),
     skipInference: z.boolean().optional(),
     dryRun: z.boolean().optional(),
 }).refine(data => data.panelId || (data.panelIds && data.panelIds.length > 0), {
@@ -28,6 +29,11 @@ export async function POST(
 ) {
     try {
         const episodeId = await getEpisodeId(params);
+
+        // Security: Check ownership
+        const authResult = await requireEpisodeOwnership(episodeId);
+        if (authResult instanceof NextResponse) return authResult;
+
         const body = await request.json();
         const { panelId, panelIds, model, skipInference, dryRun } = generateShotSchema.parse(body);
 
@@ -50,9 +56,9 @@ export async function POST(
         // Validate all panels have images (unless dryRun)
         const panelsWithoutImages = panels.filter(p => !p.imageUrl);
         if (panelsWithoutImages.length > 0 && !dryRun) {
-            return badRequestResponse(
-                `Panels without images: ${panelsWithoutImages.map(p => p.order).join(', ')} `
-            );
+            const message = `Panels without images: ${panelsWithoutImages.map(p => p.order).join(', ')}`;
+            console.error(`[Shot Generation] Validation failed: ${message}`, { episodeId, targetPanelIds });
+            return badRequestResponse(message + " ");
         }
 
         // Get episode's configured video model as default
@@ -156,6 +162,7 @@ export async function POST(
         });
 
     } catch (error) {
+        console.error("[Shot Generation] Unexpected error:", error);
         return handleApiError(error, "generate shots");
     }
 }

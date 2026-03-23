@@ -110,6 +110,9 @@ export function useDryRun({ episodeId }: UseDryRunProps) {
 
         try {
             if (dryRunType === 'video') {
+                if (!currentPanel.imageUrl) {
+                    throw new Error("请先生成分镜图片");
+                }
                 const url = `/api/episodes/${currentPanel.episodeId}/shots/generate`;
                 const body = {
                     panelId: currentPanel.id,

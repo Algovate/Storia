@@ -17,6 +17,7 @@ interface ResourceGridCardProps {
     actions?: ReactNode;
     overlay?: ReactNode;
     className?: string; // Additional classes for the card
+    priority?: boolean;
 }
 
 export function ResourceGridCard({
@@ -30,7 +31,8 @@ export function ResourceGridCard({
     fallbackText = "暂无预览",
     actions,
     overlay,
-    className
+    className,
+    priority
 }: ResourceGridCardProps) {
     const shouldUnoptimize = !!imageSrc && (imageSrc.startsWith("http://") || imageSrc.startsWith("data:"));
 
@@ -53,6 +55,7 @@ export function ResourceGridCard({
                             className="object-cover transition-transform duration-700 group-hover:scale-105"
                             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1536px) 25vw, 16vw"
                             unoptimized={shouldUnoptimize}
+                            priority={priority}
                         />
                     ) : (
                         <div className="w-full h-full flex flex-col items-center justify-center bg-primary/5 text-primary/40 group-hover:text-primary/60 transition-colors">

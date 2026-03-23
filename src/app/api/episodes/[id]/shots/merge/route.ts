@@ -245,6 +245,10 @@ export async function POST(
                             : null,
                     shotTimeline: shotTimeline || null,
                     shotTimelinePlanJson: JSON.stringify(timelinePlan),
+                    // Visual parameters inherited from the FIRST shot in the sequence
+                    startFrameDescription: shots[0].startFrameDescription || shots[0].action || "开始画面",
+                    cameraType: shots[0].cameraType || null,
+                    cameraAngle: shots[0].cameraAngle || null,
                     shots: {
                         connect: shotIds.map((sid) => ({ id: sid })),
                     },
