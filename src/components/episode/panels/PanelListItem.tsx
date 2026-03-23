@@ -2,7 +2,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/infra/utils";
 import type { Panel, Character, EpisodeItem, Scene, EpisodeLocation } from "@/types/episode";
-import { ImageIcon, User, Package, MapPin, Film, MoreHorizontal, Video } from "lucide-react";
+import { ImageIcon, User, Package, MapPin, Film, MoreHorizontal, Video, Clapperboard } from "lucide-react";
 import {
     parseAndMatchCharacters,
     formatCameraLabel,
@@ -90,6 +90,8 @@ export function PanelListItem({
             : panel.dialogue)
         : null;
 
+    const shotCount = panel.shots?.length || (panel.shotTimelinePlanJson ? JSON.parse(panel.shotTimelinePlanJson).phases?.length : 0);
+
     // Get panel items - use panel.items if available, otherwise fallback to empty array
     const panelItems = panel.items && Array.isArray(panel.items) && panel.items.length > 0
         ? panel.items
@@ -118,6 +120,14 @@ export function PanelListItem({
                 <div className="flex items-center justify-center h-6 w-6 rounded-full bg-muted text-[10px] font-medium text-muted-foreground border">
                     {index + 1}
                 </div>
+                {shotCount > 1 && (
+                    <div 
+                        className="flex items-center justify-center h-6 w-6 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
+                        title={`${shotCount} 个镜头`}
+                    >
+                        <Clapperboard className="h-3 w-3" />
+                    </div>
+                )}
             </div>
 
             {/* Thumbnail with Hover Zoom */}

@@ -136,7 +136,11 @@ export function PanelCardView({
                                 )}
 
                                 {/* Panel Number Badge */}
-                                <PanelNumberBadge panelNumber={index + 1} variant="compact" />
+                                <PanelNumberBadge 
+                                    panelNumber={index + 1} 
+                                    variant="compact" 
+                                    shotCount={panel.shots?.length || (panel.shotTimelinePlanJson ? JSON.parse(panel.shotTimelinePlanJson).phases?.length : 0)}
+                                />
 
                                 {/* Quick Actions Overlay */}
                                 <PanelQuickActions
