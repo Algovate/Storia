@@ -58,6 +58,44 @@ export interface ParsedPanel {
     } | null;
 }
 
+/**
+ * Atomic narrative unit parsed from a scene by AI (Story Engine output).
+ * Each Shot maps to exactly one Panel by default (Layout Engine 1:1 mode).
+ */
+export interface ParsedShot {
+    /** Narrative action description (pure motion/action, no dialogue) */
+    action: string;
+    /** Spoken dialogue, if any */
+    dialogue?: string | null;
+    /** Explicit speaker name (must be in charactersOnScreen) */
+    dialogueSpeakerName?: string | null;
+    /** Emotional tone of this shot */
+    emotion?: string | null;
+    /** Characters present in this shot */
+    charactersOnScreen?: string[] | null;
+    /** Items present in this shot */
+    itemsOnScreen?: string[] | null;
+    /** Character constraints for image generation */
+    characterConstraints?: Record<string, unknown> | null;
+    /** Evidence refs to original story text */
+    evidenceRefs?: EvidenceRef[] | null;
+    /** Camera shot type, inferred by AI */
+    cameraType?: string | null;
+    /** Camera angle, inferred by AI */
+    cameraAngle?: string | null;
+    /** AI-suggested duration in seconds */
+    estimatedDuration?: number | null;
+    /** Start frame description for image generation */
+    startFrame?: {
+        description: string;
+        timeOfDay?: string | null;
+        focalLength?: string | null;
+        depthOfField?: string | null;
+    } | null;
+    /** Prompt constraints for image generation */
+    promptConstraints?: Record<string, unknown> | null;
+}
+
 export interface ParsedScene {
     name?: string | null;
     description: string;
@@ -69,6 +107,12 @@ export interface ParsedScene {
     evidenceNote?: string | null;
     sceneReason?: string | null;
     panels: ParsedPanel[];
+    /**
+     * Shots derived from panels at save time (Story Engine output).
+     * When present, saved to the Shot entity; each Shot maps 1:1 to a Panel by default.
+     * If absent, panels are used as-is without creating Shot records.
+     */
+    shots?: ParsedShot[];
     narrationSegments?: {
         text: string;
         startPanelIndex: number;

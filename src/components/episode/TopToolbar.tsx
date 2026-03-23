@@ -34,6 +34,7 @@ interface TopToolbarProps {
     perceptionCompressionEnabled: boolean;
     onPerceptionCompressionChange: (enabled: boolean) => void;
     onDeleteSelected: () => void;
+    onMergeSelected: () => void;
     onExport: (format: ExportFormat, options?: { panelIds?: string[], mode?: VideoExportMode, jsonOnly?: boolean }) => Promise<void>;
 
     // View Mode
@@ -60,6 +61,7 @@ export function TopToolbar({
     perceptionCompressionEnabled,
     onPerceptionCompressionChange,
     onDeleteSelected,
+    onMergeSelected,
     onExport,
     viewMode,
     onViewModeChange,
@@ -179,6 +181,7 @@ export function TopToolbar({
                         onPerceptionCompressionChange={onPerceptionCompressionChange}
                         onRetryRejected={onRetryRejected}
                         onDeleteSelected={onDeleteSelected}
+                        onMergeSelected={onMergeSelected}
                         onExport={onExport}
                     />
                 </div>

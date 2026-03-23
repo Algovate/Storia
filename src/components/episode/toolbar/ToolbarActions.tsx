@@ -8,7 +8,8 @@ import {
     Video, RotateCcw,
     CheckSquare, Square, Trash2 as TrashIcon,
     Download, ChevronDown,
-    FileArchive, Globe, Clapperboard
+    FileArchive, Globe, Clapperboard,
+    Library
 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import type { BatchProgress, Panel } from "@/types/episode";
@@ -46,6 +47,7 @@ export interface ToolbarActionsProps {
     onPerceptionCompressionChange: (enabled: boolean) => void;
     onRetryRejected: () => void;
     onDeleteSelected: () => void;
+    onMergeSelected: () => void;
     onExport: (format: ExportFormat, options?: { panelIds?: string[], mode?: VideoExportMode, jsonOnly?: boolean }) => Promise<void>;
 }
 
@@ -69,6 +71,7 @@ export function ToolbarActions({
     onPerceptionCompressionChange,
     onRetryRejected,
     onDeleteSelected,
+    onMergeSelected,
     onExport,
 }: ToolbarActionsProps) {
     const [isVideoAssetsModalOpen, setIsVideoAssetsModalOpen] = useState(false);
@@ -243,6 +246,21 @@ export function ToolbarActions({
                 {isBatchMode && (
                     <>
                         <Separator orientation="vertical" className="h-5 mx-1 hidden sm:block" />
+                        <Button
+                            onClick={onMergeSelected}
+                            disabled={selectedPanelIds.size < 2 || isGenerating}
+                            variant="ghost"
+                            size="sm"
+                            className={cn(
+                                toolbarIconButtonClass,
+                                "text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50",
+                                selectedPanelIds.size < 2 && "opacity-50 cursor-not-allowed text-muted-foreground hover:text-muted-foreground hover:bg-transparent"
+                            )}
+                            title="合并选中分镜"
+                            aria-label="合并选中分镜"
+                        >
+                            <Library className="h-3.5 w-3.5" />
+                        </Button>
                         <Button
                             onClick={onDeleteSelected}
                             disabled={selectedPanelIds.size === 0 || isGenerating}

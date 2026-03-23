@@ -240,6 +240,9 @@ export async function GET(
                                 referenceImage: {
                                     select: sceneReferenceImageSelect,
                                 },
+                                shots: {
+                                    orderBy: { order: "asc" },
+                                },
                                 panels: {
                                     select: {
                                         id: true,
@@ -298,6 +301,9 @@ export async function GET(
                                     select: sceneReferenceImageSelect,
                                 },
                             },
+                        },
+                        shots: {
+                            orderBy: { order: "asc" },
                         },
                         items: true,
                         seriesItem: true,
@@ -447,6 +453,9 @@ export async function PATCH(
                                 referenceImage: {
                                     select: sceneReferenceImageSelect,
                                 },
+                                shots: {
+                                    orderBy: { order: "asc" },
+                                },
                                 panels: {
                                     select: {
                                         id: true,
@@ -475,6 +484,9 @@ export async function PATCH(
                     orderBy: { order: "asc" },
                     include: {
                         generations: generationsQuery(10, "attemptNumber"),
+                        shots: {
+                            orderBy: { order: "asc" },
+                        },
                     },
                 },
             },

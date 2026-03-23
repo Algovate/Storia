@@ -30,6 +30,7 @@ interface StoryEditorProps {
     items?: EpisodeItem[];
     itemCount?: number;
     panelCount?: number;
+    shotCount?: number;
     seriesId?: string | null;
 }
 
@@ -50,6 +51,7 @@ export function StoryEditor({
     items = [],
     itemCount,
     panelCount,
+    shotCount,
     seriesId,
 }: StoryEditorProps) {
     // Mode: "text" = Script Preview (Formatted), "enhanced" = Editor (Raw)
@@ -224,6 +226,7 @@ export function StoryEditor({
                                         characterCount={characterCount}
                                         sceneCount={sceneCount}
                                         panelCount={panelCount}
+                                        shotCount={shotCount}
                                         itemCount={itemCount}
                                         itemsLength={items.length}
                                     />

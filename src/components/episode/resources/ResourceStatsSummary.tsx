@@ -1,6 +1,6 @@
 "use client";
 
-import { User, MapPin, Film, Package } from "lucide-react";
+import { User, MapPin, Film, Package, Clapperboard } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 interface ResourceStatItem {
@@ -17,6 +17,7 @@ interface ResourceStatsSummaryProps {
     characterCount: number;
     sceneCount: number;
     panelCount?: number;
+    shotCount?: number;
     itemCount?: number;
     itemsLength?: number; // Fallback for item count if itemCount is undefined
     className?: string;
@@ -24,12 +25,13 @@ interface ResourceStatsSummaryProps {
 
 /**
  * Compact resource statistics summary component
- * Displays counts for characters, scenes, panels, and items in a compact inline format
+ * Displays counts for characters, scenes, shots/panels, and items in a compact inline format
  */
 export function ResourceStatsSummary({
     characterCount,
     sceneCount,
     panelCount,
+    shotCount,
     itemCount,
     itemsLength = 0,
     className = "",
@@ -55,8 +57,19 @@ export function ResourceStatsSummary({
         },
     ];
 
-    // Add panel count if provided
-    if (panelCount !== undefined) {
+    // Show shot count (narrative units) if provided — preferred over panel count
+    if (shotCount !== undefined) {
+        stats.push({
+            icon: Clapperboard,
+            count: shotCount,
+            label: "镜头",
+            borderColor: "border-indigo-200/70 dark:border-indigo-700/70",
+            bgColor: "bg-indigo-50/70 dark:bg-indigo-900/30",
+            textColor: "text-indigo-900 dark:text-indigo-200",
+            iconColor: "text-indigo-700 dark:text-indigo-300",
+        });
+    } else if (panelCount !== undefined) {
+        // Fallback: show panel count if shot count is not available
         stats.push({
             icon: Film,
             count: panelCount,

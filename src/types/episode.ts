@@ -281,6 +281,19 @@ export interface SceneReferenceImage {
     createdAt: Date;
 }
 
+export interface Shot {
+    id: string;
+    sceneId: string;
+    panelId?: string | null;
+    order: number;
+    action: string;
+    dialogue?: string | null;
+    emotion?: string | null;
+    characters?: string | null; // JSON string
+    createdAt?: Date;
+    updatedAt?: Date;
+}
+
 export interface Scene {
     id: string;
     storyId: string;
@@ -297,6 +310,7 @@ export interface Scene {
     evidenceNote?: string | null;
     sceneReason?: string | null;
     panels?: Panel[];
+    shots?: Shot[];
 }
 
 
@@ -504,6 +518,7 @@ export interface Panel {
     // Items - Multi-item support
     items?: EpisodeItem[];  // Array of associated episode items (many-to-many)
 
+    shots?: Shot[];
 
     scene?: Scene | null;
     createdAt?: Date;

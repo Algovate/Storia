@@ -188,6 +188,7 @@ export function useStoryPageData(episodeId: string) {
             scene: scenes.scenes.length,
             item: items.items.length,
             panel: episode?.panels?.length ?? 0,
+            shot: scenes.scenes.reduce((acc, scene) => acc + (scene.shots?.length || 0), 0),
         },
 
         // State & Setters

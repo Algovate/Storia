@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookText, LayoutGrid, Settings, Edit2, Check, X, Loader2, Info } from "lucide-react";
+import { BookText, LayoutGrid, Settings, Edit2, Check, X, Loader2, Info, Film } from "lucide-react";
 import { Button, HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
 import { UnifiedTopBar, TopBarDivider, Branding } from "@/components/layout";

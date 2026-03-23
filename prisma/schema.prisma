@@ -26,10 +26,10 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  accounts Account[]
-  sessions Session[]
-  episodes Episode[]
-  series   Series[]
+  accounts         Account[]
+  sessions         Session[]
+  episodes         Episode[]
+  series           Series[]
   createdApiTokens ApiToken[] @relation("ApiTokenCreator")
   ownedApiTokens   ApiToken[] @relation("ApiTokenOwner")
 }
@@ -78,20 +78,20 @@ model VerificationToken {
 
 // API token for external integrations (e.g. LTX Desktop)
 model ApiToken {
-  id               String    @id @default(cuid())
-  name             String
-  tokenHash        String    @unique
-  tokenPrefix      String
-  userId           String
-  createdByUserId  String
-  isActive         Boolean   @default(true)
-  expiresAt        DateTime?
-  lastUsedAt       DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  id              String    @id @default(cuid())
+  name            String
+  tokenHash       String    @unique
+  tokenPrefix     String
+  userId          String
+  createdByUserId String
+  isActive        Boolean   @default(true)
+  expiresAt       DateTime?
+  lastUsedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  user        User @relation("ApiTokenOwner", fields: [userId], references: [id], onDelete: Cascade)
-  createdBy   User @relation("ApiTokenCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  user      User @relation("ApiTokenOwner", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy User @relation("ApiTokenCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([isActive])
@@ -199,58 +199,58 @@ model Episode {
 
 // Series - groups multiple episodes and stores reusable assets
 model Series {
-  id                   String              @id @default(cuid())
-  userId               String? // 所有者用户ID (可选以支持现有数据迁移)
-  name                 String
-  description          String?
-  stylePreset          String?
-  styleDetail          String?
-  globalNegativePrompt String?
-  consistencyProfile   String? // JSON: consistency profile configuration
-  bgmConfig            String? // JSON: EpisodeBGMConfig - series-level BGM settings
-  narratorVoiceConfig  String? // JSON: VoiceConfig for series-level narrator voice
-  ttsModel             String? // Default TTS model for the series
-  colorPalette         String? // JSON: palette/name/hex[]
-  lightingStyle        String? // Preferred lighting description
-  textureStyle         String? // Texture/finish description
-  dialogueRules        String? // JSON: dialogue speed/emotion rules
-  propsConfig          String? // JSON list: props/symbols
-  cinematicStyle       String? // Shooting style: cinematic, documentary, music_video, vlog, surveillance
-  soraGenerationStyle  String? // Sora-specific generation style override
-  terminology          String? // JSON: glossary/banned words/names
-  toneGuideline        String? // Text guideline for narration/dialogue tone
-  productionLocks      String? // JSON: locked models/resolution/thresholds
-  qaChecks             String? // JSON: must-check items and thresholds
-  imageResolution      String? // Preferred resolution for the series (e.g. "1K" | "2K" | "4K")
-  targetDuration       Int?                @default(90) // Default target duration for episodes in seconds
-  aspectRatio          String              @default("16:9") // Default aspect ratio for episodes
-  videoResolution      String? // Default video resolution (e.g., "1280x720")
-  imageGenModel        String? // Preferred image generation model (e.g. "gemini" | "doubao")
+  id                     String              @id @default(cuid())
+  userId                 String? // 所有者用户ID (可选以支持现有数据迁移)
+  name                   String
+  description            String?
+  stylePreset            String?
+  styleDetail            String?
+  globalNegativePrompt   String?
+  consistencyProfile     String? // JSON: consistency profile configuration
+  bgmConfig              String? // JSON: EpisodeBGMConfig - series-level BGM settings
+  narratorVoiceConfig    String? // JSON: VoiceConfig for series-level narrator voice
+  ttsModel               String? // Default TTS model for the series
+  colorPalette           String? // JSON: palette/name/hex[]
+  lightingStyle          String? // Preferred lighting description
+  textureStyle           String? // Texture/finish description
+  dialogueRules          String? // JSON: dialogue speed/emotion rules
+  propsConfig            String? // JSON list: props/symbols
+  cinematicStyle         String? // Shooting style: cinematic, documentary, music_video, vlog, surveillance
+  soraGenerationStyle    String? // Sora-specific generation style override
+  terminology            String? // JSON: glossary/banned words/names
+  toneGuideline          String? // Text guideline for narration/dialogue tone
+  productionLocks        String? // JSON: locked models/resolution/thresholds
+  qaChecks               String? // JSON: must-check items and thresholds
+  imageResolution        String? // Preferred resolution for the series (e.g. "1K" | "2K" | "4K")
+  targetDuration         Int?                @default(90) // Default target duration for episodes in seconds
+  aspectRatio            String              @default("16:9") // Default aspect ratio for episodes
+  videoResolution        String? // Default video resolution (e.g., "1280x720")
+  imageGenModel          String? // Preferred image generation model (e.g. "gemini" | "doubao")
   referenceImageGenModel String? // Dedicated model for reference images (characters/locations/items). If not set, uses imageGenModel
-  imageEditModel       String? // Preferred image edit model for guided improvements (i2i)
-  highFidelityMode     Boolean             @default(false) // Enable high-fidelity multi-character consistency
-  videoModel           String? // Preferred video generation model
-  representationType   RepresentationType? // Optional default visual paradigm
-  sandiaoMode          Boolean             @default(false) // Long-strip comedy format (9-12 panels)
-  sanitizationConfig   String? // JSON: SeriesSanitizationConfig - series-level sanitize settings
-  productionStrategy   String? // Default optimization strategy for the series
-  styleReferenceImages String? // JSON: Array of style reference images [{ imageUrl: string, thumbnailUrl?: string }, ...]
-  styleLocks           String? // JSON: StyleLocks { lockedFields: string[], allowEpisodeOverride: boolean, forceSyncToEpisodes: boolean }
-  createdAt            DateTime            @default(now())
-  updatedAt            DateTime            @updatedAt
+  imageEditModel         String? // Preferred image edit model for guided improvements (i2i)
+  highFidelityMode       Boolean             @default(false) // Enable high-fidelity multi-character consistency
+  videoModel             String? // Preferred video generation model
+  representationType     RepresentationType? // Optional default visual paradigm
+  sandiaoMode            Boolean             @default(false) // Long-strip comedy format (9-12 panels)
+  sanitizationConfig     String? // JSON: SeriesSanitizationConfig - series-level sanitize settings
+  productionStrategy     String? // Default optimization strategy for the series
+  styleReferenceImages   String? // JSON: Array of style reference images [{ imageUrl: string, thumbnailUrl?: string }, ...]
+  styleLocks             String? // JSON: StyleLocks { lockedFields: string[], allowEpisodeOverride: boolean, forceSyncToEpisodes: boolean }
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
 
-  episodes       Episode[]
+  episodes         Episode[]
   seriesAsyncTasks SeriesAsyncTask[]
-  characters     SeriesCharacter[]
-  locations      SeriesLocation[]
-  items          SeriesItem[]
-  storyTemplates SeriesStoryTemplate[]
-  plotThreads    PlotThread[]
-  bible          SeriesBible?
-  outline        SeriesOutline?
-  usedElements   UsedElement[]
-  timelineEvents TimelineEvent[]
-  user           User?                 @relation(fields: [userId], references: [id])
+  characters       SeriesCharacter[]
+  locations        SeriesLocation[]
+  items            SeriesItem[]
+  storyTemplates   SeriesStoryTemplate[]
+  plotThreads      PlotThread[]
+  bible            SeriesBible?
+  outline          SeriesOutline?
+  usedElements     UsedElement[]
+  timelineEvents   TimelineEvent[]
+  user             User?                 @relation(fields: [userId], references: [id])
 
   @@index([userId])
 }
@@ -493,6 +493,7 @@ model Scene {
   lastSyncDirection String? // "to-series" or "from-series"
 
   panels            Panel[]
+  shots             Shot[] // [NEW] Narrative shots belonging to this scene
   referenceImage    SceneReferenceImage?
   episodeLocation   EpisodeLocation?     @relation(fields: [episodeLocationId], references: [id])
   episodeLocationId String?
@@ -610,23 +611,23 @@ model EpisodeItem {
 
 // Series-level character template (角色母模)
 model SeriesCharacter {
-  id           String  @id @default(cuid())
-  seriesId     String
-  series       Series  @relation(fields: [seriesId], references: [id], onDelete: Cascade)
-  name         String
-  description  String?
-  appearance   String
-  clothing     String
-  colors       String
-  personality  String?
-  gender       String?
-  ageRange     String?
-  profession   String?
-  storyRole    String?
-  background   String?
-  voiceConfig  String? // JSON: VoiceConfig { voiceId, timbre?, speed?, emotionVariation?, speechHabits? }
-  imageData    Bytes?
-  isConfirmed  Boolean @default(false)
+  id          String  @id @default(cuid())
+  seriesId    String
+  series      Series  @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  appearance  String
+  clothing    String
+  colors      String
+  personality String?
+  gender      String?
+  ageRange    String?
+  profession  String?
+  storyRole   String?
+  background  String?
+  voiceConfig String? // JSON: VoiceConfig { voiceId, timbre?, speed?, emotionVariation?, speechHabits? }
+  imageData   Bytes?
+  isConfirmed Boolean @default(false)
 
   // Image and form tracking (Legacy - will be deprecated in favor of SeriesCharacterForm)
   imageType  String? // "faceSheet" | "threeView" | "actionPose" | "outfitDesign" | "itemDesign"
@@ -661,14 +662,14 @@ model SeriesCharacterForm {
   description String? // Optional description of this form
 
   // Visual attributes (override character defaults)
-  appearance String // Physical appearance for this form
-  clothing   String // Outfit for this form
-  colors     String // Color palette for this form (JSON)
+  appearance  String // Physical appearance for this form
+  clothing    String // Outfit for this form
+  colors      String // Color palette for this form (JSON)
   personality String? // Optional personality traits specific to this form
 
   // Reference Images - Direct Storage (One per type)
-  threeViewImageUrl    String? // 三视图: Full body multi-angle
-  referenceVideoUrl    String? // 动态参考: Dynamic character reference video
+  threeViewImageUrl String? // 三视图: Full body multi-angle
+  referenceVideoUrl String? // 动态参考: Dynamic character reference video
 
   // Form metadata
   order     Int     @default(0) // Display order
@@ -735,14 +736,14 @@ model CharacterForm {
   description String? // Optional description of this form
 
   // Visual attributes (override character defaults)
-  appearance String // Physical appearance for this form
-  clothing   String // Outfit for this form
-  colors     String // Color palette for this form (JSON)
+  appearance  String // Physical appearance for this form
+  clothing    String // Outfit for this form
+  colors      String // Color palette for this form (JSON)
   personality String? // Optional personality traits specific to this form
 
   // Reference Images - Direct Storage (One per type)
-  threeViewImageUrl    String? // 三视图: Full body multi-angle
-  referenceVideoUrl    String? // 动态参考: Dynamic character reference video
+  threeViewImageUrl String? // 三视图: Full body multi-angle
+  referenceVideoUrl String? // 动态参考: Dynamic character reference video
 
   // Form metadata
   order Int @default(0) // Display order
@@ -754,16 +755,61 @@ model CharacterForm {
   @@index([characterId])
 }
 
-// Individual comic panel
+// ----------------------------------------------------------------------------
+// Narrative & Visual Atoms
+// ----------------------------------------------------------------------------
 
-// Individual comic panel
+// Narrative Shot - Detailed action/beat within a Scene
+model Shot {
+  id      String @id @default(cuid())
+  sceneId String
+  scene   Scene  @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+
+  // The visual frame displaying this shot (optional during initial AI parsing)
+  panelId String?
+  panel   Panel?  @relation("PanelShots", fields: [panelId], references: [id], onDelete: SetNull)
+
+  order Int // Order within the Scene
+
+  // Narrative content (canonical story data)
+  action               String  // Pure action description
+  dialogue             String? // Dialogue text
+  dialogueSpeakerName  String? // Who speaks the dialogue
+  emotion              String? // Emotion attached to the action
+  characters           String? // JSON: array of participating character names
+  itemsOnScreen        String? // JSON: items visible in this shot
+  characterConstraints String? // JSON: includeOnly/exclude/characterForms constraints
+  evidenceRefs         String? // JSON: evidence references to original story text
+
+  // Camera / visual hints (inferred by Story Engine)
+  cameraType           String? // 景别: close-up, medium, wide, etc.
+  cameraAngle          String? // 机位角度: eye-level, high-angle, etc.
+  estimatedDuration    Float?  // AI-suggested duration in seconds
+
+  // Start frame hints (for image generation)
+  startFrameDescription String? // Static first-frame description
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([sceneId])
+  @@index([panelId])
+}
+
+
+// Individual comic panel (Visual Frame containing 1 or more Shots)
 model Panel {
-  id                   String      @id @default(cuid())
-  episodeId            String
-  episode              Episode     @relation(fields: [episodeId], references: [id], onDelete: Cascade)
-  sceneId              String?
-  scene                Scene?      @relation(fields: [sceneId], references: [id], onDelete: SetNull)
-  order                Int
+  id        String  @id @default(cuid())
+  episodeId String
+  episode   Episode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  sceneId   String?
+  scene     Scene?  @relation(fields: [sceneId], references: [id], onDelete: SetNull)
+  order     Int
+
+  // Narrative contents mapped from Shots
+  shots                   Shot[] @relation("PanelShots")
+  shotCompressionStrategy String @default("MERGE_SINGLE") // "MERGE_SINGLE" | "MONTAGE"
+
   cameraType           String? // 景别: close-up, medium, wide, etc. (PRD 6.2)
   cameraAngle          String? // 机位角度: eye-level, high-angle, low-angle, dutch, bird-eye, worm-eye (PRD 6.2)
   action               String // What's happening in this panel
@@ -799,7 +845,6 @@ model Panel {
   audioPrompt String? // Prompt used for TTS generation
   videoUrl    String? // URL to the generated motion comic video (Mixed with audio)
   aiVideoUrl  String? // URL to the raw AI-generated video (Silent / Visual only)
-
 
   // Video Director Config (AI-assisted)
   videoDuration         Float? // Actual duration of the generated video file

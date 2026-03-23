@@ -630,6 +630,43 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             onSmartVideoAdjust={handleSmartVideoAdjust}
                             perceptionCompressionEnabled={perceptionCompressionEnabled}
                             onPerceptionCompressionChange={setPerceptionCompressionEnabled}
+                            onMergeSelected={async () => {
+                                if (selectedPanelIds.size < 2) return;
+                                
+                                const selectedPanelsObj = panels.filter(p => selectedPanelIds.has(p.id));
+                                const allShotIds = selectedPanelsObj.flatMap(p => p.shots?.map(s => s.id) || []);
+                                
+                                if (allShotIds.length < 2) {
+                                    toastRef.current.error("所选分镜中没有足够的镜头数据以供合并。");
+                                    return;
+                                }
+
+                                try {
+                                    const res = await fetch(`/api/episodes/${episodeId}/shots/merge`, {
+                                        method: "POST",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({ shotIds: allShotIds }),
+                                    });
+                                    if (!res.ok) {
+                                        const data = await res.json();
+                                        throw new Error(data.error || "合并分镜失败");
+                                    }
+                                    
+                                    toastRef.current.success(`成功合并选中分镜`);
+                                    setSelectedPanelIds(new Set()); // clear selection
+                                    // Refresh episode data to get the newly merged panel and removed old panels
+                                    const episodeRes = await fetch(`/api/episodes/${episodeId}`);
+                                    if (episodeRes.ok) {
+                                        const episodeData = await episodeRes.json();
+                                        setEpisode(episodeData);
+                                        const updatedPanels = episodeData.panels || [];
+                                        setPanels(updatedPanels);
+                                        setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
+                                    }
+                                } catch (e: any) {
+                                    toastRef.current.error(e.message);
+                                }
+                            }}
                             onDeleteSelected={async () => {
                                 if (!confirm(`确定要删除 ${selectedPanelIds.size} 个分镜吗？此操作无法撤销。`)) return;
                                 try {

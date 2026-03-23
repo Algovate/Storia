@@ -151,6 +151,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                             items={items.items}
                             itemCount={counts.item}
                             panelCount={counts.panel}
+                            shotCount={counts.shot}
                             seriesId={episode?.seriesId || null}
                         />
                     </div>

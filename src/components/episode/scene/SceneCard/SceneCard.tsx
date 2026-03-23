@@ -11,7 +11,7 @@ import { useSceneUpload } from "./hooks/useSceneUpload";
 // Existing Sub-components (Kept as is for now)
 import { SceneLocationCard } from "../SceneLocationCard";
 import { SceneScriptSection } from "../SceneScriptSection";
-import { ScenePanelsPreview } from "../ScenePanelsPreview";
+import { SceneShotsPreview } from "../SceneShotsPreview";
 
 export interface SceneCardProps {
     scene: Scene;
@@ -67,6 +67,7 @@ export function SceneCard({
     const hasRef = !!scene.referenceImage?.imageUrl;
     const panelCount = scene.panels?.length || 0;
     const generatedPanels = scene.panels?.filter(p => p.imageUrl).length || 0;
+    const shotCount = scene.shots?.length || 0;
 
     // Use extracted hook for upload logic
     const { handleUpload } = useSceneUpload({
@@ -108,6 +109,7 @@ export function SceneCard({
                     resource={res}
                     panelCount={panelCount}
                     generatedPanels={generatedPanels}
+                    shotCount={shotCount}
                     locations={locations}
                     isExpanded={isExpanded}
                     onInspectLocation={onInspectLocation}
@@ -126,18 +128,10 @@ export function SceneCard({
                             onDescriptionChange={(val: string) => onChange("description", val)}
                         />
 
-                        {/* SECTION 2: PANELS PREVIEW */}
-                        {!isEditing && panelCount > 0 && (
-                            <ScenePanelsPreview
-                                panels={scene.panels || []}
-                                episodeId={episodeId}
-                                sceneId={scene.id}
-                                maxVisible={9}
-                                characters={characters}
-                                items={items}
-                                seriesId={seriesId}
-                                onInspectCharacter={onInspectCharacter}
-                                onInspectItem={onInspectItem}
+                        {/* SECTION 2: SHOTS PREVIEW */}
+                        {!isEditing && shotCount > 0 && (
+                            <SceneShotsPreview
+                                shots={scene.shots || []}
                             />
                         )}
 

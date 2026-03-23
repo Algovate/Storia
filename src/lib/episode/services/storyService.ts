@@ -16,6 +16,7 @@ import { createItems } from "./resourceCreators/itemCreator";
 import { createScenes } from "./resourceCreators/sceneCreator";
 import { getSceneLocationSetting } from "@/lib/scene/utils";
 import { createPanels, type CreatedPanel } from "./resourceCreators/panelCreator";
+import { createShots, type ShotCreationData } from "./resourceCreators/shotCreator";
 import { deserializeList } from "./utils/serialization";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 
@@ -352,6 +353,34 @@ export class StoryService {
                 narrationPreference
             );
         }, TRANSACTION_TIMEOUTS.PANELS);
+
+        // Create Shots — 1:1 default Layout Engine mode
+        // Match panels to panelsData by order (both arrays are sorted by order)
+        let shotCount = 0;
+        try {
+            const shotsData: ShotCreationData[] = panelsData
+                .map((pd, idx) => {
+                    const panel = createdPanels[idx];
+                    if (!panel) return null;
+                    return {
+                        sceneId: pd.sceneId,
+                        panelId: panel.id,
+                        order: idx,
+                        panelData: pd.panelData,
+                    } satisfies ShotCreationData;
+                })
+                .filter((s): s is ShotCreationData => s !== null);
+
+            if (shotsData.length > 0) {
+                shotCount = await prisma.$transaction(async (tx) => {
+                    return await createShots(tx, shotsData);
+                }, TRANSACTION_TIMEOUTS.PANELS);
+                logger.info(`[StoryService] Created ${shotCount} Shot records (1:1 with Panels)`);
+            }
+        } catch (shotError) {
+            // Shot creation is non-fatal — log and continue so existing functionality is unaffected
+            logger.warn("[StoryService] Shot creation failed (non-fatal):", shotError as Error);
+        }
 
         return {
             createdScenes,

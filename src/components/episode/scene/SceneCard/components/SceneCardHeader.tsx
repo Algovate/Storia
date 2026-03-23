@@ -1,4 +1,4 @@
-import { Film, MapPin } from "lucide-react";
+import { Clapperboard, MapPin } from "lucide-react";
 import Image from "next/image";
 import { Badge } from "@/components/ui";
 import { cn } from "@/lib/infra/utils";
@@ -8,6 +8,7 @@ interface SceneCardHeaderProps {
     resource: any; // Using any to match the flexibility of ResourceCard's data resource
     panelCount: number;
     generatedPanels: number;
+    shotCount?: number;
     locations: EpisodeLocation[];
     isExpanded: boolean;
     onInspectLocation?: (locationId: string) => void;
@@ -17,6 +18,7 @@ export function SceneCardHeader({
     resource,
     panelCount,
     generatedPanels,
+    shotCount,
     locations,
     isExpanded,
     onInspectLocation
@@ -31,10 +33,11 @@ export function SceneCardHeader({
                 <h4 className="font-semibold text-sm text-foreground truncate">
                     {resource.name}
                 </h4>
-                {panelCount > 0 && (
+                {/* Show shot count if available, else fall back to panel progress */}
+                {(shotCount !== undefined ? shotCount > 0 : panelCount > 0) && (
                     <Badge variant="secondary" className="h-4 px-1.5 rounded-sm text-[9px] font-normal bg-primary/5 dark:bg-primary/15 text-primary dark:text-primary/90 border-primary/20 dark:border-primary/40">
-                        <Film className="h-2.5 w-2.5 mr-1 opacity-70 dark:opacity-90" />
-                        {generatedPanels}/{panelCount}
+                        <Clapperboard className="h-2.5 w-2.5 mr-1 opacity-70 dark:opacity-90" />
+                        {shotCount !== undefined ? shotCount : `${generatedPanels}/${panelCount}`}
                     </Badge>
                 )}
             </div>
