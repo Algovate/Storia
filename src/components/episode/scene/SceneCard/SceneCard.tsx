@@ -2,11 +2,11 @@ import { MapPin } from "lucide-react";
 import { Button } from "@/components/ui";
 import { ResourceCard } from "../../resources/ResourceCard";
 import type { Scene, EpisodeLocation, Character, EpisodeItem } from "@/types/episode";
-import { getSceneLocationSetting, getSceneLocationName } from "@/lib/scene/utils";
 
 // Extracted Components & Hooks
 import { useSceneUpload } from "./hooks/useSceneUpload";
 import { type SceneResource, SceneCardHeader } from "./components/SceneCardHeader";
+import { buildSceneResource } from "./sceneResource";
 
 // Sub-components
 import { SceneLocationCard } from "../SceneLocationCard";
@@ -78,13 +78,7 @@ export function SceneCard({
     });
 
     // Transform scene to match ResourceCard's expected format
-    const resourceData: SceneResource = {
-        ...scene,
-        order: index,
-        name: scene.name || `场景 ${index + 1}`,
-        referenceImage: scene.referenceImage || null,
-        setting: getSceneLocationSetting(scene) || getSceneLocationName(scene),
-    };
+    const resourceData = buildSceneResource(scene, index);
 
     return (
         <ResourceCard
