@@ -55,6 +55,7 @@ export async function POST(
                 story: true,
                 narrationPreference: true,
                 targetDuration: true,
+                panelingStrategy: true,
                 videoModel: true,
                 panels: {
                     select: { id: true, action: true, imageUrl: true },
@@ -97,6 +98,7 @@ export async function POST(
                         metadata = {
                             rawText: episode.story?.rawText || "",
                             narrationPreference: episode.narrationPreference || "auto",
+                            panelingStrategy: episode.panelingStrategy || "shot_based",
                             targetDuration: episode.targetDuration || EPISODE_DEFAULTS.targetDuration,
                             batchId,
                             seriesId,

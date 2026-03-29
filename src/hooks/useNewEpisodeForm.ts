@@ -1,15 +1,18 @@
 import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import type { RepresentationType } from "@/lib/style/profiles";
+import type { PanelingStrategy } from "@/lib/story/panelingStrategy";
 import { parseProductionLocks } from "@/lib/utils/productionLocks";
 import { apiGet, apiPost } from "@/lib/utils/apiClient";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
+import { DEFAULT_PANELING_STRATEGY } from "@/lib/story/panelingStrategy";
 
 interface Series {
     id: string;
     name: string;
     description: string | null;
     representationType?: RepresentationType | null;
+    panelingStrategy?: PanelingStrategy | null;
     stylePreset?: string | null;
     styleDetail?: string | null;
     ttsModel?: string | null;
@@ -47,11 +50,13 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
     const [ttsModel, setTtsModel] = useState("volcengine");
     const [imageGenModel, setImageGenModel] = useState(DEFAULT_IMAGE_MODEL);
     const [representationType, setRepresentationType] = useState<RepresentationType>("comic");
+    const [panelingStrategy, setPanelingStrategy] = useState<PanelingStrategy>(DEFAULT_PANELING_STRATEGY);
     const [stylePreset, setStylePreset] = useState<string | null>(null);
     const [styleDetail, setStyleDetail] = useState("");
     const [targetDuration, setTargetDuration] = useState("90");
     const [editingBuffer, setEditingBuffer] = useState(1.0);
     const [isTargetDurationLocked, setIsTargetDurationLocked] = useState(false);
+    const [isPanelingStrategyLocked, setIsPanelingStrategyLocked] = useState(false);
     const [videoMode, setVideoMode] = useState<"dialogue" | "narrative">("narrative");
 
     // Fetch series list on mount
@@ -104,6 +109,11 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
                 if (series.stylePreset !== undefined) {
                     setStylePreset(series.stylePreset);
                 }
+                if (series.panelingStrategy) {
+                    setPanelingStrategy(series.panelingStrategy);
+                } else {
+                    setPanelingStrategy(DEFAULT_PANELING_STRATEGY);
+                }
                 if (series.styleDetail !== undefined) {
                     setStyleDetail(series.styleDetail ?? "");
                 }
@@ -120,6 +130,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
                 // Check if target duration is locked
                 const locks = parseProductionLocks(series.productionLocks);
                 setIsTargetDurationLocked(locks.targetDuration === true);
+                setIsPanelingStrategyLocked(locks.panelingStrategy === true);
                 if (!hasCustomName) {
                     const autoName = buildAutoName(series.name, null);
                     setName(autoName);
@@ -133,6 +144,8 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
             setHasCustomEpisode(false);
             setSuggestedEpisodeNumber(null);
             setIsTargetDurationLocked(false);
+            setIsPanelingStrategyLocked(false);
+            setPanelingStrategy(DEFAULT_PANELING_STRATEGY);
             if (!hasCustomName) {
                 setName("");
                 setLastAutoName(null);
@@ -223,6 +236,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
                 ttsModel,
                 imageGenModel,
                 representationType,
+                panelingStrategy,
                 stylePreset,
                 styleDetail,
                 targetDuration: parseInt(targetDuration),
@@ -250,7 +264,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
         } finally {
             setIsLoading(false);
         }
-    }, [name, description, seriesId, episodeNumber, ttsModel, imageGenModel, representationType, stylePreset, styleDetail, targetDuration, editingBuffer, videoMode, router, options]);
+    }, [name, description, seriesId, episodeNumber, ttsModel, imageGenModel, representationType, panelingStrategy, stylePreset, styleDetail, targetDuration, editingBuffer, videoMode, router, options]);
 
     const isValid = name.trim().length > 0;
 
@@ -282,6 +296,8 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
         setImageGenModel,
         representationType,
         handleRepresentationTypeChange,
+        panelingStrategy,
+        setPanelingStrategy,
         stylePreset,
         setStylePreset,
         styleDetail,
@@ -291,6 +307,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
         editingBuffer,
         setEditingBuffer,
         isTargetDurationLocked,
+        isPanelingStrategyLocked,
         videoMode,
         setVideoMode,
 

@@ -10,12 +10,14 @@ import { parseStyleLocks } from "@/lib/style/styleLocks";
 import { apiGet, apiPatch, apiPost } from "@/lib/utils/apiClient";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 import { DEFAULT_IMAGE_MODEL, DEFAULT_TTS_MODEL } from "@/lib/config/constants";
+import { DEFAULT_PANELING_STRATEGY, type PanelingStrategy } from "@/lib/story/panelingStrategy";
 
 export interface SettingsFormState {
     aspectRatio: string;
     videoModel: string;
     ttsModel: string;
     representationType: RepresentationType;
+    panelingStrategy: PanelingStrategy;
     stylePreset: string | null;
     styleDetail: string;
     soraGenerationStyle: string | null;
@@ -47,6 +49,7 @@ const defaultFormState: SettingsFormState = {
     videoModel: "seedance-1-5-pro",
     ttsModel: DEFAULT_TTS_MODEL,
     representationType: "comic",
+    panelingStrategy: DEFAULT_PANELING_STRATEGY,
     stylePreset: null,
     styleDetail: "",
     soraGenerationStyle: "NARRATIVE_CINEMA",
@@ -91,6 +94,7 @@ function buildFormStateFromEpisode(data: Episode): SettingsFormState {
         videoModel: data.videoModel || "seedance-1-5-pro",
         ttsModel: data.ttsModel || DEFAULT_TTS_MODEL,
         representationType: data.representationType || "comic",
+        panelingStrategy: data.panelingStrategy || DEFAULT_PANELING_STRATEGY,
         stylePreset: data.stylePreset || null,
         styleDetail: data.styleDetail || "",
         soraGenerationStyle: data.soraGenerationStyle || null,
@@ -167,6 +171,9 @@ function buildEpisodeUpdateBody(
 
     if (!seriesLocks?.videoModel) {
         body.videoModel = formState.videoModel;
+    }
+    if (!seriesLocks?.panelingStrategy) {
+        body.panelingStrategy = formState.panelingStrategy;
     }
 
     // Construct videoGenerationConfig

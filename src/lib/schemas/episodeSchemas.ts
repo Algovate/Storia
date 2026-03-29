@@ -1,5 +1,6 @@
 
 import { z } from "zod";
+import { DEFAULT_PANELING_STRATEGY, PANELING_STRATEGY_VALUES } from "@/lib/story/panelingStrategy";
 import { DEFAULT_GENERATION_ENGINE } from "@/lib/video/utils/videoConfigUtils";
 
 /**
@@ -8,6 +9,7 @@ import { DEFAULT_GENERATION_ENGINE } from "@/lib/video/utils/videoConfigUtils";
 export const EPISODE_DEFAULTS = {
     targetDuration: 90, // 1.5 minutes
     aspectRatio: "16:9",
+    panelingStrategy: DEFAULT_PANELING_STRATEGY,
     videoGenerationConfig: {
         enableModelAudio: false,
         transitionDuration: 0.35,
@@ -29,6 +31,7 @@ export const createEpisodeSchema = z.object({
     name: z.string().min(1, "剧集名称不能为空").max(100),
     description: z.string().max(500).optional(),
     representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]),
+    panelingStrategy: z.enum(PANELING_STRATEGY_VALUES).optional().default(EPISODE_DEFAULTS.panelingStrategy),
     stylePreset: z.string().optional().nullable(),
     styleDetail: z.string().optional().nullable(),
     seriesId: z.string().cuid().optional().nullable(),
@@ -51,6 +54,7 @@ export const updateEpisodeSchema = z.object({
     name: z.string().min(1).max(100).optional(),
     description: z.string().max(500).optional().nullable(),
     representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]).optional(),
+    panelingStrategy: z.enum(PANELING_STRATEGY_VALUES).optional(),
     stylePreset: z.string().optional().nullable(),
     styleDetail: z.string().optional().nullable(),
     aspectRatio: z.string().optional(),

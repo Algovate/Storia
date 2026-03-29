@@ -18,6 +18,10 @@ import { DURATION_OPTIONS } from "@/lib/episode/formConfig";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 import type { SeriesFormState } from "@/types/series";
 import type { Series } from "@/types/episode";
+import {
+    PANELING_STRATEGY_SELECT_OPTIONS,
+    type PanelingStrategy,
+} from "@/lib/story/panelingStrategy";
 
 interface SeriesProductionSettingsProps {
     formState: SeriesFormState;
@@ -240,6 +244,23 @@ export function SeriesProductionSettings({ formState, updateField, seriesId, ser
                             输出规格
                         </div>
                         <div className="space-y-4">
+                            <div className="space-y-2">
+                                <CompactSelect
+                                    label="分镜拆分策略"
+                                    value={formState.panelingStrategy}
+                                    options={PANELING_STRATEGY_SELECT_OPTIONS}
+                                    onChange={(v) => updateField("panelingStrategy", v as PanelingStrategy)}
+                                />
+                                <SwitchRow
+                                    icon={Lock}
+                                    label="锁定分镜策略"
+                                    description=""
+                                    checked={formState.lockPanelingStrategy}
+                                    onCheckedChange={(v) => updateField("lockPanelingStrategy", v)}
+                                    size="sm"
+                                />
+                            </div>
+
                             <div className="space-y-2">
                                 <CompactSelect
                                     label="默认画面比例"

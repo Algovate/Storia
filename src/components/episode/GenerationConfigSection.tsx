@@ -3,12 +3,20 @@ import { ShieldCheck } from "lucide-react";
 import { DURATION_OPTIONS, TTS_OPTIONS, IMAGE_GEN_OPTIONS } from "@/lib/episode/formConfig";
 import { CompactButtonGroup } from "@/components/ui/CompactButtonGroup";
 import { cn } from "@/lib/infra/utils";
+import {
+    getPanelingStrategyDescription,
+    PANELING_STRATEGY_OPTIONS,
+    type PanelingStrategy,
+} from "@/lib/story/panelingStrategy";
 
 interface GenerationConfigSectionProps {
     isSeriesInherited: boolean;
     targetDuration: string;
     onTargetDurationChange: (duration: string) => void;
     isTargetDurationLocked: boolean;
+    panelingStrategy: PanelingStrategy;
+    onPanelingStrategyChange: (strategy: PanelingStrategy) => void;
+    isPanelingStrategyLocked: boolean;
     editingBuffer: number;
     onEditingBufferChange: (buffer: number) => void;
     videoMode: "dialogue" | "narrative";
@@ -25,6 +33,9 @@ export function GenerationConfigSection({
     targetDuration,
     onTargetDurationChange,
     isTargetDurationLocked,
+    panelingStrategy,
+    onPanelingStrategyChange,
+    isPanelingStrategyLocked,
     editingBuffer,
     onEditingBufferChange,
     videoMode,
@@ -38,6 +49,28 @@ export function GenerationConfigSection({
     return (
         <div className="p-3 rounded-lg border bg-card space-y-3">
             {/* Duration */}
+            <div className="flex items-center gap-2">
+                <label className="text-xs font-medium w-16">
+                    分镜策略
+                    {isSeriesInherited && isPanelingStrategyLocked && <LockedBadge className="ml-1 inline-flex" />}
+                </label>
+                <div className="flex-1 space-y-1">
+                    <CompactButtonGroup
+                        options={PANELING_STRATEGY_OPTIONS.map((option) => ({
+                            value: option.value,
+                            label: option.label,
+                        }))}
+                        value={panelingStrategy}
+                        onChange={(value) => onPanelingStrategyChange(value as PanelingStrategy)}
+                        disabled={isPanelingStrategyLocked || disabled}
+                        className="flex-1 [&>button]:flex-1 [&>button]:py-1.5"
+                    />
+                    <div className="text-[11px] text-muted-foreground">
+                        {getPanelingStrategyDescription(panelingStrategy)}
+                    </div>
+                </div>
+            </div>
+
             <div className="flex items-center gap-2">
                 <label className="text-xs font-medium w-16">
                     时长

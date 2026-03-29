@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_PANELING_STRATEGY, PANELING_STRATEGY_VALUES } from "@/lib/story/panelingStrategy";
 
 /**
  * Zod schema for a value that can be a JSON string or an object.
@@ -34,6 +35,7 @@ export const createSeriesSchema = z.object({
     highFidelityMode: z.boolean().optional().default(false),
     videoModel: z.string().optional().nullable(),
     representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]).optional().default("three_d"),
+    panelingStrategy: z.enum(PANELING_STRATEGY_VALUES).optional().default(DEFAULT_PANELING_STRATEGY),
     sanitizationConfig: z.object({
         enableLazySanitize: z.boolean().optional(),
         minLength: z.number().int().min(0).optional(),

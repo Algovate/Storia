@@ -39,7 +39,7 @@ describe("POST /api/series", () => {
         });
     });
 
-    it("persists referenceImageGenModel and imageEditModel", async () => {
+    it("persists referenceImageGenModel, imageEditModel, and panelingStrategy", async () => {
         mocks.mockGetCurrentUser.mockResolvedValue({
             id: "user_1",
             email: "user@example.com",
@@ -51,6 +51,7 @@ describe("POST /api/series", () => {
             name: "Test Series",
             referenceImageGenModel: "doubao",
             imageEditModel: "doubao-seededit-3-0-i2i",
+            panelingStrategy: "sequence_based",
         });
 
         const req = {
@@ -58,6 +59,7 @@ describe("POST /api/series", () => {
                 name: "Test Series",
                 referenceImageGenModel: "doubao",
                 imageEditModel: "doubao-seededit-3-0-i2i",
+                panelingStrategy: "sequence_based",
             }),
         } as any;
 
@@ -69,5 +71,6 @@ describe("POST /api/series", () => {
         expect(mocks.mockSeriesCreate).toHaveBeenCalledTimes(1);
         expect(mocks.mockSeriesCreate.mock.calls[0][0].data.referenceImageGenModel).toBe("doubao");
         expect(mocks.mockSeriesCreate.mock.calls[0][0].data.imageEditModel).toBe("doubao-seededit-3-0-i2i");
+        expect(mocks.mockSeriesCreate.mock.calls[0][0].data.panelingStrategy).toBe("sequence_based");
     });
 });

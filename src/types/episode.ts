@@ -1,5 +1,6 @@
 import { EpisodeStatus, PanelStatus } from "@prisma/client";
 import type { RepresentationType } from "@/lib/style/profiles";
+import type { PanelingStrategy } from "@/lib/story/panelingStrategy";
 // Audio Director Types (Merged to avoid circular dependency)
 export type SpeechTrackType = "dialogue" | "narration";
 
@@ -63,6 +64,7 @@ export interface Episode {
     thumbnailUrl?: string | null;
     thumbnailData?: Uint8Array | null;
     representationType: RepresentationType;
+    panelingStrategy?: PanelingStrategy | null;
     stylePreset?: string | null;
     styleDetail?: string | null;
     aspectRatio?: string; // Aspect ratio for all panels (default "16:9")
@@ -140,6 +142,7 @@ export interface Series {
     imageEditModel?: string | null;
     highFidelityMode?: boolean | null;
     videoModel?: string | null;
+    panelingStrategy?: PanelingStrategy | null;
     targetDuration?: number | null;
     aspectRatio?: string | null;
     videoResolution?: string | null; // Default video resolution (e.g., "1280x720")

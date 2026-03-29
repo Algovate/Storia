@@ -35,6 +35,8 @@ export default function NewEpisodePage() {
         setImageGenModel,
         representationType,
         handleRepresentationTypeChange,
+        panelingStrategy,
+        setPanelingStrategy,
         stylePreset,
         setStylePreset,
         styleDetail,
@@ -44,6 +46,7 @@ export default function NewEpisodePage() {
         editingBuffer,
         setEditingBuffer,
         isTargetDurationLocked,
+        isPanelingStrategyLocked,
         videoMode,
         setVideoMode,
         handleSubmit,
@@ -167,6 +170,9 @@ export default function NewEpisodePage() {
                             <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">生成配置</label>
                             <GenerationConfigSection
                                 isSeriesInherited={isSeriesSelected}
+                                panelingStrategy={panelingStrategy}
+                                onPanelingStrategyChange={setPanelingStrategy}
+                                isPanelingStrategyLocked={isPanelingStrategyLocked}
                                 targetDuration={targetDuration}
                                 onTargetDurationChange={setTargetDuration}
                                 isTargetDurationLocked={isTargetDurationLocked}

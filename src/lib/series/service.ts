@@ -106,6 +106,7 @@ export class SeriesService {
                 highFidelityMode: data.highFidelityMode,
                 videoModel: data.videoModel ?? undefined,
                 representationType: data.representationType ?? undefined,
+                panelingStrategy: data.panelingStrategy ?? undefined,
                 sanitizationConfig: toJsonString(data.sanitizationConfig),
                 productionStrategy: data.productionStrategy ?? undefined,
                 targetDuration: data.targetDuration ?? undefined,

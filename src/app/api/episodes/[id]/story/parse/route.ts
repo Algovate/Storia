@@ -9,6 +9,7 @@ import {
 } from "@/lib/api/utils";
 import { AsyncTaskType } from "@prisma/client";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
+import { DEFAULT_PANELING_STRATEGY } from "@/lib/story/panelingStrategy";
 
 const parseStorySchema = z.object({
     rawText: z.string().min(10, "故事内容至少需要10个字符"),
@@ -56,6 +57,7 @@ export async function POST(
                     detailLevel: detailLevel || "medium",
                     narrationPreference: episode.narrationPreference || "auto",
                     videoMode: videoMode || episode.videoMode || "narrative",
+                    panelingStrategy: episode.panelingStrategy || DEFAULT_PANELING_STRATEGY,
                     targetDuration,
                     editingBuffer: editingBuffer || 1.0,
                 }),

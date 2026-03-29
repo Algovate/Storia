@@ -18,6 +18,10 @@ import { SanitizationConfigPanel } from "@/components/common/SanitizationConfigP
 import { DURATION_OPTIONS } from "@/lib/episode/formConfig";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 import { AudioGuard } from "@/components/common/AudioGuard";
+import {
+    PANELING_STRATEGY_SELECT_OPTIONS,
+    type PanelingStrategy,
+} from "@/lib/story/panelingStrategy";
 
 import { SettingsFormState } from "@/hooks/useEpisodeSettings";
 
@@ -188,6 +192,17 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                         </div>
 
                         <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1">
+                                <label className="text-xs font-medium">分镜策略 {seriesLocks.panelingStrategy && <LockedBadge />}</label>
+                                <CompactSelect
+                                    label=""
+                                    value={formState.panelingStrategy}
+                                    options={PANELING_STRATEGY_SELECT_OPTIONS}
+                                    onChange={(v) => updateField("panelingStrategy", v as PanelingStrategy)}
+                                    disabled={!!seriesLocks.panelingStrategy}
+                                />
+                            </div>
+
                             <div className="space-y-1">
                                 <label className="text-xs font-medium">画面比例 {seriesLocks.aspectRatio && <LockedBadge />}</label>
                                 <div className="grid grid-cols-3 gap-1">

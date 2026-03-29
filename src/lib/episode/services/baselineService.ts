@@ -1,12 +1,14 @@
 import prisma from "@/lib/infra/db";
 import { parseStyleLocks } from "@/lib/style/styleLocks";
 import type { StyleLocks } from "@/types/style";
+import type { PanelingStrategy } from "@/lib/story/panelingStrategy";
 
 // Production locks structure
 export interface ProductionLocks {
     imageGenModel?: string;
     imageEditModel?: string;
     videoModel?: string;
+    panelingStrategy?: boolean;
     imageResolution?: string;
     videoResolution?: boolean;
     aspectRatio?: boolean;
@@ -48,6 +50,7 @@ export interface EffectiveBaseline {
     imageGenModel: string | null;
     imageEditModel: string | null;
     videoModel: string | null;
+    panelingStrategy: PanelingStrategy | null;
     imageResolution: string | null;
     highFidelityMode: boolean;
 
@@ -109,6 +112,10 @@ export class BaselineService {
             imageGenModel: pick(episode.imageGenModel, series?.imageGenModel),
             imageEditModel: pick(episode.imageEditModel, series?.imageEditModel),
             videoModel: pick(episode.videoModel, series?.videoModel),
+            panelingStrategy: pick(
+                (episode as { panelingStrategy?: PanelingStrategy | null }).panelingStrategy,
+                (series as { panelingStrategy?: PanelingStrategy | null } | null)?.panelingStrategy
+            ),
             imageResolution: pick(episode.imageResolution, series?.imageResolution),
             highFidelityMode: episode.highFidelityMode || (series?.highFidelityMode ?? false),
 
@@ -139,6 +146,8 @@ export class BaselineService {
                 return !!productionLocks.videoModel;
             case "imageResolution":
                 return !!productionLocks.imageResolution;
+            case "panelingStrategy":
+                return !!productionLocks.panelingStrategy;
             case "videoResolution":
                 return !!productionLocks.videoResolution;
             case "aspectRatio":
@@ -161,6 +170,7 @@ export class BaselineService {
         if (productionLocks.imageEditModel) locked.push("imageEditModel");
         if (productionLocks.videoModel) locked.push("videoModel");
         if (productionLocks.imageResolution) locked.push("imageResolution");
+        if (productionLocks.panelingStrategy) locked.push("panelingStrategy");
         if (productionLocks.videoResolution) locked.push("videoResolution");
         if (productionLocks.aspectRatio) locked.push("aspectRatio");
         if (productionLocks.highFidelityMode !== undefined) locked.push("highFidelityMode");

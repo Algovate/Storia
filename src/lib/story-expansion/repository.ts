@@ -32,6 +32,7 @@ export interface ExpandStorySeriesRecord {
     stylePreset: string | null;
     toneGuideline: string | null;
     terminology: unknown;
+    panelingStrategy: string | null;
     targetDuration: number | null;
     characters: Array<{
         name: string;
@@ -107,6 +108,7 @@ export async function findSeriesForExpansion(seriesId: string): Promise<ExpandSt
             stylePreset: true,
             toneGuideline: true,
             terminology: true,
+            panelingStrategy: true,
             targetDuration: true,
             characters: {
                 select: {

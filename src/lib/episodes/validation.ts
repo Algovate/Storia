@@ -4,6 +4,7 @@ import { getAllModels } from "@/lib/models/registry";
 import { parseProductionLocks } from "@/lib/utils/productionLocks";
 import { errorResponse } from "@/lib/api/utils";
 import { NextResponse } from "next/server";
+import { PANELING_STRATEGY_VALUES } from "@/lib/story/panelingStrategy";
 
 // VoiceConfig schema for narrator voice configuration
 export const voiceConfigSchema = z.object({
@@ -34,6 +35,7 @@ export const updateEpisodeSchema = z.object({
     description: z.string().max(500).optional(),
     status: z.enum(["INIT", "STORY_READY", "REF_READY", "GENERATING", "VERIFYING", "DONE"]).optional(),
     representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]).optional(),
+    panelingStrategy: z.enum(PANELING_STRATEGY_VALUES).optional(),
     stylePreset: z.string().optional().nullable(),
     styleDetail: z.string().optional().nullable(),
     soraGenerationStyle: z.string().optional().nullable(),
@@ -65,6 +67,7 @@ export const updateEpisodeSchema = z.object({
 interface ProductionLocks {
     imageGenModel?: boolean;
     videoModel?: boolean;
+    panelingStrategy?: boolean;
     lockGenerationEngine?: boolean;
 }
 
@@ -85,6 +88,9 @@ export function validateProductionLocks(
     }
     if (locks.videoModel && validatedData.videoModel !== undefined) {
         lockedFields.push("videoModel");
+    }
+    if (locks.panelingStrategy && validatedData.panelingStrategy !== undefined) {
+        lockedFields.push("panelingStrategy");
     }
 
     if (locks.lockGenerationEngine && validatedData.videoGenerationConfig !== undefined) {

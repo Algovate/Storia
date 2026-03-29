@@ -4,6 +4,7 @@ import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, errorResponse } from "@/lib/api/utils";
 import { createEpisodeSchema, EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 import { getCurrentUser } from "@/lib/auth/utils";
+import { DEFAULT_PANELING_STRATEGY, type PanelingStrategy } from "@/lib/story/panelingStrategy";
 
 function toJsonString(value: unknown) {
     if (value === undefined) return undefined;
@@ -55,6 +56,7 @@ export async function POST(request: NextRequest) {
 
         const body = await request.json();
         const data = createEpisodeSchema.parse(body);
+        const hasExplicitPanelingStrategy = Object.prototype.hasOwnProperty.call(body, "panelingStrategy");
 
         let seriesDefaults: Record<string, unknown> = {};
         if (data.seriesId) {
@@ -74,6 +76,7 @@ export async function POST(request: NextRequest) {
                     imageGenModel: true,
                     highFidelityMode: true,
                     videoModel: true,
+                    panelingStrategy: true,
                     targetDuration: true,
                     aspectRatio: true,
                 },
@@ -99,6 +102,7 @@ export async function POST(request: NextRequest) {
                 imageGenModel: series.imageGenModel ?? undefined,
                 highFidelityMode: series.highFidelityMode ?? undefined,
                 videoModel: series.videoModel ?? undefined,
+                panelingStrategy: series.panelingStrategy ?? undefined,
                 targetDuration: series.targetDuration ?? undefined,
                 aspectRatio: series.aspectRatio ?? undefined,
             };
@@ -139,6 +143,9 @@ export async function POST(request: NextRequest) {
                 seriesId: data.seriesId ?? undefined,
                 episodeNumber,
                 representationType: data.representationType,
+                panelingStrategy: hasExplicitPanelingStrategy
+                    ? data.panelingStrategy
+                    : (seriesDefaults.panelingStrategy as PanelingStrategy | undefined ?? DEFAULT_PANELING_STRATEGY),
                 stylePreset: data.stylePreset ?? seriesDefaults.stylePreset as string | undefined,
                 styleDetail: data.styleDetail ?? seriesDefaults.styleDetail as string | undefined,
                 globalNegativePrompt: seriesDefaults.globalNegativePrompt as string | undefined ?? undefined,

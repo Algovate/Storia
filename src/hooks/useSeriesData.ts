@@ -13,6 +13,7 @@ import { parseProductionLocks } from "@/lib/utils/productionLocks";
 import { apiGet, apiPatch, apiDelete } from "@/lib/utils/apiClient";
 import { EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
+import { DEFAULT_PANELING_STRATEGY } from "@/lib/story/panelingStrategy";
 
 interface UseSeriesDataOptions {
     seriesId: string;
@@ -72,6 +73,7 @@ function buildProductionLocks(formState: SeriesFormState): Record<string, string
     if (formState.lockImageResolution) locks.imageResolution = true;
     if (formState.lockHighFidelityMode) locks.highFidelityMode = true;
     if (formState.lockTargetDuration) locks.targetDuration = true;
+    if (formState.lockPanelingStrategy) locks.panelingStrategy = true;
     if (formState.lockAspectRatio) locks.aspectRatio = true;
     if (formState.lockProductionStrategy) locks.productionStrategy = true;
 
@@ -118,6 +120,7 @@ function buildSeriesUpdateBody(formState: SeriesFormState, productionLocks: Reco
         videoModel: formState.videoModel,
         imageResolution: formState.imageResolution,
         highFidelityMode: formState.highFidelityMode,
+        panelingStrategy: formState.panelingStrategy,
         productionLocks: Object.keys(productionLocks).length > 0 ? productionLocks : null,
         targetDuration: formState.targetDuration,
         aspectRatio: formState.aspectRatio,
@@ -152,6 +155,8 @@ const DEFAULT_FORM_STATE: SeriesFormState = {
     lockHighFidelityMode: false,
     targetDuration: 90,
     lockTargetDuration: false,
+    panelingStrategy: DEFAULT_PANELING_STRATEGY,
+    lockPanelingStrategy: false,
     aspectRatio: "16:9",
     lockAspectRatio: false,
     productionStrategy: "cost-saving",
@@ -218,6 +223,7 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 videoModel: data.videoModel || "seedance-1-5-pro",
                 imageResolution: data.imageResolution || "1K",
                 highFidelityMode: data.highFidelityMode || false,
+                panelingStrategy: data.panelingStrategy || DEFAULT_PANELING_STRATEGY,
                 lockImageGenModel: isLockEnabled(locks.imageGenModel),
                 lockImageEditModel: isLockEnabled(locks.imageEditModel),
                 lockVideoModel: isLockEnabled(locks.videoModel),
@@ -225,6 +231,7 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 lockHighFidelityMode: isLockEnabled(locks.highFidelityMode),
                 targetDuration: data.targetDuration ?? EPISODE_DEFAULTS.targetDuration,
                 lockTargetDuration: isLockEnabled(locks.targetDuration),
+                lockPanelingStrategy: isLockEnabled(locks.panelingStrategy),
                 aspectRatio: data.aspectRatio ?? "16:9",
                 lockAspectRatio: isLockEnabled(locks.aspectRatio),
                 productionStrategy: data.productionStrategy || "cost-saving",

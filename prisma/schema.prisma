@@ -127,6 +127,11 @@ enum RepresentationType {
   three_d
 }
 
+enum PanelingStrategy {
+  shot_based
+  sequence_based
+}
+
 // Main episode model - represents a comic episode
 model Episode {
   id                           String             @id @default(cuid())
@@ -138,6 +143,7 @@ model Episode {
   thumbnailUrl                 String? // Episode thumbnail image URL
   thumbnailData                Bytes? // Optional: store thumbnail data directly
   representationType           RepresentationType // Visual paradigm (comic/live_action/anime/etc.)
+  panelingStrategy             PanelingStrategy   @default(shot_based)
   episodeNumber                Int?               @default(1) // Episode number within a series
   stylePreset                  String? // Type-specific style preset identifier
   styleDetail                  String? // Custom style detail prompt
@@ -230,6 +236,7 @@ model Series {
   highFidelityMode       Boolean             @default(false) // Enable high-fidelity multi-character consistency
   videoModel             String? // Preferred video generation model
   representationType     RepresentationType? // Optional default visual paradigm
+  panelingStrategy       PanelingStrategy? @default(shot_based)
   sanitizationConfig     String? // JSON: SeriesSanitizationConfig - series-level sanitize settings
   productionStrategy     String? // Default optimization strategy for the series
   styleReferenceImages   String? // JSON: Array of style reference images [{ imageUrl: string, thumbnailUrl?: string }, ...]

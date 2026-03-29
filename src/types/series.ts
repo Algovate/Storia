@@ -1,10 +1,12 @@
 import type { RepresentationType } from "@/lib/style/profiles";
+import type { PanelingStrategy } from "@/lib/story/panelingStrategy";
 import type { GenerationEngine } from "@/lib/video/utils/videoConfigUtils";
 
 export interface SeriesFormState {
     name: string;
     description: string;
     representationType: RepresentationType | null;
+    panelingStrategy: PanelingStrategy;
     stylePreset: string | null;
     styleDetail: string;
     globalNegativePrompt: string;
@@ -28,6 +30,7 @@ export interface SeriesFormState {
     lockHighFidelityMode: boolean;
     targetDuration: number;
     lockTargetDuration: boolean;
+    lockPanelingStrategy: boolean;
     aspectRatio: string;
     lockAspectRatio: boolean;
     productionStrategy: string;

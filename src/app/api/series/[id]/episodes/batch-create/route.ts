@@ -64,6 +64,7 @@ export async function POST(
                         episodeNumber: brief.episodeNumber,
                         // Inherit series configuration
                         representationType: series.representationType || "comic",
+                        panelingStrategy: series.panelingStrategy || "shot_based",
                         stylePreset: series.stylePreset,
                         styleDetail: series.styleDetail,
                         globalNegativePrompt: series.globalNegativePrompt,

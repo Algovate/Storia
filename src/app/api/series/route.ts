@@ -89,6 +89,7 @@ export async function POST(request: NextRequest) {
                 highFidelityMode: data.highFidelityMode ?? false,
                 videoModel: data.videoModel ?? getEffectiveModel("video_generation"),
                 representationType: data.representationType ?? undefined,
+                panelingStrategy: data.panelingStrategy ?? undefined,
                 productionStrategy: data.productionStrategy ?? undefined,
                 sanitizationConfig: toJsonString(data.sanitizationConfig),
                 targetDuration: data.targetDuration ?? undefined,

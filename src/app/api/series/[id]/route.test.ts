@@ -49,7 +49,7 @@ describe("PATCH /api/series/[id]", () => {
         expect(mocks.mockSeriesUpdate).not.toHaveBeenCalled();
     });
 
-    it("updates referenceImageGenModel and imageEditModel", async () => {
+    it("updates referenceImageGenModel, imageEditModel, and panelingStrategy", async () => {
         mocks.mockRequireSeriesOwnership.mockResolvedValue({
             id: "user_1",
             email: "user@example.com",
@@ -64,6 +64,7 @@ describe("PATCH /api/series/[id]", () => {
             name: "Updated Name",
             referenceImageGenModel: "doubao",
             imageEditModel: "doubao-seededit-3-0-i2i",
+            panelingStrategy: "sequence_based",
             sanitizationConfig: null,
         });
 
@@ -72,6 +73,7 @@ describe("PATCH /api/series/[id]", () => {
                 name: "Updated Name",
                 referenceImageGenModel: "doubao",
                 imageEditModel: "doubao-seededit-3-0-i2i",
+                panelingStrategy: "sequence_based",
             }),
         } as any;
 
@@ -83,5 +85,6 @@ describe("PATCH /api/series/[id]", () => {
         expect(mocks.mockSeriesUpdate).toHaveBeenCalledTimes(1);
         expect(mocks.mockSeriesUpdate.mock.calls[0][0].data.referenceImageGenModel).toBe("doubao");
         expect(mocks.mockSeriesUpdate.mock.calls[0][0].data.imageEditModel).toBe("doubao-seededit-3-0-i2i");
+        expect(mocks.mockSeriesUpdate.mock.calls[0][0].data.panelingStrategy).toBe("sequence_based");
     });
 });
