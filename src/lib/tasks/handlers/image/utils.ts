@@ -60,6 +60,27 @@ export function extractStyleReferenceImageUrls(
 }
 
 /**
+ * Resolve style reference image URLs with episode-level overrides first,
+ * then series-level fallback.
+ */
+export function resolveStyleReferenceImageUrls(
+    episodeStyleReferenceImages: unknown,
+    seriesStyleReferenceImages: unknown,
+    context: string
+): string[] | undefined {
+    return (
+        extractStyleReferenceImageUrls(
+            episodeStyleReferenceImages,
+            `${context}:episode`
+        ) ||
+        extractStyleReferenceImageUrls(
+            seriesStyleReferenceImages,
+            `${context}:series`
+        )
+    );
+}
+
+/**
  * Guard against text/tts models being used for image generation.
  */
 export function normalizeImageGenerationModel(
@@ -103,37 +124,14 @@ export async function loadStyleReferenceImages(
     if (metadataUrls && Array.isArray(metadataUrls)) {
         styleReferenceImageUrls = metadataUrls;
     }
-    // Priority: 2. Episode reference images (Episode overrides Series)
-    else if (episodeStyleReferenceImages) {
-        try {
-            const episodeRefImages = JSON.parse(episodeStyleReferenceImages) as StyleReferenceImageSource[];
-            if (episodeRefImages && episodeRefImages.length > 0) {
-                styleReferenceImageUrls = episodeRefImages.map(img => img.imageUrl);
-                // console.log(`[${context}] Using Episode style reference images (${styleReferenceImageUrls.length})`);
-            }
-        } catch (e) {
-            logger.error("Failed to parse episode styleReferenceImages", {
-                context,
-                error: e instanceof Error ? e.message : String(e),
-            });
-        }
-    }
-
-    // Priority: 3. Series reference images (Fallback if no Episode images)
-    // Only verify series images if we haven't found any yet
-    if (styleReferenceImageUrls.length === 0 && seriesStyleReferenceImages) {
-        try {
-            const seriesRefImages = JSON.parse(seriesStyleReferenceImages) as StyleReferenceImageSource[];
-            if (seriesRefImages && seriesRefImages.length > 0) {
-                styleReferenceImageUrls = seriesRefImages.map(img => img.imageUrl);
-            }
-        } catch (e) {
-            logger.error("Failed to parse series styleReferenceImages", {
-                context,
-                error: e instanceof Error ? e.message : String(e),
-            });
-            // Continue without style references rather than failing the entire task
-        }
+    // Priority: 2. Episode references (override), then series fallback
+    else {
+        styleReferenceImageUrls =
+            resolveStyleReferenceImageUrls(
+                episodeStyleReferenceImages,
+                seriesStyleReferenceImages,
+                context
+            ) || [];
     }
 
     // Priority: 4. Legacy single image (Backward compatibility)

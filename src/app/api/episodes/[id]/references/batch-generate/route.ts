@@ -10,6 +10,7 @@ import {
 } from "@/lib/api/utils";
 import { requireEpisodeOwnership } from "@/lib/auth/utils";
 import { getSceneLocationSetting } from "@/lib/scene/utils";
+import { resolveStyleReferenceImageUrls } from "@/lib/tasks/handlers/image/utils";
 
 const batchGenerateSchema = z.object({
     characters: z.array(z.string()).optional(),
@@ -22,46 +23,16 @@ const batchGenerateSchema = z.object({
  */
 async function getStyleReferenceImages(
     episodeId: string,
+    episodeStyleReferenceImages: string | null | undefined,
     seriesStyleReferenceImages: string | null | undefined
-): Promise<{ styleReferenceImageUrls?: string[]; styleRefCharId?: string }> {
-    let styleReferenceImageUrls: string[] | undefined;
-    let styleRefCharId: string | undefined;
+): Promise<{ styleReferenceImageUrls?: string[] }> {
+    const styleReferenceImageUrls = resolveStyleReferenceImageUrls(
+        episodeStyleReferenceImages,
+        seriesStyleReferenceImages,
+        `batch-character-reference:${episodeId}`
+    );
 
-    // Try series-level style reference images first
-    if (seriesStyleReferenceImages) {
-        try {
-            const seriesRefImages = JSON.parse(
-                seriesStyleReferenceImages
-            ) as Array<{ imageUrl: string; thumbnailUrl?: string | null }>;
-            if (seriesRefImages && seriesRefImages.length > 0) {
-                styleReferenceImageUrls = seriesRefImages.map((img) => img.imageUrl);
-            }
-        } catch (e) {
-            console.warn("Failed to parse series styleReferenceImages:", e);
-        }
-    }
-
-    // If no series reference images, try to find main character with confirmed image
-    if (!styleReferenceImageUrls || styleReferenceImageUrls.length === 0) {
-        const allCharacters = await prisma.character.findMany({
-            where: { episodeId },
-            include: {
-                defaultForm: true
-            } as any,
-        });
-
-        const mainChar = allCharacters.find((c) => c.isMain);
-        if (mainChar) {
-            const df = mainChar.defaultForm as any;
-            const imageUrl = df ? df.threeViewImageUrl : null;
-            if (imageUrl) {
-                styleReferenceImageUrls = [imageUrl];
-                styleRefCharId = mainChar.id;
-            }
-        }
-    }
-
-    return { styleReferenceImageUrls, styleRefCharId };
+    return { styleReferenceImageUrls };
 }
 
 /**
@@ -71,6 +42,7 @@ async function createCharacterReferenceTasks(
     episodeId: string,
     characterIds: string[],
     episode: {
+        styleReferenceImages?: string | null;
         series?: {
             styleReferenceImages?: string | null;
             imageGenModel?: string | null;
@@ -87,8 +59,9 @@ async function createCharacterReferenceTasks(
         } as any,
     });
 
-    const { styleReferenceImageUrls, styleRefCharId } = await getStyleReferenceImages(
+    const { styleReferenceImageUrls } = await getStyleReferenceImages(
         episodeId,
+        episode.styleReferenceImages,
         episode.series?.styleReferenceImages
     );
 
@@ -107,7 +80,6 @@ async function createCharacterReferenceTasks(
                     clothing: char.clothing,
                     colors: char.colors,
                     styleReferenceImageUrls,
-                    styleRefCharId,
                     isMain: char.isMain,
                     hasExistingRef: (() => {
                         const f = char.defaultForm as any;

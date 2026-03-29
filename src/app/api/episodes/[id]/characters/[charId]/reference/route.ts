@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { z } from "zod";
-import { AsyncTaskType, Prisma } from "@prisma/client";
+import { AsyncTaskType } from "@prisma/client";
 import {
     getRouteParams,
     handleApiError,
@@ -11,7 +11,7 @@ import {
 import { requireEpisodeOwnership } from "@/lib/auth/utils";
 import { getStyleContext } from "@/lib/style/composer";
 import type { RepresentationType } from "@/lib/style/profiles";
-import { loadStyleReferenceImages } from "@/lib/tasks/handlers/image/utils";
+import { loadStyleReferenceImages, resolveStyleReferenceImageUrls } from "@/lib/tasks/handlers/image/utils";
 import { recomputeEpisodeReferenceReadiness } from "@/lib/episode/services/referenceCheckService";
 
 const confirmReferenceSchema = z.object({
@@ -31,10 +31,6 @@ const generateReferenceSchema = z.object({
     formId: z.string().optional(), // New: target specific form
     generateAllForms: z.boolean().optional(), // Generate references for all forms when no formId is provided
 });
-
-type CharacterWithDefaultForm = Prisma.CharacterGetPayload<{
-    include: { defaultForm: true }
-}>;
 
 // POST /api/episodes/[id]/characters/[charId]/reference - Generate reference image (async)
 export async function POST(
@@ -128,72 +124,13 @@ export async function POST(
         const formName = resolvedFormName;
         const improvementNote = requestData.improvementNote;
 
-        // Find style reference images
-        // Priority: 1. Series-level style reference images, 2. Episode-level confirmed character images
-        let styleReferenceImageUrls: string[] | undefined;
-        let styleRefCharId: string | undefined;
-
-        // 1. First, try to use series-level style reference images
-        if (episode?.series?.styleReferenceImages) {
-            try {
-                // Check if it's already an object (if Prisma handles Json) or string
-                let seriesRefImages: Array<{ imageUrl: string; thumbnailUrl?: string | null }> | null = null;
-                if (typeof episode.series.styleReferenceImages === 'string') {
-                    seriesRefImages = JSON.parse(episode.series.styleReferenceImages);
-                } else if (Array.isArray(episode.series.styleReferenceImages)) {
-                    seriesRefImages = episode.series.styleReferenceImages as any;
-                }
-
-                if (seriesRefImages && seriesRefImages.length > 0) {
-                    styleReferenceImageUrls = seriesRefImages.map(img => img.imageUrl);
-                }
-            } catch (e) {
-                console.warn("Failed to parse series styleReferenceImages:", e);
-            }
-        }
-
-        // 2. If no series reference images, fall back to episode-level logic
-        if (!styleReferenceImageUrls || styleReferenceImageUrls.length === 0) {
-            const allCharacters = await prisma.character.findMany({
-                where: { episodeId },
-                include: {
-                    defaultForm: true
-                },
-            });
-
-            // Helper: Get ALL confirmed images for a character (from new direct fields)
-            const getConfirmedImages = (c: CharacterWithDefaultForm) => {
-                const f = c.defaultForm;
-                if (!f) return [];
-                const imgs = [];
-                if (f.threeViewImageUrl) imgs.push({ imageUrl: f.threeViewImageUrl });
-                return imgs;
-            };
-
-            // Try to find Main Character with confirmed images
-            if (!character.isMain) {
-                const mainChar = allCharacters.find(c => c.isMain && c.id !== charId);
-                if (mainChar) {
-                    const imgs = getConfirmedImages(mainChar);
-                    if (imgs.length > 0) {
-                        styleReferenceImageUrls = imgs.map(img => img.imageUrl);
-                        styleRefCharId = mainChar.id;
-                    }
-                }
-            }
-
-            // If no main char ref found, use ANY other confirmed character
-            if (!styleReferenceImageUrls || styleReferenceImageUrls.length === 0) {
-                const otherChar = allCharacters.find(c => c.id !== charId && getConfirmedImages(c).length > 0);
-                if (otherChar) {
-                    const imgs = getConfirmedImages(otherChar);
-                    if (imgs.length > 0) {
-                        styleReferenceImageUrls = imgs.map(img => img.imageUrl);
-                        styleRefCharId = otherChar.id;
-                    }
-                }
-            }
-        }
+        // Use only episode/series style references for new character generation.
+        // Never fall back to other characters' three-view sheets, which leaks identity.
+        const styleReferenceImageUrls = resolveStyleReferenceImageUrls(
+            episode?.styleReferenceImages,
+            episode?.series?.styleReferenceImages,
+            `character-reference:${episodeId}`
+        );
 
         // --- DRY RUN LOGIC START ---
         if (requestData.dryRun) {
@@ -321,7 +258,6 @@ export async function POST(
                     colors: payload.targetColors,
                     improvementNote,
                     styleReferenceImageUrls,
-                    styleRefCharId,
                     isMain: character.isMain,
                     hasExistingRef: payload.hasExistingRef,
                     imageGenModel: episode?.series?.imageGenModel || undefined,

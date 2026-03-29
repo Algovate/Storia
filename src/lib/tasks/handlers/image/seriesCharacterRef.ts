@@ -133,7 +133,7 @@ export async function processSeriesCharacterRefTask(
         improvementNote,
         undefined,
         {
-            referenceType: "character",
+            referenceType: "style",
             ...(formName ? { stateName: formName } : {})
         }
     );

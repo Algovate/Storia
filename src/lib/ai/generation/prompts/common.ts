@@ -40,6 +40,7 @@ export function buildStyleReferenceInstructions(
 CRITICAL - FEATURE EXCLUSION:
 - DO NOT copy ANY physical features from the reference image(s): horns, antlers, wings, tails, special hairstyles, facial features, body proportions, accessories, clothing details, or any visual elements.
 - DO NOT copy the character's appearance, gender, age, species, or any identifying characteristics.
+- DO NOT reuse face shape, eyes, nose, mouth, hairstyle silhouette, clothing silhouette, age impression, gender presentation, or body build from the reference image(s).
 - ONLY reference artistic techniques: line weight, coloring method, shading style, rendering approach.
 - The character MUST be created entirely from the "Appearance" description above, using ONLY the artistic style from the reference image(s).`
         : "";
