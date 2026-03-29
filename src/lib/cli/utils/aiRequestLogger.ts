@@ -44,9 +44,9 @@ export interface AIRequestInfo {
     /** Configuration source information */
     configSource?: ConfigSource;
 
-    /** Strategy used (e.g., "template-sora", "template-standard") */
+    /** Strategy used (e.g., "template-standard") */
     strategy?: string;
-    /** Template file path (e.g., "config/templates/sora-narrative-cinema.yaml") */
+    /** Template file path when a file-backed template is used */
     templateFile?: string;
 }
 

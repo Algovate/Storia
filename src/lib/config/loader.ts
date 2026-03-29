@@ -127,25 +127,6 @@ export interface SunoConfig {
     callback_url: string;
 }
 
-export interface OpenAISora2Config {
-    api_url: string;
-    default_resolution: string;
-    default_duration: number;
-    default_aspect_ratio: string;
-}
-
-export interface GptprotoSora2Config {
-    api_url: string;
-    default_resolution: string;
-    default_duration: number;
-}
-
-export interface ApimartSora2Config {
-    api_url: string;
-    default_resolution: string;
-    default_duration: number;
-    default_aspect_ratio: string;
-}
 
 export interface ApimartWan26Config {
     api_url: string;
@@ -250,13 +231,10 @@ export interface ProvidersConfig {
     };
     suno: SunoConfig;
     openai: {
-        sora2: OpenAISora2Config;
     };
     gptproto?: {
-        sora2: GptprotoSora2Config;
     };
     apimart?: {
-        sora2: ApimartSora2Config;
         'wan2.6': ApimartWan26Config;
         veo3: ApimartVeo3Config;
         hailuo: ApimartHailuoConfig;
@@ -519,11 +497,6 @@ export interface LoggingConfig {
     rotation: LogRotationConfig;
 }
 
-// Sora Templates Config Types
-export interface SoraTemplatesConfig {
-    templates: Record<string, string>;
-}
-
 export interface StandardTemplatesConfig {
     templates: Record<string, string>;
 }
@@ -573,7 +546,6 @@ let _audioConfig: AudioConfig | null = null;
 let _analysisConfig: AnalysisConfig | null = null;
 let _loggingConfig: LoggingConfig | null = null;
 let _artifactConfig: ArtifactConfig | null = null;
-let _soraTemplatesConfig: SoraTemplatesConfig | null = null;
 let _standardTemplatesConfig: StandardTemplatesConfig | null = null;
 let _storyParseTemplatesConfig: StoryParseTemplatesConfig | null = null;
 
@@ -699,49 +671,6 @@ export function getLoggingConfig(): LoggingConfig {
         }
     }
     return _loggingConfig;
-}
-
-/**
- * Get Sora templates configuration
- */
-export function getSoraTemplatesConfig(): SoraTemplatesConfig {
-    if (!_soraTemplatesConfig) {
-        const templates: Record<string, string> = {};
-
-        // Load templates from individual files in config/templates/
-        const TEMPLATES_DIR = path.join(CONFIG_DIR, "templates");
-        if (fs.existsSync(TEMPLATES_DIR)) {
-            const templateFiles = fs.readdirSync(TEMPLATES_DIR)
-                .filter(file => file.endsWith('.yaml') || file.endsWith('.yml'));
-
-            const soraMapping: Record<string, string> = {
-                'sora-product-macro.yaml': 'PRODUCT_MACRO',
-                'sora-abstract-dynamic.yaml': 'ABSTRACT_DYNAMIC',
-                'sora-narrative-cinema.yaml': 'NARRATIVE_CINEMA',
-                'sora-vintage-realism.yaml': 'VINTAGE_REALISM',
-                'sora-world-environment.yaml': 'WORLD_ENVIRONMENT',
-            };
-
-            for (const filename of templateFiles) {
-                const templateName = soraMapping[filename];
-                if (!templateName) continue;
-
-                try {
-                    const content = yaml.load(fs.readFileSync(path.join(TEMPLATES_DIR, filename), "utf-8")) as { template?: string };
-                    if (content.template) {
-                        templates[templateName] = content.template;
-                    } else {
-                        console.warn(`Template file ${filename} does not contain a 'template' field`);
-                    }
-                } catch (e) {
-                    console.warn(`Failed to load Sora template ${filename}:`, e);
-                }
-            }
-        }
-
-        _soraTemplatesConfig = { templates };
-    }
-    return _soraTemplatesConfig;
 }
 
 /**
@@ -1059,7 +988,6 @@ export function reloadConfig(): void {
     _loggingConfig = null;
     _artifactConfig = null;
     _modelsConfig = null;
-    _soraTemplatesConfig = null;
     _standardTemplatesConfig = null;
     _videoConfig = null;
 }

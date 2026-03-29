@@ -6,11 +6,7 @@
 
 import './localAdapter';
 import './volcengineAdapter';
-import './sora2Adapter';
-import './gptproto';
-import './yunwu';
 import './alibabaAdapter';
-import './apimart/apimartSora2Adapter';
 import './apimart/apimartWan26Adapter';
 import './apimart/apimartVeo3Adapter';
 import './apimart/apimartHailuoAdapter';

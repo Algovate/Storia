@@ -224,7 +224,7 @@ export function getGridDimensions(layout: GridLayout): { columns: number; rows: 
 
 /**
  * Get grid image resolution for a given aspect ratio
- * Uses grid-specific configuration (optimized for Sora video input)
+ * Uses grid-specific configuration
  * Automatically adjusts to meet model's minimum pixel requirement if needed
  * 
  * @param aspectRatio - Aspect ratio string (e.g., "16:9")
@@ -316,7 +316,7 @@ export async function generateTimelineGridDirectly(
     // If imageGenModel is provided, use it; otherwise get the effective model for 'image_generation'
     const targetModel = getModelOrDefault(imageGenModel, 'image_generation');
 
-    // Get grid-specific resolution (optimized for Sora input, default 1280x720)
+    // Get grid-specific resolution
     // Automatically adjusted to meet model's minimum pixel requirement if needed
     const aspectRatio = options.aspectRatio || DEFAULT_ASPECT_RATIO;
     const gridResolution = getGridResolution(aspectRatio, targetModel);
@@ -326,7 +326,7 @@ export async function generateTimelineGridDirectly(
         referenceImages: allReferenceImages.length > 0 ? allReferenceImages : undefined,
         usageContext: 'panel', // Shot timeline grid is panel-level reference
         aspectRatio: aspectRatio,
-        size: gridResolution,  // Use grid configuration resolution (optimized for Sora)
+        size: gridResolution,  // Use grid configuration resolution
         modelOverride: targetModel
     });
 
@@ -437,7 +437,7 @@ async function prepareReferenceImages(
 
 /**
  * Build grid prompt from Phase descriptions
- * Reference: docs/sora/动作序列6宫格图.prompt
+ * Reference: internal 6-grid prompt notes
  */
 async function buildGridPrompt(
     phases: ShotTimelinePhase[],

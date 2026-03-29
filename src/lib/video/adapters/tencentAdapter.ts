@@ -23,8 +23,7 @@ export class TencentAdapter implements VideoAdapter {
                 return { success: false, error: 'Tencent provider not available' };
             }
 
-            // Resolve model_id from config (e.g., 'tencent-sora-2.0' -> 'OS-2.0')
-            const modelKey = spec.parameters.model || 'tencent-sora-2.0';
+            const modelKey = spec.parameters.model || 'tencent-hunyuan';
             const modelInfo = getVideoModelInfo(modelKey);
             const modelId = modelInfo.modelId;
 
@@ -63,7 +62,7 @@ export class TencentAdapter implements VideoAdapter {
     }
 
     getCapabilities(modelName?: string): AdapterCapabilities {
-        const resolvedModel = modelName || 'tencent-sora-2.0';
+        const resolvedModel = modelName || 'tencent-hunyuan';
         const modelCaps = getVideoModelCapabilities(resolvedModel);
 
         return {
@@ -81,7 +80,6 @@ export class TencentAdapter implements VideoAdapter {
 }
 
 // Register adapters for Tencent models
-registerAdapter('tencent-sora-2.0', () => new TencentAdapter());
 registerAdapter('tencent-hunyuan', () => new TencentAdapter());
 registerAdapter('tencent-hunyuan-1.5', () => new TencentAdapter());
 registerAdapter('tencent-kling-2.5', () => new TencentAdapter());

@@ -3,7 +3,7 @@
  * 
  * Helper functions for camera motion and emotion descriptions.
  * Note: The main prompt building logic has been moved to templatePromptBuilder.ts
- * and aiSoraPrompt.ts which use the unified template engine.
+ * and the unified template-based prompt generation flow.
  */
 
 // =============================================================================

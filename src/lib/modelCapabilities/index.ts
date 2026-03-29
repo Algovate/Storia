@@ -15,8 +15,8 @@
  * }
  *
  * // Video model
- * const videoCaps = getVideoModelCapabilities('sora-2');
- * const duration = snapDuration('sora-2', 5); // returns 4 (closest supported)
+ * const videoCaps = getVideoModelCapabilities('seedance-1-5-pro');
+ * const duration = snapDuration('wan2.6-i2v', 5); // snaps to a supported duration when needed
  * ```
  */
 
@@ -169,7 +169,7 @@ export function snapDuration(modelName: string, requestedDuration: number): numb
 
 /**
  * Snap duration up to the next supported discrete value (ceil behavior)
- * For models with discrete durations like Sora 2 [4, 8, 12]:
+ * For models with discrete durations:
  * - 5s -> 8s (up)
  * - 8s -> 8s (exact match)
  * - 9s -> 12s (up)

@@ -1,6 +1,6 @@
 /**
  * Shot Timeline Formatter
- * Convert ShotTimelinePhase list to professional Sora prompt format
+ * Convert ShotTimelinePhase list to professional prompt format
  * Enhanced with rich descriptions, rhythm, and visual variation
  */
 
@@ -10,8 +10,8 @@ const DEFAULT_CAMERA_INFO = "35mm, static";
 const SCENE_SIMILARITY_THRESHOLD = 0.3;
 
 /**
- * Format Shot Timeline phases to professional Sora prompt format
- * Reference: docs/sora/sora.prompt (Optimized Shot List format)
+ * Format Shot Timeline phases to professional prompt format
+ * Reference: internal optimized shot list format
  * Enhanced to create richer, more nuanced descriptions with rhythm and variation
  */
 export function formatShotTimeline(

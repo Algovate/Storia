@@ -3,8 +3,6 @@
  * Central export point for all video-related utilities
  */
 
-// AI video prompt building
-export * from './aiSoraPrompt';
 // Re-export helper functions from videoPromptBuilder (still used for camera/emotion descriptions)
 export { getCameraMotionDescription, getEmotionDescription } from './videoPromptBuilder';
 // Note: buildStandardVideoPrompt has been moved to templatePromptBuilder.ts and uses unified template engine

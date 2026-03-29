@@ -41,7 +41,7 @@ export async function POST(
 
         // Create task
         const config = getAIConfig();
-        const selectedModel = config.models.character_ref_video || "yunwu-sora-2";
+        const selectedModel = config.models.character_ref_video || "yunwu-veo2-fast";
 
         const task = await prisma.asyncTask.create({
             data: {

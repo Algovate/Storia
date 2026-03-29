@@ -20,7 +20,6 @@ export interface SettingsFormState {
     panelingStrategy: PanelingStrategy;
     stylePreset: string | null;
     styleDetail: string;
-    soraGenerationStyle: string | null;
     globalNegativePrompt: string;
     narratorVoiceId: string;
     narratorVoiceConfig: VoiceConfig | null;
@@ -52,7 +51,6 @@ const defaultFormState: SettingsFormState = {
     panelingStrategy: DEFAULT_PANELING_STRATEGY,
     stylePreset: null,
     styleDetail: "",
-    soraGenerationStyle: "NARRATIVE_CINEMA",
     globalNegativePrompt: "",
     narratorVoiceId: "",
     narratorVoiceConfig: null,
@@ -97,7 +95,6 @@ function buildFormStateFromEpisode(data: Episode): SettingsFormState {
         panelingStrategy: data.panelingStrategy || DEFAULT_PANELING_STRATEGY,
         stylePreset: data.stylePreset || null,
         styleDetail: data.styleDetail || "",
-        soraGenerationStyle: data.soraGenerationStyle || null,
         globalNegativePrompt: data.globalNegativePrompt || "",
         narratorVoiceId: data.narratorVoiceConfig?.voiceId || "",
         narratorVoiceConfig: data.narratorVoiceConfig || null,
@@ -152,7 +149,6 @@ function buildEpisodeUpdateBody(
         representationType: formState.representationType,
         stylePreset: formState.stylePreset,
         styleDetail: formState.styleDetail,
-        soraGenerationStyle: formState.soraGenerationStyle,
         globalNegativePrompt: formState.globalNegativePrompt,
         narratorVoiceConfig,
         narrationPreference: formState.narrationPreference,

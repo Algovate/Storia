@@ -149,7 +149,7 @@ model Episode {
   styleDetail                  String? // Custom style detail prompt
   aspectRatio                  String             @default("16:9") // Aspect ratio for all panels in this episode
   videoResolution              String? // Video resolution override (inherits from Series if null)
-  videoModel                   String             @default("seedance-1-5-pro") // Video generation model: "seedance-1-5-pro" | "sora-2" | "local-ffmpeg"
+  videoModel                   String             @default("seedance-1-5-pro") // Video generation model override
   ttsModel                     String             @default("volcengine") // TTS engine: "volcengine" | "gemini"
   narratorVoiceConfig          String? // JSON: VoiceConfig for episode-level narrator voice
   narrationPreference          String             @default("auto") // Narration density: "auto" | "low" | "none"
@@ -182,7 +182,6 @@ model Episode {
   lightingStyle                String? // Preferred lighting description
   textureStyle                 String? // Texture/finish description
   cinematicStyle               String? // Shooting style: cinematic, documentary, music_video, vlog, surveillance
-  soraGenerationStyle          String? // Sora-specific generation style override
   toneGuideline                String? // Text guideline for tone
   styleReferenceImages         String? // JSON: array of image URLs (priority > Series)
   createdAt                    DateTime           @default(now())
@@ -221,7 +220,6 @@ model Series {
   dialogueRules          String? // JSON: dialogue speed/emotion rules
   propsConfig            String? // JSON list: props/symbols
   cinematicStyle         String? // Shooting style: cinematic, documentary, music_video, vlog, surveillance
-  soraGenerationStyle    String? // Sora-specific generation style override
   terminology            String? // JSON: glossary/banned words/names
   toneGuideline          String? // Text guideline for narration/dialogue tone
   productionLocks        String? // JSON: locked models/resolution/thresholds
@@ -869,7 +867,7 @@ model Panel {
   motionPrompt              String? // AI-derived motion/action description
   negativePrompt            String? // Negative prompt for video generation
   shotSpecJson              String? // Full ShotSpec JSON for export/import
-  videoModel                String? // Video model override: seedance-1-5-pro | sora-2 | local-ffmpeg (null = use Episode default)
+  videoModel                String? // Video model override (null = use Episode default)
   imageGenModel             String? // Image model override: flux-pro-1.1 | gemini | doubao (null = use Episode default)
   shotTimeline              String? // Formatted Shot Timeline string (Optimized Shot List format for Sora)
   shotTimelinePlanJson      String? // JSON: ShotTimelinePlan object (for displaying Phase list)

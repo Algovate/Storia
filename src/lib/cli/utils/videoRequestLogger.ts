@@ -37,7 +37,7 @@ export interface ImageInfo {
  * Video request information for logging
  */
 export interface VideoRequestInfo {
-    /** Adapter name (e.g., "Sora2Adapter", "YunwuAdapter") */
+    /** Adapter name */
     adapter: string;
     /** Model ID */
     model: string;

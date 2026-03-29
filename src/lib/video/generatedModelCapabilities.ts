@@ -13,19 +13,9 @@ export const MODEL_MAX_DURATIONS: Record<string, number> = {
     "wan2.6-i2v": 15,
     "wan2.6-t2v": 15,
     "seedance-1-5-pro": 12,
-    "yunwu-grok": 15,
     "seedance-1-0-pro": 10,
     "seedance-pro-fast": 6,
-    "sora-2": 12,
-    "gptproto-sora-2": 15,
-    "gptproto-sora-2-pro": 25,
-    "gptproto-sora-2-reverse": 15,
-    "gptproto-sora-2-pro-reverse": 25,
     "local-ffmpeg": 60,
-    "yunwu-sora-2-openai": 15,
-    "yunwu-sora-2-storyboard": 15,
-    "apimart-sora-2": 15,
-    "apimart-sora-2-vip": 15,
     "jimeng-video-3.0": 10,
     "jimeng-video-3.0-fast": 10,
     "jimeng-video-3.5-pro": 12,
@@ -44,13 +34,7 @@ export const MODEL_MAX_DURATIONS: Record<string, number> = {
     "volcengine-seedance": 12,
     "volcengine-seedance-1-5-pro": 12,
     "volcengine-seedance-1-0-pro": 10,
-    "volcengine-seedance-pro-fast": 6,
-    "sora2": 12,
-    "gptproto-sora2": 15,
-    "gptproto-sora2-pro": 25,
-    "gptproto-sora2-v3": 15,
-    "gptproto-sora2-reverse": 15,
-    "gptproto-sora2-pro-reverse": 25
+    "volcengine-seedance-pro-fast": 6
 };
 
 export const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
@@ -69,54 +53,6 @@ export const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
         15
     ],
     "wan2.6-t2v": [
-        5,
-        10,
-        15
-    ],
-    "sora-2": [
-        4,
-        8,
-        12
-    ],
-    "gptproto-sora-2": [
-        4,
-        8,
-        12,
-        15
-    ],
-    "gptproto-sora-2-pro": [
-        4,
-        8,
-        12,
-        15,
-        20,
-        25
-    ],
-    "gptproto-sora-2-reverse": [
-        10,
-        15
-    ],
-    "gptproto-sora-2-pro-reverse": [
-        10,
-        15,
-        25
-    ],
-    "yunwu-sora-2-openai": [
-        10,
-        15
-    ],
-    "yunwu-sora-2-storyboard": [
-        4,
-        8,
-        12,
-        15
-    ],
-    "apimart-sora-2": [
-        5,
-        10,
-        15
-    ],
-    "apimart-sora-2-vip": [
         5,
         10,
         15
@@ -162,11 +98,6 @@ export const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
         14,
         15
     ],
-    "tencent-sora-2.0": [
-        4,
-        8,
-        12
-    ],
     "apimart-wan2.6": [
         5,
         10,
@@ -204,40 +135,6 @@ export const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
     "yunwu-veo3.1-pro": [
         5,
         8
-    ],
-    "sora2": [
-        4,
-        8,
-        12
-    ],
-    "gptproto-sora2": [
-        4,
-        8,
-        12,
-        15
-    ],
-    "gptproto-sora2-pro": [
-        4,
-        8,
-        12,
-        15,
-        20,
-        25
-    ],
-    "gptproto-sora2-v3": [
-        4,
-        8,
-        12,
-        15
-    ],
-    "gptproto-sora2-reverse": [
-        10,
-        15
-    ],
-    "gptproto-sora2-pro-reverse": [
-        10,
-        15,
-        25
     ]
 };
 
@@ -275,19 +172,8 @@ export const MULTI_SHOT_NARRATIVE_SUPPORTED_MODELS: string[] = [
     "wan2.6-i2v",
     "wan2.6-t2v",
     "seedance-1-5-pro",
-    "yunwu-grok",
-    "sora-2",
-    "gptproto-sora-2",
-    "gptproto-sora-2-pro",
-    "gptproto-sora-2-reverse",
-    "gptproto-sora-2-pro-reverse",
-    "yunwu-sora-2-openai",
-    "yunwu-sora-2-storyboard",
-    "apimart-sora-2",
-    "apimart-sora-2-vip",
     "jimeng-video-seedance-2.0-fast",
     "jimeng-video-seedance-2.0",
-    "tencent-sora-2.0",
     "apimart-wan2.6",
     "apimart-veo3",
     "apimart-hailuo",
@@ -297,17 +183,8 @@ export const MULTI_SHOT_NARRATIVE_SUPPORTED_MODELS: string[] = [
     "runway-gen3a-turbo",
     "volcengine-seedance",
     "volcengine-seedance-1-5-pro",
-    "sora2",
-    "gptproto-sora2",
-    "gptproto-sora2-pro",
-    "gptproto-sora2-v3",
-    "gptproto-sora2-reverse",
-    "gptproto-sora2-pro-reverse",
     "wan2.6-i2v",
-    "wan2.6-t2v",
-    "yunwu-sora-2-openai",
-    "yunwu-sora-2-storyboard",
-    "yunwu-grok"
+    "wan2.6-t2v"
 ];
 
 export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = {
@@ -333,48 +210,6 @@ export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = {
     "wan2.6-t2v": [
         "16:9",
         "9:16"
-    ],
-    "yunwu-grok": [
-        "16:9",
-        "9:16",
-        "2:3",
-        "3:2",
-        "1:1"
-    ],
-    "sora-2": [
-        "16:9",
-        "9:16",
-        "1:1"
-    ],
-    "gptproto-sora-2": [
-        "16:9",
-        "9:16"
-    ],
-    "gptproto-sora-2-pro": [
-        "16:9",
-        "9:16"
-    ],
-    "gptproto-sora-2-reverse": [
-        "16:9",
-        "9:16"
-    ],
-    "gptproto-sora-2-pro-reverse": [
-        "16:9",
-        "9:16"
-    ],
-    "yunwu-sora-2-openai": [
-        "16:9",
-        "9:16"
-    ],
-    "yunwu-sora-2-storyboard": [
-        "16:9",
-        "9:16",
-        "1:1"
-    ],
-    "apimart-sora-2": [
-        "16:9",
-        "9:16",
-        "1:1"
     ],
     "jimeng-video-3.0": [
         "1:1",
@@ -446,10 +281,6 @@ export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = {
         "9:16",
         "1:1"
     ],
-    "tencent-sora-2.0": [
-        "16:9",
-        "9:16"
-    ],
     "apimart-wan2.6": [
         "16:9",
         "9:16",
@@ -501,31 +332,6 @@ export const MODEL_SUPPORTED_ASPECT_RATIOS: Record<string, string[]> = {
     "yunwu-veo3.1-pro": [
         "16:9",
         "9:16"
-    ],
-    "sora2": [
-        "16:9",
-        "9:16",
-        "1:1"
-    ],
-    "gptproto-sora2": [
-        "16:9",
-        "9:16"
-    ],
-    "gptproto-sora2-pro": [
-        "16:9",
-        "9:16"
-    ],
-    "gptproto-sora2-v3": [
-        "16:9",
-        "9:16"
-    ],
-    "gptproto-sora2-reverse": [
-        "16:9",
-        "9:16"
-    ],
-    "gptproto-sora2-pro-reverse": [
-        "16:9",
-        "9:16"
     ]
 };
 
@@ -533,20 +339,9 @@ export const MODEL_FAMILIES: Record<string, string> = {
     "wan2.6-i2v": "other",
     "wan2.6-t2v": "other",
     "seedance-1-5-pro": "seedance",
-    "yunwu-grok": "grok",
     "seedance-1-0-pro": "seedance",
     "seedance-pro-fast": "seedance",
-    "sora-2": "sora2",
-    "gptproto-sora-2": "sora2",
-    "gptproto-sora-2-pro": "sora2-pro",
-    "gptproto-sora-2-reverse": "sora2",
-    "gptproto-sora-2-pro-reverse": "sora2-pro",
     "local-ffmpeg": "other",
-    "yunwu-sora-2-openai": "sora2",
-    "yunwu-sora-2-storyboard": "sora2",
-    "apimart-sora-2": "sora2",
-    "apimart-sora-2-vip": "sora2",
-    "tencent-sora-2.0": "sora2",
     "apimart-wan2.6": "wan2.6",
     "apimart-veo3": "veo3",
     "apimart-hailuo": "hailuo",
@@ -560,11 +355,5 @@ export const MODEL_FAMILIES: Record<string, string> = {
     "volcengine-seedance": "seedance",
     "volcengine-seedance-1-5-pro": "seedance",
     "volcengine-seedance-1-0-pro": "seedance",
-    "volcengine-seedance-pro-fast": "seedance",
-    "sora2": "sora2",
-    "gptproto-sora2": "sora2",
-    "gptproto-sora2-pro": "sora2-pro",
-    "gptproto-sora2-v3": "sora2",
-    "gptproto-sora2-reverse": "sora2",
-    "gptproto-sora2-pro-reverse": "sora2-pro"
+    "volcengine-seedance-pro-fast": "seedance"
 };

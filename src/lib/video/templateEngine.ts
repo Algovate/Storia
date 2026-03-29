@@ -5,7 +5,7 @@
  * Supports ${field}, ${field|default}, and nested field access.
  */
 
-import type { SoraPromptInput } from './aiSoraPrompt';
+import type { VideoPromptInput } from './promptTypes';
 
 // =============================================================================
 // Helper Functions
@@ -95,7 +95,7 @@ export function calculateTimeSegments(duration: number | undefined): string[] {
  * - ${enrichment.visualDetails} - extract from enrichmentContext object
  * - ${timeSegments} - calculate time segments from duration
  */
-export function resolveTemplate(template: string, input: SoraPromptInput): string {
+export function resolveTemplate(template: string, input: VideoPromptInput): string {
     let result = "";
     let i = 0;
 

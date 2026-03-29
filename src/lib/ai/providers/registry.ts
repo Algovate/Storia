@@ -2,7 +2,6 @@ import { AlibabaProvider } from "./alibaba";
 import { ApimartProvider } from "./apimart";
 import { ComfyUIProvider } from "./comfyui";
 import { GoogleProvider } from "./google";
-import { GPTProtoProvider } from "./gptproto";
 import { JimengProvider } from "./jimeng";
 import { TencentProvider } from "./tencent";
 import type { AIProvider } from "./types";
@@ -18,7 +17,6 @@ export const providers = {
     yunwu: new YunwuProvider(),
     apimart: apimartProvider,
     "apimart-image": apimartProvider, // Alias uses the same singleton instance
-    gptproto: new GPTProtoProvider(),
     comfyui: new ComfyUIProvider(),
     tencent: new TencentProvider(),
     jimeng: new JimengProvider(),

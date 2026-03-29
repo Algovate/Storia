@@ -40,16 +40,6 @@ export function supportsAudio(model: string | null | undefined): boolean {
 }
 
 /**
- * Check if a model belongs to the Sora family.
- * Client-safe check based on generated family mapping from models.yaml.
- */
-export function isSoraFamilyModel(model: string | null | undefined): boolean {
-    if (!model) return false;
-    const family = MODEL_FAMILIES[model];
-    return family === "sora2" || family === "sora2-pro";
-}
-
-/**
  * Get the maximum duration supported by a video model
  */
 export function getMaxDuration(model: string | null | undefined): number {

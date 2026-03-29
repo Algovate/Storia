@@ -28,7 +28,7 @@ export interface YunwuGenerateParams {
 }
 
 export interface YunwuGenerateResponse {
-    id: string; // "sora-2:task_..."
+    id: string; // upstream task id
     status: string;
     debugContext?: {
         request: Record<string, unknown>;
@@ -54,16 +54,6 @@ interface YunwuModelConfig {
 }
 
 export const YUNWU_MODELS: Record<string, YunwuModelConfig> = {
-    'sora-2': {
-        upstreamId: 'sora-2',
-        sizeStrategy: 'large-preset',
-        defaultDuration: 5
-    },
-    'sora-2-all': {
-        upstreamId: 'sora-2-all',
-        sizeStrategy: 'explicit-resolution',
-        defaultDuration: 5
-    },
     'veo2-fast': {
         upstreamId: 'veo2-fast',
         sizeStrategy: 'veo-fast',
@@ -137,7 +127,7 @@ export class YunwuClient {
     async generateVideo(params: YunwuGenerateParams): Promise<YunwuGenerateResponse> {
         // 1. Resolve Model Configuration
         const requestedModel = params.model;
-        const modelConfig = this.resolveModelConfig(requestedModel, 'sora-2');
+        const modelConfig = this.resolveModelConfig(requestedModel, 'grok-video-3-15s');
 
         // 2. Build Base Request
         const data: Record<string, unknown> = {
@@ -157,7 +147,7 @@ export class YunwuClient {
             data.size = getSizeForAspectRatio(data.aspect_ratio as string);
             if (data.aspect_ratio === '1:1') data.size = "1024x1024";
         } else if (modelConfig.sizeStrategy === 'veo-fast' || modelConfig.sizeStrategy === 'veo-pro') {
-            // Veo models typically don't use the 'size' or 'image_url' parameter in the same way as Sora
+            // Veo models typically don't use the 'size' or 'image_url' parameter in the same way as other providers
             // We use 'images' array for Veo if input image exists
             if (params.images && params.images.length > 0) {
                 delete data.image_url;
@@ -233,7 +223,7 @@ export class YunwuClient {
     ): Promise<YunwuGenerateResponse> {
         // 1. Resolve Model Configuration
         const requestedModel = params.model;
-        const modelConfig = this.resolveModelConfig(requestedModel, 'sora-2-all');
+        const modelConfig = this.resolveModelConfig(requestedModel, 'grok-video-3-15s');
 
         // 2. Prepare FormData
         const formData = new FormData();

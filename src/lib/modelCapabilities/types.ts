@@ -46,8 +46,6 @@ export interface ImageModelCapabilities extends BaseCapabilities {
  * Used for explicit model family identification
  */
 export type VideoModelFamily =
-    | 'sora2'           // Sora 2 family (including Reverse / Yunwu variants)
-    | 'sora2-pro'       // Sora 2 Pro family
     | 'seedance'        // Volcengine Seedance family
     | 'other';          // Other models
 

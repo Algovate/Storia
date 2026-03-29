@@ -1,6 +1,5 @@
-
 import { NextResponse } from "next/server";
-import { isGPTProtoModel, downloadGPTProtoVideo } from "@/lib/video/adapters/gptproto/utils";
+import { YunwuClient } from "@/lib/video/adapters/yunwu/client";
 
 export async function GET(
     request: Request,
@@ -11,33 +10,64 @@ export async function GET(
         const { searchParams } = new URL(request.url);
         const model = searchParams.get("model");
 
-        // Check if this is a GPTProto video
-        if (model && isGPTProtoModel(model)) {
-            const apiKey = process.env.GPTPROTO_API_KEY;
-            if (!apiKey) {
+        if (!model) {
+            return NextResponse.json(
+                { error: "Missing model query parameter" },
+                { status: 400 }
+            );
+        }
+
+        let content: Buffer;
+
+        if (model.startsWith("apimart")) {
+            const { getVideoAdapter } = await import("@/lib/video/adapters/index");
+            let adapter;
+            try {
+                adapter = getVideoAdapter(model);
+            } catch (error) {
                 return NextResponse.json(
-                    { error: "GPTPROTO_API_KEY not configured" },
-                    { status: 500 }
+                    { error: error instanceof Error ? error.message : "Unsupported model" },
+                    { status: 400 }
+                );
+            }
+            if (!adapter.checkStatus) {
+                return NextResponse.json(
+                    { error: `Adapter for model ${model} does not support status checks` },
+                    { status: 400 }
                 );
             }
 
-            console.log(`[Playground] Proxying GPTProto video: ${taskId}`);
-            const videoBuffer = await downloadGPTProtoVideo(taskId, apiKey);
+            const status = await adapter.checkStatus(taskId);
+            if (status.status !== "completed" || !status.assetUrl) {
+                return NextResponse.json(
+                    { error: `Video not ready. Status: ${status.status}` },
+                    { status: 409 }
+                );
+            }
 
-            return new NextResponse(new Uint8Array(videoBuffer), {
-                headers: {
-                    'Content-Type': 'video/mp4',
-                    'Cache-Control': 'public, max-age=31536000',
-                    'Content-Length': String(videoBuffer.byteLength),
-                },
-            });
+            const videoRes = await fetch(status.assetUrl);
+            if (!videoRes.ok) {
+                throw new Error(`Failed to fetch video content: ${videoRes.statusText}`);
+            }
+            const arrayBuffer = await videoRes.arrayBuffer();
+            content = Buffer.from(arrayBuffer);
+        } else if (model.startsWith("yunwu") || model.startsWith("veo")) {
+            const client = new YunwuClient();
+            content = await client.downloadVideoContent(taskId);
+        } else {
+            return NextResponse.json(
+                { error: `Unsupported model for proxy: ${model}` },
+                { status: 400 }
+            );
         }
 
-        // For non-GPTProto videos, just redirect to the original URL
-        return NextResponse.json(
-            { error: "Only GPTProto videos need proxying" },
-            { status: 400 }
-        );
+        return new NextResponse(new Uint8Array(content), {
+            headers: {
+                "Content-Type": "video/mp4",
+                "Cache-Control": "public, max-age=31536000",
+                "Content-Length": String(content.byteLength),
+            },
+        });
 
     } catch (error) {
         console.error("[Playground] Video proxy error:", error);

@@ -96,8 +96,6 @@ export interface PanelInput {
     styleDetail?: string | null;
     // Global negative prompt from Episode/Series
     globalNegativePrompt?: string | null;
-    // Sora generation style override (from Episode/Series)
-    soraGenerationStyle?: string | null;
     // Panel-specific cinematic parameters (shot-level control)
     timeOfDay?: string | null;
     focalLength?: string | null;
@@ -553,7 +551,7 @@ export async function generateShotSpecFromPanel(
         }
     } else {
         // Build enhanced prompt using the unified service
-        // This handles model-specific strategies (Sora template vs Standard template) automatically
+        // This handles model-specific strategies automatically
         const promptResult = await generateVideoPrompt({
             model: modelName,
             skipInference: options.skipInference,
@@ -580,16 +578,12 @@ export async function generateShotSpecFromPanel(
             focalLength: panel.focalLength,
             depthOfField: panel.depthOfField,
 
-            // Sora generation style (for Sora models only)
-            targetStyle: panel.soraGenerationStyle as 'PRODUCT_MACRO' | 'ABSTRACT_DYNAMIC' | 'NARRATIVE_CINEMA' | 'VINTAGE_REALISM' | 'WORLD_ENVIRONMENT' | null | undefined,
-
             // Shot Timeline (formatted string, if available)
             shotTimeline: panel.shotTimeline || null
         });
 
         finalPrompt = promptResult.prompt;
         finalNegativePrompt = promptResult.negativePrompt; // Service handles merging strategies
-        systemPrompt = promptResult.systemPrompt;
         promptStrategy = promptResult.usedStrategy;
     }
 

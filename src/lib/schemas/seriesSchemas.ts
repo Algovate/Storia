@@ -20,7 +20,6 @@ export const createSeriesSchema = z.object({
     dialogueRules: jsonish,
     propsConfig: jsonish,
     cinematicStyle: z.string().optional().nullable(),
-    soraGenerationStyle: z.string().optional().default("NARRATIVE_CINEMA"),
     terminology: jsonish,
     toneGuideline: z.string().optional().nullable(),
     productionLocks: jsonish,

@@ -1,5 +1,5 @@
 import type { VideoInputs } from "@/types/shotSpec";
-import { isPublicUrl, toPublicUrl } from "../gptproto/utils";
+import { isPublicUrl, toPublicUrl } from "./publicUrl";
 
 function toUsableUrl(input: string): string | null {
     const publicUrl = toPublicUrl(input);
@@ -31,4 +31,3 @@ export function collectReferenceImageUrls(inputs: VideoInputs, options?: { inclu
     }
     return deduped;
 }
-

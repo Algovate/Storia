@@ -94,7 +94,6 @@ export class SeriesService {
                 dialogueRules: toJsonString(data.dialogueRules),
                 propsConfig: toJsonString(data.propsConfig),
                 cinematicStyle: data.cinematicStyle,
-                soraGenerationStyle: data.soraGenerationStyle ?? undefined,
                 terminology: toJsonString(data.terminology),
                 toneGuideline: data.toneGuideline ?? undefined,
                 productionLocks: toJsonString(data.productionLocks),

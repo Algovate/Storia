@@ -8,22 +8,6 @@ import { getVideoModelCapabilities } from '../modelCapabilities/loader';
 import { VideoModelFamily } from '../modelCapabilities/types';
 
 /**
- * Check if a model belongs to the Sora 2 family (including all variants)
- */
-export function isSora2Model(modelName: string): boolean {
-    const caps = getVideoModelCapabilities(modelName);
-    return caps.modelFamily === 'sora2' || caps.modelFamily === 'sora2-pro';
-}
-
-/**
- * Check if a model belongs to the Sora 2 Pro family specifically
- */
-export function isSora2ProModel(modelName: string): boolean {
-    const caps = getVideoModelCapabilities(modelName);
-    return caps.modelFamily === 'sora2-pro';
-}
-
-/**
  * Check if a model supports reference images (for style/character consistency)
  * 
  * Note: Reference images are used for style and character consistency, not to control
@@ -61,10 +45,6 @@ export function getModelBadge(config: Record<string, unknown>, key: string): str
         // Format family for display
         const family = config.model_family as string;
         switch (family) {
-            case 'sora2':
-                return 'Sora 2';
-            case 'sora2-pro':
-                return 'Sora 2 Pro';
             case 'seedance':
                 return 'Seedance';
             case 'other':

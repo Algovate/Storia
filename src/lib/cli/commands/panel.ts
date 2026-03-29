@@ -37,7 +37,6 @@ function getDisplayModelName(modelName: string): string {
         'seedance-1-5-pro': 'volcengine-seedance-1-5-pro',
         'seedance-1-0-pro': 'volcengine-seedance-1-0-pro',
         'seedance-pro-fast': 'volcengine-seedance-pro-fast',
-        'sora-2': 'sora-2',
     };
 
     return displayNameMap[modelName] || modelName;

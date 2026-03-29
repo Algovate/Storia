@@ -14,7 +14,7 @@ import { registerAdapter } from '../index';
 import { BaseApimartAdapter } from './baseAdapter';
 import { VideoShotSpec } from '@/types/shotSpec';
 import { getProvidersConfig } from '@/lib/config/loader';
-import { toPublicUrl, isPublicUrl } from '../gptproto/utils';
+import { toPublicUrl, isPublicUrl } from '../utils/publicUrl';
 import { collectReferenceImageUrls } from '../utils/referenceInputs';
 
 // ============================================================================

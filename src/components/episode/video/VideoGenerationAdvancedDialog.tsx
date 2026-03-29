@@ -264,7 +264,6 @@ export function VideoGenerationAdvancedDialog({
                                             optionsClassName="bg-slate-950 border-slate-800 text-slate-200"
                                             options={[
                                                 { value: "seedance-1-5-pro", label: "Seedance 1.5 Pro (推荐)" },
-                                                { value: "sora-2", label: "Sora 2.0 (Preview)" },
                                                 { value: "kling-geo", label: "Kling Geometry" },
                                                 { value: "luma-dream-machine", label: "Luma Dream Machine" },
                                                 { value: "local-ffmpeg", label: "Local FFmpeg" },

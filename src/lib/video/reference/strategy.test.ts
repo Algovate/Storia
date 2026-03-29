@@ -94,7 +94,7 @@ describe("video reference strategy fallback", () => {
             },
             {
                 type: "video",
-                modelFamily: "sora2",
+                modelFamily: "other",
                 supportsStartFrame: false,
                 supportsEndFrame: false,
                 supportsCharacterVideoReference: true,

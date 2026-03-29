@@ -13,7 +13,7 @@ function makeSpec(overrides?: Partial<VideoShotSpec["inputs"]>): VideoShotSpec {
             ...overrides,
         },
         parameters: {
-            model: "apimart-sora-2",
+            model: "apimart-seedance",
             duration: 5,
         },
     };
@@ -25,7 +25,7 @@ describe("applyInputSourcesToApimartPayload", () => {
             referenceVideoClips: ["https://example.com/ref-video.mp4"],
             referenceAudioClips: ["https://example.com/ref-audio.wav"],
         });
-        const payload = applyInputSourcesToApimartPayload({ model: "sora-2", prompt: "x" }, spec);
+        const payload = applyInputSourcesToApimartPayload({ model: "seedance-1-5-pro", prompt: "x" }, spec);
         expect(payload.input_source).toEqual([
             "https://example.com/ref-video.mp4",
             "https://example.com/ref-audio.wav",
@@ -37,10 +37,9 @@ describe("applyInputSourcesToApimartPayload", () => {
             referenceVideoClips: ["https://example.com/ref-video.mp4"],
         });
         const payload = applyInputSourcesToApimartPayload(
-            { model: "sora-2", prompt: "x", input_source: ["https://existing.test/source.mp4"] },
+            { model: "seedance-1-5-pro", prompt: "x", input_source: ["https://existing.test/source.mp4"] },
             spec
         );
         expect(payload.input_source).toEqual(["https://existing.test/source.mp4"]);
     });
 });
-

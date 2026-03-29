@@ -137,10 +137,10 @@ export const COMMAND_HELPS: Record<string, CommandHelpConfig> = {
         ],
         examples: [
             'storia video ep123456 0',
-            'storia video ep123456 0:5 --video-model=yunwu-sora-2-openai',
+            'storia video ep123456 0:5 --video-model=seedance-1-5-pro',
             'storia video ep123456 0,2,4 --verbose',
-            'storia video ep123456 0 --duration=5 --video-model=sora-2',
-            'storia video ep123456 0 --duration=10 --video-model=sora-2',
+            'storia video ep123456 0 --duration=5 --video-model=seedance-1-0-pro',
+            'storia video ep123456 0 --duration=10 --video-model=wan2.6-i2v',
         ],
     },
     grid: {

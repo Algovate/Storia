@@ -95,7 +95,6 @@ export interface Episode {
     lightingStyle?: string | null; // Preferred lighting description
     textureStyle?: string | null; // Texture/finish description
     cinematicStyle?: string | null; // Shooting style: cinematic, documentary, music_video, vlog, surveillance
-    soraGenerationStyle?: string | null; // Sora-specific style override
     toneGuideline?: string | null; // Text guideline for tone
     globalNegativePrompt?: string | null; // Negative prompt applied to all panels
 
@@ -131,7 +130,6 @@ export interface Series {
     dialogueRules?: unknown;
     propsConfig?: unknown;
     cinematicStyle?: string | null; // Shooting style: cinematic, documentary, music_video, vlog, surveillance
-    soraGenerationStyle?: string | null; // Sora-specific style override
     terminology?: unknown;
     toneGuideline?: string | null;
     productionLocks?: unknown;
@@ -486,7 +484,7 @@ export interface Panel {
     motionPrompt?: string | null;     // AI-derived motion/action description
     negativePrompt?: string | null;   // Negative prompt for video generation
     shotSpecJson?: string | null;     // Full ShotSpec JSON for export/import
-    videoModel?: string | null;       // Video model override: seedance-1-5-pro | sora-2 | local-ffmpeg (null = use Episode default)
+    videoModel?: string | null;       // Video model override (null = use Episode default)
     imageGenModel?: string | null;    // Image model override: flux-pro-1.1 | gemini | doubao (null = use Episode default)
     shotTimeline?: string | null;     // Formatted Shot Timeline string (Optimized Shot List format for Sora)
     shotTimelinePlanJson?: string | null; // JSON: ShotTimelinePlan object (for displaying Phase list)

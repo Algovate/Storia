@@ -15,9 +15,9 @@ export interface AICallContext {
     businessDescription?: string;
     /** Configuration source information */
     configSource?: ConfigSource;
-    /** Strategy used (e.g., "template-sora", "template-standard") */
+    /** Strategy used (e.g., "template-standard") */
     strategy?: string;
-    /** Template file path (e.g., "config/templates/sora-narrative-cinema.yaml") */
+    /** Template file path when a file-backed template is used */
     templateFile?: string;
 }
 
@@ -129,7 +129,7 @@ export class UnifiedAIClient {
 
         generateVideo: async (input: import("./providers/types").VideoGenerationInput): Promise<import("./providers/types").VideoGenerationOutput> => {
             // Determine model to use
-            const requestedModel = input.modelOverride || "yunwu-sora-2";
+            const requestedModel = input.modelOverride || "yunwu-veo2-fast";
             const { providerId, realModelId, modelName } = resolveModelProvider(requestedModel);
 
             // Log AI request in verbose mode

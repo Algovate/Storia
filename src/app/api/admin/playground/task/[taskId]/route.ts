@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import "@/lib/video/adapters/loadAdapters";
 import { getVideoAdapter } from "@/lib/video/adapters";
-import { getGPTProtoAdapterName, isGPTProtoModel } from "@/lib/video/adapters/gptproto/utils";
 
 export async function GET(
     request: Request,
@@ -10,14 +9,24 @@ export async function GET(
     try {
         const { taskId } = await params;
         const { searchParams } = new URL(request.url);
-        let model = searchParams.get("model") || "";
+        const model = searchParams.get("model") || "";
 
-        // Convert GPTProto model names to adapter names if needed
-        if (isGPTProtoModel(model)) {
-            model = getGPTProtoAdapterName(model);
+        if (!model) {
+            return NextResponse.json(
+                { error: "Missing model query parameter" },
+                { status: 400 }
+            );
         }
 
-        const adapter = getVideoAdapter(model);
+        let adapter;
+        try {
+            adapter = getVideoAdapter(model);
+        } catch (error) {
+            return NextResponse.json(
+                { error: error instanceof Error ? error.message : "Unsupported model" },
+                { status: 400 }
+            );
+        }
 
         if (!adapter.checkStatus) {
             return NextResponse.json(

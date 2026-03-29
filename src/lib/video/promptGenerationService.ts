@@ -2,16 +2,12 @@
  * Video Prompt Generation Service
  * 
  * Unified service for generating optimized video prompts.
- * Automatically selects the best generation strategy (AI-enhanced vs Template-based)
- * based on the target model's capabilities and family.
+ * Uses the standard template builder for all supported video models.
  */
 
-import { generateSoraPrompt, type SoraPromptInput } from './aiSoraPrompt';
-import { buildStandardVideoPrompt } from './templatePromptBuilder';
-import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
-import { getVideoModelInfo } from '@/lib/modelCapabilities/loader';
-import { getSoraTemplateFileName } from './templateMapper';
-import { verbose } from '@/lib/cli/utils/logger';
+import { buildStandardVideoPrompt } from "./templatePromptBuilder";
+import { getVideoModelInfo } from "@/lib/modelCapabilities/loader";
+import type { VideoPromptInput } from "./promptTypes";
 
 /**
  * Format model display string: id (name) to match models list format
@@ -42,7 +38,7 @@ function suppressGlobalMovementLine(prompt: string, hasShotTimeline: boolean): s
     return withoutMovementLine.replace(/\n{3,}/g, '\n\n').trim();
 }
 
-export interface PromptGenerationOptions extends SoraPromptInput {
+export interface PromptGenerationOptions extends VideoPromptInput {
     // Shared options
     model: string;
     skipInference?: boolean;
@@ -55,9 +51,7 @@ export interface PromptGenerationResult {
     prompt: string;
     negativePrompt: string;
     confidence: number;
-    usedStrategy: 'template-sora' | 'template-standard' | 'fallback';
-    /** System prompt used for AI generation (for reproducibility, only available for AI-based strategies) */
-    systemPrompt?: string;
+    usedStrategy: "template-standard";
 }
 
 /**
@@ -68,71 +62,9 @@ export async function generateVideoPrompt(
 ): Promise<PromptGenerationResult> {
     const { model, ...inputContext } = options;
 
-    // Get model capabilities and info to determine strategy
-    const modelCaps = getVideoModelCapabilities(model);
     const modelInfo = getVideoModelInfo(model);
-    const isSoraModel = ['sora2', 'sora2-pro'].includes(modelCaps.modelFamily);
     const modelDisplay = formatModelDisplay(model, modelInfo);
-
-    const targetStyle = inputContext.targetStyle || 'NARRATIVE_CINEMA (default)';
-    console.log(`[PromptGenerationService] Model: ${modelDisplay}, Family: ${modelCaps.modelFamily}, IsSora: ${isSoraModel}, TargetStyle: ${targetStyle}`);
-
-    // Strategy 1: Sora Template Prompt (Sora Models)
-    // Note: skipInference flag is now less relevant regarding cost, but we keep the logical branch
-    if (isSoraModel) {
-        try {
-            // Determine template file from style
-            const styleKey = inputContext.targetStyle || 'NARRATIVE_CINEMA';
-            const templateFile = getSoraTemplateFileName(styleKey);
-            const templatePath = templateFile ? `config/templates/${templateFile}` : null;
-            
-            // Log configuration source for verbose mode
-            const configSourceParts: string[] = [];
-            if (inputContext.targetStyle) {
-                // Determine where the style came from (would need to pass this from caller)
-                configSourceParts.push(`Style: ${styleKey}`);
-            }
-            if (templatePath) {
-                configSourceParts.push(`Template: ${templatePath}`);
-            }
-            
-            verbose(`[PromptGenerationService] Strategy: template-sora${configSourceParts.length > 0 ? ` (${configSourceParts.join(', ')})` : ''}`);
-            
-            // Generate Sora prompt (Note: aiSoraPrompt handles formatting, we just pass the raw inputs)
-            const result = await generateSoraPrompt(inputContext);
-
-            // Merge negative prompts from template result, panel-specific, and global contexts
-            const mergedNegativePrompt = mergeNegativePrompts(
-                result.negativePrompt,
-                inputContext.negativePrompt,
-                inputContext.globalNegativePrompt
-            );
-
-            console.log(`[PromptGenerationService] Successfully generated Sora prompt using style: ${inputContext.targetStyle || 'NARRATIVE_CINEMA'}`);
-            verbose(`[PromptGenerationService] Generated prompt: ${result.prompt.length} chars, negative: ${mergedNegativePrompt.length} chars`);
-
-            const prompt = suppressGlobalMovementLine(result.prompt, Boolean(inputContext.shotTimeline));
-
-            return {
-                prompt,
-                negativePrompt: mergedNegativePrompt,
-                confidence: result.confidence,
-                usedStrategy: 'template-sora',
-                systemPrompt: result.systemPrompt
-            };
-        } catch (error) {
-            console.error('[PromptGenerationService] Sora prompt generation failed, falling back to template:', error);
-            console.error('[PromptGenerationService] Error details:', error instanceof Error ? error.stack : String(error));
-            // Fall through to template strategy
-        }
-    } else {
-        console.log(`[PromptGenerationService] Model ${modelDisplay} is not a Sora model (family: ${modelCaps.modelFamily}), using standard template`);
-        verbose(`[PromptGenerationService] Strategy: template-standard`);
-    }
-
-    // Strategy 2: Template-Based Prompt (Standard Models or Fallback)
-    // Convert SoraPromptInput to Standard Input format
-    // They are very similar, but we ensure all fields are mapped correctly
+    console.log(`[PromptGenerationService] Model: ${modelDisplay}, Strategy: template-standard`);
 
     const standardResult = buildStandardVideoPrompt({
         action: inputContext.action,
@@ -150,8 +82,7 @@ export async function generateVideoPrompt(
         timeOfDay: inputContext.timeOfDay,
         focalLength: inputContext.focalLength,
 
-        depthOfField: inputContext.depthOfField
-        // targetStyle is ignored by standard builder
+        depthOfField: inputContext.depthOfField,
     });
 
     // Merge negative prompts from template result, panel-specific, and global contexts
@@ -161,10 +92,12 @@ export async function generateVideoPrompt(
         inputContext.globalNegativePrompt
     );
 
+    const prompt = suppressGlobalMovementLine(standardResult.prompt, Boolean(inputContext.shotTimeline));
+
     return {
-        prompt: standardResult.prompt,
+        prompt,
         negativePrompt: mergedNegative,
         confidence: standardResult.confidence,
-        usedStrategy: 'template-standard'
+        usedStrategy: "template-standard",
     };
 }

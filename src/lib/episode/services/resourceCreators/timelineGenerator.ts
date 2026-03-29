@@ -392,7 +392,7 @@ export function convertPanelToTimelineInput(
 /**
  * Update panels in database with generated shot timelines
  * 
- * Saves both the formatted timeline string (for Sora) and the JSON plan (for UI display).
+ * Saves both the formatted timeline string and the JSON plan (for UI display).
  * Updates are performed in parallel for better performance.
  * 
  * @param tx - Database transaction client (must be within an active transaction)

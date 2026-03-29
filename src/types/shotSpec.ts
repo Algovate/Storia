@@ -29,20 +29,9 @@ export type VideoModel =
     | 'seedance-pro-fast'
     | 'volcengine-seedance-1-5-pro' // 火山引擎 Seedance 1.5 Pro
     | 'volcengine-seedance-pro-fast' // 火山引擎 Seedance 1.0 Pro Fast
-    | 'sora-beta'                 // OpenAI Sora (future)
-    | 'sora2'                     // OpenAI Sora 2
-    | 'gptproto-sora2'            // GPTProto Sora 2 Official
-    | 'gptproto-sora2-v3'         // GPTProto Sora 2 V3 JSON
-    | 'gptproto-sora2-reverse'    // GPTProto Sora 2 Reverse (10-15s)
-    | 'gptproto-sora2-pro'        // GPTProto Sora 2 Pro Official
-    | 'gptproto-sora2-pro-reverse'// GPTProto Sora 2 Pro Reverse (10-25s)
-    | 'yunwu-sora-2'              // Yunwu Sora 2
-    | 'yunwu-sora-2-openai'       // Yunwu Sora 2 OpenAI
-    | 'yunwu-grok'                // Yunwu Grok Video 3
     | 'wan2.6-i2v'                // 阿里云通义万相图像转视频
     | 'wan2.6-t2v'                 // 阿里云通义万相文本转视频
     | 'veo-beta'                  // Google Veo (future)
-    | 'apimart-sora-2'            // Apimart Sora 2
     | 'apimart-wan2.6'            // Apimart Wan 2.6
     | 'apimart-veo3'              // Apimart Veo 3
     | 'apimart-hailuo'            // Apimart Hailuo

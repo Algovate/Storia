@@ -276,7 +276,7 @@ async function handleCharacterRefVideoTask(task: {
     status: string;
 }, metadata: Record<string, unknown>): Promise<TaskResult> {
     const { characterId, formId, sourceImageUrl, model } = metadata;
-    const selectedModel = (model as string) || (getAIConfig().models.character_ref_video || "yunwu-sora-2");
+    const selectedModel = (model as string) || (getAIConfig().models.character_ref_video || "yunwu-veo2-fast");
 
     if (!characterId || !formId || !sourceImageUrl) {
         throw new Error("Missing required metadata for character reference video task");

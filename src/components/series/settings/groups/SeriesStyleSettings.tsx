@@ -3,8 +3,6 @@
 import { Wand2, Palette, Settings2 } from "lucide-react";
 import { ChipSelector, Separator, SwitchRow, CompactSelect, Input, Textarea } from "@/components/ui";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, getStylePreset, type RepresentationType } from "@/lib/style/profiles";
-import { isSoraFamilyModel } from "@/lib/video/modelCapabilities";
-import { SORA_STYLES } from "@/lib/video/soraStyles";
 import type { SeriesFormState } from "@/types/series";
 import type { Series } from "@/types/episode";
 import { StyleReferenceSection } from "./components/StyleReferenceSection";
@@ -20,7 +18,6 @@ interface SeriesStyleSettingsProps {
 
 export function SeriesStyleSettings({ formState, updateField, seriesId, series, onRefreshSeries }: SeriesStyleSettingsProps) {
     const isUsingReferencePreset = formState.stylePreset === 'use_reference';
-    const isSoraFamily = isSoraFamilyModel(formState.videoModel);
 
     // Fetch the active unified style preset to extract its default values
     const currentPreset = formState.representationType && formState.stylePreset
@@ -74,21 +71,6 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, series, 
                                 onChange={(v) => updateField("cinematicStyle", v || null)}
                             />
 
-                            <div className="space-y-1">
-                                <CompactSelect
-                                    label="Sora 模板风格（仅 Sora）"
-                                    value={formState.soraGenerationStyle || ''}
-                                    options={[
-                                        { value: '', label: 'AI 自动选择' },
-                                        ...Object.entries(SORA_STYLES).map(([k, v]) => ({ value: k, label: v }))
-                                    ]}
-                                    onChange={(v) => updateField("soraGenerationStyle", v || null)}
-                                    disabled={!isSoraFamily}
-                                />
-                                {!isSoraFamily && (
-                                    <p className="text-[10px] text-muted-foreground">当前视频模型非 Sora 家族，此项不生效</p>
-                                )}
-                            </div>
                         </div>
                     </div>
                 </div>

@@ -77,7 +77,6 @@ export async function POST(request: NextRequest) {
                 dialogueRules: toJsonString(data.dialogueRules),
                 propsConfig: toJsonString(data.propsConfig),
                 cinematicStyle: data.cinematicStyle as string | undefined,
-                soraGenerationStyle: data.soraGenerationStyle ?? undefined,
                 terminology: toJsonString(data.terminology),
                 toneGuideline: data.toneGuideline ?? undefined,
                 productionLocks: toJsonString(data.productionLocks),

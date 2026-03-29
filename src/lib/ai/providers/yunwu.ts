@@ -12,20 +12,12 @@ export class YunwuProvider implements AIProvider {
         // Import debug logger
         const { debug, error: logError } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { }, error: () => { } }));
 
-        // Dynamically import adapters in parallel
-        const [
-            { createYunwuAdapter },
-            { createVeoAdapter }
-        ] = await Promise.all([
-            import('@/lib/video/adapters/yunwu/index'),
-            import('@/lib/video/adapters/yunwu/veoAdapter')
-        ]);
+        // Dynamically import adapter
+        const { createVeoAdapter } = await import('@/lib/video/adapters/yunwu/veoAdapter');
 
         // Select adapter based on model
-        const modelName = input.modelOverride || 'yunwu-sora-2';
-        const adapter = modelName.startsWith('yunwu-veo') || modelName.startsWith('veo')
-            ? createVeoAdapter(modelName)
-            : createYunwuAdapter();
+        const modelName = input.modelOverride || 'yunwu-veo2-fast';
+        const adapter = createVeoAdapter(modelName);
 
         // Convert VideoGenerationInput to VideoShotSpec
         const spec: import("@/types/shotSpec").VideoShotSpec = {
@@ -40,7 +32,7 @@ export class YunwuProvider implements AIProvider {
                 ...(input.characterReference ? { characterReferenceUrl: input.characterReference } : {}),
             },
             parameters: {
-                model: (input.modelOverride || 'yunwu-sora-2') as import("@/types/shotSpec").VideoModel,
+                model: (input.modelOverride || 'yunwu-veo2-fast') as import("@/types/shotSpec").VideoModel,
                 duration: input.duration || 5,
                 aspectRatio: (input.aspectRatio || "16:9") as "16:9" | "9:16" | "1:1",
             },

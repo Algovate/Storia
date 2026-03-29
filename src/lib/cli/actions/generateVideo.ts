@@ -3,8 +3,6 @@ import { prepareVideoGenerationContext } from '@/lib/video/contextBuilder';
 import { getVideoAdapter, type TaskStatus } from '@/lib/video/adapters';
 import { getVideoModelInfo } from '@/lib/modelCapabilities/loader';
 import { downloadEpisodeVideo } from '@/lib/infra/utils/fileUtils';
-import { getSoraTemplateFileName } from '@/lib/video/templateMapper';
-import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
 import { convertToPublicUrl } from '@/lib/video';
 import * as path from 'node:path';
 import type { StepOutput } from './types';
@@ -130,7 +128,7 @@ export async function generateVideoAction(
                 }),
                 prisma.episode.findUnique({
                     where: { id: panel.episodeId },
-                    select: { referenceStrategy: true, soraGenerationStyle: true, series: { select: { soraGenerationStyle: true } } }
+                    select: { referenceStrategy: true }
                 })
             ]);
 
@@ -151,30 +149,15 @@ export async function generateVideoAction(
                     referenceImageInfo = `Start Frame (${startFrameName})`;
                 }
                 verbose(`Reference image: ${referenceImageInfo}`);
-
-                // Output template file info (for Sora models)
-                const modelCaps = getVideoModelCapabilities(modelId);
-                const isSoraModel = ['sora2', 'sora2-pro'].includes(modelCaps.modelFamily);
-                if (isSoraModel) {
-                    const soraStyle = episodeData?.soraGenerationStyle || episodeData?.series?.soraGenerationStyle || null;
-                    const templateFileName = getSoraTemplateFileName(soraStyle);
-                    if (templateFileName) {
-                        verbose(`Template: ${templateFileName}`);
-                    }
-                }
             }
 
             const adapter = getVideoAdapter(modelId);
 
             // Prepare request info for logging
             // Map internal parameter names to actual API field names based on provider
-            // Providers that use 'input_reference' instead of 'startImage':
-            // - yunwu (for yunwu-sora-2-openai and other Sora models)
-            // - openai (sora2Adapter)
-            // - gptproto (official adapter)
+            // Providers that use 'input_reference' instead of 'startImage'
             const usesInputReference = modelInfo.provider === 'yunwu' 
-                || modelInfo.provider === 'openai' 
-                || modelInfo.provider === 'gptproto';
+                || modelInfo.provider === 'openai';
             
             // Extract vendor-specific parameters for yunwu provider
             const vendorParams = videoContext.shotSpec.vendorParams as Record<string, unknown> | undefined;

@@ -8,14 +8,14 @@
 import { getStandardTemplatesConfig } from '@/lib/config/server';
 import { resolveTemplate } from './templateEngine';
 import { getFormatter } from './formatters';
-import type { SoraPromptInput } from './aiSoraPrompt';
+import type { VideoPromptInput } from './promptTypes';
 import { getStrictNegativePrompt } from '@/lib/ai/prompts';
 
 /**
  * Build a standard video prompt using template system
  * For standard video models like Seedance, Runway, Kling, etc.
  */
-export function buildStandardVideoPrompt(input: SoraPromptInput): {
+export function buildStandardVideoPrompt(input: VideoPromptInput): {
     prompt: string;
     negativePrompt: string;
     confidence: number;

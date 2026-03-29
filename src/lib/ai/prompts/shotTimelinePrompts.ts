@@ -43,7 +43,7 @@ export function buildShotTimelinePrompt(input: ShotTimelineInput): string {
         previousPanelContext,
     } = input;
 
-    let prompt = `你是一位专业的AI视频镜头时间轴规划专家。现在你需要为一个分镜生成Shot Timeline（镜头时间轴），总时长是${duration}秒。目标是生成一份结构清晰、逻辑连贯的Timeline，用于指导Sora视频生成。
+    let prompt = `你是一位专业的AI视频镜头时间轴规划专家。现在你需要为一个分镜生成Shot Timeline（镜头时间轴），总时长是${duration}秒。目标是生成一份结构清晰、逻辑连贯的Timeline，用于指导视频生成。
 
 **核心要求：JSON格式必须合法且完整。描述要准确、简洁，避免过度冗长导致输出截断。**
 

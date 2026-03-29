@@ -290,7 +290,7 @@ export class ApimartProvider implements AIProvider {
         const { debug, error: logError } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { }, error: () => { } }));
 
         // Map model override to the specific adapter
-        const modelId = input.modelOverride || 'apimart-sora-2';
+        const modelId = input.modelOverride || 'apimart-seedance';
 
         debug(`[ApimartProvider] generateVideo with model: ${modelId}`);
 
@@ -299,11 +299,7 @@ export class ApimartProvider implements AIProvider {
         try {
             const modelIdLower = modelId.toLowerCase();
 
-            if (modelIdLower.includes('sora')) {
-                const { ApimartSora2Adapter } = await import('@/lib/video/adapters/apimart/apimartSora2Adapter');
-                // Use the requested model ID (e.g., sora-2, sora-2-vip)
-                adapterModule = new ApimartSora2Adapter(`apimart-${modelIdLower}`, modelId);
-            } else if (modelIdLower.includes('wan')) {
+            if (modelIdLower.includes('wan')) {
                 const { ApimartWan26Adapter } = await import('@/lib/video/adapters/apimart/apimartWan26Adapter');
                 adapterModule = new ApimartWan26Adapter();
             } else if (modelIdLower.includes('veo')) {
@@ -550,4 +546,3 @@ export class ApimartProvider implements AIProvider {
         throw new Error("Image generation timed out");
     }
 }
-

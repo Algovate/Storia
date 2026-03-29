@@ -1,7 +1,6 @@
 
 import { NextResponse } from "next/server";
 import { YunwuClient } from "@/lib/video/adapters/yunwu/client";
-import { isGPTProtoModel, downloadGPTProtoVideo } from "@/lib/video/adapters/gptproto/utils";
 
 export async function GET(
     request: Request,
@@ -14,21 +13,7 @@ export async function GET(
 
         let content: Buffer;
 
-        // Determine which provider to use based on the model
-        if (model && isGPTProtoModel(model)) {
-            // GPTProto videos: Download with authentication
-            const apiKey = process.env.GPTPROTO_API_KEY;
-            if (!apiKey) {
-                return NextResponse.json(
-                    { error: "GPTPROTO_API_KEY not configured" },
-                    { status: 500 }
-                );
-            }
-
-            console.log(`[Playground] Downloading GPTProto video: ${taskId}`);
-            content = await downloadGPTProtoVideo(taskId, apiKey);
-            console.log(`[Playground] Successfully downloaded GPTProto video: ${content.length} bytes`);
-        } else if (model && model.startsWith("apimart")) {
+        if (model && model.startsWith("apimart")) {
             // Apimart videos: Use adapter to get URL then download
             console.log(`[Playground] Downloading Apimart video: ${taskId} (${model})`);
             const { getVideoAdapter } = await import("@/lib/video/adapters/index");
@@ -50,7 +35,7 @@ export async function GET(
             const arrayBuffer = await videoRes.arrayBuffer();
             content = Buffer.from(arrayBuffer);
 
-        } else if (model && (model.startsWith("yunwu") || model === "sora-2" || model === "sora-2-all" || model.startsWith("veo"))) {
+        } else if (model && (model.startsWith("yunwu") || model.startsWith("veo"))) {
             // Yunwu videos: Use Yunwu client
             console.log(`[Playground] Downloading Yunwu video: ${taskId}`);
             const client = new YunwuClient();
