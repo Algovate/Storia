@@ -202,7 +202,13 @@ export async function POST(
             character = await prisma.character.findUnique({
                 where: { id: character.id },
                 include: {
-                    defaultForm: true
+                    defaultForm: true,
+                    forms: {
+                        orderBy: [
+                            { order: "asc" },
+                            { name: "asc" },
+                        ],
+                    },
                 } as any
             }) as any;
         }

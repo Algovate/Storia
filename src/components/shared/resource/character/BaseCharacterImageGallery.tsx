@@ -19,6 +19,49 @@ interface BaseCharacterImageGalleryProps {
     onImageClick?: (images: ReferenceImageDisplay[], index: number, title: string) => void;
 }
 
+type CharacterWithOptionalDefaultForm = Character | SeriesCharacter;
+
+export function getCharacterReferenceImages(
+    character: CharacterWithOptionalDefaultForm,
+    forms?: CharacterForm[],
+    selectedFormId?: string | null
+): ReferenceImageDisplay[] {
+    const currentForm = forms?.find(f => f.id === selectedFormId) || null;
+    const fallbackDefaultForm = "defaultForm" in character ? character.defaultForm : null;
+    const referenceImages: ReferenceImageDisplay[] = [];
+
+    if (currentForm?.threeViewImageUrl) {
+        referenceImages.push({
+            id: "three_view",
+            imageUrl: currentForm.threeViewImageUrl,
+            imageType: "three_view",
+            thumbnailUrl: null,
+            createdAt: currentForm.updatedAt
+        });
+    }
+
+    if (referenceImages.length === 0 && fallbackDefaultForm?.threeViewImageUrl) {
+        referenceImages.push({
+            id: "default_three_view",
+            imageUrl: fallbackDefaultForm.threeViewImageUrl,
+            imageType: "three_view",
+            thumbnailUrl: null,
+            createdAt: fallbackDefaultForm.updatedAt
+        });
+    }
+
+    if (referenceImages.length === 0 && "imageUrl" in character && character.imageUrl) {
+        referenceImages.push({
+            id: "main",
+            imageUrl: character.imageUrl,
+            imageType: "main",
+            thumbnailUrl: "thumbnailUrl" in character ? (character.thumbnailUrl || null) : null
+        });
+    }
+
+    return referenceImages;
+}
+
 /**
  * Shared character image gallery component
  * Supports multi-form characters and various image types
@@ -32,35 +75,8 @@ export function BaseCharacterImageGallery({
     onImageClick
 }: BaseCharacterImageGalleryProps) {
     // Determine the current form to display
-    const currentForm = forms?.find(f => f.id === selectedFormId);
-
-    // Collect reference images based on current form OR fallback to character main image
-    const referenceImages: ReferenceImageDisplay[] = [];
-
-    if (currentForm) {
-        if (currentForm.threeViewImageUrl) {
-            referenceImages.push({
-                id: "three_view",
-                imageUrl: currentForm.threeViewImageUrl,
-                imageType: "three_view",
-                thumbnailUrl: null,
-                createdAt: currentForm.updatedAt
-            });
-        }
-    }
-
-    if (referenceImages.length === 0 && !currentForm) {
-        // Fallback for SeriesCharacter or Character without forms
-        const char = character as SeriesCharacter;
-        if ('imageUrl' in char && char.imageUrl) {
-            referenceImages.push({
-                id: "main",
-                imageUrl: char.imageUrl,
-                imageType: "main",
-                thumbnailUrl: 'thumbnailUrl' in char ? (char.thumbnailUrl || null) : null
-            });
-        }
-    }
+    const currentForm = forms?.find(f => f.id === selectedFormId) || null;
+    const referenceImages = getCharacterReferenceImages(character, forms, selectedFormId);
 
     const hasMultipleForms = forms && forms.length > 1;
 
