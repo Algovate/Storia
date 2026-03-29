@@ -31,6 +31,32 @@ export interface VideoConfig {
     characterId?: string;
 }
 
+export function buildVideoConfigPersistenceUpdate(
+    field: string,
+    value: string | number | boolean | null
+): {
+    configUpdates: Partial<VideoConfig>;
+    dbFieldName: string;
+    dbValue: string | number | boolean | null;
+} {
+    const configUpdates: Partial<VideoConfig> = { [field]: value } as Partial<VideoConfig>;
+
+    if (field === "targetDuration" || field === "duration") {
+        configUpdates.duration = value as number;
+        configUpdates.targetDuration = value as number | null;
+    }
+
+    const dbFieldName = field === "duration" || field === "targetDuration"
+        ? "targetVideoDuration"
+        : field;
+
+    return {
+        configUpdates,
+        dbFieldName,
+        dbValue: value,
+    };
+}
+
 export interface AnalysisTaskUpdate {
     type: string;
     status: string;
@@ -818,26 +844,17 @@ export function useVideoConfig({
             // When updating targetDuration or duration, keep both fields in sync
             // since they both represent the same underlying value (targetVideoDuration in DB)
             // and audio components rely on the duration field
-            const updates: Partial<VideoConfig> = { [field]: value };
-            if (field === "targetDuration" || field === "duration") {
-                updates.duration = value as number;
-                updates.targetDuration = value as number | null;
-            }
-
-            newConfigs.set(selectedPanel.id, { ...current, ...updates });
+            const { configUpdates } = buildVideoConfigPersistenceUpdate(field, value);
+            newConfigs.set(selectedPanel.id, { ...current, ...configUpdates });
             return newConfigs;
         });
 
-        // Map field name to database column name
-        const getDbFieldName = (f: string) =>
-            f === "duration" || f === "targetDuration" ? "targetVideoDuration" : f;
-
-        const dbFieldName = getDbFieldName(field);
+        const { dbFieldName, dbValue } = buildVideoConfigPersistenceUpdate(field, value);
 
         // Optimistically update panels state
         setPanels((prev) => prev.map((p) => {
             if (p.id === selectedPanel.id) {
-                return { ...p, [dbFieldName]: value };
+                return { ...p, [dbFieldName]: dbValue };
             }
             return p;
         }));
@@ -847,7 +864,7 @@ export function useVideoConfig({
             const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ [dbFieldName]: value }),
+                body: JSON.stringify({ [dbFieldName]: dbValue }),
             });
             if (!res.ok) {
                 console.error("Failed to save video config");

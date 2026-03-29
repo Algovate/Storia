@@ -218,7 +218,7 @@ export function PanelDetailTabs({
     ) : null;
 
     const headerMetaControls = episodeVideoModel ? (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground overflow-x-auto scrollbar-hide">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <PanelTargetDurationSelector
                 videoModel={effectiveVideoModel}
                 modelCapabilities={modelCapabilities ?? null}

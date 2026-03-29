@@ -1,10 +1,19 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Clock, Check, ChevronDown, AlertTriangle } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { AlertTriangle, ChevronDown, Clock } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import type { VideoModelCapabilities } from "@/lib/modelCapabilities/types";
 import { isNativeGenerationEngine, type GenerationEngine } from "@/lib/video/utils/videoConfigUtils";
+import { PanelTargetDurationPopover } from "./PanelTargetDurationPopover";
+import {
+    buildRecommendedDurationOptions,
+    formatDurationSeconds,
+    getCustomDurationError,
+    getTargetDurationConfig,
+    shouldAutoSelectDefaultDuration,
+} from "./panelTargetDurationUtils";
 
 interface PanelTargetDurationSelectorProps {
     videoModel?: string | null;
@@ -23,158 +32,126 @@ export function PanelTargetDurationSelector({
 }: PanelTargetDurationSelectorProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [isUpdating, setIsUpdating] = useState(false);
+    const [customDurationInput, setCustomDurationInput] = useState("");
+    const [overlayPosition, setOverlayPosition] = useState<{ top: number; left: number } | null>(null);
+    const triggerRef = useRef<HTMLButtonElement | null>(null);
 
-    // Get duration options from model capabilities
-    const minDuration = modelCapabilities?.minDuration ?? 4;
-    const maxDuration = modelCapabilities?.maxDuration ?? 12;
-    const defaultDuration = modelCapabilities?.maxDuration ?? 12; // Use max as default
-    const supportedDurations = modelCapabilities?.supportedDurations;
-    
-    // Check if native engine is active (follows same logic as PanelTimelineSection)
+    const config = useMemo(() => getTargetDurationConfig(modelCapabilities), [modelCapabilities]);
+    const durationOptions = useMemo(() => buildRecommendedDurationOptions(config), [config]);
+    const displayDuration = targetDuration ?? config.defaultDuration;
+    const customDurationError = getCustomDurationError(customDurationInput, config);
     const isNativeEngine = isNativeGenerationEngine(generationEngine);
 
-    // Generate duration options
-    const durationOptions = supportedDurations && supportedDurations.length > 0
-        ? supportedDurations.sort((a, b) => a - b)
-        : (() => {
-            // For continuous models, generate options from min to max
-            const options: number[] = [];
-            for (let i = minDuration; i <= maxDuration; i++) {
-                options.push(i);
-            }
-            return options;
-        })();
-
-    // Auto-select default duration when model or capabilities change
     useEffect(() => {
-        if (!videoModel || !onTargetDurationChange) return;
-
-        // Only auto-select if current targetDuration is null or doesn't match model capabilities
-        if (targetDuration === null) {
-            onTargetDurationChange(defaultDuration);
-        } else if (supportedDurations && supportedDurations.length > 0 && !supportedDurations.includes(targetDuration)) {
-            // If target duration is not in supported list, reset to default
-            onTargetDurationChange(defaultDuration);
-        } else if (targetDuration < minDuration || targetDuration > maxDuration) {
-            // If target duration is out of range, reset to default
-            onTargetDurationChange(defaultDuration);
+        if (shouldAutoSelectDefaultDuration(videoModel, targetDuration, onTargetDurationChange)) {
+            onTargetDurationChange?.(config.defaultDuration);
         }
-    }, [
-        videoModel,
-        targetDuration,
-        defaultDuration,
-        minDuration,
-        maxDuration,
-        supportedDurations,
-        onTargetDurationChange,
-    ]);
+    }, [videoModel, targetDuration, onTargetDurationChange, config.defaultDuration]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        setCustomDurationInput(formatDurationSeconds(displayDuration));
+    }, [isOpen, displayDuration]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        const updateOverlayPosition = () => {
+            const rect = triggerRef.current?.getBoundingClientRect();
+            if (!rect) return;
+
+            setOverlayPosition({
+                top: rect.bottom + 8,
+                left: rect.left,
+            });
+        };
+
+        updateOverlayPosition();
+        window.addEventListener("resize", updateOverlayPosition);
+        window.addEventListener("scroll", updateOverlayPosition, true);
+
+        return () => {
+            window.removeEventListener("resize", updateOverlayPosition);
+            window.removeEventListener("scroll", updateOverlayPosition, true);
+        };
+    }, [isOpen]);
 
     const handleDurationChange = async (duration: number) => {
         if (isUpdating) return;
+
         setIsUpdating(true);
-        setIsOpen(false);
         try {
             onTargetDurationChange?.(duration);
+            setIsOpen(false);
         } finally {
             setIsUpdating(false);
         }
     };
 
-    const displayDuration = targetDuration ?? defaultDuration;
-    const durationLabel = `${displayDuration}s`;
-    
-    // Check if target duration exceeds model limit in native engine mode
+    const handleCustomDurationSubmit = async () => {
+        if (isUpdating || customDurationError) return;
+
+        const parsedDuration = Number(customDurationInput);
+        if (!Number.isFinite(parsedDuration)) return;
+
+        await handleDurationChange(parsedDuration);
+    };
+
+    const durationLabel = `${formatDurationSeconds(displayDuration)}s`;
     const exceedsModelLimit = isNativeEngine
-        && maxDuration !== undefined 
-        && maxDuration > 0
-        && displayDuration !== undefined
-        && displayDuration !== null
-        && displayDuration > maxDuration;
+        && config.maxDuration > 0
+        && displayDuration > config.maxDuration;
 
     return (
         <div className="flex items-center gap-2">
             <div className="relative">
                 <button
-                    onClick={() => !isUpdating && setIsOpen(!isOpen)}
+                    ref={triggerRef}
+                    onClick={() => !isUpdating && setIsOpen((open) => !open)}
                     disabled={isUpdating}
                     className={cn(
-                        "flex items-center gap-1.5 px-2 py-1 rounded text-xs border transition-colors",
-                        "border-border bg-background hover:bg-accent",
-                        isUpdating && "opacity-50 cursor-not-allowed",
+                        "flex items-center gap-1.5 rounded border border-border bg-background px-2 py-1 text-xs transition-colors hover:bg-accent",
+                        isUpdating && "cursor-not-allowed opacity-50",
                         exceedsModelLimit && "border-red-300 dark:border-red-700"
                     )}
                     type="button"
                 >
-                    <Clock className="w-3 h-3 text-muted-foreground" />
+                    <Clock className="h-3 w-3 text-muted-foreground" />
                     <span className="font-medium">目标时长</span>
                     <span className="font-mono text-[11px] opacity-70">{durationLabel}</span>
-                    <ChevronDown className={cn(
-                        "w-3 h-3 transition-transform",
-                        isOpen && "rotate-180"
-                    )} />
+                    <ChevronDown className={cn("h-3 w-3 transition-transform", isOpen && "rotate-180")} />
                 </button>
 
-                {isOpen && (
+                {isOpen && overlayPosition && typeof document !== "undefined" && createPortal(
                     <>
-                        {/* Backdrop */}
-                        <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
-
-                        {/* Dropdown */}
-                        <div className="absolute left-0 mt-1 w-48 bg-popover border border-border rounded-md shadow-lg z-50 max-h-64 overflow-y-auto">
-                            <div className="px-2 py-1.5 text-[10px] text-muted-foreground border-b border-border">
-                                选择目标时长
-                            </div>
-
-                            {/* Duration Options */}
-                            {durationOptions.map((duration) => {
-                                const isSelected = displayDuration === duration;
-
-                                return (
-                                    <button
-                                        key={duration}
-                                        onClick={() => handleDurationChange(duration)}
-                                        className={cn(
-                                            "w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors flex items-center justify-between gap-2",
-                                            isSelected && "bg-accent"
-                                        )}
-                                        type="button"
-                                    >
-                                        <span className="font-mono">{duration}s</span>
-                                        {isSelected && (
-                                            <Check className="w-4 h-4 text-primary" />
-                                        )}
-                                    </button>
-                                );
-                            })}
-
-                            {durationOptions.length === 0 && (
-                                <div className="px-3 py-2 text-sm text-muted-foreground text-center">
-                                    无可用时长选项
-                                </div>
-                            )}
-
-                            {/* Model capability hint */}
-                            {supportedDurations && supportedDurations.length > 0 ? (
-                                <div className="px-2 py-1.5 text-[10px] text-muted-foreground border-t border-border">
-                                    模型支持: {supportedDurations.join(', ')}s
-                                </div>
-                            ) : (
-                                <div className="px-2 py-1.5 text-[10px] text-muted-foreground border-t border-border">
-                                    模型支持: {minDuration}-{maxDuration}s (连续)
-                                </div>
-                            )}
+                        <div className="fixed inset-0 z-[9998]" onClick={() => setIsOpen(false)} />
+                        <div
+                            className="fixed z-[9999]"
+                            style={{ top: overlayPosition.top, left: overlayPosition.left }}
+                        >
+                            <PanelTargetDurationPopover
+                                config={config}
+                                customDurationError={customDurationError}
+                                customDurationInput={customDurationInput}
+                                displayDuration={displayDuration}
+                                durationOptions={durationOptions}
+                                isUpdating={isUpdating}
+                                onCustomDurationChange={setCustomDurationInput}
+                                onCustomDurationSubmit={() => void handleCustomDurationSubmit()}
+                                onDurationSelect={(duration) => void handleDurationChange(duration)}
+                            />
                         </div>
-                    </>
+                    </>,
+                    document.body
                 )}
             </div>
-            
-            {/* Warning Icon - Show when target duration exceeds model limit in native engine */}
+
             {exceedsModelLimit && (
-                <div 
+                <div
                     className="group relative"
-                    title={`设定的目标时长为 ${displayDuration}秒，但模型最大支持 ${maxDuration}秒。在原生单段引擎下，超出部分将无法生成或被截断。`}
+                    title={`设定的目标时长为 ${formatDurationSeconds(displayDuration)} 秒，但模型最大支持 ${formatDurationSeconds(config.maxDuration)} 秒。在原生单段引擎下，超出部分将无法生成或被截断。`}
                 >
-                    <AlertTriangle className="h-4 w-4 text-red-600 dark:text-red-400 animate-pulse" />
+                    <AlertTriangle className="h-4 w-4 animate-pulse text-red-600 dark:text-red-400" />
                 </div>
             )}
         </div>
